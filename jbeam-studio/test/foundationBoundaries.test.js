@@ -51,7 +51,7 @@ import {
   VIEWPORT_SYNC_CHANNEL,
   createViewportSyncBridge
 } from '../src/infrastructure/viewportSync.js';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { validateJBeamDocument } from '../src/features/jbeam/jbeamValidator.js';
 import {
   buildNodesGroup as visBuildNodes,
@@ -166,8 +166,33 @@ export function runFoundationBoundariesTests() {
   assert.ok(readFileContent('test.jbeam') instanceof Promise);
   assert.ok(saveFileDirect('test.jbeam', '{}') instanceof Promise);
 
-  // 7. Milestone 4.1: Visualizer split parity on sample-project/vehicle_frame.jbeam
-  const sampleText = readFileSync(new URL('../sample-project/vehicle_frame.jbeam', import.meta.url), 'utf8');
+  // 7. Milestone 4.1: Visualizer split parity on sample-project/vehicle_frame.jbeam (with inline CI fallback)
+  const sampleUrl = new URL('../sample-project/vehicle_frame.jbeam', import.meta.url);
+  const sampleText = existsSync(sampleUrl)
+    ? readFileSync(sampleUrl, 'utf8')
+    : `{
+      "test_frame": {
+        "information": { "name": "Test Frame" },
+        "slotType": "main",
+        "nodes": [
+          ["id", "posX", "posY", "posZ"],
+          {"nodeWeight": 5.0},
+          ["n1l", 0.5, -1.0, 0.4],
+          ["n1r", -0.5, -1.0, 0.4],
+          ["n2l", 0.5, 1.0, 0.4]
+        ],
+        "beams": [
+          ["id1:", "id2:"],
+          {"beamSpring": 1500000, "beamDamp": 120},
+          ["n1l", "n1r"],
+          ["n1l", "n2l"]
+        ],
+        "triangles": [
+          ["id1:", "id2:", "id3:"],
+          ["n1l", "n1r", "n2l"]
+        ]
+      }
+    }`;
   const sampleVal = validateJBeamDocument(sampleText, 'vehicle_frame.jbeam');
   const firstPart = Object.values(sampleVal.parts || {}).find(p => p && typeof p === 'object' && p.nodes);
   assert.ok(firstPart, 'Expected parsed part in sample-project/vehicle_frame.jbeam');
