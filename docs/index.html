@@ -393,7 +393,7 @@
     <div class="sidebar-header">
       <img src="assets/logo.png" alt="JBeam.editor" class="brand-logo">
       <span class="brand-title">JBeam<span class="brand-ext">.editor</span></span>
-      <span class="version-badge">v0.2Beta</span>
+      <span class="version-badge">v0.4Beta</span>
     </div>
 
     <div class="search-box">
@@ -420,17 +420,19 @@
       <li><a class="nav-item" href="#geometry-tools">10. Geometry & Modeling Tools</a></li>
       <li><a class="nav-item" href="#assembly-slots">11. Multi-Part Assembly & Slots</a></li>
       <li><a class="nav-item" href="#reference-dae">12. Dedicated 3D Meshes (.DAE) Panel</a></li>
-      <li><a class="nav-item" href="#powertrain">13. Mechanical Workspace & Dyno</a></li>
-      <li><a class="nav-item" href="#sim-connection">14. Live Simulation Connection</a></li>
-      <li><a class="nav-item" href="#diagnostics">15. Diagnostics & Validation</a></li>
-      <li><a class="nav-item" href="#pressure-wheels">16. PressureWheels & Soft-Body Tires</a></li>
-      <li><a class="nav-item" href="#suspension-mechanics">17. Suspension Mechanics & Kinematics</a></li>
-      <li><a class="nav-item" href="#crash-zones">18. Crash & Detachment Zones</a></li>
+      <li><a class="nav-item" href="#sim-connection">13. Live Simulation Connection</a></li>
+      <li><a class="nav-item" href="#diagnostics">14. Diagnostics & Validation</a></li>
+      <li><a class="nav-item" href="#pressure-wheels">15. PressureWheels & Soft-Body Tires</a></li>
+      <li><a class="nav-item" href="#suspension-mechanics">16. Suspension Mechanics & Kinematics</a></li>
+      <li><a class="nav-item" href="#crash-zones">17. Crash & Detachment Zones</a></li>
 
       <li class="nav-category">System & Setup</li>
-      <li><a class="nav-item" href="#installer-updates">19. Installer & Auto-Updates</a></li>
-      <li><a class="nav-item" href="#shortcuts-cheatsheet">20. Shortcuts & Cheat Sheet</a></li>
-      <li><a class="nav-item" href="#release-changelog">21. Release Changelog (v0.2Beta)</a></li>
+      <li><a class="nav-item" href="#installer-updates">18. Distribution & Auto-Updates</a></li>
+      <li><a class="nav-item" href="#shortcuts-cheatsheet">19. Shortcuts & Cheat Sheet</a></li>
+      <li><a class="nav-item" href="#release-changelog">20. Release Changelog (v0.4Beta)</a></li>
+
+      <li class="nav-category">In Development</li>
+      <li><a class="nav-item" href="#in-development">Mechanical Workspace & Dyno (IN DEVELOPMENT)</a></li>
     </ul>
   </aside>
 
@@ -445,6 +447,9 @@
           <strong>JBeam.editor</strong> is a specialized development environment built for <strong>BeamNG.drive</strong>
           vehicle designers, modders, and physics engineers. It bridges the gap between raw SJSON source code and
           real-time 3D WebGL physics skeleton visualization.
+        </p>
+        <p style="font-size: 13px; color: var(--bng-silver); margin-bottom: 18px;">
+          <em>Note: This project is developed under an <strong>Agentic Workflow</strong>.</em>
         </p>
 
         <div class="feature-card highlight">
@@ -780,43 +785,9 @@ susp_arm_l <---> susp_arm_r</code></pre>
         </div>
       </section>
 
-      <!-- 13. MECHANICAL WORKSPACE -->
-      <section id="powertrain">
-        <h2>13. Mechanical Workspace & Powertrain Studio <span class="badge-experimental">Experimental Testing</span>
-        </h2>
-        <p>A comprehensive mechanical analysis and vehicle dynamics suite for BeamNG powertrains, steering racks, and
-          engine dynamics.</p>
-
-        <div class="feature-card highlight">
-          <h3>Dyno & Torque Curves <span class="badge-experimental">Experimental Testing</span></h3>
-          <ul>
-            <li><strong>Interactive RPM Scrubbing</strong>: Real-time horsepower and torque curve graphs with peak
-              power/torque readouts at specific RPMs.</li>
-            <li><strong>Gearing & Sawtooth Calculator</strong>: Calculates wheel speeds and transmission gear shifts
-              based on tire radius, gear ratios, and final drive.</li>
-          </ul>
-
-          <h3>Ackermann Steering Kinematics Simulator <span class="badge-experimental">Experimental Testing</span></h3>
-          <ul>
-            <li><strong>Lock-to-Lock Angle Simulator</strong>: Interactive slider visualizing inside vs outside wheel
-              steering angle divergence in real-time.</li>
-            <li><strong>Steering Rack Hydro Analysis</strong>: Automatically extracts steering hydro beams and
-              calculates rack travel limits and extension rates.</li>
-          </ul>
-
-          <h3>Device Architecture Tree & 3D Navigation</h3>
-          <ul>
-            <li><strong>Device Hierarchy</strong>: Scans engines, clutches, automatic/manual gearboxes, transfer cases,
-              differentials, shafts, halfshafts, mounts, and fuel storage.</li>
-            <li><strong>Focus 3D & Jump to Code</strong>: Instantly centers the 3D viewport on bound device nodes or
-              jumps directly to device definitions in Monaco source code.</li>
-          </ul>
-        </div>
-      </section>
-
-      <!-- 14. SIM CONNECTION -->
+      <!-- 13. SIM CONNECTION -->
       <section id="sim-connection">
-        <h2>14. Live Simulation Connection</h2>
+        <h2>13. Live Simulation Connection</h2>
         <p>Connect JBeam.editor directly to a running instance of <strong>BeamNG.drive</strong> via a real-time socket
           bridge.</p>
 
@@ -835,7 +806,7 @@ susp_arm_l <---> susp_arm_r</code></pre>
 
       <!-- 15. DIAGNOSTICS -->
       <section id="diagnostics">
-        <h2>15. Diagnostics & Problems Panel</h2>
+        <h2>14. Diagnostics & Problems Panel</h2>
         <p>Catches common syntax errors, broken references, and geometry bugs before you test in-game.</p>
 
         <div class="feature-card">
@@ -853,7 +824,7 @@ susp_arm_l <---> susp_arm_r</code></pre>
 
       <!-- 16. PRESSUREWHEELS & TIRES -->
       <section id="pressure-wheels">
-        <h2>16. PressureWheels & Soft-Body Tire Simulation</h2>
+        <h2>15. PressureWheels & Soft-Body Tire Simulation</h2>
         <p>Interactive 3D visualization and pre-flight diagnostics for BeamNG's pneumatic soft-body tire and wheel
           physics models.</p>
 
@@ -886,7 +857,7 @@ susp_arm_l <---> susp_arm_r</code></pre>
 
       <!-- 17. SUSPENSION MECHANICS -->
       <section id="suspension-mechanics">
-        <h2>17. Suspension Mechanics & Kinematics</h2>
+        <h2>16. Suspension Mechanics & Kinematics</h2>
         <p>Interactive 3D visualization, structure analysis, and pre-flight diagnostics for anti-roll swaybars and guide rails.</p>
 
         <div class="feature-card highlight">
@@ -916,7 +887,7 @@ susp_arm_l <---> susp_arm_r</code></pre>
 
       <!-- 18. CRASH & DETACHMENT ZONES -->
       <section id="crash-zones">
-        <h2>18. Crash & Detachment Zones (breakGroup & deformGroup)</h2>
+        <h2>17. Crash & Detachment Zones (breakGroup & deformGroup)</h2>
         <p>Interactive 3D visualization, palette isolation, and structural diagnostics for BeamNG crash deformation triggers and breakable mechanical separation.</p>
 
         <div class="feature-card highlight">
@@ -941,29 +912,23 @@ susp_arm_l <---> susp_arm_r</code></pre>
         </div>
       </section>
 
-      <!-- 19. INSTALLER & AUTO-UPDATES -->
+      <!-- 19. DISTRIBUTION & AUTO-UPDATES -->
       <section id="installer-updates">
-        <h2>19. Installer & Auto-Updates</h2>
+        <h2>18. Distribution & Auto-Updates</h2>
         <p>Packaging and continuous update mechanisms for JBeam.editor.</p>
 
         <div class="feature-card">
-          <h3>Web Bootstrapper</h3>
-          <p>A lightweight, frameless installer featuring:</p>
-          <ul>
-            <li>Automatic discovery of Steam and BeamNG.drive installation folders.</li>
-            <li>File associations for <code>.jbeam</code> and <code>.pc</code> files with custom icons.</li>
-            <li>Right-click context menu integration (<em>Open with JBeam.editor</em>).</li>
-          </ul>
+          <h3>Portable Windows Releases</h3>
+          <p>JBeam.editor is distributed as a standalone Windows x64 ZIP archive on GitHub Releases—extract and run <code>JBeam.editor.exe</code> directly.</p>
 
-          <h3>In-App Update Checker</h3>
-          <p>JBeam.editor silently queries GitHub Releases API on startup. When an update is detected, an authentic
-            BeamNG-themed banner appears below the toolbar with a 1-click update link.</p>
+          <h3>Universal In-Place Self-Updater</h3>
+          <p>JBeam.editor checks the GitHub Releases API on startup (configurable in <strong>Settings</strong>). When an update is detected, an update banner appears below the toolbar with live streaming download progress and automatic in-place extraction/swap.</p>
         </div>
       </section>
 
       <!-- 20. SHORTCUTS CHEAT SHEET -->
       <section id="shortcuts-cheatsheet">
-        <h2>20. Shortcuts & Cheat Sheet</h2>
+        <h2>19. Shortcuts & Cheat Sheet</h2>
 
         <div class="feature-card">
           <table>
@@ -1057,9 +1022,24 @@ susp_arm_l <---> susp_arm_r</code></pre>
 
       <!-- 21. RELEASE CHANGELOG -->
       <section id="release-changelog">
-        <h2>21. Release Changelog</h2>
+        <h2>20. Release Changelog</h2>
         <div class="feature-card highlight">
-          <h3>Version v0.2Beta (Current)</h3>
+          <h3>Version v0.4Beta (Current)</h3>
+          <ul>
+            <li><strong>5-Layer Modular Architecture</strong>: Extracted pure JBeam domain modules, infrastructure abstractions, stateful React hooks, and modular Electron IPC/menu handlers (<code>jbeam-studio/ARCHITECTURE.md</code>).</li>
+            <li><strong>App-Wide Settings Modal</strong>: Searchable settings for General, Code Editor, 3D Viewport & Shapes (2D/3D node & beam modes), Modeling & Physics, and Live SimConnection.</li>
+            <li><strong>Monaco JBeam Autocomplete</strong>: Context-aware completion for declared node IDs, <code>$variables</code>, JBeam sections, <code>beamType</code> enums, and physics properties.</li>
+            <li><strong>Mechanisms Parser & Visualizer</strong>: 3D visualization for <code>thrusters</code>, <code>couplers</code>, <code>props</code>, and <code>spotlights</code>/<code>lights</code>.</li>
+          </ul>
+
+          <h3 style="margin-top: 18px;">Version v0.3Beta</h3>
+          <ul>
+            <li><strong>Reconstructed Ghost Wheels & Multi-Axle PressureWheels</strong>: Smooth <code>LatheGeometry</code> tire carcass, auto-adapting 6-spoke car vs. 10-lug truck hubs, Lua expression evaluation, and <code>slots2</code> <code>nodeOffset</code> alignment.</li>
+            <li><strong>Multi-Part View Mode & File Explorer</strong>: <code>CAD Wire | Joints | Cross</code> background styles, <code>Auto-Mount</code>, Clash Inspector, tree indent guides, <code>Pin</code> mode, and app-wide <code>GlobalTooltip</code>.</li>
+            <li><strong>Structure Tree & Problems Filters</strong>: Single-click section collapse, 3D hover isolation, and clickable Errors / Warnings / Notices filters.</li>
+          </ul>
+
+          <h3 style="margin-top: 18px;">Version v0.2Beta</h3>
           <ul>
             <li><strong>Crash & Detachment Zones Visualizer</strong>: Deterministic palette color-coding for <code>breakGroup</code> mechanical latches and <code>deformGroup</code> mesh deformation triggers, interactive Left Floating HUD with 1-click soloing, and pre-flight diagnostics for fragile single-beam separation and missing deformgroups.</li>
             <li><strong>Suspension Mechanics & Diagnostics</strong>: 3D torsionbar swaybar cylinders with torque
@@ -1091,6 +1071,23 @@ susp_arm_l <---> susp_arm_r</code></pre>
           <ul>
             <li>Initial public beta release with bidirectional AST synchronization, WebGL physics viewport, symmetry
               engine, multi-part assembly viewer, blueprints tracing, and live simulation socket connection.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- IN DEVELOPMENT -->
+      <section id="in-development">
+        <h2>In Development <span class="badge-experimental">IN DEVELOPMENT</span></h2>
+        <p>The features listed in this section are currently hidden from the active UI while under redesign and are not yet included in the current release.</p>
+
+        <div class="feature-card">
+          <h3>Mechanical Workspace & Powertrain Studio <span class="badge-experimental">IN DEVELOPMENT</span></h3>
+          <p>A mechanical analysis and vehicle dynamics suite for BeamNG powertrains, steering racks, and engine dynamics:</p>
+          <ul>
+            <li><strong>Interactive Dyno & Torque Curves</strong>: Real-time horsepower and torque curve graphs with RPM scrubbing and peak power/torque readouts.</li>
+            <li><strong>Gearing & Sawtooth Calculator</strong>: Wheel speeds and transmission shift drop calculations based on tire radius, gear ratios, and final drive.</li>
+            <li><strong>Ackermann Steering Kinematics Simulator</strong>: Lock-to-lock steering angle visualization and steering rack hydro analysis.</li>
+            <li><strong>Device Architecture Tree & 3D Navigation</strong>: Hierarchical tree for engines, clutches, gearboxes, differentials, shafts, mounts, and fuel storage with Focus 3D and Jump to Code.</li>
           </ul>
         </div>
       </section>

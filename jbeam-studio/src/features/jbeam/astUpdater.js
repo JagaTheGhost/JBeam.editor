@@ -376,16 +376,18 @@ const formatNum = (num) => {
 /**
  * Adds a node (and optionally its mirrored counterpart) to the active part losslessly.
  */
-export function addNodeLossless(sourceText, partName, { id, pos }, symmetry = false) {
+export function addNodeLossless(sourceText, partName, { id, pos, properties = {} }, symmetry = false) {
   if (!id || !Array.isArray(pos)) return { updatedText: sourceText, error: 'Invalid node parameters' };
 
   const rowStrings = [];
   const x = Number(pos[0]) || 0;
   const y = Number(pos[1]) || 0;
   const z = Number(pos[2]) || 0;
+  const hasProps = properties && Object.keys(properties).length > 0;
+  const propsStr = hasProps ? `, ${JSON.stringify(properties)}` : '';
 
   // Primary node
-  rowStrings.push(`["${id}", ${formatNum(x)}, ${formatNum(y)}, ${formatNum(z)}]`);
+  rowStrings.push(`["${id}", ${formatNum(x)}, ${formatNum(y)}, ${formatNum(z)}${propsStr}]`);
 
   // Symmetric counterpart if enabled and not strictly centered
   if (symmetry && Math.abs(x) > 0.005) {
@@ -396,7 +398,7 @@ export function addNodeLossless(sourceText, partName, { id, pos }, symmetry = fa
     }
     if (symId && symId !== id) {
       const symCoords = getSymmetricCoordinates([x, y, z]);
-      rowStrings.push(`["${symId}", ${formatNum(symCoords[0])}, ${formatNum(symCoords[1])}, ${formatNum(symCoords[2])}]`);
+      rowStrings.push(`["${symId}", ${formatNum(symCoords[0])}, ${formatNum(symCoords[1])}, ${formatNum(symCoords[2])}${propsStr}]`);
     }
   }
 

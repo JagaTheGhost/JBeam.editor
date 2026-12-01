@@ -1,5 +1,5 @@
 import React from 'react';
-import { WarningIcon, ErrorIcon, CheckIcon, FileIcon, ReloadIcon } from './Icons.jsx';
+import { WarningIcon, ErrorIcon, CheckIcon, FileIcon, GameIcon } from './Icons.jsx';
 
 export function StatusBar({
   activeFile,
@@ -77,18 +77,9 @@ export function StatusBar({
           title={`BeamNG Live Socket: ${simStatus === 'connected' ? 'Connected' : (simStatus === 'connecting' ? 'Connecting to port 7000...' : 'Disconnected. Click to connect')}`}
         >
           <span className={`sim-dot ${simStatus}`} />
+          <GameIcon size={12} />
           <span>BeamNG: {simStatus}</span>
         </button>
-        {onReloadVehicleInSim && (
-          <button
-            className="status-item status-reload-btn"
-            onClick={onReloadVehicleInSim}
-            title="Reload active vehicle in BeamNG.drive without restarting the game (Ctrl+R)"
-          >
-            <ReloadIcon size={11} />
-            <span>Reload</span>
-          </button>
-        )}
       </div>
     </footer>
   );

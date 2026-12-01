@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.4Beta] - 2026-12-01
+
+### 🌟 New Features & Major Additions
+- **5-Layer Modular Architecture**:
+  - Separated pure JBeam domain logic (`src/domain/jbeam/`), platform/persistence abstractions (`src/infrastructure/`), stateful React orchestration hooks (`src/hooks/`), and modular Electron IPC/menu handlers (`electron/ipc/`, `electron/menu.cjs`), documented in [`jbeam-studio/ARCHITECTURE.md`](jbeam-studio/ARCHITECTURE.md).
+- **App-Wide Settings (`SettingsModal`)**:
+  - Added a searchable Settings modal/tab backed by `localStorage` (`appSettings.js`) covering **General**, **Code Editor (Monaco)**, **3D Viewport & Shapes** (including 2D/3D node & beam shape modes, node scale, beam thickness, FOV, pixel ratio cap), **Modeling & Physics**, and **Live SimConnection**.
+- **Monaco JBeam Autocomplete (`completionProvider.js`)**:
+  - Context-aware completion for declared node IDs, `$variables`, BeamNG section names, `beamType` enums (`|NORMAL`, `|SUPPORT`, `|HYDRO`, `|BOUNDED`, `|ANISOTROPIC`, `|PRESSURED`, `|LBEAM`, `|TIRESIDE`), and physics properties.
+- **Mechanisms Parser & 3D Visualizer**:
+  - Added `mechanismParser.js` and `mechanismVisualizer.js` to extract and visualize `thrusters`, `couplers`, `props`, and `spotlights`/`lights`.
+- **Community Standards & Documentation**:
+  - Added `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ACCESSIBILITY.md`, `.github/ISSUE_TEMPLATE/` (`bug_report.yml`, `feature_request.yml`, `config.yml`), and `.github/PULL_REQUEST_TEMPLATE.md`.
+  - Updated `README.md`, `docs/`, and `wiki/` to reflect the current `v0.4Beta` feature set and portable ZIP release workflow.
+
+### 🛠️ Improvements & Fixes
+- Removed the legacy `installer/` web bootstrapper and `launch-installer.bat` in favor of direct portable ZIP releases and the universal in-place self-updater.
+- Added automated tests for layout persistence (`layoutPersistence.test.js`) and foundation layer boundaries (`foundationBoundaries.test.js`).
+
+---
+
 ## [v0.3Beta] - 2026-11-25
 
 ### 🌟 New Features & Major Additions

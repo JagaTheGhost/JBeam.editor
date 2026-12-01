@@ -1,6 +1,6 @@
 {
   "name": "jbeam-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "JBeam Studio - Hybrid 3D & Source Development Environment for BeamNG.drive",
   "author": "JBeam Studio Team",
@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
     "electron:start": "electron .",
+    "package:win": "vite build && electron-builder --win zip --publish never",
     "package:zip": "electron-builder --win zip",
     "package:dir": "electron-builder --win dir",
     "test": "node test/runner.js"
@@ -29,6 +30,7 @@
       "package.json"
     ],
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         {
           "target": "zip",
@@ -37,7 +39,7 @@
           ]
         }
       ],
-      "icon": "public/icons/logo.png"
+      "icon": "public/icons/logo.ico"
     }
   },
   "dependencies": {

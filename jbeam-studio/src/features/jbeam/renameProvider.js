@@ -6,7 +6,7 @@
   guaranteeing that beam connections and surfaces never break!
 */
 
-import { JBEAM_LANGUAGE_ID } from './monacoJBeam.js';
+import { JBEAM_LANGUAGE_ID } from '../../domain/jbeam/constants.js';
 import { resolveContextAtPosition } from './hoverProvider.js';
 import { renameNodeLossless } from './astUpdater.js';
 

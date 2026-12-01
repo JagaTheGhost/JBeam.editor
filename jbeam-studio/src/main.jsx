@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import './styles/tokens.css';
 import './styles/app.css';
 
 // Suppress harmless Collada missing texture warnings (ghost 3D overlays use custom transparent shader materials)

@@ -1,0 +1,194 @@
+/* ==========================================================================
+   JBeam.editor — Semantic Design System Tokens (Blender / CAD Engineering)
+   4px-based spacing, compact technical typography, restrained blue accent.
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     1. Surface & Background Hierarchy
+     ------------------------------------------------------------------------ */
+  --bg-main: #171B22;
+  --bg-panel: #202630;
+  --bg-panel-secondary: #252D38;
+  --bg-elevated: #2B3542;
+  --bg-toolbar: #14181E;
+  --bg-statusbar: #13171D;
+  --bg-input: #1A2029;
+  --bg-hover: rgba(220, 227, 236, 0.06);
+  --bg-active: rgba(91, 155, 223, 0.14);
+  --bg-selected: rgba(91, 155, 223, 0.18);
+
+  /* ------------------------------------------------------------------------
+     2. Borders & Dividers
+     ------------------------------------------------------------------------ */
+  --border-subtle: #2C3542;
+  --border-default: #394453;
+  --border-strong: #4A586B;
+  --border-active: #5B9BDF;
+
+  /* ------------------------------------------------------------------------
+     3. Typography & Text Hierarchy
+     ------------------------------------------------------------------------ */
+  --text-primary: #DCE3EC;
+  --text-secondary: #929EAE;
+  --text-muted: #6C7889;
+  --text-disabled: #515C6B;
+  --text-inverse: #0F1318;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, "Courier New", monospace;
+
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text-base: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+
+  /* ------------------------------------------------------------------------
+     4. Accent & Semantic Status Colors
+     ------------------------------------------------------------------------ */
+  --accent-primary: #5B9BDF;
+  --accent-hover: #74AFE8;
+  --accent-deep: #3E7CC0;
+  --accent-subtle: rgba(91, 155, 223, 0.14);
+  --accent-border: rgba(91, 155, 223, 0.45);
+  --accent-glow: rgba(91, 155, 223, 0.35);
+
+  --status-success: #4BAE7A;
+  --status-warning: #D6A44C;
+  --status-danger: #E06C75;
+  --status-info: #5B9BDF;
+
+  /* ------------------------------------------------------------------------
+     5. 4px-Based Spacing, Radii & Component Dimensions
+     ------------------------------------------------------------------------ */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  --titlebar-height: 34px;
+  --statusbar-height: 24px;
+  --rail-width: 44px;
+  --row-height: 24px;
+  --control-height: 24px;
+  --control-height-sm: 20px;
+  --panel-header-height: 32px;
+
+  --icon-sm: 12px;
+  --icon-md: 14px;
+  --icon-lg: 16px;
+
+  --shadow-popover: 0 6px 20px rgba(0, 0, 0, 0.48);
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.6);
+
+  /* ------------------------------------------------------------------------
+     6. Legacy Variable Aliases (Backward Compatibility with app.css)
+     ------------------------------------------------------------------------ */
+  --bng-orange: var(--accent-primary);
+  --bng-orange-hover: var(--accent-hover);
+  --bng-azure-deep: var(--accent-deep);
+  --bng-azure-glow: var(--accent-glow);
+  --bng-azure-tint: var(--accent-subtle);
+  --bng-deep-charcoal: var(--bg-main);
+  --bng-surface-gray: var(--bg-panel-secondary);
+  --bng-gunmetal: var(--border-default);
+  --bng-white: var(--text-primary);
+  --bng-silver: var(--text-secondary);
+  --bng-green: var(--status-success);
+  --bng-yellow: var(--status-warning);
+  --bng-red: var(--status-danger);
+
+  --bg-panel-alt: var(--bg-panel-secondary);
+  --border-color: var(--border-default);
+  --text-main: var(--text-primary);
+  --text-dim: var(--text-muted);
+  --accent-green: var(--status-success);
+  --accent-yellow: var(--status-warning);
+  --accent-red: var(--status-danger);
+  --accent-blue: var(--accent-primary);
+  --accent-cyan: var(--accent-primary);
+  --tab-active-bg: var(--bg-panel-secondary);
+  --tab-inactive-bg: var(--bg-main);
+}
+
+/* ==========================================================================
+   Reusable CAD Engineering UI Primitives
+   ========================================================================== */
+
+:focus-visible {
+  outline: 1px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.cad-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--panel-header-height);
+  padding: 0 var(--space-2);
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cad-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}
+
+.cad-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.cad-icon-btn.active {
+  background: var(--bg-active);
+  color: var(--accent-primary);
+  border-color: var(--accent-border);
+}
+
+.cad-icon-btn:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cad-input {
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--text-base);
+}
+
+.cad-input:focus {
+  border-color: var(--accent-primary);
+  outline: none;
+}
+
+.cad-input:disabled {
+  color: var(--text-disabled);
+  background: var(--bg-panel);
+  cursor: not-allowed;
+}

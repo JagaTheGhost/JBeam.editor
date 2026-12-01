@@ -5,7 +5,7 @@
   skeletons and pressure collision surfaces.
 */
 
-import { extractNodeCoords } from '../viewport/visualizers.js';
+import { extractNodeCoords } from '../../domain/jbeam/elementUtils.js';
 import { evaluateJBeamValue, isLuaTruthy } from './expressionParser.js';
 import { extractPartVariables } from './variables.js';
 

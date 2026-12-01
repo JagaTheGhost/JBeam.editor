@@ -34,7 +34,8 @@ function extractFromZip(zipRelPath) {
     path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1')), '../../.references/Blender-JBeam-Editor-main.zip'),
     path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1')), '../../Blender-JBeam-Editor-main.zip')
   ];
-  const zipPath = candidates.find(c => fs.existsSync(c)) || candidates[0];
+  const zipPath = candidates.find(c => fs.existsSync(c)) || null;
+  if (!zipPath) return null;
   const script = 'import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); sys.stdout.buffer.write(z.read(sys.argv[2]))';
   const out = execFileSync('python', ['-c', script, zipPath, zipRelPath], { maxBuffer: 10 * 1024 * 1024 });
   return out.toString('utf-8');
@@ -48,6 +49,10 @@ export async function runGoldenVehiclesTests() {
     const originalJBeam = extractFromZip(
       'Blender-JBeam-Editor-main/tests/jbeam_import_modify_export/add_beams/test_1/original/vehicles/square_donut/square_donut.jbeam'
     );
+    if (!originalJBeam) {
+      console.log('  (Skipping golden archive tests - Blender-JBeam-Editor-main.zip not found)');
+      return;
+    }
     assert.ok(originalJBeam && originalJBeam.length > 500, 'Should read square_donut.jbeam from archive');
 
     const bundle = decodeWithMeta(originalJBeam, 'square_donut.jbeam', true);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CloseIcon, FileIcon } from '../../components/Icons.jsx';
 import { convertObjToJBeam, convertJBeamToObj, AXIS_PRESETS } from './objConverter.js';
-import { BEAM_PRESETS } from '../viewport/JBeamViewport.jsx';
+import { BEAM_PRESETS } from '../../domain/jbeam/constants.js';
 
 export function ObjConverterModal({
   isOpen,

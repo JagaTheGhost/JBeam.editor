@@ -7,7 +7,14 @@ import {
   MinimizeIcon,
   MaximizeIcon,
   RestoreIcon,
-  CloseIcon
+  CloseIcon,
+  SettingsIcon,
+  SaveIcon,
+  UndoIcon,
+  RedoIcon,
+  CubeIcon,
+  SplitIcon,
+  CodeIcon
 } from './Icons.jsx';
 
 export function Toolbar({
@@ -40,7 +47,13 @@ export function Toolbar({
   onDetachViewport = null,
   isViewportDetached = false,
   onOpenSearch = null,
-  onCheckForUpdates = null
+  onCheckForUpdates = null,
+  onOpenSettings = null,
+  layoutMode = 'hybrid',
+  onChangeLayoutMode = null,
+  onSelectAll = null,
+  onClearSelection = null,
+  isDirty = false
 }) {
   const [openMenu, setOpenMenu] = useState(null);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -239,7 +252,7 @@ export function Toolbar({
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(null)}
+                  onClick={() => executeMenuAction(onSelectAll)}
                 >
                   <span>Select All</span>
                   <span className="item-shortcut">Ctrl+A</span>
@@ -247,7 +260,7 @@ export function Toolbar({
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(null)}
+                  onClick={() => executeMenuAction(onClearSelection)}
                 >
                   <span>Clear Selection</span>
                   <span className="item-shortcut">Esc</span>
@@ -289,13 +302,32 @@ export function Toolbar({
                 >
                   <span>Multi-Part Linkage (Open Tabs)</span>
                 </button>
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(() => onSelectLeftTab && onSelectLeftTab('mechanical'))}
-                >
-                  <span>Mechanical Workspace</span>
-                </button>
+                {onChangeLayoutMode && !isViewportDetached && (
+                  <>
+                    <div className="menu-dropdown-separator" />
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => executeMenuAction(() => onChangeLayoutMode('viewport'))}
+                    >
+                      <span>{layoutMode === 'viewport' ? '✓ ' : ''}3D Focus</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => executeMenuAction(() => onChangeLayoutMode('code'))}
+                    >
+                      <span>{layoutMode === 'code' ? '✓ ' : ''}Code Focus</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => executeMenuAction(() => onChangeLayoutMode('hybrid'))}
+                    >
+                      <span>{layoutMode === 'hybrid' ? '✓ ' : ''}Split View (Code + 3D)</span>
+                    </button>
+                  </>
+                )}
                 <div className="menu-dropdown-separator" />
                 <button
                   type="button"
@@ -438,6 +470,43 @@ export function Toolbar({
             )}
           </div>
         </nav>
+
+        {/* Global Quick Actions: Save, Undo, Redo */}
+        <div className="titlebar-quick-actions">
+          {onSaveFile && (
+            <button
+              type="button"
+              onClick={onSaveFile}
+              className={`titlebar-quick-btn ${isDirty ? 'is-dirty' : ''}`}
+              title={isDirty ? 'Save Active File (Ctrl+S) — Unsaved changes' : 'Save Active File (Ctrl+S)'}
+              aria-label="Save File"
+            >
+              <SaveIcon size={13} />
+            </button>
+          )}
+          {onUndo && (
+            <button
+              type="button"
+              onClick={onUndo}
+              className="titlebar-quick-btn"
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+            >
+              <UndoIcon size={13} />
+            </button>
+          )}
+          {onRedo && (
+            <button
+              type="button"
+              onClick={onRedo}
+              className="titlebar-quick-btn"
+              title="Redo (Ctrl+Y)"
+              aria-label="Redo"
+            >
+              <RedoIcon size={13} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Center Section: Window Title & Document Name */}
@@ -459,7 +528,7 @@ export function Toolbar({
         </span>
       </div>
 
-      {/* Right Section: Layout Toggles & Window Controls (Image 2 Alignment) */}
+      {/* Right Section: Layout Toggles & Window Controls */}
       <div className="titlebar-right">
         {/* Layout Icons Group */}
         <div className="titlebar-layout-toggles">
@@ -482,7 +551,6 @@ export function Toolbar({
             aria-pressed={bottomPanelOpen}
           >
             <PanelBottomIcon size={16} open={bottomPanelOpen} />
-            {problemCount > 0 && <span className="layout-badge-dot" />}
           </button>
           <button
             type="button"
@@ -494,6 +562,17 @@ export function Toolbar({
           >
             <SidebarRightIcon size={16} open={rightSidebarOpen} />
           </button>
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="layout-icon-btn"
+              title="Application Settings (Ctrl+,)"
+              aria-label="Open Settings"
+            >
+              <SettingsIcon size={15} />
+            </button>
+          )}
         </div>
 
         {/* Window Control Buttons: Minimize, Maximize, Close */}

@@ -5,7 +5,7 @@
   physics advice, and official BeamNG documentation when hovering in Monaco.
 */
 
-import { JBEAM_LANGUAGE_ID } from './monacoJBeam.js';
+import { JBEAM_LANGUAGE_ID } from '../../domain/jbeam/constants.js';
 import { findDocumentationEntry, formatHoverMarkdown, normalizeSectionName } from './docHelper.js';
 
 /**

@@ -3,7 +3,7 @@
  * Extracts vehicle reference coordinate frame (refNodes) and cockpit camera frustums (camerasInternal).
  */
 
-import { extractNodeCoords } from '../viewport/visualizers.js';
+import { extractNodeCoords } from '../../domain/jbeam/elementUtils.js';
 
 /**
  * Normalizes string keys by stripping trailing colon.

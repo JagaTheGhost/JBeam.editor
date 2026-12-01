@@ -6,8 +6,8 @@ This guide covers installing **JBeam.editor**, opening an existing BeamNG.drive 
 
 ## 1. Installation & Launch
 
-### Option A: Windows Installer (Bootstrapper)
-Run `launch-installer.bat` from the repository root (or download the latest release from [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases)). The bootstrapper automatically detects your **BeamNG.drive Steam installation** and **userfolder**.
+### Option A: Pre-Built Release (Windows)
+Download the latest portable ZIP archive from [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases), extract it to a folder of your choice, and launch `JBeam.editor.exe`. Subsequent updates are handled directly via the built-in self-updater.
 
 ### Option B: Development Mode
 ```bash

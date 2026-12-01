@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, startTransition } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
 
@@ -18,31 +18,7 @@ loader.config({ monaco });
 // JBeam Language & AST
 import { registerJBeamLanguage, JBEAM_LANGUAGE_ID, setSymmetryGetter } from './features/jbeam/monacoJBeam.js';
 import { validateJBeamDocument } from './features/jbeam/jbeamValidator.js';
-import {
-  updateNodeCoordinatesLossless,
-  addNodeLossless,
-  addBeamLossless,
-  updateBeamTypeLossless,
-  updateBeamPropertiesLossless,
-  updateNodePropertiesLossless,
-  addTriangleLossless,
-  addQuadLossless,
-  deleteNodeLossless,
-  deleteBeamLossless,
-  deleteTriangleLossless,
-  deleteQuadLossless,
-  subdivideBeamLossless,
-  renameNodeLossless,
-  prefixAllNodesInPart,
-  getPartPrefix,
-  flipSurfaceLossless,
-  quickConnectNodesLossless,
-  extrudeNodesLossless
-} from './features/jbeam/astUpdater.js';
-import { decodeWithMeta } from './features/jbeam/sjsonParser.js';
-import { extractNodeCoords } from './features/viewport/visualizers.js';
-import { getSymmetricNodeId, getSymmetricCoordinates } from './features/jbeam/symmetryUtils.js';
-import { formatBatchNodeName } from './features/jbeam/batchRenamer.js';
+import { updateBeamPropertiesLossless, getPartPrefix } from './features/jbeam/astUpdater.js';
 import { resolveHoveredJBeamElement, resolveElementsInLineRange } from './features/jbeam/hoverProvider.js';
 
 // Live BeamNG Simulation Socket Bridge
@@ -67,22 +43,14 @@ import ProblemsPanel from './features/problems/ProblemsPanel.jsx';
 import JBeamViewport from './features/viewport/JBeamViewport.jsx';
 import {
   FolderIcon,
-  FileIcon,
   FilePlusIcon,
   AssemblyIcon,
   CubeIcon,
   CloseIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  SidebarLeftIcon,
-  SidebarRightIcon,
-  CodeIcon,
   InspectorIcon,
-  StructureIcon,
-  PowertrainIcon,
-  MechanicalIcon,
-  UndoIcon,
-  RedoIcon
+  StructureIcon
 } from './components/Icons.jsx';
 
 // Vehicle Assembly & Slot Management
@@ -106,9 +74,23 @@ import { extractMechanicalOverview } from './features/mechanical/mechanicalExtra
 import { DetachedViewportApp } from './features/viewport/DetachedViewportApp.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import BetaCautionModal from './components/BetaCautionModal.jsx';
+import SettingsModal from './components/SettingsModal.jsx';
+import { loadAppSettings, saveAppSettings, loadLayoutPrefs, saveLayoutPrefs } from './utils/appSettings.js';
 import GlobalTooltip from './components/GlobalTooltip.jsx';
+import { useJBeamValidation } from './hooks/useJBeamValidation.js';
+import { useSelectionState } from './hooks/useSelectionState.js';
+import { useTabManagement } from './hooks/useTabManagement.js';
+import { useElectronMenu } from './hooks/useElectronMenu.js';
+import { useJBeamEditing } from './hooks/useJBeamEditing.js';
+import { useViewportSync } from './hooks/useViewportSync.js';
+import {
+  loadSavedWorkspacePath,
+  saveWorkspacePath,
+  isBetaCautionSuppressed,
+  setBetaCautionSuppressed
+} from './infrastructure/sessionStorage.js';
 
-export const APP_VERSION = 'v0.3Beta';
+export const APP_VERSION = 'v0.4Beta';
 
 const UNTITLED_JBEAM = `{
   "part_name": {
@@ -150,7 +132,9 @@ function createUntitledTab() {
   };
 }
 
-export function App() {
+export const EMPTY_ASSEMBLY_MAP = {};
+
+function App() {
   const isDetachedWindowRoute = typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('view') === 'viewport-detached';
 
@@ -175,56 +159,49 @@ export function App() {
     };
   }, []);
 
-  // Tabs State (with session persistence)
-  const [tabs, setTabs] = useState(() => {
-    try {
-      const saved = localStorage.getItem('jbeam_studio_open_tabs');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((t, idx) => ({
-            id: t.id || `tab-saved-${idx}`,
-            title: t.title || (t.filePath ? t.filePath.split(/[\\/]/).pop() : 'untitled.jbeam'),
-            filePath: t.filePath || null,
-            content: t.content || UNTITLED_JBEAM,
-            isDirty: false
-          }));
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to parse saved tabs from localStorage', e);
-    }
-    return [];
-  });
-
-  const [activeTabId, setActiveTabId] = useState(() => {
-    try {
-      const savedActive = localStorage.getItem('jbeam_studio_active_tab_id');
-      if (savedActive) return savedActive;
-    } catch (e) {}
-    return null;
-  });
-
   // Workspace / Filesystem State (with session persistence)
-  const [workspacePath, setWorkspacePath] = useState(() => {
-    try {
-      return localStorage.getItem('jbeam_studio_workspace_path') || null;
-    } catch (e) {
-      return null;
-    }
-  });
+  const [workspacePath, setWorkspacePath] = useState(() => loadSavedWorkspacePath());
   const [workspaceFiles, setWorkspaceFiles] = useState([]);
 
   // Left Sidebar Tab State
-  const [leftTab, setLeftTab] = useState('code'); // 'code', 'files', 'assembly', 'meshes', 'mechanical'
+  const [initialLayout] = useState(() => loadLayoutPrefs());
+  const [leftTab, setLeftTab] = useState(initialLayout.leftTab); // 'files', 'assembly', 'meshes' ('mechanical' deferred)
+  const [mountedLeftTabs, setMountedLeftTabs] = useState(() => new Set([initialLayout.leftTab || 'files', 'files']));
+  useEffect(() => {
+    setMountedLeftTabs((prev) => {
+      if (prev.has(leftTab)) return prev;
+      const next = new Set(prev);
+      next.add(leftTab);
+      return next;
+    });
+  }, [leftTab]);
   const prevViewportSourceBeforeAssemblyRef = useRef('activeDocument');
 
-  // Vehicle Assembly State
+  // Vehicle Assembly State (Multi-Config Tabs)
   const [workspaceIndex, setWorkspaceIndex] = useState({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [] });
-  const [activeConfigName, setActiveConfigName] = useState('');
-  const [activeRootPart, setActiveRootPart] = useState('');
-  const [activeSlotSelections, setActiveSlotSelections] = useState({});
-  const [partVisibility, setPartVisibility] = useState({});
+  const [assemblyTabs, setAssemblyTabs] = useState([]);
+  const [activeAssemblyTabId, setActiveAssemblyTabId] = useState(null);
+  const [compareAssemblyTabId, setCompareAssemblyTabId] = useState(null);
+  const [unsavedAssemblyModal, setUnsavedAssemblyModal] = useState(null);
+  const commonPartsContentRef = useRef({});
+  const fileTextCacheRef = useRef({});
+  const commonCatalogRef = useRef({ partsMap: {} });
+  const [commonCatalogVersion, setCommonCatalogVersion] = useState(0);
+  const [usedCommonParts, setUsedCommonParts] = useState([]);
+  const [commonDaeModels, setCommonDaeModels] = useState([]);
+  const [beamngCommonCount, setBeamngCommonCount] = useState(0);
+  const [beamngCommonStatus, setBeamngCommonStatus] = useState({ state: 'idle', message: '' });
+  const [beamngCommonDeclinedNotice, setBeamngCommonDeclinedNotice] = useState(false);
+
+  const activeAssemblyTab = React.useMemo(
+    () => assemblyTabs.find(t => t.id === activeAssemblyTabId) || assemblyTabs[0] || null,
+    [assemblyTabs, activeAssemblyTabId]
+  );
+  const activeConfigName = activeAssemblyTab?.configFileName || '';
+  const activeRootPart = activeAssemblyTab?.rootPart || '';
+  const activeSlotSelections = activeAssemblyTab?.slotSelections || EMPTY_ASSEMBLY_MAP;
+  const activeConfigVars = activeAssemblyTab?.configVars || EMPTY_ASSEMBLY_MAP;
+  const partVisibility = activeAssemblyTab?.partVisibility || EMPTY_ASSEMBLY_MAP;
   const [compositeVehicleParts, setCompositeVehicleParts] = useState(null);
   const [viewportSource, setViewportSource] = useState('activeDocument'); // 'activeDocument', 'openTabs' (Multi-Part Linkage), or 'assembly'
   const [nonActiveViewType, setNonActiveViewType] = useState('cadWire'); // 'cadWire', 'mountPoints', 'crossBeams', 'ghost', 'wireframe', 'dimmed'
@@ -232,7 +209,6 @@ export function App() {
   const [codeSelectedElements, setCodeSelectedElements] = useState(null);
   const [hoverFocusDimming, setHoverFocusDimming] = useState(true);
   const [mechanicalKinematicsPreview, setMechanicalKinematicsPreview] = useState({ steering: 0, compression: 0 });
-  const [multiSelectedNodes, setMultiSelectedNodes] = useState([]);
   const [focusCameraTrigger, setFocusCameraTrigger] = useState(null);
   const [isAssembling, setIsAssembling] = useState(false);
   const [isNewVehicleModalOpen, setIsNewVehicleModalOpen] = useState(false);
@@ -241,65 +217,56 @@ export function App() {
   const [showBetaCaution, setShowBetaCaution] = useState(false);
 
   useEffect(() => {
-    try {
-      const suppressedVersion = localStorage.getItem('jbeam_beta_caution_suppressed_version');
-      if (suppressedVersion !== APP_VERSION) {
-        setShowBetaCaution(true);
-      }
-    } catch (e) {
+    if (!isBetaCautionSuppressed(APP_VERSION)) {
       setShowBetaCaution(true);
     }
   }, []);
 
   const handleAcknowledgeCaution = useCallback((dontShowAgain) => {
     if (dontShowAgain) {
-      try {
-        localStorage.setItem('jbeam_beta_caution_suppressed_version', APP_VERSION);
-      } catch (e) {}
+      setBetaCautionSuppressed(APP_VERSION, true);
     }
     setShowBetaCaution(false);
   }, []);
 
-  // Switch Left Sidebar Tab with automatic Assembly / Mechanical viewport restore
-  const handleSwitchLeftTab = useCallback((targetTab) => {
-    setLeftTab(prevTab => {
-      if (prevTab === targetTab) return prevTab;
-      if (targetTab === 'assembly') {
-        if (viewportSource !== 'assembly' && prevTab !== 'mechanical') {
-          prevViewportSourceBeforeAssemblyRef.current = viewportSource;
-        }
-        setViewportSource('assembly');
-        setIsolateMatchingMesh(true);
-      } else if (targetTab === 'mechanical') {
-        if (prevTab !== 'assembly' && viewportSource !== 'assembly') {
-          prevViewportSourceBeforeAssemblyRef.current = viewportSource;
-        }
-        if (compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0) {
-          setViewportSource('assembly');
-        } else if (tabs.length > 1) {
-          setViewportSource('openTabs');
-        }
-      } else if (prevTab === 'assembly' || prevTab === 'mechanical') {
-        const restored = (prevViewportSourceBeforeAssemblyRef.current && prevViewportSourceBeforeAssemblyRef.current !== 'assembly')
-          ? prevViewportSourceBeforeAssemblyRef.current
-          : 'activeDocument';
-        setViewportSource(restored);
-      }
-      return targetTab;
-    });
-  }, [viewportSource, compositeVehicleParts, tabs.length]);
-
-  // UI Layout State
-  const [layoutMode, setLayoutMode] = useState('hybrid'); // 'hybrid', 'code', 'viewport'
-  const [splitRatio, setSplitRatio] = useState(50); // percentage for code editor width
-  const [rightTab, setRightTab] = useState('inspector'); // 'structure', 'inspector'
-  const [bottomPanelOpen, setBottomPanelOpen] = useState(true);
+  // UI Layout State (Persisted via versioned appSettings.js layout store)
+  const [layoutMode, setLayoutMode] = useState(initialLayout.layoutMode); // 'hybrid', 'code', 'viewport'
+  const [splitRatio, setSplitRatio] = useState(initialLayout.splitRatio); // percentage for code editor width
+  const [rightTab, setRightTab] = useState(initialLayout.rightTab); // 'structure', 'inspector'
+  const [bottomPanelOpen, setBottomPanelOpen] = useState(initialLayout.bottomPanelOpen);
   const [bottomPanelTab, setBottomPanelTab] = useState('problems'); // 'problems' | 'mechanical'
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true);
-  const [rightSidebarOpen, setRightSidebarOpen] = useState(true);
-  const [leftSidebarWidth, setLeftSidebarWidth] = useState(440);
-  const [rightSidebarWidth, setRightSidebarWidth] = useState(340);
-  const [bottomPanelHeight, setBottomPanelHeight] = useState(170);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(initialLayout.leftSidebarOpen);
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(initialLayout.rightSidebarOpen);
+  const [leftSidebarWidth, setLeftSidebarWidth] = useState(initialLayout.leftSidebarWidth);
+  const [rightSidebarWidth, setRightSidebarWidth] = useState(initialLayout.rightSidebarWidth);
+  const [bottomPanelHeight, setBottomPanelHeight] = useState(initialLayout.bottomPanelHeight);
+
+  useEffect(() => {
+    saveLayoutPrefs({
+      leftTab: leftTab === 'mechanical' ? initialLayout.leftTab : leftTab,
+      rightTab,
+      leftSidebarOpen,
+      rightSidebarOpen,
+      bottomPanelOpen,
+      leftSidebarWidth,
+      rightSidebarWidth,
+      bottomPanelHeight,
+      layoutMode,
+      splitRatio
+    });
+  }, [
+    leftTab,
+    rightTab,
+    leftSidebarOpen,
+    rightSidebarOpen,
+    bottomPanelOpen,
+    leftSidebarWidth,
+    rightSidebarWidth,
+    bottomPanelHeight,
+    layoutMode,
+    splitRatio,
+    initialLayout.leftTab
+  ]);
   const [isolateMatchingMesh, setIsolateMatchingMesh] = useState(true);
   const [isViewportDetached, setIsViewportDetached] = useState(false);
   const [detachedWindow, setDetachedWindow] = useState(null);
@@ -346,42 +313,103 @@ export function App() {
     window.addEventListener('pointerup', onPointerUp);
   }, [leftSidebarWidth, rightSidebarWidth, bottomPanelHeight, splitRatio, leftSidebarOpen, rightSidebarOpen]);
 
-  // Selection & Diagnostics State
-  const [selectedNodeId, setSelectedNodeId] = useState(null);
-  const [selectedBeamInfo, setSelectedBeamInfo] = useState(null);
-  const [selectedSurfaceInfo, setSelectedSurfaceInfo] = useState(null);
-  const [selectedWheelInfo, setSelectedWheelInfo] = useState(null);
-  const [selectedTorsionBarInfo, setSelectedTorsionBarInfo] = useState(null);
-  const [selectedSlideNodeInfo, setSelectedSlideNodeInfo] = useState(null);
-  const [symmetryEnabled, setSymmetryEnabled] = useState(true);
+  // App Settings & Diagnostics State
+  const [appSettings, setAppSettings] = useState(() => loadAppSettings());
+
+  const handleUpdateAppSettings = useCallback((nextSettings) => {
+    const saved = saveAppSettings(nextSettings);
+    setAppSettings(saved);
+    if (saved.defaultSymmetry !== appSettings.defaultSymmetry) {
+      setSymmetryEnabled(Boolean(saved.defaultSymmetry));
+    }
+    if (saved.defaultGridSnap !== appSettings.defaultGridSnap) {
+      setGridSnap(Number(saved.defaultGridSnap) || 0.1);
+    }
+  }, [appSettings.defaultSymmetry, appSettings.defaultGridSnap]);
+  const [symmetryEnabled, setSymmetryEnabled] = useState(() => appSettings.defaultSymmetry !== false);
   const [activeTool, setActiveTool] = useState('select'); // 'select', 'addNode', 'addBeam', 'addTri', 'batchRename'
-  const [gridSnap, setGridSnap] = useState(0.1);
+  const [gridSnap, setGridSnap] = useState(() => Number(appSettings.defaultGridSnap) || 0.1);
   const [batchRenamePattern, setBatchRenamePattern] = useState('#fl');
   const [batchRenameIndex, setBatchRenameIndex] = useState(1);
   const [lastRenamedFeedback, setLastRenamedFeedback] = useState(null);
   const [multiPartFeedback, setMultiPartFeedback] = useState(null);
-  const [liveCoords, setLiveCoords] = useState(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, column: 1 });
-  const [validationResult, setValidationResult] = useState({ isValid: true, problems: [], parts: {} });
   const [gameLogEntries, setGameLogEntries] = useState([]);
 
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
-  const debounceTimerRef = useRef(null);
-  const isSelectingFromViewportRef = useRef(false);
+  const activeViewportPartsRef = useRef(null);
+  const clearSelectionRef = useRef(null);
 
-  const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
-  const activeTabRef = useRef(activeTab);
-  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+  const {
+    tabs,
+    setTabs,
+    activeTabId,
+    setActiveTabId,
+    activeTab,
+    activeTabRef,
+    tabsRef,
+    activeTabIdRef,
+    unsavedModalTab,
+    setUnsavedModalTab,
+    openSpecialTab,
+    openContentAsTab,
+    doCloseTab,
+    handleCloseTab,
+    handleCloseOtherTabs,
+    handleCloseAllTabs,
+    handleConfirmSaveAndClose,
+    handleDiscardAndClose,
+    handleCancelClose,
+    handleSelectDocumentTab,
+    handleTogglePinTab,
+    handleDoubleClickDocumentTab
+  } = useTabManagement({
+    untitledContent: UNTITLED_JBEAM,
+    setLeftTab,
+    setLeftSidebarOpen,
+    onClearSelectionOnClose: () => clearSelectionRef.current?.(),
+    setCodeHoveredElement,
+    setCodeSelectedElements,
+    setActiveTool,
+    isViewportDetached,
+    layoutMode,
+    setLayoutMode
+  });
 
-  const tabsRef = useRef(tabs);
-  useEffect(() => { tabsRef.current = tabs; }, [tabs]);
-
-  const activeTabIdRef = useRef(activeTabId);
-  useEffect(() => { activeTabIdRef.current = activeTabId; }, [activeTabId]);
-
-  const validationResultRef = useRef(validationResult);
-  useEffect(() => { validationResultRef.current = validationResult; }, [validationResult]);
+  // Switch Left Sidebar Tab with automatic Assembly / Mechanical viewport restore
+  const handleSwitchLeftTab = useCallback((targetTab) => {
+    if (targetTab === 'assembly' || targetTab === 'meshes') {
+      setLeftTab(targetTab);
+      startTransition(() => {
+        openSpecialTab(targetTab);
+      });
+      return;
+    }
+    setLeftTab(prevTab => {
+      if (prevTab === targetTab) return prevTab;
+      if (targetTab === 'mechanical') {
+        if (prevTab !== 'assembly' && viewportSource !== 'assembly') {
+          prevViewportSourceBeforeAssemblyRef.current = viewportSource;
+        }
+        startTransition(() => {
+          if (compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0) {
+            setViewportSource('assembly');
+          } else if (tabs.length > 1) {
+            setViewportSource('openTabs');
+          }
+        });
+      } else if (prevTab === 'assembly' || prevTab === 'mechanical') {
+        const restored = (prevViewportSourceBeforeAssemblyRef.current && prevViewportSourceBeforeAssemblyRef.current !== 'assembly')
+          ? prevViewportSourceBeforeAssemblyRef.current
+          : 'activeDocument';
+        startTransition(() => {
+          setViewportSource(restored);
+        });
+      }
+      return targetTab;
+    });
+  }, [openSpecialTab, viewportSource, compositeVehicleParts, tabs.length]);
 
   const symmetryEnabledRef = useRef(symmetryEnabled);
   useEffect(() => { symmetryEnabledRef.current = symmetryEnabled; }, [symmetryEnabled]);
@@ -395,14 +423,8 @@ export function App() {
     return () => clearTimeout(timer);
   }, [lastRenamedFeedback]);
 
-  // Clear selection state when switching active document tabs to avoid ghost element inspection
+  // Clear code selection state when switching active document tabs
   useEffect(() => {
-    setSelectedNodeId(null);
-    setSelectedBeamInfo(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedWheelInfo(null);
-    setSelectedTorsionBarInfo(null);
-    setSelectedSlideNodeInfo(null);
     setCodeSelectedElements(null);
   }, [activeTabId]);
 
@@ -534,8 +556,8 @@ export function App() {
 
     setSelectedDaePath(fullPath || fileName);
     handleLoadDaeContent(daeText, fileName);
-    setLeftTab('meshes');
-  }, [workspacePath, handleLoadDaeContent]);
+    openSpecialTab('meshes');
+  }, [workspacePath, handleLoadDaeContent, openSpecialTab]);
 
   const handleOpenDaeDialog = useCallback(async () => {
     try {
@@ -641,96 +663,67 @@ export function App() {
     }
   }, [discoveredDaeFiles, visualMeshDaeText, selectedDaePath, handleSelectDiscoveredDae]);
 
-  // Validate JBeam Document on Content Change (Debounced)
-  const runValidation = useCallback((content, filePath = 'document.jbeam') => {
-    // Collect nodes declared in any background open tabs so inter-part links are recognized
-    const openTabsNodes = {};
-    if (tabs && tabs.length > 1) {
-      const curId = activeTabRef.current?.id || activeTabId;
-      for (const t of tabs) {
-        if (t.id === curId || !t.content || typeof t.content !== 'string') continue;
-        try {
-          const parsed = decodeWithMeta(t.content, t.filePath || t.title, false);
-          if (parsed?.data) {
-            for (const pKey of Object.keys(parsed.data).filter(k => k !== '__meta')) {
-              const p = parsed.data[pKey];
-              if (p?.nodes) {
-                const nRows = Array.isArray(p.nodes) ? p.nodes : Object.values(p.nodes);
-                for (const r of nRows) {
-                  if (!r || typeof r !== 'object') continue;
-                  const nid = r.id || r['0'] || (Array.isArray(r) ? r[0] : null);
-                  if (nid && typeof nid === 'string' && nid.toLowerCase() !== 'id') {
-                    openTabsNodes[nid] = {
-                      partName: pKey,
-                      tabTitle: t.title,
-                      nodeId: nid
-                    };
-                  }
-                }
-              }
-            }
-          }
-        } catch (_) {}
-      }
-    }
+  const {
+    validationResult,
+    setValidationResult,
+    validationResultRef,
+    runValidation
+  } = useJBeamValidation({
+    tabs,
+    activeTab,
+    activeTabId,
+    activeTabRef,
+    workspaceIndex,
+    compositeVehicleParts,
+    visualMeshSubnames,
+    visualMeshName,
+    strictValidation: appSettings?.strictValidation,
+    editorRef,
+    monacoRef
+  });
 
-    const res = validateJBeamDocument(content, filePath, {
-      workspaceIndex,
-      assembledNodes: compositeVehicleParts?.nodes,
-      daeSubmeshNames: visualMeshSubnames,
-      daeFileName: visualMeshName,
-      openTabsNodes
-    });
-    validationResultRef.current = res;
-    setValidationResult(res);
-
-    // Update Monaco Markers if editor is mounted
-    if (monacoRef.current && editorRef.current) {
-      const model = editorRef.current.getModel();
-      if (model) {
-        const markers = (res.problems || []).map(p => {
-          let severity = monacoRef.current.MarkerSeverity.Warning;
-          if (p.severity === 'error') severity = monacoRef.current.MarkerSeverity.Error;
-          else if (p.severity === 'info') severity = monacoRef.current.MarkerSeverity.Info;
-
-          return {
-            severity,
-            message: p.message,
-            startLineNumber: p.line || 1,
-            startColumn: p.column || 1,
-            endLineNumber: p.endLine || p.line || 1,
-            endColumn: p.endColumn || p.column + 5 || 5
-          };
-        });
-        monacoRef.current.editor.setModelMarkers(model, 'jbeam-validator', markers);
-      }
-    }
-  }, [workspaceIndex, compositeVehicleParts, visualMeshSubnames, visualMeshName]);
-
-  // Run validation whenever active tab content changes, or clear if no active tab
-  useEffect(() => {
-    if (activeTab) {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(() => {
-        runValidation(activeTab.content, activeTab.filePath || activeTab.title);
-      }, 200);
-    } else {
-      setValidationResult({ isValid: true, problems: [], parts: {} });
-    }
-  }, [activeTab?.content, activeTab?.filePath, runValidation]);
-
-  // Warn user before closing window/tab if any open file has unsaved changes
-  useEffect(() => {
-    const handleWindowBeforeUnload = (e) => {
-      if (tabs.some(t => t.isDirty)) {
-        e.preventDefault();
-        e.returnValue = 'You have unsaved changes in JBeam.editor. Are you sure you want to exit?';
-        return e.returnValue;
-      }
-    };
-    window.addEventListener('beforeunload', handleWindowBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleWindowBeforeUnload);
-  }, [tabs]);
+  const {
+    selectedNodeId,
+    setSelectedNodeId,
+    selectedBeamInfo,
+    setSelectedBeamInfo,
+    selectedSurfaceInfo,
+    setSelectedSurfaceInfo,
+    selectedWheelInfo,
+    setSelectedWheelInfo,
+    selectedTorsionBarInfo,
+    setSelectedTorsionBarInfo,
+    selectedSlideNodeInfo,
+    setSelectedSlideNodeInfo,
+    selectedMechanismInfo,
+    setSelectedMechanismInfo,
+    multiSelectedNodes,
+    setMultiSelectedNodes,
+    liveCoords,
+    setLiveCoords,
+    isSelectingFromViewportRef,
+    handleLiveNodeMove,
+    handleSelectNode,
+    handleSelectBeam,
+    handleSelectSurface,
+    handleSelectWheel,
+    handleSelectTorsionBar,
+    handleSelectSlideNode,
+    handleSelectMechanism,
+    handleClearSelection,
+    handleSelectAll
+  } = useSelectionState({
+    activeTabId,
+    validationResult,
+    validationResultRef,
+    editorRef,
+    setRightTab,
+    setRightSidebarOpen,
+    layoutMode,
+    isViewportDetached,
+    activeViewportPartsRef
+  });
+  clearSelectionRef.current = handleClearSelection;
 
   // Handle Monaco Editor Mount
   const handleEditorWillMount = (monaco) => {
@@ -940,1490 +933,67 @@ export function App() {
   // Editor Content Change Handler (Code -> Viewport sync)
   const handleEditorChange = (newContent) => {
     if (newContent === undefined) return;
-    setTabs(prev =>
-      prev.map(tab =>
-        tab.id === activeTabId
+    const curId = activeTabIdRef.current || activeTabId;
+    setTabs(prev => {
+      const target = prev.find(t => t.id === curId);
+      if (!target || target.content === newContent) return prev;
+      return prev.map(tab =>
+        tab.id === curId
           ? { ...tab, content: newContent, isDirty: true }
           : tab
-      )
-    );
-  };
-
-  // Central helper to apply lossless edits to any open tab (active or background)
-  const applyEditToTab = useCallback((targetTabId, newText, source = 'viewport-action') => {
-    if (!targetTabId || !newText) return;
-    const curActiveId = activeTabIdRef.current || activeTabId;
-    if (targetTabId === curActiveId) {
-      if (editorRef.current) {
-        const model = editorRef.current.getModel();
-        if (model) {
-          editorRef.current.executeEdits(source, [
-            {
-              range: model.getFullModelRange(),
-              text: newText
-            }
-          ]);
-          editorRef.current.pushUndoStop();
-        }
-      }
-      if (activeTabRef.current) {
-        activeTabRef.current = { ...activeTabRef.current, content: newText, isDirty: true };
-      }
-    }
-    if (tabsRef.current) {
-      tabsRef.current = tabsRef.current.map(t =>
-        t.id === targetTabId ? { ...t, content: newText, isDirty: true } : t
       );
-    }
-    setTabs(prev =>
-      prev.map(t =>
-        t.id === targetTabId
-          ? { ...t, content: newText, isDirty: true }
-          : t
-      )
-    );
-  }, [activeTabId]);
-
-  // Central helper to apply lossless edits to activeTab with full Monaco undo/redo support
-  const applyDocumentEdit = useCallback((newText, source = 'viewport-action') => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !newText) return;
-    applyEditToTab(curTab.id, newText, source);
-  }, [activeTab, applyEditToTab]);
-
-  // Resolve which open tab (active or background) owns a given partName / tabTitle / nodeIds
-  const resolveTabForPartOrNode = useCallback(({ partName = null, tabTitle = null, nodeIds = [] } = {}) => {
-    const cleanPart = partName ? String(partName).replace(/__tab_.*$/, '') : null;
-    const curTab = activeTabRef.current || activeTab;
-    const curParts = (validationResultRef.current || validationResult).parts || {};
-    const curPartKeys = Object.keys(curParts).filter(k => k !== '__meta');
-
-    if (curTab) {
-      if (cleanPart && curParts[cleanPart] && (!tabTitle || tabTitle === curTab.title)) {
-        return { tab: curTab, partName: cleanPart, parts: curParts, isActive: true };
-      }
-      if (nodeIds.length > 0 && (!tabTitle || tabTitle === curTab.title)) {
-        for (const pKey of curPartKeys) {
-          if (curParts[pKey]?.nodes && nodeIds.some(nid => curParts[pKey].nodes[nid])) {
-            return { tab: curTab, partName: pKey, parts: curParts, isActive: true };
-          }
-        }
-      }
-    }
-
-    const allTabs = tabsRef.current || tabs || [];
-    // Check background tabs (prioritizing matching tabTitle if provided)
-    const orderedTabs = tabTitle
-      ? [...allTabs.filter(t => t.title === tabTitle), ...allTabs.filter(t => t.title !== tabTitle)]
-      : allTabs;
-
-    for (const tab of orderedTabs) {
-      if (!tab?.content) continue;
-      if (curTab && tab.id === curTab.id) continue;
-      try {
-        const val = validateJBeamDocument(tab.content, tab.filePath || tab.title);
-        const tParts = val?.parts || {};
-        const tPartKeys = Object.keys(tParts).filter(k => k !== '__meta');
-        if (cleanPart && tParts[cleanPart]) {
-          return { tab, partName: cleanPart, parts: tParts, isActive: false };
-        }
-        if (nodeIds.length > 0) {
-          for (const pKey of tPartKeys) {
-            if (tParts[pKey]?.nodes && nodeIds.some(nid => tParts[pKey].nodes[nid])) {
-              return { tab, partName: pKey, parts: tParts, isActive: false };
-            }
-          }
-        }
-        if (tabTitle && tab.title === tabTitle && tPartKeys.length > 0) {
-          return { tab, partName: tPartKeys[0], parts: tParts, isActive: false };
-        }
-      } catch {
-        // Ignore unparseable background tab
-      }
-    }
-
-    // Fallback to active tab
-    if (curTab) {
-      return {
-        tab: curTab,
-        partName: cleanPart || curPartKeys[0] || 'main',
-        parts: curParts,
-        isActive: true
-      };
-    }
-    return null;
-  }, [activeTab, tabs, validationResult]);
-
-  // Viewport/Inspector -> Code Sync (Lossless Two-Way Sync with Batch & Symmetry Support)
-  const handleCommitNodeMove = useCallback((nodeIdOrBatch, newBeamngPos) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab) return;
-
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const nodesToUpdate = [];
-
-    if (Array.isArray(nodeIdOrBatch)) {
-      // Batch multi-node commit
-      const batchIds = new Set(nodeIdOrBatch.map(x => x?.id).filter(Boolean));
-
-      for (const item of nodeIdOrBatch) {
-        if (!item || !item.id || !Array.isArray(item.pos)) continue;
-        const nid = item.id;
-        const pos = item.pos;
-
-        let matchedAny = false;
-        for (const pKey of Object.keys(parts).filter(k => k !== '__meta')) {
-          const part = parts[pKey];
-          if (part?.nodes && part.nodes[nid]) {
-            nodesToUpdate.push({
-              ...part.nodes[nid],
-              partName: pKey,
-              id: nid,
-              pos
-            });
-            matchedAny = true;
-          }
-        }
-        if (!matchedAny) {
-          nodesToUpdate.push({ id: nid, pos });
-        }
-
-        // If symmetry is enabled and mirror node was not in the batch, mirror it
-        if (symmetryEnabled) {
-          const mirrorId = getSymmetricNodeId(nid);
-          if (mirrorId && mirrorId !== nid && !batchIds.has(mirrorId)) {
-            let matchedMirror = false;
-            for (const pKey of Object.keys(parts).filter(k => k !== '__meta')) {
-              const part = parts[pKey];
-              if (part?.nodes && part.nodes[mirrorId]) {
-                nodesToUpdate.push({
-                  ...part.nodes[mirrorId],
-                  partName: pKey,
-                  id: mirrorId,
-                  pos: getSymmetricCoordinates(pos)
-                });
-                matchedMirror = true;
-              }
-            }
-            if (!matchedMirror) {
-              nodesToUpdate.push({
-                id: mirrorId,
-                pos: getSymmetricCoordinates(pos)
-              });
-            }
-          }
-        }
-      }
-    } else {
-      // Single node commit
-      const nodeId = nodeIdOrBatch;
-      if (!nodeId || !Array.isArray(newBeamngPos)) return;
-
-      let matchedAny = false;
-      for (const pKey of Object.keys(parts).filter(k => k !== '__meta')) {
-        const part = parts[pKey];
-        if (part?.nodes && part.nodes[nodeId]) {
-          nodesToUpdate.push({
-            ...part.nodes[nodeId],
-            partName: pKey,
-            id: nodeId,
-            pos: newBeamngPos
-          });
-          matchedAny = true;
-        }
-      }
-      if (!matchedAny) {
-        nodesToUpdate.push({ id: nodeId, pos: newBeamngPos });
-      }
-
-      // Left/Right Symmetry Support
-      if (symmetryEnabled) {
-        const mirrorId = getSymmetricNodeId(nodeId);
-        if (mirrorId && mirrorId !== nodeId) {
-          let matchedMirror = false;
-          for (const pKey of Object.keys(parts).filter(k => k !== '__meta')) {
-            const part = parts[pKey];
-            if (part?.nodes && part.nodes[mirrorId]) {
-              nodesToUpdate.push({
-                ...part.nodes[mirrorId],
-                partName: pKey,
-                id: mirrorId,
-                pos: getSymmetricCoordinates(newBeamngPos)
-              });
-              matchedMirror = true;
-            }
-          }
-          if (!matchedMirror) {
-            nodesToUpdate.push({
-              id: mirrorId,
-              pos: getSymmetricCoordinates(newBeamngPos)
-            });
-          }
-        }
-      }
-    }
-
-    if (nodesToUpdate.length === 0) return;
-
-    // Route node coordinate updates to every owning open tab (supports multi-file cluster moves)
-    const activeUpdates = [];
-    const bgTabsUpdates = new Map(); // tabId -> { tab, nodes: [] }
-    const allTabs = tabsRef.current || tabs || [];
-    const curActiveId = activeTabIdRef.current || activeTabId;
-
-    for (const u of nodesToUpdate) {
-      const partExistsInActive = u.partName ? Boolean(parts[u.partName]?.nodes?.[u.id]) : Object.values(parts).some(p => p?.nodes?.[u.id]);
-      if (partExistsInActive || allTabs.length <= 1) {
-        activeUpdates.push(u);
-      } else {
-        const resolved = resolveTabForPartOrNode({ partName: u.partName, nodeIds: [u.id] });
-        if (resolved && resolved.tab && resolved.tab.id !== curActiveId) {
-          if (!bgTabsUpdates.has(resolved.tab.id)) {
-            bgTabsUpdates.set(resolved.tab.id, { tab: resolved.tab, nodes: [] });
-          }
-          bgTabsUpdates.get(resolved.tab.id).nodes.push({ ...u, partName: resolved.partName });
-        } else {
-          activeUpdates.push(u);
-        }
-      }
-    }
-
-    if (activeUpdates.length > 0) {
-      const updateRes = updateNodeCoordinatesLossless(curTab.content, activeUpdates);
-      if (!updateRes.error && updateRes.modifiedCount > 0) {
-        applyEditToTab(curTab.id, updateRes.updatedText, '3d-gizmo');
-        setLiveCoords(null);
-        runValidation(updateRes.updatedText, curTab.filePath || curTab.title);
-      }
-    }
-
-    for (const { tab: bgTab, nodes: bgNodes } of bgTabsUpdates.values()) {
-      const bgRes = updateNodeCoordinatesLossless(bgTab.content, bgNodes);
-      if (!bgRes.error && bgRes.modifiedCount > 0) {
-        applyEditToTab(bgTab.id, bgRes.updatedText, '3d-gizmo');
-        setLiveCoords(null);
-      }
-    }
-  }, [activeTab, activeTabId, tabs, validationResult, symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
-
-  // Option 2: Add Node visually
-  const handleAddNode = useCallback((beamngPos) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !Array.isArray(beamngPos)) return;
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    const targetPartName = partKeys.length > 0 ? partKeys[0] : 'main';
-
-    // Auto-name: increment from highest existing nX
-    const existingNodeIds = new Set();
-    for (const pKey of partKeys) {
-      const p = parts[pKey];
-      if (p?.nodes) {
-        for (const nid of Object.keys(p.nodes).filter(k => k !== '__meta')) {
-          existingNodeIds.add(nid);
-        }
-      }
-    }
-
-    let maxNum = 0;
-    for (const nid of existingNodeIds) {
-      const m = nid.match(/^(?:n|node_?)(\d+)/i);
-      if (m) {
-        const num = parseInt(m[1], 10);
-        if (num > maxNum) maxNum = num;
-      }
-    }
-    const nextNum = maxNum + 1;
-    const isSymmetric = symmetryEnabled && Math.abs(beamngPos[0]) > 0.005;
-    // In BeamNG coordinate system: X < 0 is Right (r), X > 0 is Left (l)
-    let newNodeId;
-    if (isSymmetric) {
-      newNodeId = beamngPos[0] < 0 ? `n${nextNum}r` : `n${nextNum}l`;
-    } else {
-      newNodeId = `n${nextNum}`;
-    }
-
-    const res = addNodeLossless(
-      curTab.content,
-      targetPartName,
-      { id: newNodeId, pos: beamngPos },
-      symmetryEnabled
-    );
-
-    if (res.error) {
-      console.error('Failed to add node:', res.error);
-      return;
-    }
-
-    applyDocumentEdit(res.updatedText, 'add-node');
-    setSelectedNodeId(newNodeId);
-    runValidation(res.updatedText, curTab.filePath || curTab.title);
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Option 2: Add Beam visually (Intra-Part or Cross-Part Mounting across any open tab)
-  const handleAddBeam = useCallback((id1, id2, properties = {}, isCrossPart = false, options = {}) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !id1 || !id2) return;
-
-    const startData = options.startData;
-    const endData = options.endData;
-
-    if (isCrossPart) {
-      // Determine which endpoint belongs to an editable open tab (active tab preferred, else background open tab)
-      const startOpen = startData && !startData.isExternal
-        ? resolveTabForPartOrNode({ partName: startData.partName, tabTitle: startData.tabTitle, nodeIds: [id1] })
-        : null;
-      const endOpen = endData && !endData.isExternal
-        ? resolveTabForPartOrNode({ partName: endData.partName, tabTitle: endData.tabTitle, nodeIds: [id2] })
-        : null;
-
-      let owningResolved = null;
-      let activeNodeId = id1;
-      let counterpartNodeId = id2;
-
-      if (startOpen?.isActive) {
-        owningResolved = startOpen;
-        activeNodeId = id1;
-        counterpartNodeId = id2;
-      } else if (endOpen?.isActive) {
-        owningResolved = endOpen;
-        activeNodeId = id2;
-        counterpartNodeId = id1;
-      } else if (startOpen && !startData?.isExternal) {
-        owningResolved = startOpen;
-        activeNodeId = id1;
-        counterpartNodeId = id2;
-      } else if (endOpen && !endData?.isExternal) {
-        owningResolved = endOpen;
-        activeNodeId = id2;
-        counterpartNodeId = id1;
-      } else {
-        owningResolved = resolveTabForPartOrNode({ nodeIds: [id1, id2] });
-      }
-
-      if (!owningResolved?.tab) return;
-      const targetTab = owningResolved.tab;
-      const targetPartName = owningResolved.partName;
-      let workingContent = targetTab.content;
-      let actualId1 = activeNodeId;
-      let actualId2 = counterpartNodeId;
-
-      // Check for node ID collision between the two parts (e.g. both parts have 'n1r')
-      if (options.hasCollision || activeNodeId === counterpartNodeId) {
-        const prefix = getPartPrefix(targetPartName, targetTab.title);
-        const newActiveId = `${prefix}${activeNodeId}`;
-
-        const renameRes = renameNodeLossless(workingContent, targetPartName, activeNodeId, newActiveId, { symmetry: false });
-        if (!renameRes.error && renameRes.updatedText) {
-          workingContent = renameRes.updatedText;
-          actualId1 = newActiveId;
-          actualId2 = counterpartNodeId;
-          setLastRenamedFeedback({
-            oldId: activeNodeId,
-            newId: newActiveId,
-            timestamp: Date.now()
-          });
-        }
-      }
-
-      // Configure BeamNG mounting properties: optional: true and breakGroup
-      const mountProps = { ...properties, optional: true };
-      const breakGroup = options.breakGroup || `${targetPartName}_mount`;
-      mountProps.breakGroup = breakGroup;
-
-      const res = addBeamLossless(
-        workingContent,
-        targetPartName,
-        { id1: actualId1, id2: actualId2, properties: mountProps, isCrossPart: true, breakGroup },
-        symmetryEnabled
-      );
-
-      if (res.error) {
-        console.error('Failed to add cross-part beam:', res.error);
-        return;
-      }
-
-      applyEditToTab(targetTab.id, res.updatedText, 'add-cross-beam');
-      if (owningResolved.isActive) {
-        runValidation(res.updatedText, targetTab.filePath || targetTab.title);
-      }
-      return;
-    }
-
-    // Standard Intra-Part Beam (supports both active and background open tabs)
-    if (id1 === id2) return;
-    const resolved = resolveTabForPartOrNode({
-      partName: startData?.partName || endData?.partName,
-      tabTitle: startData?.tabTitle || endData?.tabTitle,
-      nodeIds: [id1, id2]
     });
-    if (!resolved?.tab) return;
-
-    const res = addBeamLossless(
-      resolved.tab.content,
-      resolved.partName,
-      { id1, id2, properties },
-      symmetryEnabled
-    );
-
-    if (res.error) {
-      console.error('Failed to add beam:', res.error);
-      return;
-    }
-
-    applyEditToTab(resolved.tab.id, res.updatedText, 'add-beam');
-    if (resolved.isActive) {
-      runValidation(res.updatedText, resolved.tab.filePath || resolved.tab.title);
-    }
-  }, [activeTab, symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
-
-  // Option 2b: Prefix All Active Part Nodes (Resolving Cross-Part Collisions)
-  const handlePrefixAllActiveNodes = useCallback(() => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab) return;
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    const targetPartName = partKeys.length > 0 ? partKeys[0] : 'main';
-
-    const prefix = getPartPrefix(targetPartName, curTab.title);
-    const res = prefixAllNodesInPart(curTab.content, targetPartName, prefix);
-    if (res.error) {
-      console.error('Failed to prefix nodes:', res.error);
-      return;
-    }
-    if (res.renamedCount > 0) {
-      applyDocumentEdit(res.updatedText, 'prefix-nodes');
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
-      const sampleMappings = (res.renames || []).slice(0, 6).map(m => `${m.oldId} → ${m.newId}`);
-      setMultiPartFeedback({
-        type: 'clash',
-        title: `Resolved Clashes: Prefixed ${res.renamedCount} Nodes with "${prefix}"`,
-        details: sampleMappings.length > 0 ? sampleMappings : [`All nodes in "${targetPartName}" now prefixed with "${prefix}"`],
-        totalCount: res.renamedCount,
-        timestamp: Date.now()
-      });
-      setLastRenamedFeedback({
-        oldId: 'Collision Fixed',
-        newId: `Prefixed ${res.renamedCount} nodes with "${prefix}"`,
-        timestamp: Date.now()
-      });
-    } else {
-      setMultiPartFeedback({
-        type: 'info',
-        title: 'No Node Clashes Left to Rename',
-        details: [`Active part nodes already use unique prefix "${prefix}".`],
-        totalCount: 0,
-        timestamp: Date.now()
-      });
-    }
-  }, [activeTab, validationResult, applyDocumentEdit, runValidation]);
-
-  // Option 2c: Auto-Link Closest Mounting Points Between Open Components
-  const handleAutoLinkClosestMounts = useCallback(() => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab) return;
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    const targetPartName = partKeys.length > 0 ? partKeys[0] : 'main';
-    const curPart = parts[targetPartName];
-    if (!curPart?.nodes) return;
-
-    // Collect counterpart nodes from background tabs
-    const counterpartNodes = [];
-    if (tabs && tabs.length > 1) {
-      const curId = curTab.id;
-      for (const t of tabs) {
-        if (t.id === curId || !t.content) continue;
-        try {
-          const parsed = decodeWithMeta(t.content, t.title, false);
-          for (const pk of Object.keys(parsed.data || {}).filter(k => k !== '__meta')) {
-            const p = parsed.data[pk];
-            if (p?.nodes) {
-              const rows = Array.isArray(p.nodes) ? p.nodes : Object.values(p.nodes);
-              for (const r of rows) {
-                if (!r || typeof r !== 'object') continue;
-                const nid = r.id || r['0'] || (Array.isArray(r) ? r[0] : null);
-                if (nid && typeof nid === 'string' && nid.toLowerCase() !== 'id') {
-                  const px = Number(r.posX ?? r['1'] ?? (r.pos ? r.pos[0] : 0));
-                  const py = Number(r.posY ?? r['2'] ?? (r.pos ? r.pos[1] : 0));
-                  const pz = Number(r.posZ ?? r['3'] ?? (r.pos ? r.pos[2] : 0));
-                  counterpartNodes.push({ id: nid, x: px, y: py, z: pz, tabTitle: t.title });
-                }
-              }
-            }
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (counterpartNodes.length === 0) {
-      setMultiPartFeedback({
-        type: 'info',
-        title: 'Auto-Mount Requires 2+ Open Tabs',
-        details: ['Open a counterpart JBeam file (e.g. body or chassis) in another tab to link mounts.'],
-        totalCount: 0,
-        timestamp: Date.now()
-      });
-      return;
-    }
-
-    // Build set of existing cross-part beams so we don't duplicate existing mount links
-    const existingLinks = new Set();
-    if (curPart.beams) {
-      const bRows = Array.isArray(curPart.beams) ? curPart.beams : Object.values(curPart.beams);
-      for (const br of bRows) {
-        if (!br || typeof br !== 'object') continue;
-        const a = br['id1:'] || br[0];
-        const b = br['id2:'] || br[1];
-        if (a && b) {
-          existingLinks.add(`${a}__${b}`);
-          existingLinks.add(`${b}__${a}`);
-        }
-      }
-    }
-
-    const activeRows = Array.isArray(curPart.nodes) ? curPart.nodes : Object.values(curPart.nodes);
-    let workingContent = curTab.content;
-    let linkedCount = 0;
-    const linkedSummaries = [];
-
-    for (const r of activeRows) {
-      if (!r || typeof r !== 'object') continue;
-      const nid = r.id || r['0'] || (Array.isArray(r) ? r[0] : null);
-      if (!nid || typeof nid !== 'string' || nid.toLowerCase() === 'id') continue;
-      const px = Number(r.posX ?? r['1'] ?? (r.pos ? r.pos[0] : 0));
-      const py = Number(r.posY ?? r['2'] ?? (r.pos ? r.pos[1] : 0));
-      const pz = Number(r.posZ ?? r['3'] ?? (r.pos ? r.pos[2] : 0));
-
-      let closest = null;
-      let minDistSq = 0.15 * 0.15; // 15cm threshold
-      for (const cnp of counterpartNodes) {
-        const dx = px - cnp.x;
-        const dy = py - cnp.y;
-        const dz = pz - cnp.z;
-        const dSq = dx * dx + dy * dy + dz * dz;
-        if (dSq <= minDistSq) {
-          minDistSq = dSq;
-          closest = cnp;
-        }
-      }
-
-      if (closest) {
-        let actId = nid;
-        if (existingLinks.has(`${actId}__${closest.id}`)) {
-          continue;
-        }
-        if (actId === closest.id) {
-          const prefix = getPartPrefix(targetPartName, curTab.title);
-          const newActId = `${prefix}${actId}`;
-          const ren = renameNodeLossless(workingContent, targetPartName, actId, newActId, { symmetry: false });
-          if (!ren.error && ren.updatedText) {
-            workingContent = ren.updatedText;
-            actId = newActId;
-          }
-        }
-        const breakGroup = `${targetPartName}_mount`;
-        const res = addBeamLossless(
-          workingContent,
-          targetPartName,
-          {
-            id1: actId,
-            id2: closest.id,
-            properties: { beamSpring: 2500000, beamDeform: 45000, beamStrength: 95000, optional: true, breakGroup },
-            isCrossPart: true,
-            breakGroup
-          },
-          false
-        );
-        if (!res.error && res.updatedText) {
-          workingContent = res.updatedText;
-          existingLinks.add(`${actId}__${closest.id}`);
-          existingLinks.add(`${closest.id}__${actId}`);
-          linkedCount++;
-          const distCm = (Math.sqrt(minDistSq) * 100).toFixed(1);
-          linkedSummaries.push(`${actId} ↔ ${closest.id} (${distCm}cm, ${closest.tabTitle})`);
-        }
-      }
-    }
-
-    if (linkedCount > 0) {
-      applyDocumentEdit(workingContent, 'auto-mount');
-      runValidation(workingContent, curTab.filePath || curTab.title);
-      setNonActiveViewType('crossBeams');
-      setMultiPartFeedback({
-        type: 'mount',
-        title: `Auto-Mount Connected ${linkedCount} New Mounting Beams`,
-        details: linkedSummaries,
-        totalCount: linkedCount,
-        timestamp: Date.now()
-      });
-      setLastRenamedFeedback({
-        oldId: 'Auto-Mount',
-        newId: `Generated ${linkedCount} mounting beams (optional: true)`,
-        timestamp: Date.now()
-      });
-    } else {
-      setMultiPartFeedback({
-        type: 'info',
-        title: 'No Unlinked Proximity Mounts Found',
-        details: ['All counterpart node pairs within 0.15m are already connected, or no pairs are within 15cm.'],
-        totalCount: 0,
-        timestamp: Date.now()
-      });
-    }
-  }, [activeTab, tabs, validationResult, applyDocumentEdit, runValidation]);
-
-  // Option 2: Add Triangle visually (supports active and background open tabs)
-  const handleAddTriangle = useCallback((id1, id2, id3, properties = {}) => {
-    if (!id1 || !id2 || !id3) return;
-    const resolved = resolveTabForPartOrNode({ nodeIds: [id1, id2, id3] });
-    if (!resolved?.tab) return;
-
-    const res = addTriangleLossless(
-      resolved.tab.content,
-      resolved.partName,
-      { id1, id2, id3, properties },
-      symmetryEnabled
-    );
-
-    if (res.error) {
-      console.error('Failed to add triangle:', res.error);
-      return;
-    }
-
-    applyEditToTab(resolved.tab.id, res.updatedText, 'add-triangle');
-    if (resolved.isActive) {
-      runValidation(res.updatedText, resolved.tab.filePath || resolved.tab.title);
-    }
-  }, [symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
-
-  // Option 2: Add Quad visually (supports active and background open tabs)
-  const handleAddQuad = useCallback((id1, id2, id3, id4, properties = {}) => {
-    if (!id1 || !id2 || !id3 || !id4) return;
-    const resolved = resolveTabForPartOrNode({ nodeIds: [id1, id2, id3, id4] });
-    if (!resolved?.tab) return;
-
-    const res = addQuadLossless(
-      resolved.tab.content,
-      resolved.partName,
-      { id1, id2, id3, id4, properties },
-      symmetryEnabled
-    );
-
-    if (res.error) {
-      console.error('Failed to add quad:', res.error);
-      return;
-    }
-
-    applyEditToTab(resolved.tab.id, res.updatedText, 'add-quad');
-    if (resolved.isActive) {
-      runValidation(res.updatedText, resolved.tab.filePath || resolved.tab.title);
-    }
-  }, [symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
-
-  // Option 2: Subdivide Beam (Add node in between beam like Blender)
-  const handleSubdivideBeam = useCallback((partNameOrOpts, id1Arg, id2Arg, splitPosArg, customNodeIdArg = null, cutsArg = 1) => {
-    let partName = partNameOrOpts;
-    let id1 = id1Arg;
-    let id2 = id2Arg;
-    let splitPos = splitPosArg;
-    let customNodeId = customNodeIdArg;
-    let cuts = typeof cutsArg === 'number' ? cutsArg : 1;
-
-    if (typeof partNameOrOpts === 'object' && partNameOrOpts !== null) {
-      partName = partNameOrOpts.partName;
-      id1 = partNameOrOpts.id1;
-      id2 = partNameOrOpts.id2;
-      splitPos = partNameOrOpts.splitPos || partNameOrOpts.point;
-      customNodeId = partNameOrOpts.customNodeId || null;
-      cuts = typeof partNameOrOpts.cuts === 'number' ? partNameOrOpts.cuts : 1;
-    }
-
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !id1 || !id2) return;
-
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    let targetPartName = partName || (partKeys.length > 0 ? partKeys[0] : 'main');
-
-    // Retrieve endpoints p1 and p2 to compute intermediate positions
-    let p1 = null;
-    let p2 = null;
-    for (const pk of partKeys) {
-      const p = parts[pk];
-      if (p?.nodes) {
-        if (!p1 && p.nodes[id1]) {
-          const n = p.nodes[id1];
-          p1 = [n.posX ?? n.pos?.[0] ?? 0, n.posY ?? n.pos?.[1] ?? 0, n.posZ ?? n.pos?.[2] ?? 0];
-        }
-        if (!p2 && p.nodes[id2]) {
-          const n = p.nodes[id2];
-          p2 = [n.posX ?? n.pos?.[0] ?? 0, n.posY ?? n.pos?.[1] ?? 0, n.posZ ?? n.pos?.[2] ?? 0];
-        }
-      }
-    }
-
-    if (!p1 || !p2) {
-      if (Array.isArray(splitPos)) {
-        p1 = splitPos;
-        p2 = splitPos;
-      } else {
-        return;
-      }
-    }
-
-    const existingNodeIds = new Set();
-    for (const pKey of partKeys) {
-      const p = parts[pKey];
-      if (p?.nodes) {
-        for (const nid of Object.keys(p.nodes).filter(k => k !== '__meta')) {
-          existingNodeIds.add(nid);
-        }
-      }
-    }
-
-    let maxNum = 0;
-    for (const nid of existingNodeIds) {
-      const m = nid.match(/^(?:n|node_?)(\d+)/i);
-      if (m) {
-        const num = parseInt(m[1], 10);
-        if (num > maxNum) maxNum = num;
-      }
-    }
-
-    const newNodes = [];
-    for (let c = 1; c <= cuts; c++) {
-      const t = cuts === 1 ? 0.5 : c / (cuts + 1);
-      const pos = [
-        Number((p1[0] + t * (p2[0] - p1[0])).toFixed(4)),
-        Number((p1[1] + t * (p2[1] - p1[1])).toFixed(4)),
-        Number((p1[2] + t * (p2[2] - p1[2])).toFixed(4))
-      ];
-
-      let nid;
-      if (customNodeId && String(customNodeId).trim()) {
-        const trimmed = String(customNodeId).trim();
-        nid = cuts === 1 ? trimmed : (trimmed.includes('#') ? trimmed.replace(/#+/, String(c)) : `${trimmed}_${c}`);
-      } else {
-        const nextNum = maxNum + c;
-        const isSymmetric = symmetryEnabled && Math.abs(pos[0]) > 0.005;
-        if (isSymmetric) {
-          nid = pos[0] < 0 ? `n${nextNum}r` : `n${nextNum}l`;
-        } else {
-          nid = `n${nextNum}`;
-        }
-      }
-      newNodes.push({ id: nid, pos });
-    }
-
-    const res = subdivideBeamLossless(
-      curTab.content,
-      targetPartName,
-      { id1, id2, newNodes, newNodeId: newNodes[0]?.id, newPos: newNodes[0]?.pos },
-      symmetryEnabled
-    );
-
-    if (res.error) {
-      console.error('Failed to subdivide beam:', res.error);
-      return;
-    }
-
-    applyDocumentEdit(res.updatedText, 'subdivide-beam');
-    if (newNodes.length > 0) setSelectedNodeId(newNodes[0].id);
-    runValidation(res.updatedText, curTab.filePath || curTab.title);
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Quick-connect 2, 3, or 4 nodes into Beam, Triangle, or Quad (Blender "F" key)
-  const handleQuickConnect = useCallback((nodeIds) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !Array.isArray(nodeIds) || nodeIds.length < 2) return;
-
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    let targetPartName = partKeys.length > 0 ? partKeys[0] : 'main';
-
-    for (const pKey of partKeys) {
-      if (parts[pKey]?.nodes && nodeIds.some(nid => parts[pKey].nodes[nid])) {
-        targetPartName = pKey;
-        break;
-      }
-    }
-
-    const res = quickConnectNodesLossless(
-      curTab.content,
-      targetPartName,
-      nodeIds,
-      {
-        beamProperties: { beamSpring: 2001000, beamDamp: 200, beamDeform: 35000, beamStrength: 150000 },
-        symmetry: symmetryEnabled
-      }
-    );
-
-    if (res.error) {
-      console.error('Failed to quick-connect nodes:', res.error);
-      return;
-    }
-
-    applyDocumentEdit(res.updatedText, `quick-connect-${res.createdType}`);
-    runValidation(res.updatedText, curTab.filePath || curTab.title);
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Extrude selected nodes with connecting beams and cross-bracing (Blender "E" key)
-  const handleExtrudeNodes = useCallback(({ nodeIds, delta, properties }) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !Array.isArray(nodeIds) || nodeIds.length === 0) return;
-
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    let targetPartName = partKeys.length > 0 ? partKeys[0] : 'main';
-
-    const nodesData = [];
-    for (const pKey of partKeys) {
-      const p = parts[pKey];
-      if (p?.nodes) {
-        for (const [nid, nObj] of Object.entries(p.nodes)) {
-          if (nodeIds.includes(nid)) {
-            targetPartName = pKey;
-            nodesData.push({ id: nid, pos: extractNodeCoords(nObj) });
-          }
-        }
-      }
-    }
-
-    const res = extrudeNodesLossless(
-      curTab.content,
-      targetPartName,
-      {
-        nodeIds,
-        nodesData,
-        delta: delta || [0, -0.3, 0],
-        properties: properties || { beamSpring: 2001000, beamDamp: 200, beamDeform: 35000, beamStrength: 150000 },
-        crossBracing: true
-      },
-      symmetryEnabled
-    );
-
-    if (res.error) {
-      console.error('Failed to extrude nodes:', res.error);
-      return;
-    }
-
-    applyDocumentEdit(res.updatedText, 'extrude-nodes');
-    if (res.newNodes && res.newNodes.length > 0) {
-      setSelectedNodeId(res.newNodes[0].id);
-    }
-    runValidation(res.updatedText, curTab.filePath || curTab.title);
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Option 2: Delete Selected Element (Node, Beam, Surface) across any open tab with Symmetry & Multi-Select Support
-  const handleDeleteSelected = useCallback((type, target) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab) return;
-    const parts = (validationResultRef.current || validationResult).parts || {};
-    const partKeys = Object.keys(parts).filter(k => k !== '__meta');
-    const curActiveId = activeTabIdRef.current || activeTabId;
-
-    if (type === 'node' || type === 'nodes') {
-      const rawNodes = Array.isArray(target) ? target : [target];
-      if (rawNodes.length === 0) return;
-
-      const nodesToDelete = new Set(rawNodes);
-      if (symmetryEnabled) {
-        for (const nid of rawNodes) {
-          const symId = getSymmetricNodeId(nid);
-          if (symId) nodesToDelete.add(symId);
-        }
-      }
-
-      const tabDeletes = new Map(); // tabId -> { tab, items: [{ nid, partName }], isActive }
-      for (const nid of nodesToDelete) {
-        const resolved = resolveTabForPartOrNode({ nodeIds: [nid] });
-        if (!resolved?.tab) continue;
-        if (!tabDeletes.has(resolved.tab.id)) {
-          tabDeletes.set(resolved.tab.id, { tab: resolved.tab, items: [], isActive: resolved.tab.id === curActiveId });
-        }
-        tabDeletes.get(resolved.tab.id).items.push({ nid, partName: resolved.partName });
-      }
-
-      for (const entry of tabDeletes.values()) {
-        let updated = entry.tab.content;
-        for (const { nid, partName } of entry.items) {
-          const res = deleteNodeLossless(updated, partName, nid, true);
-          if (!res.error && res.updatedText) {
-            updated = res.updatedText;
-          }
-        }
-        if (updated !== entry.tab.content) {
-          applyEditToTab(entry.tab.id, updated, 'delete-node');
-          if (entry.isActive) {
-            runValidation(updated, entry.tab.filePath || entry.tab.title);
-          }
-        }
-      }
-
-      setSelectedNodeId(null);
-      setMultiSelectedNodes([]);
-      return;
-    }
-
-    if (type === 'beam' && target) {
-      const id1 = target.id1 || (target.beam?.['id1:']) || (typeof target === 'string' ? target.split('_')[0] : null);
-      const id2 = target.id2 || (target.beam?.['id2:']) || (typeof target === 'string' ? target.split('_')[1] : null);
-      if (!id1 || !id2) return;
-
-      const resolved = resolveTabForPartOrNode({
-        partName: target.partName,
-        tabTitle: target.tabTitle,
-        nodeIds: [id1, id2]
-      });
-      if (!resolved?.tab) return;
-
-      let currentText = resolved.tab.content;
-      const pName = resolved.partName;
-      const res = deleteBeamLossless(currentText, pName, id1, id2);
-      if (!res.error && res.updatedText) currentText = res.updatedText;
-
-      if (symmetryEnabled) {
-        const sym1 = getSymmetricNodeId(id1);
-        const sym2 = getSymmetricNodeId(id2);
-        if (sym1 && sym2 && (sym1 !== id1 || sym2 !== id2)) {
-          const resSym = deleteBeamLossless(currentText, pName, sym1, sym2);
-          if (!resSym.error && resSym.updatedText) currentText = resSym.updatedText;
-        }
-      }
-
-      setSelectedBeamInfo(null);
-      if (currentText !== resolved.tab.content) {
-        applyEditToTab(resolved.tab.id, currentText, 'delete-beam');
-        if (resolved.isActive) {
-          runValidation(currentText, resolved.tab.filePath || resolved.tab.title);
-        }
-      }
-      return;
-    }
-
-    if ((type === 'surface' || type === 'triangle' || type === 'quad') && target) {
-      const surfaceType = target.type || (target.nodes?.length === 4 ? 'quad' : 'triangle');
-      const nodes = target.nodes || [target.id1, target.id2, target.id3, target.id4].filter(Boolean);
-      const resolved = resolveTabForPartOrNode({
-        partName: target.partName,
-        nodeIds: nodes
-      });
-      if (!resolved?.tab) return;
-
-      let currentText = resolved.tab.content;
-      const pName = resolved.partName;
-
-      if (surfaceType === 'quad' && nodes.length === 4) {
-        const res = deleteQuadLossless(currentText, pName, nodes[0], nodes[1], nodes[2], nodes[3]);
-        if (!res.error && res.updatedText) currentText = res.updatedText;
-
-        if (symmetryEnabled) {
-          const sym1 = getSymmetricNodeId(nodes[0]);
-          const sym2 = getSymmetricNodeId(nodes[1]);
-          const sym3 = getSymmetricNodeId(nodes[2]);
-          const sym4 = getSymmetricNodeId(nodes[3]);
-          if (sym1 && sym2 && sym3 && sym4) {
-            const resSym = deleteQuadLossless(currentText, pName, sym1, sym4, sym3, sym2);
-            if (!resSym.error && resSym.updatedText) currentText = resSym.updatedText;
-          }
-        }
-      } else if (nodes.length >= 3) {
-        const res = deleteTriangleLossless(currentText, pName, nodes[0], nodes[1], nodes[2]);
-        if (!res.error && res.updatedText) currentText = res.updatedText;
-
-        if (symmetryEnabled) {
-          const sym1 = getSymmetricNodeId(nodes[0]);
-          const sym2 = getSymmetricNodeId(nodes[1]);
-          const sym3 = getSymmetricNodeId(nodes[2]);
-          if (sym1 && sym2 && sym3) {
-            const resSym = deleteTriangleLossless(currentText, pName, sym1, sym3, sym2);
-            if (!resSym.error && resSym.updatedText) currentText = resSym.updatedText;
-          }
-        }
-      }
-
-      setSelectedSurfaceInfo(null);
-      if (currentText !== resolved.tab.content) {
-        applyEditToTab(resolved.tab.id, currentText, 'delete-surface');
-        if (resolved.isActive) {
-          runValidation(currentText, resolved.tab.filePath || resolved.tab.title);
-        }
-      }
-    }
-  }, [activeTab, activeTabId, validationResult, symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
-
-  // Option 2 & 3: Cascading Node Renaming across all tables
-  const handleRenameNode = useCallback((partName, oldNodeId, newNodeId, options = {}) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab || !oldNodeId || !newNodeId || oldNodeId === newNodeId) return;
-
-    const res = renameNodeLossless(curTab.content, partName, oldNodeId, newNodeId, {
-      symmetry: options.symmetry !== undefined ? options.symmetry : symmetryEnabled,
-      allParts: false
-    });
-
-    if (res.error) {
-      console.error('Rename node error:', res.error);
-      return;
-    }
-
-    if (res.renamedCount > 0) {
-      applyDocumentEdit(res.updatedText, 'rename-node');
-      setSelectedNodeId(newNodeId);
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
-    }
-  }, [activeTab, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Batch Node Renamer (from Blender): click in 3D sequentially renames nodes based on pattern
-  const handleBatchRenameNode = useCallback((clickedNodeId) => {
-    if (!clickedNodeId) return;
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab) return;
-
-    const targetId = formatBatchNodeName(batchRenamePattern, batchRenameIndex);
-    if (!targetId || targetId === clickedNodeId) {
-      setBatchRenameIndex(prev => prev + 1);
-      return;
-    }
-
-    let partName = null;
-    const valResult = validationResultRef.current || validationResult;
-    if (valResult.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.nodes && p.nodes[clickedNodeId]) {
-          partName = pKey;
-          break;
-        }
-      }
-    }
-    if (!partName && valResult.parts) {
-      const firstPart = Object.keys(valResult.parts).find(k => k !== '__meta');
-      if (firstPart) partName = firstPart;
-    }
-    if (!partName) return;
-
-    const res = renameNodeLossless(curTab.content, partName, clickedNodeId, targetId, {
-      symmetry: symmetryEnabledRef.current !== undefined ? symmetryEnabledRef.current : symmetryEnabled,
-      allParts: false
-    });
-
-    if (res.error) {
-      console.error('Batch rename error:', res.error);
-      return;
-    }
-
-    if (res.renamedCount > 0) {
-      applyDocumentEdit(res.updatedText, 'batch-rename-node');
-      setSelectedNodeId(targetId);
-      setLastRenamedFeedback({
-        oldId: clickedNodeId,
-        newId: targetId,
-        timestamp: Date.now()
-      });
-      setBatchRenameIndex(prev => prev + 1);
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
-    }
-  }, [activeTab, batchRenamePattern, batchRenameIndex, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Live node movement during 3D gizmo drag (updates inspector without committing AST every frame)
-  const handleLiveNodeMove = (nodeId, livePos) => {
-    setLiveCoords({ id: nodeId, pos: livePos });
   };
 
-  // Select Node (From Viewport or Structure Tree)
-  const handleSelectNode = (nodeId, preserveMulti = false) => {
-    isSelectingFromViewportRef.current = true;
-    setSelectedNodeId(nodeId);
-    if (!preserveMulti) {
-      setMultiSelectedNodes(nodeId ? [nodeId] : []);
-    } else if (nodeId) {
-      setMultiSelectedNodes(prev => (prev.includes(nodeId) ? prev : [...prev, nodeId]));
-    }
-    if (nodeId) {
-      setSelectedBeamInfo(null);
-      setSelectedSurfaceInfo(null);
-      setSelectedWheelInfo(null);
-      setSelectedTorsionBarInfo(null);
-      setSelectedSlideNodeInfo(null);
-      setLiveCoords(null);
-      setRightTab('inspector');
-      setRightSidebarOpen(true);
-    }
-
-    // If node selected, reveal in editor
-    if (nodeId && editorRef.current && validationResult.parts) {
-      for (const pKey of Object.keys(validationResult.parts).filter(k => k !== '__meta')) {
-        const p = validationResult.parts[pKey];
-        if (p?.nodes && p.nodes[nodeId] && p.nodes[nodeId].__meta?.range) {
-          const targetLine = p.nodes[nodeId].__meta.range[0] + 1;
-          editorRef.current.revealLineInCenter(targetLine);
-          editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
-          break;
-        }
-      }
-    }
-    setTimeout(() => { isSelectingFromViewportRef.current = false; }, 200);
-  };
-
-  // Select Beam (From Structure Tree, Viewport, or IPC)
-  const handleSelectBeam = (partNameOrInfo, maybeBeamKey, maybeBeam) => {
-    isSelectingFromViewportRef.current = true;
-    let partName, beamKey, beam;
-    if (partNameOrInfo && typeof partNameOrInfo === 'object') {
-      partName = partNameOrInfo.partName;
-      beamKey = partNameOrInfo.beamKey;
-      beam = partNameOrInfo.beam || partNameOrInfo.beamData;
-    } else {
-      partName = partNameOrInfo;
-      beamKey = maybeBeamKey;
-      beam = maybeBeam;
-    }
-
-    const valResult = validationResultRef.current || validationResult;
-    if (!beam && partName && beamKey && valResult?.parts?.[partName]?.beams) {
-      beam = valResult.parts[partName].beams[beamKey];
-    }
-    // Deep fallback beam lookup across parts by beamKey or endpoint IDs
-    if ((!beam || Object.keys(beam).length <= 4) && valResult?.parts) {
-      const id1 = beam?.['id1:'] || partNameOrInfo?.id1;
-      const id2 = beam?.['id2:'] || partNameOrInfo?.id2;
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.beams) {
-          if (beamKey && p.beams[beamKey]) {
-            beam = p.beams[beamKey];
-            partName = pKey;
-            break;
-          }
-          if (id1 && id2) {
-            for (const [bk, b] of Object.entries(p.beams)) {
-              if (bk === '__meta') continue;
-              if ((b['id1:'] === id1 && b['id2:'] === id2) || (b['id1:'] === id2 && b['id2:'] === id1)) {
-                beam = b;
-                beamKey = bk;
-                partName = pKey;
-                break;
-              }
-            }
-            if (beam) break;
-          }
-        }
-      }
-    }
-
-    const hasBeam = Boolean(partName || beamKey || beam);
-    if (hasBeam) {
-      setSelectedNodeId(null);
-      setMultiSelectedNodes([]);
-      setSelectedSurfaceInfo(null);
-      setSelectedWheelInfo(null);
-      setSelectedTorsionBarInfo(null);
-      setSelectedSlideNodeInfo(null);
-      setSelectedBeamInfo({
-        partName: partName || Object.keys(valResult?.parts || {})[0] || 'main',
-        beamKey: beamKey || `${beam?.['id1:']}_${beam?.['id2:']}`,
-        beam
-      });
-      setRightTab('inspector');
-      setRightSidebarOpen(true);
-    } else {
-      setSelectedBeamInfo(null);
-    }
-
-    if (beam?.__meta?.range && editorRef.current) {
-      const targetLine = beam.__meta.range[0] + 1;
-      editorRef.current.revealLineInCenter(targetLine);
-      editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
-    }
-    setTimeout(() => { isSelectingFromViewportRef.current = false; }, 200);
-  };
-
-  // Select Surface (Triangle or Quad from 3D Viewport)
-  const handleSelectSurface = (surfaceInfo) => {
-    isSelectingFromViewportRef.current = true;
-    if (surfaceInfo) {
-      setSelectedNodeId(null);
-      setMultiSelectedNodes([]);
-      setSelectedBeamInfo(null);
-      setSelectedWheelInfo(null);
-      setSelectedTorsionBarInfo(null);
-      setSelectedSlideNodeInfo(null);
-      setSelectedSurfaceInfo(surfaceInfo);
-      setRightTab('inspector');
-      setRightSidebarOpen(true);
-
-      // Reveal corresponding line in Monaco editor
-      let targetLine = surfaceInfo.range ? surfaceInfo.range[0] + 1 : null;
-      if (!targetLine && surfaceInfo.nodes && validationResultRef.current?.parts) {
-        const parts = validationResultRef.current.parts;
-        for (const pKey of Object.keys(parts).filter(k => k !== '__meta')) {
-          const p = parts[pKey];
-          if (p.triangles) {
-            for (const [tk, tri] of Object.entries(p.triangles)) {
-              if (tk === '__meta' || !tri) continue;
-              const tNodes = [tri['id1:'] || tri.id1, tri['id2:'] || tri.id2, tri['id3:'] || tri.id3];
-              if (surfaceInfo.nodes.length === 3 && surfaceInfo.nodes.every(n => tNodes.includes(n))) {
-                if (tri.__meta?.range) {
-                  targetLine = tri.__meta.range[0] + 1;
-                  surfaceInfo.range = tri.__meta.range;
-                  break;
-                }
-              }
-            }
-          }
-          if (targetLine) break;
-          if (p.quads) {
-            for (const [qk, quad] of Object.entries(p.quads)) {
-              if (qk === '__meta' || !quad) continue;
-              const qNodes = [quad['id1:'] || quad.id1, quad['id2:'] || quad.id2, quad['id3:'] || quad.id3, quad['id4:'] || quad.id4];
-              if (surfaceInfo.nodes.length === 4 && surfaceInfo.nodes.every(n => qNodes.includes(n))) {
-                if (quad.__meta?.range) {
-                  targetLine = quad.__meta.range[0] + 1;
-                  surfaceInfo.range = quad.__meta.range;
-                  break;
-                }
-              }
-            }
-          }
-          if (targetLine) break;
-        }
-      }
-
-      if (targetLine && editorRef.current) {
-        editorRef.current.revealLineInCenter(targetLine);
-        editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
-      }
-    } else {
-      setSelectedSurfaceInfo(null);
-    }
-    setTimeout(() => { isSelectingFromViewportRef.current = false; }, 200);
-  };
-
-  // Select PressureWheel (from 3D Viewport)
-  const handleSelectWheel = useCallback((wheelInfo) => {
-    isSelectingFromViewportRef.current = true;
-    if (wheelInfo) {
-      setSelectedNodeId(null);
-      setMultiSelectedNodes([]);
-      setSelectedBeamInfo(null);
-      setSelectedSurfaceInfo(null);
-      setSelectedTorsionBarInfo(null);
-      setSelectedSlideNodeInfo(null);
-      setSelectedWheelInfo(wheelInfo);
-      setRightTab('inspector');
-      setRightSidebarOpen(true);
-
-      const targetLine = wheelInfo.range ? wheelInfo.range[0] + 1 : null;
-      if (targetLine && editorRef.current) {
-        editorRef.current.revealLineInCenter(targetLine);
-        editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
-      }
-    } else {
-      setSelectedWheelInfo(null);
-    }
-    setTimeout(() => { isSelectingFromViewportRef.current = false; }, 200);
-  }, []);
-
-  // Select TorsionBar / Swaybar (from 3D Viewport)
-  const handleSelectTorsionBar = useCallback((tbInfo) => {
-    isSelectingFromViewportRef.current = true;
-    if (tbInfo) {
-      setSelectedNodeId(null);
-      setMultiSelectedNodes([]);
-      setSelectedBeamInfo(null);
-      setSelectedSurfaceInfo(null);
-      setSelectedWheelInfo(null);
-      setSelectedSlideNodeInfo(null);
-      setSelectedTorsionBarInfo(tbInfo);
-      setRightTab('inspector');
-      setRightSidebarOpen(true);
-
-      const targetLine = tbInfo.lineRange ? tbInfo.lineRange[0] + 1 : null;
-      if (targetLine && editorRef.current) {
-        editorRef.current.revealLineInCenter(targetLine);
-        editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
-      }
-    } else {
-      setSelectedTorsionBarInfo(null);
-    }
-    setTimeout(() => { isSelectingFromViewportRef.current = false; }, 200);
-  }, []);
-
-  // Select SlideNode or Rail (from 3D Viewport)
-  const handleSelectSlideNode = useCallback((snInfo) => {
-    isSelectingFromViewportRef.current = true;
-    if (snInfo) {
-      setSelectedNodeId(null);
-      setMultiSelectedNodes([]);
-      setSelectedBeamInfo(null);
-      setSelectedSurfaceInfo(null);
-      setSelectedWheelInfo(null);
-      setSelectedTorsionBarInfo(null);
-      setSelectedSlideNodeInfo(snInfo);
-      setRightTab('inspector');
-      setRightSidebarOpen(true);
-
-      const sn = snInfo.slideNode || snInfo;
-      const targetLine = sn.lineRange ? sn.lineRange[0] + 1 : null;
-      if (targetLine && editorRef.current) {
-        editorRef.current.revealLineInCenter(targetLine);
-        editorRef.current.setPosition({ lineNumber: targetLine, column: 1 });
-      }
-    } else {
-      setSelectedSlideNodeInfo(null);
-    }
-    setTimeout(() => { isSelectingFromViewportRef.current = false; }, 200);
-  }, []);
-
-  // Change Beam Physics Type Losslessly (Normal, Support, Hydro, Bounded, Anisotropic, Pressured, LBeam)
-  const handleChangeBeamType = useCallback((partName, id1, id2, newBeamType) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab?.content) return;
-
-    let targetPart = partName;
-    const valResult = validationResultRef.current || validationResult;
-    if (!targetPart && valResult.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.beams) {
-          for (const b of Object.values(p.beams)) {
-            if ((b['id1:'] === id1 && b['id2:'] === id2) || (b['id1:'] === id2 && b['id2:'] === id1)) {
-              targetPart = pKey;
-              break;
-            }
-          }
-        }
-        if (targetPart) break;
-      }
-    }
-    if (!targetPart) {
-      targetPart = Object.keys(valResult?.parts || {})[0] || 'main';
-    }
-
-    const res = updateBeamTypeLossless(curTab.content, targetPart, id1, id2, newBeamType, symmetryEnabled);
-    if (res.error) {
-      console.error('Failed to update beam type:', res.error);
-      return;
-    }
-
-    if (res.updatedText) {
-      applyDocumentEdit(res.updatedText, 'change-beam-type');
-      setSelectedBeamInfo(prev => prev ? {
-        ...prev,
-        beam: { ...prev.beam, beamType: newBeamType }
-      } : null);
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
-    }
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Update Beam Physical Properties Losslessly (beamSpring, beamDamp, beamDeform, beamStrength, beamPrecompression)
-  const handleUpdateBeamProperties = useCallback((partName, id1, id2, newProps) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab?.content) return;
-
-    let targetPart = partName;
-    const valResult = validationResultRef.current || validationResult;
-    if (!targetPart && valResult?.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.beams) {
-          for (const b of Object.values(p.beams)) {
-            if ((b['id1:'] === id1 && b['id2:'] === id2) || (b['id1:'] === id2 && b['id2:'] === id1)) {
-              targetPart = pKey;
-              break;
-            }
-          }
-        }
-        if (targetPart) break;
-      }
-    }
-    if (!targetPart) {
-      targetPart = Object.keys(valResult?.parts || {})[0] || 'main';
-    }
-
-    const res = updateBeamPropertiesLossless(curTab.content, targetPart, id1, id2, newProps, symmetryEnabled);
-    if (res.error) {
-      console.error('Failed to update beam properties:', res.error);
-      return;
-    }
-
-    if (res.updatedText) {
-      applyDocumentEdit(res.updatedText, 'update-beam-props');
-      setSelectedBeamInfo(prev => prev ? {
-        ...prev,
-        beam: { ...prev.beam, ...newProps }
-      } : null);
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
-    }
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Update Node Physical Properties Losslessly (nodeWeight, nodeMaterial, frictionCoef)
-  const handleUpdateNodeProperties = useCallback((partName, nodeId, newProps) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab?.content) return;
-
-    let targetPart = partName;
-    const valResult = validationResultRef.current || validationResult;
-    if (!targetPart && valResult?.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.nodes && (p.nodes[nodeId] || p.nodes[`${pKey}_${nodeId}`])) {
-          targetPart = pKey;
-          break;
-        }
-      }
-    }
-    if (!targetPart) {
-      targetPart = Object.keys(valResult?.parts || {})[0] || 'main';
-    }
-
-    const res = updateNodePropertiesLossless(curTab.content, targetPart, nodeId, newProps, symmetryEnabled);
-    if (res.error) {
-      console.error('Failed to update node properties:', res.error);
-      return;
-    }
-
-    if (res.updatedText) {
-      applyDocumentEdit(res.updatedText, 'update-node-props');
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
-    }
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
-
-  // Flip Surface Normal / Invert Winding Order
-  const handleFlipSurfaceNormal = useCallback((surfaceInfo) => {
-    if (!surfaceInfo || !surfaceInfo.nodes || !editorRef.current) return;
-    const model = editorRef.current.getModel();
-    if (!model) return;
-
-    const currentText = model.getValue();
-    const sectionName = surfaceInfo.type === 'quad' ? 'quads' : 'triangles';
-    const res = flipSurfaceLossless(currentText, surfaceInfo.partName, sectionName, surfaceInfo.nodes, {
-      symmetry: symmetryEnabled
-    });
-
-    if (res.error) {
-      console.warn('[JBeamStudio] Flip surface error:', res.error);
-      return;
-    }
-
-    editorRef.current.executeEdits('flip-surface-normal', [{
-      range: model.getFullModelRange(),
-      text: res.updatedText
-    }]);
-
-    const flippedNodes = [...surfaceInfo.nodes].reverse();
-    setSelectedSurfaceInfo(prev => prev ? {
-      ...prev,
-      nodes: flippedNodes,
-      id1: flippedNodes[0],
-      id2: flippedNodes[1],
-      id3: flippedNodes[2],
-      id4: flippedNodes[3],
-      normal: prev.normal ? [-prev.normal[0], -prev.normal[1], -prev.normal[2]] : [0, 1, 0]
-    } : null);
-  }, [symmetryEnabled]);
+  const {
+    applyEditToTab,
+    applyDocumentEdit,
+    resolveTabForPartOrNode,
+    handleCommitNodeMove,
+    handleAddNode,
+    handleAddBeam,
+    handlePrefixAllActiveNodes,
+    previewAutoLinkClosestMounts,
+    handleAutoLinkClosestMounts,
+    handleAddTriangle,
+    handleAddQuad,
+    handleSubdivideBeam,
+    handleQuickConnect,
+    handleExtrudeNodes,
+    handleDeleteSelected,
+    handleRenameNode,
+    handleBatchRenameNode,
+    handleChangeBeamType,
+    handleUpdateBeamProperties,
+    handleUpdateNodeProperties,
+    handleBatchUpdateNodes,
+    handleFlipSurfaceNormal
+  } = useJBeamEditing({
+    activeTab,
+    activeTabId,
+    activeTabRef,
+    tabs,
+    tabsRef,
+    activeTabIdRef,
+    setTabs,
+    editorRef,
+    validationResult,
+    validationResultRef,
+    runValidation,
+    symmetryEnabled,
+    symmetryEnabledRef,
+    setNonActiveViewType,
+    setSelectedNodeId,
+    setSelectedBeamInfo,
+    setSelectedSurfaceInfo,
+    setMultiSelectedNodes,
+    setLiveCoords,
+    batchRenamePattern,
+    batchRenameIndex,
+    setBatchRenameIndex,
+    setLastRenamedFeedback,
+    setMultiPartFeedback
+  });
 
   // Jump to line in editor with optional cross-file resolution
   const handleJumpToCode = (lineNumber, options = {}) => {
@@ -2441,12 +1011,16 @@ export function App() {
       }
     }
 
-    setLeftSidebarOpen(true);
-    setLeftTab('code');
+    if (!isViewportDetached) {
+      setLayoutMode(prev => (prev === 'viewport' ? 'code' : prev));
+    }
     if (editorRef.current && lineNumber) {
-      editorRef.current.revealLineInCenter(lineNumber);
-      editorRef.current.setPosition({ lineNumber, column: 1 });
-      editorRef.current.focus();
+      requestAnimationFrame(() => {
+        if (!editorRef.current) return;
+        editorRef.current.revealLineInCenter(lineNumber);
+        editorRef.current.setPosition({ lineNumber, column: 1 });
+        editorRef.current.focus();
+      });
     }
   };
 
@@ -2511,8 +1085,9 @@ export function App() {
       return;
     }
 
-    setLeftSidebarOpen(true);
-    setLeftTab('code');
+    if (!isViewportDetached) {
+      setLayoutMode(prev => (prev === 'viewport' ? 'code' : prev));
+    }
 
     const curTab = activeTabRef?.current || activeTab;
     if (curTab?.content && editorRef.current) {
@@ -2530,42 +1105,21 @@ export function App() {
 
   // Navigate to problem in editor when clicked in Problems panel
   const handleNavigateToProblem = (problem) => {
+    if (!isViewportDetached) {
+      setLayoutMode(prev => (prev === 'viewport' ? 'code' : prev));
+    }
     if (editorRef.current && problem.line) {
-      editorRef.current.revealLineInCenter(problem.line);
-      editorRef.current.setPosition({
-        lineNumber: problem.line,
-        column: problem.column || 1
+      requestAnimationFrame(() => {
+        if (!editorRef.current) return;
+        editorRef.current.revealLineInCenter(problem.line);
+        editorRef.current.setPosition({
+          lineNumber: problem.line,
+          column: problem.column || 1
+        });
+        editorRef.current.focus();
       });
-      editorRef.current.focus();
     }
   };
-
-  // Helper to open content in a tab
-  const openContentAsTab = useCallback((title, filePath, content, options = {}) => {
-    const { stayInFiles = false } = options;
-    setTabs(prev => {
-      // Remove unmodified untitled tab placeholder if opening a real file
-      const filtered = prev.filter(t => !(t.id === 'tab-untitled' && !t.isDirty && !t.filePath));
-      const existingTab = filtered.find(t => (filePath && t.filePath === filePath) || t.title === title);
-      if (existingTab) {
-        setActiveTabId(existingTab.id);
-        return filtered;
-      }
-      const newTab = {
-        id: `tab-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        title,
-        filePath: filePath || null,
-        content,
-        isDirty: false
-      };
-      setActiveTabId(newTab.id);
-      return [...filtered, newTab];
-    });
-    if (!stayInFiles) {
-      setLeftTab('code');
-    }
-    setLeftSidebarOpen(true);
-  }, []);
 
   // Helper to build explorer tree from browser file list
   const buildTreeFromBrowserFiles = (fileList) => {
@@ -2631,7 +1185,7 @@ export function App() {
       if (fileName && fileName.toLowerCase().endsWith('.dae')) {
         await handleSelectDiscoveredDae(filePath);
         if (!options.stayInFiles) {
-          setLeftTab('meshes');
+          openSpecialTab('meshes');
         }
         return;
       }
@@ -2700,14 +1254,34 @@ export function App() {
     }
   };
 
-  // Read part file content from open tab, native IPC, or browser workspace
+  // Read part file content from open tab, common parts cache, native IPC, or browser workspace
   const readPartFileContent = useCallback(async (filePath) => {
     const openTab = tabs.find(t => t.filePath === filePath);
     if (openTab) return openTab.content;
 
+    if (commonPartsContentRef.current[filePath] !== undefined) {
+      return commonPartsContentRef.current[filePath];
+    }
+
+    if (fileTextCacheRef.current[filePath] !== undefined) {
+      return fileTextCacheRef.current[filePath];
+    }
+
+    if (filePath && filePath.startsWith('beamng-common://') && appSettings.beamngGamePath && window.jbeamAPI?.readBeamngCommonFiles) {
+      const res = await window.jbeamAPI.readBeamngCommonFiles(appSettings.beamngGamePath, [filePath]);
+      const match = res?.files?.[0];
+      if (match?.content !== undefined) {
+        commonPartsContentRef.current[filePath] = match.content;
+        return match.content;
+      }
+    }
+
     if (window.jbeamAPI?.readFile) {
       const res = await window.jbeamAPI.readFile(filePath);
-      if (res.success) return res.content;
+      if (res.success) {
+        fileTextCacheRef.current[filePath] = res.content;
+        return res.content;
+      }
     }
 
     const treeNode = findFileInTree(workspaceFiles, filePath);
@@ -2722,8 +1296,9 @@ export function App() {
 
   // Ensure a file is opened as an editor tab and reveal line or search token
   const ensureFileOpenAndJump = useCallback(async (filePath, lineNumber = null, searchToken = null) => {
-    setLeftSidebarOpen(true);
-    setLeftTab('code');
+    if (!isViewportDetached) {
+      setLayoutMode(prev => (prev === 'viewport' ? 'code' : prev));
+    }
 
     const jumpInEditor = (line) => {
       setTimeout(() => {
@@ -2856,13 +1431,54 @@ export function App() {
     });
   }, [compositeVehicleParts, viewportSource, handleOpenFile]);
 
+  const buildAssemblyTabFromConfig = useCallback((cfg, fallbackRootPart = '') => {
+    const resolvedRoot = (cfg?.mainPartName && workspaceIndex?.partsMap?.[cfg.mainPartName])
+      ? cfg.mainPartName
+      : (cfg?.mainPartName || fallbackRootPart || '');
+    if (cfg) {
+      return {
+        id: `pc-${cfg.fileName || cfg.filePath || Date.now()}`,
+        configFileName: cfg.fileName || '',
+        filePath: cfg.filePath || null,
+        title: cfg.configurationName || cfg.fileName?.replace(/\.pc$/i, '') || 'Config',
+        model: cfg.model || resolvedRoot,
+        rootPart: resolvedRoot,
+        slotSelections: { ...(cfg.parts || {}) },
+        configVars: { ...(cfg.vars || {}) },
+        paints: Array.isArray(cfg.paints) ? cfg.paints.map(p => ({ ...p })) : [],
+        licenseName: cfg.licenseName || '',
+        partVisibility: {},
+        filterQuery: '',
+        subTab: 'slots',
+        isDirty: false
+      };
+    }
+    return {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      configFileName: '',
+      filePath: null,
+      title: 'Custom Config',
+      model: fallbackRootPart || '',
+      rootPart: fallbackRootPart || '',
+      slotSelections: {},
+      configVars: {},
+      paints: [],
+      licenseName: '',
+      partVisibility: {},
+      filterQuery: '',
+      subTab: 'slots',
+      isDirty: true
+    };
+  }, [workspaceIndex?.partsMap]);
+
   // Scan and Index vehicle mod directory for parts, slots, and .pc configs
   const scanAndIndexWorkspace = useCallback(async (folderPath) => {
+    fileTextCacheRef.current = {};
     if (!folderPath) {
       setWorkspaceIndex({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [], nodeToPartMap: {} });
-      setActiveConfigName('');
-      setActiveRootPart('');
-      setActiveSlotSelections({});
+      setAssemblyTabs([]);
+      setActiveAssemblyTabId(null);
+      setCompareAssemblyTabId(null);
       setCompositeVehicleParts(null);
       return;
     }
@@ -2874,38 +1490,69 @@ export function App() {
       if (files && files.length > 0) {
         const index = buildWorkspaceIndex(files);
         setWorkspaceIndex(index);
-        if (index.rootParts.length > 0) {
-          setActiveRootPart(index.rootParts[0].partName);
-        } else {
-          setActiveRootPart('');
-        }
+        const defaultRoot = index.rootParts.length > 0 ? index.rootParts[0].partName : '';
         if (index.configurations.length > 0) {
           const firstCfg = index.configurations[0];
-          setActiveConfigName(firstCfg.fileName);
-          if (firstCfg.mainPartName && index.partsMap[firstCfg.mainPartName]) {
-            setActiveRootPart(firstCfg.mainPartName);
-          }
-          setActiveSlotSelections(firstCfg.parts || {});
+          const resolvedRoot = (firstCfg.mainPartName && index.partsMap[firstCfg.mainPartName])
+            ? firstCfg.mainPartName
+            : defaultRoot;
+          const initialTab = {
+            id: `pc-${firstCfg.fileName || Date.now()}`,
+            configFileName: firstCfg.fileName,
+            filePath: firstCfg.filePath || null,
+            title: firstCfg.configurationName || firstCfg.fileName.replace(/\.pc$/i, ''),
+            model: firstCfg.model || resolvedRoot,
+            rootPart: resolvedRoot,
+            slotSelections: { ...(firstCfg.parts || {}) },
+            configVars: { ...(firstCfg.vars || {}) },
+            paints: Array.isArray(firstCfg.paints) ? firstCfg.paints.map(p => ({ ...p })) : [],
+            licenseName: firstCfg.licenseName || '',
+            partVisibility: {},
+            filterQuery: '',
+            subTab: 'slots',
+            isDirty: false
+          };
+          setAssemblyTabs([initialTab]);
+          setActiveAssemblyTabId(initialTab.id);
+          setCompareAssemblyTabId(null);
+        } else if (defaultRoot) {
+          const blankTab = {
+            id: `custom-${Date.now()}`,
+            configFileName: '',
+            filePath: null,
+            title: 'Custom Config',
+            model: defaultRoot,
+            rootPart: defaultRoot,
+            slotSelections: {},
+            configVars: {},
+            partVisibility: {},
+            filterQuery: '',
+            subTab: 'slots',
+            isDirty: false
+          };
+          setAssemblyTabs([blankTab]);
+          setActiveAssemblyTabId(blankTab.id);
+          setCompareAssemblyTabId(null);
         } else {
-          // Folder has no .pc presets - clear any previous configuration selections
-          setActiveConfigName('');
-          setActiveSlotSelections({});
+          setAssemblyTabs([]);
+          setActiveAssemblyTabId(null);
+          setCompareAssemblyTabId(null);
           setCompositeVehicleParts(null);
         }
       } else {
         // No vehicle files found in this directory
         setWorkspaceIndex({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [], nodeToPartMap: {} });
-        setActiveConfigName('');
-        setActiveRootPart('');
-        setActiveSlotSelections({});
+        setAssemblyTabs([]);
+        setActiveAssemblyTabId(null);
+        setCompareAssemblyTabId(null);
         setCompositeVehicleParts(null);
       }
     } catch (err) {
       console.error('Error scanning workspace vehicle:', err);
       setWorkspaceIndex({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [], nodeToPartMap: {} });
-      setActiveConfigName('');
-      setActiveRootPart('');
-      setActiveSlotSelections({});
+      setAssemblyTabs([]);
+      setActiveAssemblyTabId(null);
+      setCompareAssemblyTabId(null);
       setCompositeVehicleParts(null);
     }
   }, []);
@@ -2965,7 +1612,8 @@ export function App() {
                     title: t.title || t.filePath.split(/[\\/]/).pop(),
                     filePath: t.filePath,
                     content: res.content,
-                    isDirty: false
+                    isDirty: false,
+                    pinned: Boolean(t.pinned)
                   });
                 }
               }
@@ -2987,39 +1635,9 @@ export function App() {
     return () => { isCancelled = true; };
   }, [scanAndIndexWorkspace]);
 
-  // Persist open tabs & active tab to localStorage
+  // Persist active workspace folder path via sessionStorage boundary
   useEffect(() => {
-    try {
-      const serializableTabs = tabs
-        .filter(t => t.filePath)
-        .map(t => ({
-          id: t.id,
-          title: t.title,
-          filePath: t.filePath
-        }));
-      if (serializableTabs.length > 0) {
-        localStorage.setItem('jbeam_studio_open_tabs', JSON.stringify(serializableTabs));
-        localStorage.setItem('jbeam_studio_active_tab_id', activeTabId);
-      } else {
-        localStorage.removeItem('jbeam_studio_open_tabs');
-        localStorage.removeItem('jbeam_studio_active_tab_id');
-      }
-    } catch (e) {
-      console.warn('Failed to save tabs to localStorage', e);
-    }
-  }, [tabs, activeTabId]);
-
-  // Persist active workspace folder path to localStorage
-  useEffect(() => {
-    try {
-      if (workspacePath) {
-        localStorage.setItem('jbeam_studio_workspace_path', workspacePath);
-      } else {
-        localStorage.removeItem('jbeam_studio_workspace_path');
-      }
-    } catch (e) {
-      console.warn('Failed to save workspace path to localStorage', e);
-    }
+    saveWorkspacePath(workspacePath);
   }, [workspacePath]);
 
   // Compute hierarchical assembly slot tree
@@ -3036,7 +1654,7 @@ export function App() {
   // Asynchronously build composite vehicle parts data for 3D viewport
   useEffect(() => {
     if (!assemblyTree) {
-      setCompositeVehicleParts(null);
+      setCompositeVehicleParts(prev => (prev === null ? prev : null));
       return;
     }
 
@@ -3045,7 +1663,7 @@ export function App() {
       setIsAssembling(true);
       try {
         const activeParts = getActiveAssembledParts(assemblyTree, partVisibility);
-        const composite = await buildCompositeVehicleData(activeParts, readPartFileContent);
+        const composite = await buildCompositeVehicleData(activeParts, readPartFileContent, activeConfigVars);
         if (isMounted) {
           setCompositeVehicleParts(composite);
         }
@@ -3058,17 +1676,266 @@ export function App() {
 
     buildComposite();
     return () => { isMounted = false; };
-  }, [assemblyTree, partVisibility, readPartFileContent]);
+  }, [assemblyTree, partVisibility, activeConfigVars, readPartFileContent]);
 
-  // Assembly Manager Action Handlers
+  // Helper to update the currently active assembly tab
+  const updateActiveAssemblyTab = useCallback((updater) => {
+    setAssemblyTabs(prev => {
+      const targetId = activeAssemblyTabId || prev[0]?.id;
+      if (!targetId) return prev;
+      return prev.map(tab => tab.id === targetId ? updater(tab) : tab);
+    });
+  }, [activeAssemblyTabId]);
+
+  const serializeAssemblyTabToPc = useCallback((tab) => {
+    if (!tab) return '{}';
+    const payload = {
+      format: 2,
+      model: tab.model || tab.rootPart || '',
+      mainPartName: tab.rootPart || '',
+      Configuration: tab.title || 'Custom Config',
+      parts: tab.slotSelections || {},
+      vars: tab.configVars || {}
+    };
+    if (Array.isArray(tab.paints) && tab.paints.length > 0) {
+      payload.paints = tab.paints;
+    }
+    if (tab.licenseName) {
+      payload.licenseName = tab.licenseName;
+    }
+    return JSON.stringify(payload, null, 2);
+  }, []);
+
+  // Assembly Manager Action Handlers (Multi-Config Tabs)
+  const handleSelectAssemblyTab = useCallback((tabId) => {
+    setActiveAssemblyTabId(tabId);
+    setViewportSource('assembly');
+  }, []);
+
+  const doCloseAssemblyTab = useCallback((tabId) => {
+    setAssemblyTabs(prev => {
+      const next = prev.filter(t => t.id !== tabId);
+      if (activeAssemblyTabId === tabId) {
+        setActiveAssemblyTabId(next[0]?.id || null);
+      }
+      if (compareAssemblyTabId === tabId) {
+        setCompareAssemblyTabId(null);
+      }
+      return next;
+    });
+  }, [activeAssemblyTabId, compareAssemblyTabId]);
+
+  const handleCloseAssemblyTab = useCallback((tabId) => {
+    const target = assemblyTabs.find(t => t.id === tabId);
+    if (target?.isDirty) {
+      setUnsavedAssemblyModal({ type: 'single', tabId, dirtyTabs: [target] });
+      return;
+    }
+    doCloseAssemblyTab(tabId);
+  }, [assemblyTabs, doCloseAssemblyTab]);
+
+  const handleCloseOtherAssemblyTabs = useCallback((keepTabId) => {
+    const dirtyOthers = assemblyTabs.filter(t => t.id !== keepTabId && t.isDirty);
+    if (dirtyOthers.length > 0) {
+      setUnsavedAssemblyModal({ type: 'others', tabId: keepTabId, dirtyTabs: dirtyOthers });
+      return;
+    }
+    setAssemblyTabs(prev => prev.filter(t => t.id === keepTabId));
+    setActiveAssemblyTabId(keepTabId);
+    if (compareAssemblyTabId && compareAssemblyTabId !== keepTabId) {
+      setCompareAssemblyTabId(null);
+    }
+  }, [assemblyTabs, compareAssemblyTabId]);
+
+  const handleCloseAllAssemblyTabs = useCallback(() => {
+    const dirtyAll = assemblyTabs.filter(t => t.isDirty);
+    if (dirtyAll.length > 0) {
+      setUnsavedAssemblyModal({ type: 'all', dirtyTabs: dirtyAll });
+      return;
+    }
+    setAssemblyTabs([]);
+    setActiveAssemblyTabId(null);
+    setCompareAssemblyTabId(null);
+  }, [assemblyTabs]);
+
+  const handleCreateNewAssemblyTab = useCallback(() => {
+    const defaultRoot = activeRootPart || workspaceIndex.rootParts[0]?.partName || '';
+    const newTab = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      configFileName: '',
+      filePath: null,
+      title: `New Config ${assemblyTabs.length + 1}`,
+      model: defaultRoot,
+      rootPart: defaultRoot,
+      slotSelections: {},
+      configVars: {},
+      paints: [],
+      licenseName: '',
+      partVisibility: {},
+      filterQuery: '',
+      subTab: 'slots',
+      isDirty: true
+    };
+    setAssemblyTabs(prev => [...prev, newTab]);
+    setActiveAssemblyTabId(newTab.id);
+    setViewportSource('assembly');
+  }, [activeRootPart, workspaceIndex.rootParts, assemblyTabs.length]);
+
+  const handleOpenAllConfigurations = useCallback(() => {
+    const cfgs = workspaceIndex.configurations || [];
+    if (cfgs.length === 0) return;
+    const defaultRoot = workspaceIndex.rootParts[0]?.partName || '';
+    setAssemblyTabs(prev => {
+      const existingFiles = new Set(prev.map(t => t.configFileName).filter(Boolean));
+      const additions = [];
+      for (const cfg of cfgs) {
+        if (!existingFiles.has(cfg.fileName)) {
+          additions.push(buildAssemblyTabFromConfig(cfg, defaultRoot));
+        }
+      }
+      return additions.length > 0 ? [...prev, ...additions] : prev;
+    });
+    setViewportSource('assembly');
+  }, [workspaceIndex.configurations, workspaceIndex.rootParts, buildAssemblyTabFromConfig]);
+
+  const hasAutoOpenedAssemblyRef = useRef(false);
+  useEffect(() => {
+    hasAutoOpenedAssemblyRef.current = false;
+  }, [workspacePath]);
+
+  // Auto-open initial config tab once per workspace if workspaceIndex has configs/rootParts and no tabs are open (e.g. after HMR)
+  useEffect(() => {
+    if (hasAutoOpenedAssemblyRef.current || assemblyTabs.length > 0) return;
+    const cfgs = workspaceIndex.configurations || [];
+    const defaultRoot = workspaceIndex.rootParts?.[0]?.partName || '';
+    if (cfgs.length > 0) {
+      hasAutoOpenedAssemblyRef.current = true;
+      const tab = buildAssemblyTabFromConfig(cfgs[0], defaultRoot);
+      setAssemblyTabs([tab]);
+      setActiveAssemblyTabId(tab.id);
+    } else if (defaultRoot) {
+      hasAutoOpenedAssemblyRef.current = true;
+      const tab = {
+        ...buildAssemblyTabFromConfig(null, defaultRoot),
+        title: 'Custom Config',
+        isDirty: false
+      };
+      setAssemblyTabs([tab]);
+      setActiveAssemblyTabId(tab.id);
+    }
+  }, [assemblyTabs.length, workspaceIndex.configurations, workspaceIndex.rootParts, buildAssemblyTabFromConfig]);
+
+  const handleDuplicateAssemblyTab = useCallback((tabId) => {
+    const source = assemblyTabs.find(t => t.id === tabId) || activeAssemblyTab;
+    if (!source) return;
+    const copyTab = {
+      ...source,
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      configFileName: '',
+      filePath: null,
+      title: `${source.title} (Copy)`,
+      slotSelections: { ...(source.slotSelections || {}) },
+      configVars: { ...(source.configVars || {}) },
+      partVisibility: { ...(source.partVisibility || {}) },
+      isDirty: true
+    };
+    setAssemblyTabs(prev => [...prev, copyTab]);
+    setActiveAssemblyTabId(copyTab.id);
+  }, [assemblyTabs, activeAssemblyTab]);
+
+  const handleRevertAssemblyTab = useCallback((tabId) => {
+    const target = assemblyTabs.find(t => t.id === tabId) || activeAssemblyTab;
+    if (!target || !target.configFileName) return;
+    const orig = workspaceIndex.configurations.find(c => c.fileName === target.configFileName);
+    if (!orig) return;
+    setAssemblyTabs(prev => prev.map(t => t.id === target.id ? {
+      ...t,
+      title: orig.configurationName || orig.fileName.replace(/\.pc$/i, ''),
+      model: orig.model || t.rootPart,
+      rootPart: (orig.mainPartName && workspaceIndex.partsMap[orig.mainPartName]) ? orig.mainPartName : t.rootPart,
+      slotSelections: { ...(orig.parts || {}) },
+      configVars: { ...(orig.vars || {}) },
+      paints: Array.isArray(orig.paints) ? orig.paints.map(p => ({ ...p })) : [],
+      licenseName: orig.licenseName || '',
+      isDirty: false
+    } : t));
+  }, [assemblyTabs, activeAssemblyTab, workspaceIndex.configurations, workspaceIndex.partsMap]);
+
+  const handleSaveAssemblyTab = useCallback(async (tabId, forceSaveAs = false) => {
+    const target = assemblyTabs.find(t => t.id === tabId) || activeAssemblyTab;
+    if (!target) return;
+    const content = serializeAssemblyTabToPc(target);
+    const defaultName = target.configFileName || `${(target.title || 'custom_config').toLowerCase().replace(/[^a-z0-9_-]+/g, '_')}.pc`;
+
+    try {
+      let savedPath = target.filePath;
+      let savedFileName = target.configFileName || defaultName;
+
+      if (!forceSaveAs && target.filePath && window.jbeamAPI?.saveDirectFile) {
+        const res = await window.jbeamAPI.saveDirectFile(target.filePath, content);
+        if (!res?.success) return;
+      } else if (window.jbeamAPI?.saveFileDialog) {
+        const suggestedPath = target.filePath || (workspacePath ? `${workspacePath}/${defaultName}` : defaultName);
+        const res = await window.jbeamAPI.saveFileDialog(content, suggestedPath);
+        if (!res || res.canceled || !res.filePath) return;
+        savedPath = res.filePath;
+        savedFileName = res.fileName || res.filePath.split(/[\\/]/).pop();
+      } else {
+        // Browser download fallback
+        const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = defaultName;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      setAssemblyTabs(prev => prev.map(t => t.id === target.id ? {
+        ...t,
+        filePath: savedPath,
+        configFileName: savedFileName,
+        isDirty: false
+      } : t));
+
+      // Keep workspaceIndex.configurations in sync so Revert / + Picker stay accurate
+      setWorkspaceIndex(prev => {
+        const updatedCfg = {
+          fileName: savedFileName,
+          filePath: savedPath || savedFileName,
+          configurationName: target.title || savedFileName.replace(/\.pc$/i, ''),
+          model: target.model || target.rootPart || '',
+          mainPartName: target.rootPart || '',
+          parts: { ...(target.slotSelections || {}) },
+          vars: { ...(target.configVars || {}) }
+        };
+        const exists = prev.configurations.some(c => c.fileName === savedFileName);
+        const nextConfigs = exists
+          ? prev.configurations.map(c => c.fileName === savedFileName ? updatedCfg : c)
+          : [...prev.configurations, updatedCfg].sort((a, b) => a.configurationName.localeCompare(b.configurationName));
+        return { ...prev, configurations: nextConfigs };
+      });
+    } catch (err) {
+      console.error('Error saving .pc configuration:', err);
+    }
+  }, [assemblyTabs, activeAssemblyTab, serializeAssemblyTabToPc, workspacePath]);
+
   const handleSelectConfiguration = (cfgFileName) => {
-    setActiveConfigName(cfgFileName);
+    if (!cfgFileName) {
+      handleCreateNewAssemblyTab();
+      return;
+    }
     const cfg = workspaceIndex.configurations.find(c => c.fileName === cfgFileName);
     if (cfg) {
-      if (cfg.mainPartName && workspaceIndex.partsMap[cfg.mainPartName]) {
-        setActiveRootPart(cfg.mainPartName);
+      // If a tab for this .pc is already open, focus it instead of duplicating
+      const existing = assemblyTabs.find(t => t.configFileName === cfg.fileName);
+      if (existing) {
+        setActiveAssemblyTabId(existing.id);
+      } else {
+        const newTab = buildAssemblyTabFromConfig(cfg, activeRootPart || workspaceIndex.rootParts[0]?.partName || '');
+        setAssemblyTabs(prev => [...prev, newTab]);
+        setActiveAssemblyTabId(newTab.id);
       }
-      setActiveSlotSelections(cfg.parts || {});
       setViewportSource('assembly'); // Auto-switch to composite assembly in 3D
       setIsolateMatchingMesh(true); // Automatically isolate submeshes matching active assembled vehicle parts
 
@@ -3084,23 +1951,39 @@ export function App() {
   };
 
   const handleSelectRootPart = (rootName) => {
-    setActiveRootPart(rootName);
-    setActiveConfigName('');
-    setActiveSlotSelections({});
+    if (assemblyTabs.length === 0) {
+      const tab = buildAssemblyTabFromConfig(null, rootName);
+      setAssemblyTabs([tab]);
+      setActiveAssemblyTabId(tab.id);
+      return;
+    }
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      rootPart: rootName,
+      model: tab.model || rootName,
+      slotSelections: {},
+      isDirty: true
+    }));
   };
 
   const handleSelectPartForSlot = (slotName, chosenPart) => {
-    setActiveSlotSelections(prev => ({
-      ...prev,
-      [slotName]: chosenPart === 'none' ? '' : chosenPart
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      slotSelections: {
+        ...(tab.slotSelections || {}),
+        [slotName]: chosenPart === 'none' ? '' : chosenPart
+      },
+      isDirty: true
     }));
-    setActiveConfigName('');
   };
 
   const handleTogglePartVisibility = (partName) => {
-    setPartVisibility(prev => ({
-      ...prev,
-      [partName]: prev[partName] === false ? true : false
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      partVisibility: {
+        ...(tab.partVisibility || {}),
+        [partName]: tab.partVisibility?.[partName] === false ? true : false
+      }
     }));
   };
 
@@ -3111,14 +1994,468 @@ export function App() {
     for (const p of all) {
       updated[p.partName] = visible;
     }
-    setPartVisibility(updated);
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      partVisibility: updated
+    }));
   };
+
+  const handleSoloAssemblyPart = (targetPartName) => {
+    if (!assemblyTree || !targetPartName) return;
+    const all = getActiveAssembledParts(assemblyTree, {});
+    const updated = {};
+    for (const p of all) {
+      updated[p.partName] = p.partName === targetPartName;
+    }
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      partVisibility: updated
+    }));
+  };
+
+  const handleUpdateAssemblyVar = (varName, value) => {
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      configVars: {
+        ...(tab.configVars || {}),
+        [varName]: value
+      },
+      isDirty: true
+    }));
+  };
+
+  const handleResetAssemblyVars = (varNames = null) => {
+    updateActiveAssemblyTab(tab => {
+      if (!varNames) {
+        return { ...tab, configVars: {}, isDirty: true };
+      }
+      const nextVars = { ...(tab.configVars || {}) };
+      for (const vn of varNames) {
+        delete nextVars[vn];
+      }
+      return { ...tab, configVars: nextVars, isDirty: true };
+    });
+  };
+
+  const handleUpdateAssemblyTabMeta = (patch) => {
+    const marksDirty = patch.title !== undefined || patch.paints !== undefined || patch.licenseName !== undefined;
+    updateActiveAssemblyTab(tab => ({
+      ...tab,
+      ...patch,
+      isDirty: marksDirty ? true : tab.isDirty
+    }));
+  };
+
+  const handleCopySlotsToTab = useCallback((targetTabId, slotPatch) => {
+    if (!targetTabId || !slotPatch) return;
+    setAssemblyTabs(prev => prev.map(tab => tab.id === targetTabId ? {
+      ...tab,
+      slotSelections: {
+        ...(tab.slotSelections || {}),
+        ...slotPatch
+      },
+      isDirty: true
+    } : tab));
+  }, []);
+
+  const handleCopyVarsToTab = useCallback((targetTabId, varsPatch) => {
+    if (!targetTabId || !varsPatch) return;
+    setAssemblyTabs(prev => prev.map(tab => tab.id === targetTabId ? {
+      ...tab,
+      configVars: {
+        ...(tab.configVars || {}),
+        ...varsPatch
+      },
+      isDirty: true
+    } : tab));
+  }, []);
+
+  // Scan official BeamNG common parts catalog (on-demand: only parts used by active config are merged)
+  const loadAndMergeCommonParts = useCallback(async (gamePath) => {
+    if (!gamePath) return;
+    if (!window.jbeamAPI?.scanBeamngCommon) {
+      setBeamngCommonStatus({
+        state: 'error',
+        message: window.jbeamAPI?.isElectron
+          ? 'Please restart JBeam.editor desktop app once to activate the BeamNG Common Parts reader.'
+          : 'BeamNG Common Parts access requires the JBeam.editor desktop app.'
+      });
+      return;
+    }
+    setBeamngCommonStatus({ state: 'loading', message: 'Indexing BeamNG common parts catalog...' });
+    try {
+      const res = await window.jbeamAPI.scanBeamngCommon(gamePath);
+      if (!res?.success || !Array.isArray(res.files) || res.files.length === 0) {
+        setBeamngCommonStatus({
+          state: 'error',
+          message: res?.error || 'No common .jbeam parts found in the selected folder. Point to your BeamNG.drive install folder or content/vehicles.'
+        });
+        return;
+      }
+
+      const commonIndex = buildWorkspaceIndex(res.files);
+      const slimPartsMap = {};
+      for (const [pName, pDesc] of Object.entries(commonIndex.partsMap || {})) {
+        slimPartsMap[pName] = {
+          partName: pDesc.partName,
+          filePath: pDesc.filePath,
+          slotType: pDesc.slotType,
+          slots: pDesc.slots,
+          nodeCount: pDesc.nodeCount,
+          beamCount: pDesc.beamCount,
+          triCount: pDesc.triCount
+        };
+      }
+      commonCatalogRef.current = { partsMap: slimPartsMap };
+      setCommonCatalogVersion(v => v + 1);
+      setBeamngCommonStatus({
+        state: 'loaded',
+        message: `Common catalog ready (${Object.keys(slimPartsMap).length} parts indexed for on-demand load)`
+      });
+    } catch (err) {
+      console.warn('[BeamNGCommon] Failed to load common parts:', err);
+      setBeamngCommonStatus({ state: 'error', message: err.message || 'Failed to read BeamNG common parts.' });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (appSettings.beamngCommonAccess === 'granted' && appSettings.beamngGamePath && workspacePath) {
+      loadAndMergeCommonParts(appSettings.beamngGamePath);
+    } else if (appSettings.beamngCommonAccess !== 'granted') {
+      commonPartsContentRef.current = {};
+      commonCatalogRef.current = { partsMap: {} };
+      setCommonCatalogVersion(v => v + 1);
+      setUsedCommonParts([]);
+      setBeamngCommonCount(0);
+      setBeamngCommonStatus({ state: 'idle', message: '' });
+    }
+  }, [appSettings.beamngCommonAccess, appSettings.beamngGamePath, workspacePath, loadAndMergeCommonParts]);
+
+  // On-demand merge: only load & merge common parts that are actually used in the active config
+  useEffect(() => {
+    const catalog = commonCatalogRef.current;
+    const catalogParts = catalog?.partsMap || {};
+    const hasCatalog = Object.keys(catalogParts).length > 0 && appSettings.beamngCommonAccess === 'granted';
+
+    let computedUsedList = [];
+
+    setWorkspaceIndex(prev => {
+      // 1. Start from mod's own parts (strip any previously injected common parts)
+      const modPartsMap = {};
+      for (const [k, v] of Object.entries(prev.partsMap || {})) {
+        if (!v?.isCommonPart) modPartsMap[k] = v;
+      }
+      const modSlotTypeMap = {};
+      for (const [st, list] of Object.entries(prev.slotTypeMap || {})) {
+        const filtered = (list || []).filter(x => !x?.isCommonPart);
+        if (filtered.length > 0) modSlotTypeMap[st] = filtered;
+      }
+
+      if (!hasCatalog || !activeRootPart) {
+        commonPartsContentRef.current = {};
+        if (Object.keys(modPartsMap).length === Object.keys(prev.partsMap || {}).length) {
+          return prev;
+        }
+        return { ...prev, partsMap: modPartsMap, slotTypeMap: modSlotTypeMap };
+      }
+
+      // 2. Walk activeRootPart + activeSlotSelections + defaults to find ONLY used common parts
+      const neededCommon = {};
+      const usedList = [];
+      const visited = new Set();
+
+      function walkSlots(partName) {
+        if (!partName || visited.has(partName)) return;
+        visited.add(partName);
+        const partInfo = modPartsMap[partName] || catalogParts[partName];
+        if (!partInfo) return;
+
+        for (const slot of partInfo.slots || []) {
+          let chosen = activeSlotSelections?.[slot.name];
+          if (chosen === undefined) chosen = slot.default;
+          if (!chosen || chosen === 'none') continue;
+
+          if (!modPartsMap[chosen] && catalogParts[chosen]) {
+            if (!neededCommon[chosen]) {
+              neededCommon[chosen] = { ...catalogParts[chosen], isCommonPart: true };
+              usedList.push({
+                partName: chosen,
+                slotName: slot.name,
+                slotType: catalogParts[chosen].slotType || '',
+                filePath: catalogParts[chosen].filePath
+              });
+            }
+          }
+          walkSlots(chosen);
+        }
+      }
+
+      walkSlots(activeRootPart);
+      computedUsedList = usedList;
+
+      // 3. Keep only used common parts in cache (evict unused ones to keep memory low)
+      const neededPaths = new Set(usedList.map(item => item.filePath).filter(Boolean));
+      for (const cachedPath of Object.keys(commonPartsContentRef.current)) {
+        if (!neededPaths.has(cachedPath)) {
+          delete commonPartsContentRef.current[cachedPath];
+        }
+      }
+
+      // 4. Merge ONLY used common parts into workspaceIndex
+      const mergedParts = { ...modPartsMap, ...neededCommon };
+      const mergedSlotTypes = { ...modSlotTypeMap };
+      for (const pDesc of Object.values(neededCommon)) {
+        const st = pDesc.slotType || 'main';
+        if (!mergedSlotTypes[st]) mergedSlotTypes[st] = [];
+        if (!mergedSlotTypes[st].some(x => x.partName === pDesc.partName)) {
+          mergedSlotTypes[st] = [...mergedSlotTypes[st], pDesc];
+        }
+      }
+
+      return { ...prev, partsMap: mergedParts, slotTypeMap: mergedSlotTypes };
+    });
+
+    setUsedCommonParts(prev => {
+      if (
+        prev.length === computedUsedList.length &&
+        prev.every((p, i) => p.partName === computedUsedList[i].partName && p.slotName === computedUsedList[i].slotName)
+      ) {
+        return prev;
+      }
+      return computedUsedList;
+    });
+    setBeamngCommonCount(computedUsedList.length);
+  }, [activeRootPart, activeSlotSelections, commonCatalogVersion, appSettings.beamngCommonAccess]);
+
+  // On-demand exact-folder DAE loader keyed by stable directory signature so swapping unrelated slots never re-parses DAE XML
+  const usedCommonDaeDirsKey = React.useMemo(() => {
+    if (!usedCommonParts || usedCommonParts.length === 0) return '';
+    const dirs = Array.from(new Set(
+      usedCommonParts
+        .map(p => {
+          const fp = String(p.filePath || '').replace(/\\/g, '/');
+          const idx = fp.lastIndexOf('/');
+          return idx > 0 ? fp.slice(0, idx) : '';
+        })
+        .filter(Boolean)
+    )).sort();
+    return dirs.join('|');
+  }, [usedCommonParts]);
+
+  useEffect(() => {
+    if (
+      appSettings.beamngCommonAccess !== 'granted' ||
+      !appSettings.beamngGamePath ||
+      !usedCommonDaeDirsKey ||
+      !window.jbeamAPI?.readBeamngCommonDaesExact
+    ) {
+      setCommonDaeModels(prev => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    let cancelled = false;
+    const dirs = usedCommonDaeDirsKey.split('|').filter(Boolean);
+
+    window.jbeamAPI.readBeamngCommonDaesExact(appSettings.beamngGamePath, dirs)
+      .then((res) => {
+        if (!cancelled && res?.success && Array.isArray(res.files)) {
+          setCommonDaeModels(res.files);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCommonDaeModels(prev => (prev.length === 0 ? prev : []));
+      });
+
+    return () => { cancelled = true; };
+  }, [usedCommonDaeDirsKey, appSettings.beamngCommonAccess, appSettings.beamngGamePath]);
+
+  const effectiveVisualMeshDaeText = React.useMemo(() => {
+    if (!commonDaeModels || commonDaeModels.length === 0) {
+      return visualMeshDaeText;
+    }
+    const baseList = Array.isArray(visualMeshDaeText)
+      ? visualMeshDaeText
+      : (typeof visualMeshDaeText === 'string' && visualMeshDaeText.length > 0
+          ? [{ fileName: visualMeshName || 'vehicle.dae', path: selectedDaePath || 'vehicle.dae', content: visualMeshDaeText }]
+          : (viewportSource === 'assembly' ? [] : null));
+
+    if (!baseList) return visualMeshDaeText;
+    const seen = new Set(baseList.map(m => m.path || m.fileName));
+    const extras = commonDaeModels.filter(m => !seen.has(m.path || m.fileName));
+    return extras.length > 0 ? [...baseList, ...extras] : baseList;
+  }, [visualMeshDaeText, visualMeshName, selectedDaePath, commonDaeModels, viewportSource]);
+
+  const handleGrantBeamngCommonAccess = useCallback(async () => {
+    try {
+      let targetPath = '';
+      const picker = window.jbeamAPI?.pickBeamngFolder || window.jbeamAPI?.openFolderDialog;
+      if (picker) {
+        const res = await picker();
+        if (!res?.canceled && res?.folderPath) {
+          targetPath = res.folderPath;
+        }
+      }
+      if (targetPath) {
+        setBeamngCommonDeclinedNotice(false);
+        handleUpdateAppSettings({
+          ...appSettings,
+          beamngCommonAccess: 'granted',
+          beamngGamePath: targetPath
+        });
+      } else if (!window.jbeamAPI?.scanBeamngCommon) {
+        setBeamngCommonStatus({
+          state: 'error',
+          message: window.jbeamAPI?.isElectron
+            ? 'Please restart JBeam.editor desktop app once to activate the BeamNG Common Parts reader.'
+            : 'BeamNG Common Parts access requires the JBeam.editor desktop app.'
+        });
+      }
+    } catch (err) {
+      console.warn('[BeamNGCommon] Error granting access:', err);
+      setBeamngCommonStatus({ state: 'error', message: err.message || 'Error selecting BeamNG folder.' });
+    }
+  }, [appSettings, handleUpdateAppSettings]);
+
+  const handleDenyBeamngCommonAccess = useCallback(() => {
+    handleUpdateAppSettings({
+      ...appSettings,
+      beamngCommonAccess: 'denied'
+    });
+    setBeamngCommonDeclinedNotice(true);
+  }, [appSettings, handleUpdateAppSettings]);
 
   const handleOpenPartInEditor = (filePath) => {
     if (filePath) {
       handleOpenFile(filePath);
     }
   };
+
+  const handleSaveAllAssemblyTabs = useCallback(async () => {
+    const dirty = assemblyTabs.filter(t => t.isDirty);
+    for (const t of dirty) {
+      await handleSaveAssemblyTab(t.id, false);
+    }
+  }, [assemblyTabs, handleSaveAssemblyTab]);
+
+  const handleConfirmSaveAssemblyClose = useCallback(async () => {
+    if (!unsavedAssemblyModal) return;
+    const modal = unsavedAssemblyModal;
+    setUnsavedAssemblyModal(null);
+    for (const dt of modal.dirtyTabs) {
+      await handleSaveAssemblyTab(dt.id, false);
+    }
+    if (modal.type === 'single') {
+      doCloseAssemblyTab(modal.tabId);
+    } else if (modal.type === 'others') {
+      setAssemblyTabs(prev => prev.filter(t => t.id === modal.tabId));
+      setActiveAssemblyTabId(modal.tabId);
+      if (compareAssemblyTabId && compareAssemblyTabId !== modal.tabId) setCompareAssemblyTabId(null);
+    } else if (modal.type === 'all') {
+      setAssemblyTabs([]);
+      setActiveAssemblyTabId(null);
+      setCompareAssemblyTabId(null);
+    }
+  }, [unsavedAssemblyModal, handleSaveAssemblyTab, doCloseAssemblyTab, compareAssemblyTabId]);
+
+  const handleDiscardAssemblyClose = useCallback(() => {
+    if (!unsavedAssemblyModal) return;
+    const modal = unsavedAssemblyModal;
+    setUnsavedAssemblyModal(null);
+    if (modal.type === 'single') {
+      doCloseAssemblyTab(modal.tabId);
+    } else if (modal.type === 'others') {
+      setAssemblyTabs(prev => prev.filter(t => t.id === modal.tabId));
+      setActiveAssemblyTabId(modal.tabId);
+      if (compareAssemblyTabId && compareAssemblyTabId !== modal.tabId) setCompareAssemblyTabId(null);
+    } else if (modal.type === 'all') {
+      setAssemblyTabs([]);
+      setActiveAssemblyTabId(null);
+      setCompareAssemblyTabId(null);
+    }
+  }, [unsavedAssemblyModal, doCloseAssemblyTab, compareAssemblyTabId]);
+
+  const handlePruneDefaultSlots = useCallback(() => {
+    if (!assemblyTree) return;
+    const defaultMatches = new Set();
+    function walk(node) {
+      if (!node) return;
+      for (const s of node.slots || []) {
+        const chosen = s.isNone ? '' : (s.chosenPart || '');
+        if (s.slotName && chosen && chosen === (s.defaultPart || '')) {
+          defaultMatches.add(s.slotName);
+        }
+        if (s.child) walk(s.child);
+      }
+    }
+    walk(assemblyTree);
+    if (defaultMatches.size === 0) return;
+
+    updateActiveAssemblyTab(tab => {
+      const next = { ...(tab.slotSelections || {}) };
+      let changed = false;
+      for (const sName of defaultMatches) {
+        if (Object.prototype.hasOwnProperty.call(next, sName)) {
+          delete next[sName];
+          changed = true;
+        }
+      }
+      return changed ? { ...tab, slotSelections: next, isDirty: true } : tab;
+    });
+  }, [assemblyTree, updateActiveAssemblyTab]);
+
+  const handleJumpToSlotDeclaration = useCallback((parentFilePath, slotName) => {
+    if (!parentFilePath || !slotName) return;
+    ensureFileOpenAndJump(parentFilePath, null, `"${slotName}"`);
+  }, [ensureFileOpenAndJump]);
+
+  const handleHoverAssemblyPart = useCallback((partName) => {
+    if (!partName || !compositeVehicleParts?.[partName]) {
+      setHighlightedSubmesh(null);
+      return;
+    }
+    const pData = compositeVehicleParts[partName];
+    const fbs = Array.isArray(pData.flexbodies) ? pData.flexbodies : [];
+    const firstFb = fbs[0];
+    const fbName = typeof firstFb === 'string' ? firstFb : (firstFb?.mesh || firstFb?.name || null);
+    setHighlightedSubmesh(fbName || null);
+  }, [compositeVehicleParts]);
+
+  const handleSelectAssemblyPartIn3D = useCallback((partName) => {
+    if (!partName || !compositeVehicleParts?.[partName]) return;
+    const pData = compositeVehicleParts[partName];
+    const nodeIds = pData.nodes ? Object.keys(pData.nodes).filter(k => k !== '__meta') : [];
+    if (nodeIds.length > 0) {
+      setMultiSelectedNodes(nodeIds);
+      setSelectedNodeId(nodeIds[0]);
+      setSelectedBeamInfo(null);
+      setSelectedSurfaceInfo(null);
+    }
+    setViewportSource('assembly');
+  }, [compositeVehicleParts]);
+
+  const selectedPartIn3D = React.useMemo(() => {
+    if (viewportSource !== 'assembly' || !compositeVehicleParts) return null;
+    if (selectedBeamInfo?.__partName) return selectedBeamInfo.__partName;
+    if (selectedSurfaceInfo?.__partName) return selectedSurfaceInfo.__partName;
+    if (selectedNodeId) {
+      for (const [pName, pData] of Object.entries(compositeVehicleParts)) {
+        if (pData?.nodes?.[selectedNodeId]) return pName;
+      }
+    }
+    return null;
+  }, [viewportSource, compositeVehicleParts, selectedNodeId, selectedBeamInfo, selectedSurfaceInfo]);
+
+  const commonPartsBySlotType = React.useMemo(() => {
+    if (appSettings.beamngCommonAccess !== 'granted') return {};
+    const catalogParts = commonCatalogRef.current?.partsMap || {};
+    const map = {};
+    for (const pDesc of Object.values(catalogParts)) {
+      const st = pDesc.slotType || 'main';
+      if (!map[st]) map[st] = [];
+      map[st].push(pDesc.partName);
+    }
+    return map;
+  }, [commonCatalogVersion, appSettings.beamngCommonAccess]);
 
   const handleOpenFolderDialog = async () => {
     try {
@@ -3172,10 +2509,45 @@ export function App() {
             if (payload.length > 0) {
               const index = buildWorkspaceIndex(payload);
               setWorkspaceIndex(index);
-              if (index.rootParts.length > 0) setActiveRootPart(index.rootParts[0].partName);
+              const defaultRoot = index.rootParts.length > 0 ? index.rootParts[0].partName : '';
               if (index.configurations.length > 0) {
-                setActiveConfigName(index.configurations[0].fileName);
-                setActiveSlotSelections(index.configurations[0].parts || {});
+                const firstCfg = index.configurations[0];
+                const resolvedRoot = (firstCfg.mainPartName && index.partsMap[firstCfg.mainPartName])
+                  ? firstCfg.mainPartName
+                  : defaultRoot;
+                const initialTab = {
+                  id: `pc-${firstCfg.fileName || Date.now()}`,
+                  configFileName: firstCfg.fileName,
+                  filePath: firstCfg.filePath || null,
+                  title: firstCfg.configurationName || firstCfg.fileName.replace(/\.pc$/i, ''),
+                  model: firstCfg.model || resolvedRoot,
+                  rootPart: resolvedRoot,
+                  slotSelections: { ...(firstCfg.parts || {}) },
+                  configVars: { ...(firstCfg.vars || {}) },
+                  partVisibility: {},
+                  filterQuery: '',
+                  subTab: 'slots',
+                  isDirty: false
+                };
+                setAssemblyTabs([initialTab]);
+                setActiveAssemblyTabId(initialTab.id);
+              } else if (defaultRoot) {
+                const blankTab = {
+                  id: `custom-${Date.now()}`,
+                  configFileName: '',
+                  filePath: null,
+                  title: 'Custom Config',
+                  model: defaultRoot,
+                  rootPart: defaultRoot,
+                  slotSelections: {},
+                  configVars: {},
+                  partVisibility: {},
+                  filterQuery: '',
+                  subTab: 'slots',
+                  isDirty: false
+                };
+                setAssemblyTabs([blankTab]);
+                setActiveAssemblyTabId(blankTab.id);
               }
             }
           }
@@ -3205,9 +2577,9 @@ export function App() {
     scanAndIndexWorkspace(null);
     setWorkspaceIndex({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [], nodeToPartMap: {} });
     setCompositeVehicleParts(null);
-    setActiveConfigName('');
-    setActiveRootPart('');
-    setPartVisibility({});
+    setAssemblyTabs([]);
+    setActiveAssemblyTabId(null);
+    setCompareAssemblyTabId(null);
     setValidationResult({ isValid: true, problems: [], parts: {} });
     setSelectedNodeId(null);
     setSelectedBeamInfo(null);
@@ -3224,9 +2596,9 @@ export function App() {
     if (mainJBeamContent) {
       openContentAsTab(`${vehicleId}.jbeam`, mainJBeamPath, mainJBeamContent);
     }
-    setLeftTab('assembly');
+    openSpecialTab('assembly');
     setViewportSource('assembly');
-  }, [scanAndIndexWorkspace, openContentAsTab, handleLoadDaeContent]);
+  }, [scanAndIndexWorkspace, openContentAsTab, handleLoadDaeContent, openSpecialTab]);
 
   const handleSave = async () => {
     if (!activeTab) return;
@@ -3287,92 +2659,64 @@ export function App() {
     }
   };
 
-  const [unsavedModalTab, setUnsavedModalTab] = useState(null);
-
-  const doCloseTab = useCallback((tabId) => {
-    setTabs(prev => {
-      const remaining = prev.filter(t => t.id !== tabId);
-      if (remaining.length === 0) {
-        setActiveTabId(null);
-        setSelectedNodeId(null);
-        setSelectedBeamInfo(null);
-        setSelectedSurfaceInfo(null);
-        setMultiSelectedNodes([]);
-        setActiveTool('select');
-        return [];
-      }
-      if (activeTabId === tabId) {
-        setActiveTabId(remaining[remaining.length - 1].id);
-        setSelectedNodeId(null);
-        setSelectedBeamInfo(null);
-        setSelectedSurfaceInfo(null);
-        setMultiSelectedNodes([]);
-        setCodeHoveredElement(null);
-        setCodeSelectedElements(null);
-      }
-      return remaining;
-    });
-    setUnsavedModalTab(null);
-  }, [activeTabId]);
-
   useEffect(() => {
     setCodeHoveredElement(null);
     setCodeSelectedElements(null);
   }, [activeTabId]);
 
-  const handleCloseTab = useCallback((tabId) => {
-    const tabToClose = tabs.find(t => t.id === tabId);
-    if (tabToClose && tabToClose.isDirty) {
-      setUnsavedModalTab(tabToClose);
-      return;
-    }
-    doCloseTab(tabId);
-  }, [tabs, doCloseTab]);
-
-  const handleCloseOtherTabs = useCallback((tabId) => {
-    tabs.forEach(t => {
-      if (t.id !== tabId) handleCloseTab(t.id);
-    });
-  }, [tabs, handleCloseTab]);
-
-  const handleCloseAllTabs = useCallback(() => {
-    tabs.forEach(t => handleCloseTab(t.id));
-  }, [tabs, handleCloseTab]);
-
-  const handleConfirmSaveAndClose = useCallback(async () => {
-    if (!unsavedModalTab) return;
-    const tab = unsavedModalTab;
-    try {
-      if (tab.filePath && window.jbeamAPI?.saveDirectFile) {
-        await window.jbeamAPI.saveDirectFile(tab.filePath, tab.content);
-      } else if (window.jbeamAPI?.saveFileDialog) {
-        const res = await window.jbeamAPI.saveFileDialog(tab.content, tab.filePath || tab.title);
-        if (res.canceled) return;
-      } else {
-        const blob = new Blob([tab.content], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = tab.title || 'vehicle_part.jbeam';
-        a.click();
-        URL.revokeObjectURL(url);
+  // Toggle Settings tab on Ctrl+,
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        if (activeTab?.tabType === 'settings') {
+          handleCloseTab(activeTab.id);
+        } else {
+          openSpecialTab('settings');
+        }
       }
-      doCloseTab(tab.id);
-    } catch (e) {
-      console.error('Failed to save file before closing:', e);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab, openSpecialTab, handleCloseTab]);
+
+  // Sync viewportSource and left sidebar controls when switching into/out of Assembly or Meshes editor tabs
+  const prevActiveTabTypeRef = useRef(activeTab?.tabType || 'file');
+  useEffect(() => {
+    const nextType = activeTab?.tabType || 'file';
+    const prevType = prevActiveTabTypeRef.current;
+    prevActiveTabTypeRef.current = nextType;
+    if (nextType === prevType) return;
+
+    if (nextType === 'assembly') {
+      setLeftTab('assembly');
+      setLeftSidebarOpen(true);
+      if (viewportSource !== 'assembly') {
+        prevViewportSourceBeforeAssemblyRef.current = viewportSource;
+      }
+      setViewportSource('assembly');
+      setIsolateMatchingMesh(true);
+    } else if (nextType === 'meshes') {
+      setLeftTab('meshes');
+      setLeftSidebarOpen(true);
+      if (prevType === 'assembly') {
+        const restored = (prevViewportSourceBeforeAssemblyRef.current && prevViewportSourceBeforeAssemblyRef.current !== 'assembly')
+          ? prevViewportSourceBeforeAssemblyRef.current
+          : 'activeDocument';
+        setViewportSource(restored);
+      }
+    } else {
+      setLeftTab(prev => (prev === 'assembly' || prev === 'meshes' ? 'files' : prev));
+      if (prevType === 'assembly') {
+        const restored = (prevViewportSourceBeforeAssemblyRef.current && prevViewportSourceBeforeAssemblyRef.current !== 'assembly')
+          ? prevViewportSourceBeforeAssemblyRef.current
+          : 'activeDocument';
+        setViewportSource(restored);
+      }
     }
-  }, [unsavedModalTab, doCloseTab]);
+  }, [activeTab?.tabType, viewportSource]);
 
-  const handleDiscardAndClose = useCallback(() => {
-    if (!unsavedModalTab) return;
-    doCloseTab(unsavedModalTab.id);
-  }, [unsavedModalTab, doCloseTab]);
-
-  const handleCancelClose = useCallback(() => {
-    setUnsavedModalTab(null);
-  }, []);
-
-  const handleCreateWorkspaceFile = useCallback(async (fileName, customContent = null) => {
+  const handleCreateWorkspaceFile = useCallback(async (fileName, customContent = null, targetDir = null) => {
     if (!fileName || !fileName.trim()) return;
     let cleanName = fileName.trim();
     if (!cleanName.includes('.')) {
@@ -3385,17 +2729,18 @@ export function App() {
       defaultContent = `{\n  "${partKey}": {\n    "information": {\n      "authors": "Modder",\n      "name": "${cleanName.replace(/\.jbeam$/, '')}"\n    },\n    "slotType": "${partKey}",\n    "nodes": [\n      ["id", "posX", "posY", "posZ"],\n      {"nodeWeight": 5.0},\n      {"frictionCoef": 0.5},\n      {"group": "${partKey}"}\n    ],\n    "beams": [\n      ["id1:", "id2:"],\n      {"beamSpring": 1501000, "beamDamp": 120}\n    ]\n  }\n}\n`;
     }
 
+    const baseDir = targetDir || workspacePath;
     let fullPath = null;
-    if (workspacePath && window.jbeamAPI?.saveDirectFile) {
-      fullPath = `${workspacePath}\\${cleanName}`;
+    if (baseDir && window.jbeamAPI?.saveDirectFile) {
+      fullPath = `${baseDir}\\${cleanName}`;
       await window.jbeamAPI.saveDirectFile(fullPath, defaultContent);
-      if (window.jbeamAPI?.readWorkspaceTree) {
+      if (workspacePath && window.jbeamAPI?.readWorkspaceTree) {
         const tree = await window.jbeamAPI.readWorkspaceTree(workspacePath);
         if (tree) setWorkspaceFiles(tree);
       }
-      await scanAndIndexWorkspace(workspacePath);
+      if (workspacePath) await scanAndIndexWorkspace(workspacePath);
     } else {
-      fullPath = workspacePath ? `${workspacePath}/${cleanName}` : cleanName;
+      fullPath = baseDir ? `${baseDir}/${cleanName}` : cleanName;
       setWorkspaceFiles(prev => [
         ...(prev || []),
         {
@@ -3411,22 +2756,23 @@ export function App() {
     openContentAsTab(cleanName, fullPath, defaultContent);
   }, [workspacePath, scanAndIndexWorkspace, openContentAsTab]);
 
-  const handleCreateWorkspaceFolder = useCallback(async (folderName) => {
+  const handleCreateWorkspaceFolder = useCallback(async (folderName, targetDir = null) => {
     if (!folderName || !folderName.trim()) return;
     const cleanName = folderName.trim().replace(/[^a-zA-Z0-9_\-\s]/g, '');
     if (!cleanName) return;
 
-    if (workspacePath && window.jbeamAPI?.createDirectFolder) {
-      const fullPath = `${workspacePath}\\${cleanName}`;
+    const baseDir = targetDir || workspacePath;
+    if (baseDir && window.jbeamAPI?.createDirectFolder) {
+      const fullPath = `${baseDir}\\${cleanName}`;
       await window.jbeamAPI.createDirectFolder(fullPath);
-      if (window.jbeamAPI?.readWorkspaceTree) {
+      if (workspacePath && window.jbeamAPI?.readWorkspaceTree) {
         const tree = await window.jbeamAPI.readWorkspaceTree(workspacePath);
         if (tree) setWorkspaceFiles(tree);
       }
-    } else if (workspacePath && window.jbeamAPI?.saveDirectFile) {
-      const placeholderPath = `${workspacePath}\\${cleanName}\\.gitkeep`;
+    } else if (baseDir && window.jbeamAPI?.saveDirectFile) {
+      const placeholderPath = `${baseDir}\\${cleanName}\\.gitkeep`;
       await window.jbeamAPI.saveDirectFile(placeholderPath, '');
-      if (window.jbeamAPI?.readWorkspaceTree) {
+      if (workspacePath && window.jbeamAPI?.readWorkspaceTree) {
         const tree = await window.jbeamAPI.readWorkspaceTree(workspacePath);
         if (tree) setWorkspaceFiles(tree);
       }
@@ -3479,6 +2825,9 @@ export function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.key === '`') {
         e.preventDefault();
         setBottomPanelOpen(prev => !prev);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+        e.preventDefault();
+        setLayoutMode(prev => (prev === 'viewport' ? 'hybrid' : prev === 'hybrid' ? 'code' : 'viewport'));
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -3486,39 +2835,26 @@ export function App() {
   }, [activeTab, handleSave, handleOpenFileDialog]);
 
   // Native Electron Menu Actions Listener
-  useEffect(() => {
-    if (!window.jbeamAPI?.onMenuAction) return;
+  useElectronMenu({
+    handleNewFile,
+    handleOpenFileDialog,
+    handleOpenFolderDialog,
+    handleCloseWorkspaceFolder,
+    setIsNewVehicleModalOpen,
+    handleOpenDaeDialog,
+    handleUnloadDae,
+    handleSave,
+    handleSaveAs,
+    setLeftSidebarOpen,
+    setRightSidebarOpen,
+    setBottomPanelOpen,
+    setLayoutMode,
+    setViewportSource,
+    setIsViewportDetached,
+    setDetachedWindow
+  });
 
-    const unsubs = [
-      window.jbeamAPI.onMenuAction('menu-new-file', () => handleNewFile()),
-      window.jbeamAPI.onMenuAction('menu-open-file', () => handleOpenFileDialog()),
-      window.jbeamAPI.onMenuAction('menu-open-folder', () => handleOpenFolderDialog()),
-      window.jbeamAPI.onMenuAction('menu-close-folder', () => handleCloseWorkspaceFolder()),
-      window.jbeamAPI.onMenuAction('menu-new-vehicle', () => setIsNewVehicleModalOpen(true)),
-      window.jbeamAPI.onMenuAction('menu-load-dae', () => handleOpenDaeDialog()),
-      window.jbeamAPI.onMenuAction('menu-unload-dae', () => handleUnloadDae()),
-      window.jbeamAPI.onMenuAction('menu-save', () => handleSave()),
-      window.jbeamAPI.onMenuAction('menu-save-as', () => handleSaveAs()),
-      window.jbeamAPI.onMenuAction('menu-toggle-left-sidebar', () => setLeftSidebarOpen(prev => !prev)),
-      window.jbeamAPI.onMenuAction('menu-toggle-right-sidebar', () => setRightSidebarOpen(prev => !prev)),
-      window.jbeamAPI.onMenuAction('menu-toggle-bottom-panel', () => setBottomPanelOpen(prev => !prev)),
-      window.jbeamAPI.onMenuAction('menu-set-layout', (layout) => setLayoutMode(layout)),
-      window.jbeamAPI.onMenuAction('menu-set-viewport-source', (source) => {
-        if (source) setViewportSource(source);
-      }),
-      window.jbeamAPI.onMenuAction('detached-viewport-closed', () => {
-        setIsViewportDetached(false);
-        setDetachedWindow(null);
-        setLeftSidebarOpen(true);
-      })
-    ];
-
-    return () => {
-      unsubs.forEach(unsub => {
-        if (typeof unsub === 'function') unsub();
-      });
-    };
-  }, [handleSave, handleSaveAs, handleOpenFileDialog, handleOpenFolderDialog, handleCloseWorkspaceFolder, handleOpenDaeDialog, handleUnloadDae]);
+  const bgValidationCacheRef = useRef(new Map());
 
   // Determine active parts for 3D Viewport & Inspector (Single Document vs Open Tabs vs Assembled Vehicle)
   const activeViewportParts = useMemo(() => {
@@ -3564,7 +2900,12 @@ export function App() {
         bgIndex++;
 
         try {
-          const val = validateJBeamDocument(tab.content, tab.filePath || tab.title);
+          const cached = bgValidationCacheRef.current.get(tab.id);
+          let val = cached && cached.content === tab.content ? cached.val : null;
+          if (!val) {
+            val = validateJBeamDocument(tab.content, tab.filePath || tab.title);
+            bgValidationCacheRef.current.set(tab.id, { content: tab.content, val });
+          }
           if (val && val.parts) {
             for (const pKey of Object.keys(val.parts).filter(k => k !== '__meta')) {
               const srcPart = val.parts[pKey];
@@ -3644,6 +2985,7 @@ export function App() {
     if (!activeTab) return null;
     return validationResult.parts;
   }, [viewportSource, compositeVehicleParts, validationResult, tabs, activeTabId, activeTab]);
+  activeViewportPartsRef.current = activeViewportParts;
 
   // Compute element counts for status bar
   let nodeCount = 0;
@@ -3669,7 +3011,12 @@ export function App() {
       for (const t of tabs) {
         if (t.id === curId || !t.content || typeof t.content !== 'string') continue;
         try {
-          const val = validateJBeamDocument(t.content, t.filePath || t.title);
+          const cached = bgValidationCacheRef.current.get(t.id);
+          let val = cached && cached.content === t.content ? cached.val : null;
+          if (!val) {
+            val = validateJBeamDocument(t.content, t.filePath || t.title);
+            bgValidationCacheRef.current.set(t.id, { content: t.content, val });
+          }
           if (val && val.parts) {
             for (const pKey of Object.keys(val.parts).filter(k => k !== '__meta')) {
               const p = val.parts[pKey];
@@ -3864,6 +3211,9 @@ export function App() {
         onSelectWheel={handleSelectWheel}
         onSelectTorsionBar={handleSelectTorsionBar}
         onSelectSlideNode={handleSelectSlideNode}
+        onSelectMechanism={handleSelectMechanism}
+        appSettings={appSettings}
+        onUpdateAppSettings={handleUpdateAppSettings}
         onNodeMoved={handleCommitNodeMove}
         onLiveNodeMove={handleLiveNodeMove}
         symmetryEnabled={symmetryEnabled}
@@ -3888,7 +3238,7 @@ export function App() {
         onChangeNonActiveViewType={setNonActiveViewType}
         multiSelectedNodes={multiSelectedNodes}
         onMultiSelectChange={setMultiSelectedNodes}
-        visualMeshDaeText={visualMeshDaeText}
+        visualMeshDaeText={effectiveVisualMeshDaeText}
         visualMeshName={visualMeshName}
         onLoadVisualMesh={handleLoadDaeContent}
         onUnloadVisualMesh={handleUnloadDae}
@@ -3901,7 +3251,7 @@ export function App() {
         onUpdateSubmeshNames={handleUpdateSubmeshNames}
         onUpdateSubmeshDetails={setVisualMeshSubmeshDetails}
         spawnedMeshNames={spawnedMeshNames}
-        isMeshesTabActive={!isViewportDetached && leftTab === 'meshes'}
+        isMeshesTabActive={!isViewportDetached && activeTab?.tabType === 'meshes'}
         isMechanicalTabActive={leftTab === 'mechanical'}
         focusCameraTrigger={focusCameraTrigger}
         onOpenMechanicalWorkspace={() => {
@@ -3916,6 +3266,7 @@ export function App() {
         isolateMatchingMesh={isolateMatchingMesh}
         onToggleIsolateMesh={() => setIsolateMatchingMesh(prev => !prev)}
         viewportSource={viewportSource}
+      readOnly={viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
         hasAssembly={Boolean(compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0)}
         compositeVehicleParts={compositeVehicleParts}
         onChangeViewportSource={(src) => {
@@ -3930,10 +3281,7 @@ export function App() {
         lastRenamedFeedback={lastRenamedFeedback}
         onChangeBeamType={handleChangeBeamType}
         blueprintConfig={blueprintConfig}
-        onOpenBlueprintModal={() => setBlueprintModalOpen(true)}
-        onOpenObjModal={() => setObjModalOpen(true)}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
+        onPreviewAutoLinkMounts={previewAutoLinkClosestMounts}
         onAutoLinkMounts={handleAutoLinkClosestMounts}
         nodeCollisionCount={nodeCollisionCount}
         collidingNodes={collidingNodes}
@@ -3946,422 +3294,137 @@ export function App() {
     );
   };
 
-  const viewportChannelRef = useRef(null);
-  const syncStateRef = useRef({});
-  const actionHandlersRef = useRef({});
-
-  // Keep references updated on every render so stable channel handlers always have fresh state
-  syncStateRef.current = {
-    parts: activeViewportParts,
-    compositeVehicleParts,
-    activeTabTitle: activeTab?.title || (workspacePath ? workspacePath.split(/[\\/]/).filter(Boolean).pop() : 'untitled.jbeam'),
-    selectedNodeId,
-    selectedBeamInfo,
-    selectedSurfaceInfo,
-    symmetryEnabled,
-    activeTool,
-    partVisibility,
-    assemblyTree,
-    configurations: workspaceIndex.configurations,
-    activeConfigName,
-    rootParts: workspaceIndex.rootParts,
-    activeRootPart,
-    visualMeshName,
-    visualMeshSubnames,
-    visualMeshSubmeshDetails,
-    visualMeshDaeText,
-    isolateMatchingMesh,
-    highlightedSubmesh,
-    viewportSource,
-    workspacePath,
-    discoveredDaeFiles,
-    selectedDaePath,
-    spawnedMeshNames: Array.from(spawnedMeshNames),
-    meshOpacity,
-    meshWireframe
-  };
-
-  actionHandlersRef.current = {
-    handleSelectNode,
-    handleSelectBeam,
-    handleSelectSurface,
-    handleSelectWheel,
-    handleSelectTorsionBar,
-    handleSelectSlideNode,
-    handleCommitNodeMove,
-    handleLiveNodeMove,
-    handleTogglePartVisibility,
-    handleToggleAllVisibility,
-    handleAddNode,
-    handleAddBeam,
-    handleAddTriangle,
-    handleAddQuad,
-    handleSubdivideBeam,
-    handleQuickConnect,
-    handleExtrudeNodes,
-    handleDeleteSelected,
-    handleChangeBeamType,
-    handleRenameNode,
-    handleBatchRenameNode,
-    handleSelectConfiguration,
-    handleSelectPartForSlot,
-    handleSelectRootPart: (pName) => {
-      setActiveRootPart(pName);
-      rebuildAssemblyWithRoot(pName, activeConfigName);
-    },
-    handleHighlightSubmesh,
-    handleUndo,
-    handleRedo,
-    handleUnloadDae,
-    setIsolateMatchingMesh,
-    setActiveTool,
-    setSymmetryEnabled,
-    setVisualMeshDaeText,
-    setVisualMeshName,
+  const {
+    handleReattachViewport,
+    handleToggleDetachViewport
+  } = useViewportSync({
+    isViewportDetached,
     setIsViewportDetached,
+    detachedWindow,
     setDetachedWindow,
     setLeftSidebarOpen,
-    setViewportSource,
-    handleSelectDiscoveredDae,
-    handleLoadDaeContent,
-    handleUploadDaeFile,
-    handleToggleSpawnMesh,
-    handleSpawnAllMeshes,
-    handleDespawnAllMeshes,
-    setMeshOpacity,
-    setMeshWireframe,
-    handleCreateWorkspaceFile
-  };
-
-  // Setup BroadcastChannel in Main Window for Multi-Window Real-Time Live Sync (Mount Once)
-  useEffect(() => {
-    let bc = null;
-    try {
-      bc = new BroadcastChannel('jbeam-studio-viewport-sync');
-      viewportChannelRef.current = bc;
-    } catch (e) {
-      console.warn('[App] BroadcastChannel error:', e);
+    setLeftTab,
+    setRightSidebarOpen,
+    setRightTab,
+    syncState: {
+      parts: activeViewportParts,
+      compositeVehicleParts,
+      activeTabTitle: activeTab?.title || (workspacePath ? workspacePath.split(/[\\/]/).filter(Boolean).pop() : 'untitled.jbeam'),
+      selectedNodeId,
+      selectedBeamInfo,
+      selectedSurfaceInfo,
+      symmetryEnabled,
+      activeTool,
+      partVisibility,
+      assemblyTree,
+      configurations: workspaceIndex.configurations,
+      activeConfigName,
+      rootParts: workspaceIndex.rootParts,
+      activeRootPart,
+      visualMeshName,
+      visualMeshSubnames,
+      visualMeshSubmeshDetails,
+      visualMeshDaeText: effectiveVisualMeshDaeText,
+      isolateMatchingMesh,
+      highlightedSubmesh,
+      viewportSource,
+      workspacePath,
+      discoveredDaeFiles,
+      selectedDaePath,
+      spawnedMeshNames: Array.from(spawnedMeshNames),
+      meshOpacity,
+      meshWireframe,
+      appSettings,
+      selectedWheelInfo,
+      selectedTorsionBarInfo,
+      selectedSlideNodeInfo,
+      selectedMechanismInfo
+    },
+    actionHandlers: {
+      handleSelectNode,
+      handleSelectBeam,
+      handleSelectSurface,
+      handleSelectWheel,
+      handleSelectTorsionBar,
+      handleSelectSlideNode,
+      handleSelectMechanism,
+      handleCommitNodeMove,
+      handleAddNode,
+      handleAddBeam,
+      handleAddTriangle,
+      handleAddQuad,
+      handleSubdivideBeam,
+      handleQuickConnect,
+      handleExtrudeNodes,
+      handleDeleteSelected,
+      handleRenameNode,
+      handleBatchRenameNode,
+      handleChangeBeamType,
+      handleUpdateBeamProperties,
+      handleUpdateNodeProperties,
+      handleBatchUpdateNodes,
+      handleFlipSurfaceNormal,
+      handleLiveNodeMove,
+      handleJumpToCode,
+      handleLoadDaeContent,
+      handleUnloadDae,
+      handleSelectDiscoveredDae,
+      handleOpenDaeDialog,
+      handleHighlightSubmesh,
+      handleUpdateSubmeshNames,
+      setVisualMeshSubmeshDetails,
+      setSymmetryEnabled,
+      setActiveTool,
+      setMeshOpacity,
+      setMeshWireframe,
+      setIsolateMatchingMesh,
+      setViewportSource,
+      handleSelectConfiguration,
+      handleSelectRootPart,
+      handleSelectPartForSlot,
+      handleTogglePartVisibility,
+      handleToggleAllVisibility,
+      handleSoloAssemblyPart,
+      handleUpdateAppSettings
     }
-
-    const sendSyncAll = () => {
-      try {
-        bc?.postMessage({
-          type: 'SYNC_ALL',
-          ...syncStateRef.current
-        });
-      } catch (e) {}
-    };
-
-    const handleChannelMessage = (data) => {
-      if (!data || typeof data !== 'object') return;
-      const h = actionHandlersRef.current;
-      switch (data.type) {
-        case 'REQUEST_SYNC':
-          h.setIsViewportDetached?.(true);
-          sendSyncAll();
-          break;
-        case 'TOGGLE_ISOLATE_MESH':
-          h.setIsolateMatchingMesh?.(data.isolateMatchingMesh);
-          break;
-        case 'SET_VIEWPORT_SOURCE':
-          h.setViewportSource?.(data.viewportSource);
-          break;
-        case 'SET_ACTIVE_TOOL':
-          h.setActiveTool?.(data.tool);
-          break;
-        case 'TOGGLE_SYMMETRY':
-          h.setSymmetryEnabled?.(data.symmetryEnabled);
-          break;
-        case 'ADD_NODE':
-          h.handleAddNode?.(data.pos);
-          break;
-        case 'ADD_BEAM':
-          h.handleAddBeam?.(data.id1, data.id2, data.presetProps, data.isCrossPart, data.options);
-          break;
-        case 'ADD_TRIANGLE':
-          h.handleAddTriangle?.(data.n1, data.n2, data.n3);
-          break;
-        case 'ADD_QUAD':
-          h.handleAddQuad?.(data.n1, data.n2, data.n3, data.n4);
-          break;
-        case 'DELETE_SELECTED':
-          h.handleDeleteSelected?.(data.deleteType, data.target);
-          break;
-        case 'EXTRUDE_NODES':
-          h.handleExtrudeNodes?.(data.nodeIds, data.offset);
-          break;
-        case 'QUICK_CONNECT':
-          h.handleQuickConnect?.(data.nodeIds);
-          break;
-        case 'SUBDIVIDE_BEAM':
-          h.handleSubdivideBeam?.(data.beamInfo);
-          break;
-        case 'CHANGE_BEAM_TYPE':
-          h.handleChangeBeamType?.(data.beamKey, data.newType);
-          break;
-        case 'RENAME_NODE':
-          h.handleRenameNode?.(data.oldId, data.newId);
-          break;
-        case 'BATCH_RENAME_NODE':
-          h.handleBatchRenameNode?.(data.nodeId, data.newName);
-          break;
-        case 'HIGHLIGHT_SUBMESH':
-          h.handleHighlightSubmesh?.(data.submeshName);
-          break;
-        case 'SELECT_SLOT_PART':
-          h.handleSelectPartForSlot?.(data.slotName, data.partName);
-          break;
-        case 'SET_CONFIGURATION':
-          h.handleSelectConfiguration?.(data.configName);
-          break;
-        case 'SET_ROOT_PART':
-          h.handleSelectRootPart?.(data.rootPartName);
-          break;
-        case 'UNDO':
-          h.handleUndo?.();
-          break;
-        case 'REDO':
-          h.handleRedo?.();
-          break;
-        case 'SELECT_NODE':
-          h.handleSelectNode?.(data.nodeId);
-          break;
-        case 'SELECT_BEAM':
-          h.handleSelectBeam?.(data.beamInfo);
-          break;
-        case 'SELECT_SURFACE':
-          h.handleSelectSurface?.(data.surfaceInfo);
-          break;
-        case 'SELECT_WHEEL':
-          h.handleSelectWheel?.(data.wheelInfo);
-          break;
-        case 'SELECT_TORSION_BAR':
-          h.handleSelectTorsionBar?.(data.tbInfo);
-          break;
-        case 'SELECT_SLIDENODE':
-          h.handleSelectSlideNode?.(data.snInfo);
-          break;
-        case 'COMMIT_NODE_MOVE':
-          h.handleCommitNodeMove?.(data.nodeId, data.newPosition, data.symmetry);
-          break;
-        case 'LIVE_NODE_MOVE':
-          h.handleLiveNodeMove?.(data.nodeId, data.newPosition);
-          break;
-        case 'TOGGLE_PART_VISIBILITY':
-          h.handleTogglePartVisibility?.(data.partName);
-          break;
-        case 'TOGGLE_ALL_VISIBILITY':
-          h.handleToggleAllVisibility?.(data.visible);
-          break;
-        case 'LOAD_DAE':
-          if (data.daeText) {
-            h.setVisualMeshDaeText?.(data.daeText);
-            h.setVisualMeshName?.(data.fileName);
-          }
-          break;
-        case 'UNLOAD_DAE':
-          h.handleUnloadDae?.();
-          break;
-        case 'SELECT_DISCOVERED_DAE':
-          h.handleSelectDiscoveredDae?.(data.daePath);
-          break;
-        case 'LOAD_DAE_CONTENT':
-          h.handleLoadDaeContent?.(data.content, data.name, data.fullPath);
-          break;
-        case 'UPLOAD_DAE_FILE':
-          h.handleUploadDaeFile?.(data.fileObj);
-          break;
-        case 'TOGGLE_SPAWN_MESH':
-          h.handleToggleSpawnMesh?.(data.meshName);
-          break;
-        case 'SPAWN_ALL_MESHES':
-          h.handleSpawnAllMeshes?.();
-          break;
-        case 'DESPAWN_ALL_MESHES':
-          h.handleDespawnAllMeshes?.();
-          break;
-        case 'SET_MESH_OPACITY':
-          h.setMeshOpacity?.(data.opacity);
-          break;
-        case 'SET_MESH_WIREFRAME':
-          h.setMeshWireframe?.(data.wireframe);
-          break;
-        case 'CREATE_JBEAM_FOR_MESH':
-          h.handleCreateWorkspaceFile?.(data.fileName, data.content);
-          break;
-        case 'REATTACH_REQUESTED':
-          h.setIsViewportDetached?.(false);
-          h.setDetachedWindow?.(null);
-          h.setLeftSidebarOpen?.(true);
-          break;
-        default:
-          break;
-      }
-    };
-
-    if (bc) {
-      bc.onmessage = (e) => handleChannelMessage(e.data);
-    }
-
-    const handleWindowMsg = (e) => {
-      if (e.data && e.data.channel === 'jbeam-studio-viewport-sync') {
-        handleChannelMessage(e.data);
-      }
-    };
-    window.addEventListener('message', handleWindowMsg);
-
-    return () => {
-      window.removeEventListener('message', handleWindowMsg);
-      try {
-        bc?.close();
-      } catch (e) {}
-    };
-  }, []); // Run ONCE on mount! Stable lifecycle.
-
-  // Live broadcast updates to detached window
-  useEffect(() => {
-    if (!isViewportDetached || !viewportChannelRef.current) return;
-    try {
-      viewportChannelRef.current.postMessage({
-        type: 'SYNC_ALL',
-        parts: activeViewportParts,
-        compositeVehicleParts,
-        activeTabTitle: activeTab?.title || (workspacePath ? workspacePath.split(/[\\/]/).filter(Boolean).pop() : 'untitled.jbeam'),
-        selectedNodeId,
-        selectedBeamInfo,
-        selectedSurfaceInfo,
-        symmetryEnabled,
-        activeTool,
-        partVisibility,
-        assemblyTree,
-        configurations: workspaceIndex.configurations,
-        activeConfigName,
-        rootParts: workspaceIndex.rootParts,
-        activeRootPart,
-        visualMeshName,
-        visualMeshSubnames,
-        visualMeshSubmeshDetails,
-        visualMeshDaeText,
-        isolateMatchingMesh,
-        highlightedSubmesh,
-        viewportSource,
-        workspacePath,
-        discoveredDaeFiles,
-        selectedDaePath,
-        spawnedMeshNames: Array.from(spawnedMeshNames),
-        meshOpacity,
-        meshWireframe
-      });
-    } catch (e) {}
-  }, [
-    isViewportDetached,
-    viewportSource,
-    activeViewportParts,
-    compositeVehicleParts,
-    activeTab,
-    workspacePath,
-    selectedNodeId,
-    selectedBeamInfo,
-    selectedSurfaceInfo,
-    symmetryEnabled,
-    activeTool,
-    partVisibility,
-    assemblyTree,
-    workspaceIndex,
-    activeConfigName,
-    activeRootPart,
-    visualMeshName,
-    visualMeshSubnames,
-    visualMeshSubmeshDetails,
-    visualMeshDaeText,
-    isolateMatchingMesh,
-    highlightedSubmesh,
-    discoveredDaeFiles,
-    selectedDaePath,
-    spawnedMeshNames,
-    meshOpacity,
-    meshWireframe
-  ]);
-
-  // Live broadcast cursor / selection changes to detached window
-  useEffect(() => {
-    if (!isViewportDetached || !viewportChannelRef.current) return;
-    try {
-      viewportChannelRef.current.postMessage({
-        type: 'SYNC_SELECTION',
-        selectedNodeId,
-        selectedBeamInfo,
-        selectedSurfaceInfo,
-        selectedWheelInfo,
-        selectedTorsionBarInfo,
-        selectedSlideNodeInfo
-      });
-    } catch (e) {}
-  }, [isViewportDetached, selectedNodeId, selectedBeamInfo, selectedSurfaceInfo, selectedWheelInfo, selectedTorsionBarInfo, selectedSlideNodeInfo]);
-
-  // Viewport Detach / Reattach Handlers
-  const handleReattachViewport = useCallback(() => {
-    try {
-      viewportChannelRef.current?.postMessage({ type: 'REATTACH' });
-    } catch (e) {}
-    if (detachedWindow && !detachedWindow.closed) {
-      try {
-        detachedWindow.close();
-      } catch (e) {}
-    }
-    setDetachedWindow(null);
-    setIsViewportDetached(false);
-    setLeftSidebarOpen(true);
-    setRightSidebarOpen(true);
-    setRightTab('inspector');
-  }, [detachedWindow]);
-
-  const handleToggleDetachViewport = useCallback(() => {
-    if (isViewportDetached) {
-      handleReattachViewport();
-      return;
-    }
-
-    try {
-      const detachedUrl = `${window.location.origin}${window.location.pathname}?view=viewport-detached`;
-      const newWin = window.open(
-        detachedUrl,
-        'JBeamStudio_3D_Viewport',
-        'width=1280,height=850,left=120,top=60,resizable=yes,scrollbars=no'
-      );
-      if (newWin) {
-        setDetachedWindow(newWin);
-        setIsViewportDetached(true);
-        // Code is the main center area; left sidebar has files explorer
-        setLeftSidebarOpen(true);
-        setLeftTab('files');
-        setRightSidebarOpen(false);
-
-        // Check window.closed to detect when detached window is closed by browser or OS
-        const winTimer = setInterval(() => {
-          try {
-            if (newWin.closed) {
-              clearInterval(winTimer);
-              handleReattachViewport();
-            }
-          } catch (e) {
-            clearInterval(winTimer);
-            handleReattachViewport();
-          }
-        }, 350);
-      } else {
-        alert('Could not open secondary window. Please check if popups are blocked by your browser.');
-      }
-    } catch (err) {
-      console.error('[App] Failed to open detached viewport window:', err);
-      alert('Failed to open detached window: ' + err.message);
-    }
-  }, [isViewportDetached, handleReattachViewport]);
+  });
 
   // Render Helpers for Modular Layout Panels (Docked & Detached Support)
-  const renderCodeEditorPanel = (isCenter = false) => (
+  const buildEditorOptions = useCallback((isCenter) => ({
+    automaticLayout: true,
+    fontSize: isCenter ? (appSettings.editorFontSize || 13) : Math.max(11, (appSettings.editorFontSize || 13) - 1),
+    lineNumbers: appSettings.editorLineNumbers || 'on',
+    minimap: { enabled: isCenter && appSettings.editorMinimap !== false },
+    bracketPairColorization: { enabled: appSettings.editorBracketGuides !== false },
+    guides: { indentation: appSettings.editorBracketGuides !== false },
+    hover: { enabled: appSettings.editorHoverDocs !== false },
+    renderWhitespace: appSettings.editorWhitespace || 'none',
+    fontLigatures: Boolean(appSettings.editorFontLigatures),
+    smoothScrolling: appSettings.editorSmoothScrolling !== false,
+    cursorSmoothCaretAnimation: appSettings.editorSmoothScrolling !== false ? 'on' : 'off',
+    autoClosingBrackets: appSettings.editorAutoCloseBrackets !== false ? 'always' : 'never',
+    autoClosingQuotes: appSettings.editorAutoCloseBrackets !== false ? 'always' : 'never',
+    renderLineHighlight: appSettings.editorHighlightActiveLine !== false ? 'line' : 'none',
+    scrollBeyondLastLine: false,
+    tabSize: appSettings.editorTabSize || 2,
+    wordWrap: appSettings.editorWordWrap || 'off',
+    scrollbar: {
+      vertical: 'auto',
+      horizontal: 'auto',
+      verticalScrollbarSize: 7,
+      horizontalScrollbarSize: 7,
+      verticalHasArrows: false,
+      horizontalHasArrows: false,
+      useShadows: false
+    }
+  }), [appSettings]);
+
+  const centerEditorOptions = useMemo(() => buildEditorOptions(true), [buildEditorOptions]);
+  const sidebarEditorOptions = useMemo(() => buildEditorOptions(false), [buildEditorOptions]);
+
+  const renderCodeEditorPanel = (isCenter = false, showTabs = true) => (
     <div className={isCenter ? 'main-code-panel' : 'sidebar-code-container'}>
-      {isCenter && (
+      {isCenter && isViewportDetached && (
         <div className="detached-banner">
           <span className="detached-banner-text">
             <img
@@ -4381,43 +3444,40 @@ export function App() {
           </button>
         </div>
       )}
-      <EditorTabs
-        tabs={tabs}
-        activeTabId={activeTabId}
-        onSelectTab={setActiveTabId}
-        onCloseTab={handleCloseTab}
-        onCloseOtherTabs={handleCloseOtherTabs}
-        onCloseAllTabs={handleCloseAllTabs}
-      />
+      {showTabs && (
+        <EditorTabs
+          tabs={tabs}
+          activeTabId={activeTabId}
+          onSelectTab={handleSelectDocumentTab}
+          onCloseTab={handleCloseTab}
+          onCloseOtherTabs={handleCloseOtherTabs}
+          onCloseAllTabs={handleCloseAllTabs}
+        />
+      )}
       <div className={isCenter ? 'main-code-editor' : 'sidebar-code-editor'}>
-        {activeTab ? (
+        {activeTab?.tabType === 'settings' ? (
+          <SettingsModal
+            variant="tab"
+            isOpen={true}
+            onClose={() => handleCloseTab(activeTab.id)}
+            settings={appSettings}
+            onUpdateSettings={handleUpdateAppSettings}
+            onResetBetaNotice={() => {
+              localStorage.removeItem('jbeam_beta_caution_suppressed_version');
+              setShowBetaCaution(true);
+            }}
+          />
+        ) : activeTab ? (
           <Editor
             height="100%"
+            path={activeTab.filePath || activeTab.id}
             language={JBEAM_LANGUAGE_ID}
             theme="jbeam-dark"
             value={activeTab.content}
             beforeMount={handleEditorWillMount}
             onMount={handleEditorDidMount}
             onChange={handleEditorChange}
-            options={{
-              automaticLayout: true,
-              fontSize: isCenter ? 13 : 12,
-              lineNumbers: 'on',
-              minimap: { enabled: isCenter },
-              bracketPairColorization: { enabled: true },
-              scrollBeyondLastLine: false,
-              tabSize: 2,
-              wordWrap: 'off',
-              scrollbar: {
-                vertical: 'auto',
-                horizontal: 'auto',
-                verticalScrollbarSize: 7,
-                horizontalScrollbarSize: 7,
-                verticalHasArrows: false,
-                horizontalHasArrows: false,
-                useShadows: false
-              }
-            }}
+            options={isCenter ? centerEditorOptions : sidebarEditorOptions}
           />
         ) : (
           <div className="editor-empty-state">
@@ -4452,6 +3512,114 @@ export function App() {
     </div>
   );
 
+  const handleRefreshWorkspace = useCallback(async () => {
+    if (!workspacePath) return;
+    if (window.jbeamAPI?.readWorkspaceTree) {
+      const tree = await window.jbeamAPI.readWorkspaceTree(workspacePath);
+      if (tree) setWorkspaceFiles(tree);
+    }
+    await scanAndIndexWorkspace(workspacePath);
+  }, [workspacePath, scanAndIndexWorkspace]);
+
+  const handleRenameWorkspaceItem = useCallback(async (oldPath, newName) => {
+    if (!oldPath || !newName?.trim()) return false;
+    if (!window.jbeamAPI?.renameFile) {
+      alert('Rename is only supported in the desktop app.');
+      return false;
+    }
+    const res = await window.jbeamAPI.renameFile(oldPath, newName.trim());
+    if (!res?.success) {
+      alert(res?.error || 'Failed to rename item.');
+      return false;
+    }
+    const normOld = String(res.oldPath).replace(/\\/g, '/').toLowerCase();
+    setTabs(prev => prev.map(t => {
+      if (!t.filePath) return t;
+      const normTab = String(t.filePath).replace(/\\/g, '/');
+      if (normTab.toLowerCase() === normOld) {
+        const title = res.newPath.split(/[\\/]/).pop();
+        return { ...t, filePath: res.newPath, title };
+      }
+      if (normTab.toLowerCase().startsWith(normOld + '/')) {
+        const suffix = normTab.slice(normOld.length);
+        return { ...t, filePath: `${res.newPath}${suffix}` };
+      }
+      return t;
+    }));
+    await handleRefreshWorkspace();
+    return true;
+  }, [handleRefreshWorkspace]);
+
+  const handleDeleteWorkspaceItem = useCallback(async (targetPath, itemName, isDirectory = false) => {
+    if (!targetPath) return false;
+    if (!window.jbeamAPI?.deleteFile) {
+      alert('Delete is only supported in the desktop app.');
+      return false;
+    }
+    const confirmed = window.confirm(`Move "${itemName}"${isDirectory ? ' (and all contents)' : ''} to Recycle Bin?`);
+    if (!confirmed) return false;
+    const res = await window.jbeamAPI.deleteFile(targetPath);
+    if (!res?.success) {
+      alert(res?.error || 'Failed to delete item.');
+      return false;
+    }
+    const normTarget = String(res.deletedPath || targetPath).replace(/\\/g, '/').toLowerCase();
+    setTabs(prev => {
+      const remaining = prev.filter(t => {
+        if (!t.filePath) return true;
+        const normTab = String(t.filePath).replace(/\\/g, '/').toLowerCase();
+        return normTab !== normTarget && !normTab.startsWith(normTarget + '/');
+      });
+      if (remaining.length !== prev.length && !remaining.some(t => t.id === activeTabId)) {
+        setActiveTabId(remaining.length > 0 ? remaining[remaining.length - 1].id : null);
+      }
+      return remaining;
+    });
+    await handleRefreshWorkspace();
+    return true;
+  }, [handleRefreshWorkspace, activeTabId]);
+
+  const handlePasteWorkspaceItem = useCallback(async (clipboardItem, targetDir) => {
+    if (!clipboardItem?.path) return false;
+    const destDir = targetDir || workspacePath;
+    if (!destDir) return false;
+
+    if (clipboardItem.mode === 'copy') {
+      if (!window.jbeamAPI?.copyFile) return false;
+      const res = await window.jbeamAPI.copyFile(clipboardItem.path, destDir);
+      if (!res?.success) {
+        alert(res?.error || 'Failed to copy item.');
+        return false;
+      }
+      await handleRefreshWorkspace();
+      return true;
+    }
+
+    if (clipboardItem.mode === 'cut') {
+      if (!window.jbeamAPI?.moveFile) return false;
+      const res = await window.jbeamAPI.moveFile(clipboardItem.path, destDir);
+      if (!res?.success) {
+        alert(res?.error || 'Failed to move item.');
+        return false;
+      }
+      const normOld = String(res.srcPath).replace(/\\/g, '/').toLowerCase();
+      setTabs(prev => prev.map(t => {
+        if (!t.filePath) return t;
+        const normTab = String(t.filePath).replace(/\\/g, '/');
+        if (normTab.toLowerCase() === normOld) {
+          return { ...t, filePath: res.destPath };
+        }
+        if (normTab.toLowerCase().startsWith(normOld + '/')) {
+          return { ...t, filePath: `${res.destPath}${normTab.slice(normOld.length)}` };
+        }
+        return t;
+      }));
+      await handleRefreshWorkspace();
+      return true;
+    }
+    return false;
+  }, [workspacePath, handleRefreshWorkspace]);
+
   const renderProjectFiles = () => (
     <ProjectExplorer
       workspacePath={workspacePath}
@@ -4462,21 +3630,62 @@ export function App() {
       onOpenFolderDialog={handleOpenFolderDialog}
       onOpenFileDialog={handleOpenFileDialog}
       onCloseFolder={handleCloseWorkspaceFolder}
+      onRefreshWorkspace={handleRefreshWorkspace}
       onNewVehicle={() => setIsNewVehicleModalOpen(true)}
       onCreateFile={handleCreateWorkspaceFile}
       onCreateFolder={handleCreateWorkspaceFolder}
+      onRenameItem={handleRenameWorkspaceItem}
+      onDeleteItem={handleDeleteWorkspaceItem}
+      onPasteItem={handlePasteWorkspaceItem}
     />
   );
 
   const renderAssemblyManager = () => (
     <AssemblyManager
       configurations={workspaceIndex.configurations}
+      partsMap={workspaceIndex.partsMap}
+      assemblyTabs={assemblyTabs}
+      activeAssemblyTab={activeAssemblyTab}
+      compareAssemblyTabId={compareAssemblyTabId}
+      onSelectAssemblyTab={handleSelectAssemblyTab}
+      onCloseAssemblyTab={handleCloseAssemblyTab}
+      onCloseOtherAssemblyTabs={handleCloseOtherAssemblyTabs}
+      onCloseAllAssemblyTabs={handleCloseAllAssemblyTabs}
+      onCreateNewAssemblyTab={handleCreateNewAssemblyTab}
+      onDuplicateAssemblyTab={handleDuplicateAssemblyTab}
+      onRevertAssemblyTab={handleRevertAssemblyTab}
+      onSaveAssemblyTab={handleSaveAssemblyTab}
+      onSaveAllAssemblyTabs={handleSaveAllAssemblyTabs}
+      onPruneDefaultSlots={handlePruneDefaultSlots}
+      onJumpToSlotDeclaration={handleJumpToSlotDeclaration}
+      onHoverAssemblyPart={handleHoverAssemblyPart}
+      onSelectAssemblyPartIn3D={handleSelectAssemblyPartIn3D}
+      selectedPartIn3D={selectedPartIn3D}
+      commonPartsBySlotType={commonPartsBySlotType}
+      onSetCompareAssemblyTab={setCompareAssemblyTabId}
+      onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
+      onUpdateAssemblyVar={handleUpdateAssemblyVar}
+      onResetAssemblyVars={handleResetAssemblyVars}
+      onCopySlotsToTab={handleCopySlotsToTab}
+      onCopyVarsToTab={handleCopyVarsToTab}
+      onOpenAllConfigurations={handleOpenAllConfigurations}
+      onSoloPart={handleSoloAssemblyPart}
+      beamngCommonAccess={appSettings.beamngCommonAccess}
+      beamngCommonCount={beamngCommonCount}
+      usedCommonParts={usedCommonParts}
+      beamngCommonStatus={beamngCommonStatus}
+      beamngCommonDeclinedNotice={beamngCommonDeclinedNotice}
+      onDismissCommonDeclinedNotice={() => setBeamngCommonDeclinedNotice(false)}
+      onGrantBeamngCommonAccess={handleGrantBeamngCommonAccess}
+      onDenyBeamngCommonAccess={handleDenyBeamngCommonAccess}
+      onOpenSettings={() => openSpecialTab('settings')}
       activeConfigName={activeConfigName}
       onSelectConfiguration={handleSelectConfiguration}
       rootParts={workspaceIndex.rootParts}
       activeRootPart={activeRootPart}
       onSelectRootPart={handleSelectRootPart}
       assemblyTree={assemblyTree}
+      compositeVehicleParts={compositeVehicleParts}
       partVisibility={partVisibility}
       onTogglePartVisibility={handleTogglePartVisibility}
       onToggleAllVisibility={handleToggleAllVisibility}
@@ -4484,6 +3693,7 @@ export function App() {
       onOpenPartInEditor={handleOpenPartInEditor}
       isAssembling={isAssembling}
       viewportSource={viewportSource}
+      readOnly={viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
       onChangeViewportSource={setViewportSource}
       totalAssembledStats={{
         parts: compositeVehicleParts ? Object.keys(compositeVehicleParts).length : 0,
@@ -4575,14 +3785,17 @@ export function App() {
 
   const renderInspector = () => (
     <ElementInspector
+      readOnly={viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
       selectedNodeId={selectedNodeId}
       selectedBeamInfo={selectedBeamInfo}
       selectedSurfaceInfo={selectedSurfaceInfo}
       selectedWheelInfo={selectedWheelInfo}
       selectedTorsionBarInfo={selectedTorsionBarInfo}
       selectedSlideNodeInfo={selectedSlideNodeInfo}
+      selectedMechanismInfo={selectedMechanismInfo}
       multiSelectedNodes={multiSelectedNodes}
       onMultiSelectChange={setMultiSelectedNodes}
+      onBatchUpdateNodes={handleBatchUpdateNodes}
       jbeamParts={activeViewportParts}
       onNodeCoordinateChange={handleCommitNodeMove}
       onRenameNode={handleRenameNode}
@@ -4666,6 +3879,7 @@ export function App() {
         onToggleSimConnection={toggleSimConnection}
         simStatus={simStatus}
         viewportSource={viewportSource}
+      readOnly={viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
         onChangeViewportSource={(src) => {
           setViewportSource(src);
           setIsolateMatchingMesh(true);
@@ -4675,6 +3889,12 @@ export function App() {
           if (tab === 'mechanical') setBottomPanelTab('mechanical');
           setLeftSidebarOpen(true);
         }}
+        onOpenSettings={() => openSpecialTab('settings')}
+        layoutMode={layoutMode}
+        onChangeLayoutMode={setLayoutMode}
+        onSelectAll={handleSelectAll}
+        onClearSelection={handleClearSelection}
+        isDirty={Boolean(activeTab?.isDirty)}
         isViewportDetached={isViewportDetached}
         onDetachViewport={handleToggleDetachViewport}
         onCheckForUpdates={async () => {
@@ -4726,16 +3946,6 @@ export function App() {
           >
             <div className="sidebar-tabs-bar">
               <div className="sidebar-tabs">
-                {!isViewportDetached && (
-                  <button
-                    onClick={() => handleSwitchLeftTab('code')}
-                    className={`sidebar-tab-btn ${leftTab === 'code' ? 'active' : ''}`}
-                    title="JBeam Code Editor"
-                  >
-                    <CodeIcon size={17} />
-                    <span>Code</span>
-                  </button>
-                )}
                 <button
                   onClick={() => handleSwitchLeftTab('files')}
                   className={`sidebar-tab-btn ${leftTab === 'files' ? 'active' : ''}`}
@@ -4774,18 +3984,40 @@ export function App() {
               </button>
             </div>
 
-            <div className="sidebar-content">
-              {leftTab === 'code' && !isViewportDetached
-                ? renderCodeEditorPanel(false)
-                : leftTab === 'files'
-                ? renderProjectFiles()
-                : leftTab === 'assembly' && !isViewportDetached
-                ? renderAssemblyManager()
-                : leftTab === 'meshes' && !isViewportDetached
-                ? renderDaeMeshPanel()
-                : leftTab === 'mechanical'
-                ? renderMechanicalWorkspace()
-                : renderProjectFiles()}
+            <div className="sidebar-content left-sidebar-content">
+              <div
+                className="sidebar-tab-pane"
+                style={{
+                  display:
+                    leftTab === 'files' ||
+                    ((leftTab === 'assembly' || leftTab === 'meshes') && isViewportDetached)
+                      ? 'flex'
+                      : 'none'
+                }}
+              >
+                {renderProjectFiles()}
+              </div>
+              {!isViewportDetached && mountedLeftTabs.has('assembly') && (
+                <div
+                  className="sidebar-tab-pane"
+                  style={{ display: leftTab === 'assembly' ? 'flex' : 'none' }}
+                >
+                  {renderAssemblyManager()}
+                </div>
+              )}
+              {!isViewportDetached && mountedLeftTabs.has('meshes') && (
+                <div
+                  className="sidebar-tab-pane"
+                  style={{ display: leftTab === 'meshes' ? 'flex' : 'none' }}
+                >
+                  {renderDaeMeshPanel()}
+                </div>
+              )}
+              {leftTab === 'mechanical' && (
+                <div className="sidebar-tab-pane" style={{ display: 'flex' }}>
+                  {renderMechanicalWorkspace()}
+                </div>
+              )}
             </div>
           </div>
 
@@ -4796,19 +4028,6 @@ export function App() {
             aria-hidden={leftSidebarOpen}
           >
             <div className="collapsed-strip-items">
-              {!isViewportDetached && (
-                <button
-                  className={`collapsed-tab-btn ${leftTab === 'code' ? 'active' : ''}`}
-                  onClick={() => {
-                    handleSwitchLeftTab('code');
-                    setLeftSidebarOpen(true);
-                  }}
-                  title="JBeam Code Editor (Ctrl+B)"
-                  aria-label="Code Editor"
-                >
-                  <CodeIcon size={18} />
-                </button>
-              )}
               <button
                 className={`collapsed-tab-btn ${leftTab === 'files' ? 'active' : ''}`}
                 onClick={() => {
@@ -4832,9 +4051,6 @@ export function App() {
                     aria-label="Vehicle Assembly"
                   >
                     <AssemblyIcon size={18} />
-                    {workspaceIndex.configurations.length > 0 && (
-                      <span className="collapsed-badge-dot" />
-                    )}
                   </button>
                   <button
                     className={`collapsed-tab-btn ${leftTab === 'meshes' ? 'active' : ''}`}
@@ -4870,16 +4086,76 @@ export function App() {
           title={leftSidebarOpen ? "Drag to resize left sidebar" : undefined}
         />
 
-        {/* Center Main Workspace - Code Editor when Detached, 3D Viewport when Docked */}
+        {/* Center Main Workspace: Central Document Workspace (Document-Centric 3D | Split | Code) */}
         <div className="center-workspace">
-          <div className="workspace-surface" style={{ flex: 1, height: '100%', minHeight: 0, minWidth: 0, position: 'relative' }}>
+          <div className="workspace-surface" style={{ flex: 1, height: '100%', minHeight: 0, minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
             {isViewportDetached ? (
-              renderCodeEditorPanel(true)
-            ) : (
-              <div className="viewport-container" style={{ width: '100%', height: '100%' }}>
-                {renderViewportContent()}
-              </div>
-            )}
+              renderCodeEditorPanel(true, true)
+            ) : (() => {
+              const is3DOnlyTab = Boolean(activeTab && (activeTab.tabType === 'assembly' || activeTab.tabType === 'meshes'));
+              const isNonGeometryTab = Boolean(
+                activeTab &&
+                !is3DOnlyTab &&
+                !(activeTab.filePath || activeTab.title || '').toLowerCase().endsWith('.jbeam')
+              );
+              const effectiveLayoutMode = is3DOnlyTab ? 'viewport' : isNonGeometryTab ? 'code' : layoutMode;
+              return (
+                <>
+                  <EditorTabs
+                    tabs={tabs}
+                    activeTabId={activeTabId}
+                    onSelectTab={handleSelectDocumentTab}
+                    onCloseTab={handleCloseTab}
+                    onCloseOtherTabs={handleCloseOtherTabs}
+                    onCloseAllTabs={handleCloseAllTabs}
+                    layoutMode={layoutMode}
+                    onChangeLayoutMode={setLayoutMode}
+                    isNonGeometryTab={isNonGeometryTab}
+                    is3DOnlyTab={is3DOnlyTab}
+                    onTogglePinTab={handleTogglePinTab}
+                    onDoubleClickTab={handleDoubleClickDocumentTab}
+                  />
+                  <div className="document-workspace-body">
+                    {/* Code Editor Document Pane (kept mounted to preserve Monaco state & editorRef) */}
+                    <div
+                      className="document-code-pane"
+                      style={{
+                        display: effectiveLayoutMode === 'viewport' ? 'none' : 'flex',
+                        flex: effectiveLayoutMode === 'hybrid' ? `0 0 ${splitRatio}%` : '1 1 0%',
+                        minWidth: 0,
+                        minHeight: 0,
+                        height: '100%'
+                      }}
+                    >
+                      {renderCodeEditorPanel(true, false)}
+                    </div>
+
+                    {/* Resizable Split Divider */}
+                    {effectiveLayoutMode === 'hybrid' && (
+                      <div
+                        className="resizer-col split-resizer"
+                        onPointerDown={(e) => handleStartResize('split-pane', e)}
+                        title="Drag to resize Code / 3D Viewport split"
+                      />
+                    )}
+
+                    {/* Persistent 3D Viewport Document Pane (kept mounted to preserve WebGL context & camera) */}
+                    <div
+                      className="viewport-container document-viewport-pane"
+                      style={{
+                        display: effectiveLayoutMode === 'code' ? 'none' : 'flex',
+                        flex: '1 1 0%',
+                        minWidth: 0,
+                        minHeight: 0,
+                        height: '100%'
+                      }}
+                    >
+                      {renderViewportContent()}
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Bottom Panel Resizer Handle */}
@@ -5072,6 +4348,60 @@ export function App() {
         onClose={() => setShowBetaCaution(false)}
         onAcknowledge={handleAcknowledgeCaution}
       />
+
+      {/* Unsaved Assembly Config Changes Confirmation Dialog */}
+      {unsavedAssemblyModal && (
+        <div className="blueprint-modal-backdrop" onClick={() => setUnsavedAssemblyModal(null)}>
+          <div className="bng-dialog-card" onClick={(e) => e.stopPropagation()}>
+            <div className="bng-dialog-header">
+              <span className="bng-dialog-title">Unsaved Config Changes</span>
+              <button
+                type="button"
+                onClick={() => setUnsavedAssemblyModal(null)}
+                className="bng-dialog-close-btn"
+                title="Cancel (Esc)"
+              >
+                <CloseIcon size={12} />
+              </button>
+            </div>
+            <div className="bng-dialog-body">
+              <p className="bng-dialog-message">
+                {unsavedAssemblyModal.dirtyTabs.length === 1 ? (
+                  <>Save changes to config <strong>{unsavedAssemblyModal.dirtyTabs[0].title}</strong> before closing?</>
+                ) : (
+                  <>Save changes to <strong>{unsavedAssemblyModal.dirtyTabs.length} unsaved configs</strong> before closing?</>
+                )}
+              </p>
+              <p className="bng-dialog-subtext">
+                Your .pc slot and tuning edits will be lost if you close without saving.
+              </p>
+            </div>
+            <div className="bng-dialog-actions">
+              <button
+                type="button"
+                className="bng-btn danger"
+                onClick={handleDiscardAssemblyClose}
+              >
+                Don't Save
+              </button>
+              <button
+                type="button"
+                className="bng-btn secondary"
+                onClick={() => setUnsavedAssemblyModal(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="bng-btn primary"
+                onClick={handleConfirmSaveAssemblyClose}
+              >
+                Save &amp; Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Unsaved Changes Confirmation Dialog */}
       {unsavedModalTab && (

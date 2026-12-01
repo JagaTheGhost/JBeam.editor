@@ -39,6 +39,8 @@ import { runSuspensionPhysicsTests } from './suspensionPhysics.test.js';
 import { runAeroAndFrameAnalyticsTests } from './aeroAndFrameAnalytics.test.js';
 import { runCrashZonesTests } from './crashZones.test.js';
 import { runComponentFamilyExplorerTests } from './componentFamilyExplorer.test.js';
+import { runLayoutPersistenceTests } from './layoutPersistence.test.js';
+import { runFoundationBoundariesTests } from './foundationBoundaries.test.js';
 
 console.log('============================================');
 console.log('       JBEAM STUDIO AUTOMATED TEST SUITE    ');
@@ -127,6 +129,10 @@ async function runAll() {
     runCrashZonesTests();
     console.log('');
     runComponentFamilyExplorerTests();
+    console.log('');
+    runLayoutPersistenceTests();
+    console.log('');
+    runFoundationBoundariesTests();
     console.log('');
     console.log('============================================');
     console.log('  ALL AUTOMATED TESTS PASSED SUCCESSFULLY!  ');

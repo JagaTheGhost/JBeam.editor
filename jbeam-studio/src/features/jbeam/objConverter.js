@@ -4,7 +4,7 @@
   Bi-directional converter between 3D Wavefront .obj files and BeamNG JBeam tables.
 */
 
-import { extractNodeCoords } from '../viewport/visualizers.js';
+import { extractNodeCoords } from '../../domain/jbeam/elementUtils.js';
 
 export const AXIS_PRESETS = {
   direct: { id: 'direct', label: 'Direct / BeamNG (X Right, Y Rear, Z Up)' },

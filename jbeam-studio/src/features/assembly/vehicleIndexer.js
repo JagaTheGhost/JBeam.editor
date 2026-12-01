@@ -189,7 +189,9 @@ export function parseVehicleConfiguration(text, filePath) {
       model: pc.model || '',
       mainPartName: pc.mainPartName || pc.model || '',
       parts: pc.parts || {},
-      vars: pc.vars || {}
+      vars: pc.vars || {},
+      paints: Array.isArray(pc.paints) ? pc.paints : [],
+      licenseName: pc.licenseName || ''
     };
   } catch (err) {
     console.warn(`[VehicleIndexer] Error parsing PC file ${filePath}:`, err.message);

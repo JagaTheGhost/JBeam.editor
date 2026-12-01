@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
-import { beamngToThree, threeToBeamng, getSymmetricNodeId } from './coordinateUtils.js';
+import { beamngToThree } from './coordinateUtils.js';
 import {
   buildNodesGroup,
   buildNodeLabelsGroup,
@@ -11,60 +9,21 @@ import {
   computeConnectedTopology,
   buildMountingJointsGroup,
   buildCodeHoverGroup,
-  buildEnvironmentGroup,
   buildFrontIndicatorGroup,
   extractNodeCoords,
   calculateNodeMassStats,
   calculateBeamStiffnessStats,
   calculateBeamDeformStats,
-  calculateBeamStrengthStats,
-  countVehicleElementTypes,
-  BEAM_TYPE_COLORS
+  calculateBeamStrengthStats
 } from './visualizers.js';
-import { resolveFlexbodyAssociations } from '../jbeam/flexbodyUtils.js';
 import {
-  SelectIcon,
-  BoxSelectIcon,
   NodeIcon,
   BeamIcon,
-  TriangleIcon,
-  QuadIcon,
-  TrashIcon,
-  SnapIcon,
-  SymmetryIcon,
-  PaletteIcon,
-  FocusIcon,
-  MeshIcon,
-  SubdivideIcon,
-  GhostIcon,
-  WireframeIcon,
-  WarningIcon,
   InfoIcon,
   CloseIcon,
-  FileIcon,
-  AssemblyIcon,
-  TagIcon,
-  CompassIcon,
-  WheelIcon,
-  CenterOfGravityIcon,
-  ExtrudeIcon,
-  LayersIcon,
-  EyeIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  FilterIcon,
   CheckIcon,
-  BlueprintIcon,
-  ObjModelIcon,
-  PowertrainIcon,
-  MechanicalIcon,
   UndoIcon,
-  RedoIcon,
-  LinkIcon,
-  JointIcon,
-  PopoutIcon,
-  CubeIcon,
-  SlidersIcon
+  LinkIcon
 } from '../../components/Icons.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import NumberStepper from '../../components/NumberStepper.jsx';
@@ -72,100 +31,41 @@ import { detectAllMirrorPlanes } from '../jbeam/symmetryUtils.js';
 import { formatBatchNodeName } from '../jbeam/batchRenamer.js';
 import VisualMeshManager from './ColladaMeshManager.js';
 import { buildBlueprintMesh } from './blueprintManager.js';
-import { buildGhostWheelsGroup, DEFAULT_WHEEL_CONFIG } from './wheelVisualizer.js';
 import { buildPressureWheelsGroup } from './pressureWheelVisualizer.js';
 import { extractPressureWheels } from '../jbeam/pressureWheelsParser.js';
 import { buildTorsionBarsGroup, buildSlideNodesGroup } from './suspensionVisualizer.js';
 import { extractTorsionBars, extractRailsAndSlideNodes } from '../jbeam/suspensionPhysicsParser.js';
+import { extractMechanisms } from '../jbeam/mechanismParser.js';
+import { buildMechanismsGroup } from './mechanismVisualizer.js';
+import { evaluateJBeamValue } from '../jbeam/expressionParser.js';
 import { calculateMassProperties, buildCogMarkerGroup } from './cogCalculator.js';
 import { calculateAerodynamics, buildAeroVisualizerGroup } from './aeroCalculator.js';
 import { extractRefNodes, extractCamerasInternal } from '../jbeam/vehicleFrameParser.js';
 import { buildRefNodesGroup, buildCameraFrustumGroup } from './vehicleFrameVisualizer.js';
-import { extractCrashZones, getCrashGroupColor } from '../jbeam/crashZonesParser.js';
+import { extractCrashZones } from '../jbeam/crashZonesParser.js';
+import { resolveFlexbodyAssociations } from '../jbeam/flexbodyUtils.js';
 import BlenderOrientationGizmo from './BlenderOrientationGizmo.jsx';
 import {
   extractSymmetricBaseName,
-  derivePartFamily,
-  computeEffectiveColorModes,
-  computeHideUnhideAllToggle,
   computeSubmeshIsolationConfig
 } from './componentFamilyUtils.js';
+import {
+  BEAM_PRESETS,
+  NODE_PRESETS,
+  SURFACE_PRESETS
+} from '../../domain/jbeam/constants.js';
 
-export const BEAM_PRESETS = {
-  standard: {
-    id: 'standard',
-    label: 'Standard Chassis (2MN/m)',
-    properties: { beamSpring: 2001000, beamDamp: 200, beamDeform: 35000, beamStrength: 150000 }
-  },
-  rigid: {
-    id: 'rigid',
-    label: 'Rigid Structural (8MN/m)',
-    properties: { beamSpring: 8001000, beamDamp: 800, beamDeform: 80000, beamStrength: 'FLT_MAX' }
-  },
-  support: {
-    id: 'support',
-    label: 'Support Anti-Inversion',
-    properties: { beamPrecompression: 0.95, beamType: '|SUPPORT', beamLongBound: 1 }
-  },
-  light: {
-    id: 'light',
-    label: 'Light Body Panel (800kN/m)',
-    properties: { beamSpring: 801000, beamDamp: 80, beamDeform: 15000, beamStrength: 80000 }
-  },
-  mount_hinge: {
-    id: 'mount_hinge',
-    label: 'Mount: Hinge / Pivot (1.5MN)',
-    properties: { beamSpring: 1501000, beamDamp: 150, beamDeform: 28000, beamStrength: 65000, optional: true }
-  },
-  mount_bolt: {
-    id: 'mount_bolt',
-    label: 'Mount: Rigid Bolt (3.5MN)',
-    properties: { beamSpring: 3501000, beamDamp: 250, beamDeform: 45000, beamStrength: 95000, optional: true }
-  },
-  mount_latch: {
-    id: 'mount_latch',
-    label: 'Mount: Breakable Latch (0.8MN)',
-    properties: { beamSpring: 801000, beamDamp: 100, beamDeform: 12000, beamStrength: 25000, optional: true }
-  },
-  inherit: {
-    id: 'inherit',
-    label: 'Default (Inherit)',
-    properties: {}
-  }
-};
+export { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS };
 
-export const VIEWPORT_BG_PRESETS = {
-  editorGray: {
-    id: 'editorGray',
-    label: 'Editor Gray',
-    hex: '#1e2127',
-    threeColor: 0x1e2127,
-    description: 'Matches the main editor dark gray theme (Default)'
-  },
-  themeCharcoal: {
-    id: 'themeCharcoal',
-    label: 'Charcoal',
-    hex: '#1a1a1a',
-    threeColor: 0x1a1a1a,
-    description: 'Matches the main UI panels and sidebar background'
-  },
-  blenderSlate: {
-    id: 'blenderSlate',
-    label: 'CAD Slate',
-    hex: '#282c34',
-    threeColor: 0x282c34,
-    description: 'Blender & CAD style neutral gray'
-  },
-  deepBlack: {
-    id: 'deepBlack',
-    label: 'Pitch Black',
-    hex: '#0d0e11',
-    threeColor: 0x0d0e11,
-    description: 'High-contrast OLED pitch black'
-  }
-};
+import { VIEWPORT_BG_PRESETS, GRID_SNAP_STEPS } from './viewportConstants.js';
+import { usePartIsolation } from './hooks/usePartIsolation.js';
+import { useViewportFilters } from './hooks/useViewportFilters.js';
+import { useViewportScene } from './hooks/useViewportScene.js';
+import { ViewportHeaderBar } from './components/ViewportHeaderBar.jsx';
+import { ViewportToolShelf } from './components/ViewportToolShelf.jsx';
+import { ViewportHudDrawer } from './components/ViewportHudDrawer.jsx';
 
-const GRID_SNAP_STEPS = [0.05, 0.1, 0.25, 0.5, 0];
+export { VIEWPORT_BG_PRESETS };
 
 export function JBeamViewport({
   jbeamParts,
@@ -182,6 +82,9 @@ export function JBeamViewport({
   onSelectWheel = null,
   onSelectTorsionBar = null,
   onSelectSlideNode = null,
+  onSelectMechanism = null,
+  appSettings = null,
+  onUpdateAppSettings = null,
   onNodeMoved,
   onLiveNodeMove,
   symmetryEnabled = true,
@@ -244,6 +147,7 @@ export function JBeamViewport({
   onOpenObjModal = null,
   onUndo = null,
   onRedo = null,
+  onPreviewAutoLinkMounts = null,
   onAutoLinkMounts = null,
   nodeCollisionCount = 0,
   collidingNodes = [],
@@ -275,6 +179,8 @@ export function JBeamViewport({
   const surfacesGroupRef = useRef(null);
   const frontIndicatorGroupRef = useRef(null);
   const mountingJointsGroupRef = useRef(null);
+  const autoMountPreviewGroupRef = useRef(null);
+  const [autoMountPreview, setAutoMountPreview] = useState(null);
   const nodePosMapRef = useRef(new Map());
 
   // Callback Refs to prevent stale closures during pointer event handling
@@ -329,6 +235,9 @@ export function JBeamViewport({
   const onSelectSlideNodeRef = useRef(onSelectSlideNode);
   useEffect(() => { onSelectSlideNodeRef.current = onSelectSlideNode; }, [onSelectSlideNode]);
 
+  const onSelectMechanismRef = useRef(onSelectMechanism);
+  useEffect(() => { onSelectMechanismRef.current = onSelectMechanism; }, [onSelectMechanism]);
+
   const onDeleteSelectedRef = useRef(onDeleteSelected);
   useEffect(() => { onDeleteSelectedRef.current = onDeleteSelected; }, [onDeleteSelected]);
 
@@ -365,9 +274,25 @@ export function JBeamViewport({
   const symmetryEnabledRef = useRef(symmetryEnabled);
   const gridSnapRef = useRef(gridSnap);
   const [internalTool, setInternalTool] = useState(activeTool);
+  const isReadOnlyMode = Boolean(isMeshesTabActive || viewportSource === 'assembly');
+  const isReadOnlyModeRef = useRef(isReadOnlyMode);
+  useEffect(() => {
+    isReadOnlyModeRef.current = isReadOnlyMode;
+    if (isReadOnlyMode) {
+      if (transformControlsRef.current) transformControlsRef.current.detach();
+      if (activeToolRef.current !== 'select' && activeToolRef.current !== 'boxSelect') {
+        if (onToolChange) onToolChange('select');
+        else setInternalTool('select');
+      }
+    }
+  }, [isReadOnlyMode, onToolChange]);
   const [internalGridSnap, setInternalGridSnap] = useState(gridSnap);
   const [beamPreset, setBeamPreset] = useState('standard');
   const beamPresetRef = useRef('standard');
+  const [nodePreset, setNodePreset] = useState('inherit');
+  const nodePresetRef = useRef('inherit');
+  const [surfacePreset, setSurfacePreset] = useState('inherit');
+  const surfacePresetRef = useRef('inherit');
 
   const [pendingBeamStart, setPendingBeamStart] = useState(null);
   const pendingBeamStartRef = useRef(null);
@@ -480,7 +405,7 @@ export function JBeamViewport({
 
   // Ghost Wheels, PressureWheels & Center of Gravity (CoG) Fitment State
   const [showPressureWheels, setShowPressureWheels] = useState(true);
-  const [showGhostWheels, setShowGhostWheels] = useState(false);
+  const [showGhostWheels, setShowGhostWheels] = useState(true);
   const [showCogMarker, setShowCogMarker] = useState(false);
   const [showTorsionBars, setShowTorsionBars] = useState(true);
   const [showSlideNodes, setShowSlideNodes] = useState(true);
@@ -495,6 +420,14 @@ export function JBeamViewport({
   const pressureWheelsGroupRef = useRef(null);
   const torsionBarsGroupRef = useRef(null);
   const slideNodesGroupRef = useRef(null);
+  const mechanismsGroupRef = useRef(null);
+  const envGroupRef = useRef(null);
+
+  useEffect(() => {
+    if (envGroupRef.current) {
+      envGroupRef.current.visible = (appSettings?.showGrid !== false);
+    }
+  }, [appSettings?.showGrid]);
   const aeroGroupRef = useRef(null);
   const refNodesGroupRef = useRef(null);
   const camerasGroupRef = useRef(null);
@@ -523,6 +456,20 @@ export function JBeamViewport({
   // DAE Visual Mesh Dropdown State
   const [showDaeDropdown, setShowDaeDropdown] = useState(false);
   const daeMenuRef = useRef(null);
+
+  // Responsive Viewport Toolbar State
+  const [viewportWidth, setViewportWidth] = useState(1200);
+  const [showOverflowMenu, setShowOverflowMenu] = useState(false);
+  const overflowMenuRef = useRef(null);
+
+  const toggleHeaderMenu = useCallback((menuName) => {
+    setShowViewModeDropdown(prev => (menuName === 'viewMode' ? !prev : false));
+    setShowClashPopover(prev => (menuName === 'clash' ? !prev : false));
+    setShowPhysicsMenu(prev => (menuName === 'physics' ? !prev : false));
+    setShowViewMenu(prev => (menuName === 'view' ? !prev : false));
+    setShowDaeDropdown(prev => (menuName === 'dae' ? !prev : false));
+    setShowOverflowMenu(prev => (menuName === 'overflow' ? !prev : false));
+  }, []);
 
   // Viewport Canvas Background Tone (defaults to theme-matching 'editorGray')
   const [viewportBg, setViewportBg] = useState(() => {
@@ -583,6 +530,9 @@ export function JBeamViewport({
       if (clashMenuRef.current && !clashMenuRef.current.contains(e.target)) {
         setShowClashPopover(false);
       }
+      if (overflowMenuRef.current && !overflowMenuRef.current.contains(e.target)) {
+        setShowOverflowMenu(false);
+      }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -592,9 +542,10 @@ export function JBeamViewport({
         setShowViewModeDropdown(false);
         setShowDaeDropdown(false);
         setShowClashPopover(false);
+        setShowOverflowMenu(false);
       }
     };
-    if (showHeatmapsDropdown || showPhysicsMenu || showViewMenu || showViewModeDropdown || showDaeDropdown || showClashPopover) {
+    if (showHeatmapsDropdown || showPhysicsMenu || showViewMenu || showViewModeDropdown || showDaeDropdown || showClashPopover || showOverflowMenu) {
       document.addEventListener('pointerdown', handleOutsideClick);
       document.addEventListener('keydown', handleKeyDown);
       return () => {
@@ -602,7 +553,7 @@ export function JBeamViewport({
         document.removeEventListener('keydown', handleKeyDown);
       };
     }
-  }, [showHeatmapsDropdown, showPhysicsMenu, showViewMenu, showViewModeDropdown, showDaeDropdown, showClashPopover]);
+  }, [showHeatmapsDropdown, showPhysicsMenu, showViewMenu, showViewModeDropdown, showDaeDropdown, showClashPopover, showOverflowMenu]);
 
   const [massStats, setMassStats] = useState({
     totalMassKg: 0,
@@ -757,6 +708,14 @@ export function JBeamViewport({
   }, [beamPreset]);
 
   useEffect(() => {
+    nodePresetRef.current = nodePreset;
+  }, [nodePreset]);
+
+  useEffect(() => {
+    surfacePresetRef.current = surfacePreset;
+  }, [surfacePreset]);
+
+  useEffect(() => {
     pendingBeamStartRef.current = pendingBeamStart;
   }, [pendingBeamStart]);
 
@@ -793,6 +752,12 @@ export function JBeamViewport({
       return {
         wheelCount: 0,
         torsionBarCount: 0,
+        railCount: 0,
+        slideNodeCount: 0,
+        thrusterCount: 0,
+        couplerCount: 0,
+        propCount: 0,
+        lightCount: 0,
         hasRailsOrSlideNodes: false,
         hasRefNodes: false,
         cameraCount: 0,
@@ -801,6 +766,12 @@ export function JBeamViewport({
     }
     let wheelCount = 0;
     let torsionBarCount = 0;
+    let railCount = 0;
+    let slideNodeCount = 0;
+    let thrusterCount = 0;
+    let couplerCount = 0;
+    let propCount = 0;
+    let lightCount = 0;
     let hasRailsOrSlideNodes = false;
     try {
       const wheels = extractPressureWheels(jbeamParts, externalWheelContextParts);
@@ -812,7 +783,16 @@ export function JBeamViewport({
     } catch {}
     try {
       const { rails, slideNodes } = extractRailsAndSlideNodes(jbeamParts);
-      hasRailsOrSlideNodes = Boolean((rails && Object.keys(rails).length > 0) || (slideNodes && slideNodes.length > 0));
+      railCount = rails ? Object.keys(rails).length : 0;
+      slideNodeCount = slideNodes ? slideNodes.length : 0;
+      hasRailsOrSlideNodes = Boolean(railCount > 0 || slideNodeCount > 0);
+    } catch {}
+    try {
+      const mechs = extractMechanisms(jbeamParts);
+      thrusterCount = mechs.thrusters.length;
+      couplerCount = mechs.couplers.length;
+      propCount = mechs.props.length;
+      lightCount = mechs.lights.length;
     } catch {}
     const hasRefNodes = Boolean(refNodesData?.valid);
     const cameraCount = camerasData ? camerasData.length : 0;
@@ -821,6 +801,12 @@ export function JBeamViewport({
     return {
       wheelCount,
       torsionBarCount,
+      railCount,
+      slideNodeCount,
+      thrusterCount,
+      couplerCount,
+      propCount,
+      lightCount,
       hasRailsOrSlideNodes,
       hasRefNodes,
       cameraCount,
@@ -828,668 +814,174 @@ export function JBeamViewport({
     };
   }, [jbeamParts, externalWheelContextParts, refNodesData, camerasData, aeroStats]);
 
+  // Live $variables Tuning State & Resolved Parts
+  const [varOverrides, setVarOverrides] = useState({});
+
+  const declaredVariables = useMemo(() => {
+    if (!jbeamParts || typeof jbeamParts !== 'object') return [];
+    const seen = new Map();
+    for (const [pk, part] of Object.entries(jbeamParts)) {
+      if (pk === '__meta' || !part?.variablesMap) continue;
+      for (const [vName, vDef] of Object.entries(part.variablesMap)) {
+        if (!vDef || typeof vDef !== 'object') continue;
+        const min = Number(vDef.min);
+        const max = Number(vDef.max);
+        const defVal = Number(vDef.val ?? vDef.default ?? 0);
+        if (!Number.isFinite(defVal)) continue;
+        if (!seen.has(vName)) {
+          seen.set(vName, {
+            name: vName,
+            title: vDef.title || vName,
+            unit: vDef.unit || '',
+            defaultVal: defVal,
+            min: Number.isFinite(min) ? min : defVal - Math.abs(defVal || 1),
+            max: Number.isFinite(max) ? max : defVal + Math.abs(defVal || 1),
+            step: Number(vDef.step) > 0 ? Number(vDef.step) : 0.01
+          });
+        }
+      }
+    }
+    return Array.from(seen.values());
+  }, [jbeamParts]);
+
+  const tunedJbeamParts = useMemo(() => {
+    const overrideKeys = Object.keys(varOverrides);
+    if (!jbeamParts || overrideKeys.length === 0) return jbeamParts;
+
+    const mergedVars = {};
+    for (const v of declaredVariables) {
+      mergedVars[v.name] = varOverrides[v.name] !== undefined ? varOverrides[v.name] : v.defaultVal;
+    }
+
+    const cloned = {};
+    for (const [pk, part] of Object.entries(jbeamParts)) {
+      if (pk === '__meta' || !part || typeof part !== 'object') {
+        cloned[pk] = part;
+        continue;
+      }
+      const nextPart = { ...part };
+      if (part.nodes && typeof part.nodes === 'object') {
+        const nextNodes = {};
+        for (const [nk, nObj] of Object.entries(part.nodes)) {
+          if (nk === '__meta' || !nObj || typeof nObj !== 'object') {
+            nextNodes[nk] = nObj;
+            continue;
+          }
+          const rawPos = nObj.__meta?.rawPositions;
+          const rawProps = nObj.__meta?.rawProps;
+          if (!rawPos && !rawProps) {
+            nextNodes[nk] = nObj;
+            continue;
+          }
+          const nextNode = { ...nObj };
+          if (rawPos) {
+            for (const [prop, expr] of Object.entries(rawPos)) {
+              const ev = evaluateJBeamValue(expr, mergedVars);
+              if (typeof ev === 'number' && Number.isFinite(ev)) nextNode[prop] = ev;
+            }
+          }
+          if (rawProps) {
+            for (const [prop, expr] of Object.entries(rawProps)) {
+              nextNode[prop] = evaluateJBeamValue(expr, mergedVars);
+            }
+          }
+          nextNodes[nk] = nextNode;
+        }
+        nextPart.nodes = nextNodes;
+      }
+      cloned[pk] = nextPart;
+    }
+    return cloned;
+  }, [jbeamParts, varOverrides, declaredVariables]);
+
   // Helper to extract symmetric bilateral base name so matching bilateral sides (_FL & _FR, _L & _R) share colors
   const getSymmetricBaseName = (rawName) => {
     return extractSymmetricBaseName(rawName);
   };
 
-  // Distinct vibrant palette for Parts & Flexbodies coloring
-  const PART_FLEXBODY_PALETTE = useMemo(() => [
-    '#0099ff', // Azure Blue
-    '#ff9900', // Azure Orange
-    '#22c55e', // Emerald Green
-    '#c084fc', // Lilac Purple
-    '#eab308', // Amber Gold
-    '#f43f5e', // Rose Coral
-    '#00e5ff', // Vivid Cyan
-    '#a855f7', // Violet
-    '#10b981', // Mint
-    '#f97316', // Tangerine
-    '#ec4899', // Hot Pink
-    '#38bdf8', // Sky Blue
-    '#84cc16', // Lime
-    '#e11d48'  // Crimson
-  ], []);
-
-  // Flexbody Associations & Group Bindings
-  const flexbodyAssociations = useMemo(() => {
-    try {
-      return resolveFlexbodyAssociations(jbeamParts, {
-        daeSubmeshNames: visualMeshManagerRef.current?.submeshNames,
-        submeshDetails: visualMeshManagerRef.current?.submeshDetails
-      });
-    } catch {
-      return null;
-    }
-  }, [jbeamParts, meshStats]);
-
-  // Scan parts and flexbody submeshes for 3D multi-color visualization & 3/4-level component hierarchy
-  const partsAndFlexbodiesData = useMemo(() => {
-    if (!jbeamParts || typeof jbeamParts !== 'object') {
-      return { parts: [], families: [], fileGroups: [], meshColorMap: {}, partFamilyMap: new Map(), partFileGroupMap: new Map() };
-    }
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
-    const distinctFiles = new Set(
-      partKeys.map(pk => {
-        const t = jbeamParts[pk]?.__tabTitle;
-        return t ? String(t).replace(/\.jbeam$/i, '') : 'Active File';
-      })
-    );
-    const hasMultipleFiles = distinctFiles.size > 1;
-
-    const parts = [];
-    const meshColorMap = {};
-    const symBaseColorMap = new Map();
-    const familyColorMap = new Map();
-    const familyMap = new Map();
-    const fileGroupMap = new Map();
-    const partFamilyMap = new Map();
-    const partFileGroupMap = new Map();
-
-    partKeys.forEach((pKey) => {
-      const part = jbeamParts[pKey] || {};
-      const rawTabTitle = part.__tabTitle ? String(part.__tabTitle) : 'Active File';
-      const fileGroupKey = rawTabTitle.replace(/\.jbeam$/i, '');
-      partFileGroupMap.set(pKey, fileGroupKey);
-
-      const rawFamilyKey = derivePartFamily(pKey, part);
-      const scopedFamilyKey = hasMultipleFiles ? `${fileGroupKey}::${rawFamilyKey}` : rawFamilyKey;
-      if (!familyColorMap.has(scopedFamilyKey)) {
-        familyColorMap.set(scopedFamilyKey, PART_FLEXBODY_PALETTE[familyColorMap.size % PART_FLEXBODY_PALETTE.length]);
-      }
-      const partColor = familyColorMap.get(scopedFamilyKey);
-      partFamilyMap.set(pKey, scopedFamilyKey);
-
-      const flexbodies = [];
-      const seenMeshes = new Set();
-
-      // Extract flexbodies from part.flexbodies
-      if (part.flexbodies) {
-        const rows = Array.isArray(part.flexbodies) ? part.flexbodies : Object.values(part.flexbodies);
-        for (const row of rows) {
-          if (!row || typeof row !== 'object') continue;
-          const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
-          if (rawMesh && typeof rawMesh === 'string' && rawMesh.toLowerCase() !== 'mesh') {
-            const cleanMesh = rawMesh.replace(/^['"]|['"]$/g, '').trim();
-            if (cleanMesh && !seenMeshes.has(cleanMesh)) {
-              seenMeshes.add(cleanMesh);
-
-              // Symmetric base name pairing: _FL and _FR map to the exact same base, receiving matching color
-              const symBase = getSymmetricBaseName(cleanMesh);
-              if (!symBaseColorMap.has(symBase)) {
-                const colorIdx = symBaseColorMap.size % PART_FLEXBODY_PALETTE.length;
-                symBaseColorMap.set(symBase, PART_FLEXBODY_PALETTE[colorIdx]);
-              }
-              const flexColor = symBaseColorMap.get(symBase);
-              meshColorMap[cleanMesh] = flexColor;
-
-              // Extract submesh stats from Collada manager if available
-              const daeStats = visualMeshManagerRef.current?.submeshDetails?.get(cleanMesh);
-              const boundNodes = flexbodyAssociations?.getBoundNodesForMesh
-                ? flexbodyAssociations.getBoundNodesForMesh(cleanMesh)
-                : [];
-
-              flexbodies.push({
-                name: cleanMesh,
-                color: flexColor,
-                symBase,
-                triangles: daeStats?.triangles || 0,
-                vertices: daeStats?.vertices || 0,
-                nodeCount: boundNodes.length
-              });
-            }
-          }
-        }
-      }
-
-      // If no explicit flexbodies found, also map part key
-      if (flexbodies.length === 0) {
-        meshColorMap[pKey] = partColor;
-      }
-
-      const nodeCount = part.nodes ? (Array.isArray(part.nodes) ? part.nodes.length : Object.keys(part.nodes).length) : 0;
-      const beamCount = part.beams ? (Array.isArray(part.beams) ? part.beams.length : Object.keys(part.beams).length) : 0;
-
-      const partObj = {
-        key: pKey,
-        name: part.information?.name || pKey,
-        color: partColor,
-        familyKey: scopedFamilyKey,
-        familyName: rawFamilyKey,
-        fileGroupKey,
-        flexbodies,
-        nodeCount,
-        beamCount
-      };
-      parts.push(partObj);
-
-      // Level 1 Family Aggregation (scoped by file when in Multi-Part mode)
-      if (!familyMap.has(scopedFamilyKey)) {
-        familyMap.set(scopedFamilyKey, {
-          key: scopedFamilyKey,
-          name: rawFamilyKey,
-          fileGroupKey,
-          color: partColor,
-          variants: [],
-          totalFlexbodies: 0,
-          totalNodes: 0,
-          totalBeams: 0
-        });
-      }
-      const fam = familyMap.get(scopedFamilyKey);
-      fam.variants.push(partObj);
-      fam.totalFlexbodies += flexbodies.length;
-      fam.totalNodes += nodeCount;
-      fam.totalBeams += beamCount;
-
-      // Level 0 File / Folder Aggregation (for Multi-Part view)
-      if (!fileGroupMap.has(fileGroupKey)) {
-        fileGroupMap.set(fileGroupKey, {
-          key: fileGroupKey,
-          title: rawTabTitle,
-          color: part.__componentColor || partColor,
-          isNonActive: Boolean(part.__isNonActive),
-          familyKeys: new Set(),
-          families: [],
-          partKeys: [],
-          totalFlexbodies: 0,
-          totalNodes: 0,
-          totalBeams: 0
-        });
-      }
-      const fg = fileGroupMap.get(fileGroupKey);
-      fg.partKeys.push(pKey);
-      fg.totalFlexbodies += flexbodies.length;
-      fg.totalNodes += nodeCount;
-      fg.totalBeams += beamCount;
-      if (!fg.familyKeys.has(scopedFamilyKey)) {
-        fg.familyKeys.add(scopedFamilyKey);
-        fg.families.push(fam);
-      }
-    });
-
-    const families = Array.from(familyMap.values());
-    const fileGroups = Array.from(fileGroupMap.values());
-    return { parts, families, fileGroups, meshColorMap, partFamilyMap, partFileGroupMap };
-  }, [jbeamParts, PART_FLEXBODY_PALETTE, flexbodyAssociations, meshStats]);
-
-  // Synchronized Part & Flexbody Isolation State (cross-mode persistent)
-  const [isolatedPartKeys, setIsolatedPartKeys] = useState(new Set());
-  const [soloFileGroupKey, setSoloFileGroupKey] = useState(null);
-  const [soloFamilyKey, setSoloFamilyKey] = useState(null);
-  const [soloPartKey, setSoloPartKey] = useState(null);
-  const [hiddenFlexbodyNames, setHiddenFlexbodyNames] = useState(new Set());
-  const [soloFlexbodyName, setSoloFlexbodyName] = useState(null);
-  const [expandedFileGroupKeys, setExpandedFileGroupKeys] = useState(new Set());
-  const [expandedFamilyKeys, setExpandedFamilyKeys] = useState(new Set());
-  const [expandedPartKeys, setExpandedPartKeys] = useState(new Set());
-  const [explorerSearchQuery, setExplorerSearchQuery] = useState('');
-
-  // Parts that contain the currently soloed flexbody
-  const soloFlexbodyPartKeys = useMemo(() => {
-    if (!soloFlexbodyName || !jbeamParts) return null;
-    const matchingParts = new Set();
-    const soloLower = soloFlexbodyName.toLowerCase();
-    for (const [pk, part] of Object.entries(jbeamParts)) {
-      if (pk === '__meta' || !part?.flexbodies) continue;
-      const rows = Array.isArray(part.flexbodies) ? part.flexbodies : Object.values(part.flexbodies);
-      for (const row of rows) {
-        const rawMesh = row?.mesh || row?.['0'] || (Array.isArray(row) ? row[0] : null);
-        if (typeof rawMesh === 'string') {
-          const cleanMesh = rawMesh.replace(/^['"]|['"]$/g, '').trim().toLowerCase();
-          if (cleanMesh === soloLower) {
-            matchingParts.add(pk);
-            break;
-          }
-        }
-      }
-    }
-    return matchingParts;
-  }, [soloFlexbodyName, jbeamParts]);
-
-  const hasActiveIsolation = useMemo(() => {
-    return soloFileGroupKey !== null ||
-           soloFamilyKey !== null ||
-           soloPartKey !== null ||
-           soloFlexbodyName !== null ||
-           isolatedPartKeys.size > 0 ||
-           hiddenFlexbodyNames.size > 0;
-  }, [soloFileGroupKey, soloFamilyKey, soloPartKey, soloFlexbodyName, isolatedPartKeys, hiddenFlexbodyNames]);
-
-  const clearAllIsolation = useCallback(() => {
-    setIsolatedPartKeys(new Set());
-    setSoloFileGroupKey(null);
-    setSoloFamilyKey(null);
-    setSoloPartKey(null);
-    setHiddenFlexbodyNames(new Set());
-    setSoloFlexbodyName(null);
-  }, []);
-
-  const toggleHideUnhideAll = useCallback(() => {
-    const allKeys = (partsAndFlexbodiesData?.parts || []).map(p => p.key);
-    const { newIsolatedKeys } = computeHideUnhideAllToggle(hasActiveIsolation, allKeys);
-    setIsolatedPartKeys(newIsolatedKeys);
-    setSoloFileGroupKey(null);
-    setSoloFamilyKey(null);
-    setSoloPartKey(null);
-    setSoloFlexbodyName(null);
-    setHiddenFlexbodyNames(new Set());
-  }, [hasActiveIsolation, partsAndFlexbodiesData]);
-
-  // Check if a part is visible under active file, family, part, or flexbody isolation
-  const isPartVisible = useCallback((pk) => {
-    if (soloPartKey) return pk === soloPartKey;
-    if (soloFileGroupKey) {
-      const fgKey = partsAndFlexbodiesData?.partFileGroupMap?.get(pk);
-      if (fgKey !== soloFileGroupKey) return false;
-    }
-    if (soloFamilyKey) {
-      const famKey = partsAndFlexbodiesData?.partFamilyMap?.get(pk);
-      if (famKey !== soloFamilyKey) return false;
-    }
-    if (soloFlexbodyName && soloFlexbodyPartKeys) {
-      if (!soloFlexbodyPartKeys.has(pk)) return false;
-    }
-    return !isolatedPartKeys.has(pk);
-  }, [soloPartKey, soloFileGroupKey, soloFamilyKey, soloFlexbodyName, soloFlexbodyPartKeys, partsAndFlexbodiesData, isolatedPartKeys]);
-
-  const toggleFileGroupVisibility = useCallback((fileGroupKey) => {
-    const fg = partsAndFlexbodiesData?.fileGroups?.find(g => g.key === fileGroupKey);
-    if (!fg) return;
-    setIsolatedPartKeys(prev => {
-      const next = new Set(prev);
-      const allHidden = fg.partKeys.every(k => next.has(k));
-      if (allHidden) {
-        fg.partKeys.forEach(k => next.delete(k));
-      } else {
-        fg.partKeys.forEach(k => next.add(k));
-      }
-      return next;
-    });
-    setSoloFileGroupKey(prev => (prev === fileGroupKey ? null : prev));
-  }, [partsAndFlexbodiesData]);
-
-  const toggleSoloFileGroup = useCallback((fileGroupKey) => {
-    setSoloFileGroupKey(prev => (prev === fileGroupKey ? null : fileGroupKey));
-    setSoloFamilyKey(null);
-    setSoloPartKey(null);
-    setSoloFlexbodyName(null);
-  }, []);
-
-  const toggleExpandFileGroup = useCallback((fileGroupKey) => {
-    setExpandedFileGroupKeys(prev => {
-      const next = new Set(prev);
-      if (next.has(fileGroupKey)) next.delete(fileGroupKey);
-      else next.add(fileGroupKey);
-      return next;
-    });
-  }, []);
-
-  const toggleFamilyVisibility = useCallback((familyKey) => {
-    const fam = partsAndFlexbodiesData?.families?.find(f => f.key === familyKey);
-    if (!fam) return;
-    const variantKeys = fam.variants.map(v => v.key);
-    setIsolatedPartKeys(prev => {
-      const next = new Set(prev);
-      const allHidden = variantKeys.every(k => next.has(k));
-      if (allHidden) {
-        variantKeys.forEach(k => next.delete(k));
-      } else {
-        variantKeys.forEach(k => next.add(k));
-      }
-      return next;
-    });
-    setSoloFamilyKey(prev => (prev === familyKey ? null : prev));
-  }, [partsAndFlexbodiesData]);
-
-  const toggleSoloFamily = useCallback((familyKey) => {
-    setSoloFamilyKey(prev => (prev === familyKey ? null : familyKey));
-    setSoloFileGroupKey(null);
-    setSoloPartKey(null);
-    setSoloFlexbodyName(null);
-  }, []);
-
-  const toggleExpandFamily = useCallback((familyKey) => {
-    setExpandedFamilyKeys(prev => {
-      const next = new Set(prev);
-      if (next.has(familyKey)) next.delete(familyKey);
-      else next.add(familyKey);
-      return next;
-    });
-  }, []);
-
-  const togglePartVisibility = useCallback((partKey) => {
-    setIsolatedPartKeys(prev => {
-      const next = new Set(prev);
-      if (next.has(partKey)) next.delete(partKey);
-      else next.add(partKey);
-      return next;
-    });
-    setSoloPartKey(prev => (prev === partKey ? null : prev));
-  }, []);
-
-  const toggleSoloPart = useCallback((partKey) => {
-    setSoloPartKey(prev => (prev === partKey ? null : partKey));
-    setSoloFamilyKey(null);
-    setSoloFlexbodyName(null);
-  }, []);
-
-  const toggleFlexbodyVisibility = useCallback((meshName) => {
-    setHiddenFlexbodyNames(prev => {
-      const next = new Set(prev);
-      if (next.has(meshName)) next.delete(meshName);
-      else next.add(meshName);
-      return next;
-    });
-    setSoloFlexbodyName(prev => (prev === meshName ? null : prev));
-  }, []);
-
-  const toggleSoloFlexbody = useCallback((meshName) => {
-    setSoloFlexbodyName(prev => (prev === meshName ? null : meshName));
-    setSoloFamilyKey(null);
-    setSoloPartKey(null);
-  }, []);
-
-  const toggleExpandPart = useCallback((partKey) => {
-    setExpandedPartKeys(prev => {
-      const next = new Set(prev);
-      if (next.has(partKey)) next.delete(partKey);
-      else next.add(partKey);
-      return next;
-    });
-  }, []);
-
-  // Filtered file groups & families for the Multi-Part / Single-Part Explorer
-  const filteredFileGroups = useMemo(() => {
-    const groups = partsAndFlexbodiesData?.fileGroups || [];
-    const q = explorerSearchQuery.trim().toLowerCase();
-    if (!q) return groups;
-
-    return groups.map(fg => {
-      const fgMatches = fg.key.toLowerCase().includes(q) || (fg.title && fg.title.toLowerCase().includes(q));
-      if (fgMatches) return fg;
-      const matchedFams = fg.families.map(fam => {
-        const famMatches = fam.name.toLowerCase().includes(q) || fam.key.toLowerCase().includes(q);
-        if (famMatches) return fam;
-        const matchedVariants = fam.variants.map(variant => {
-          const variantMatches = variant.key.toLowerCase().includes(q) || (variant.name && variant.name.toLowerCase().includes(q));
-          const matchedFbs = (variant.flexbodies || []).filter(fb => {
-            const fbName = typeof fb === 'string' ? fb : fb.name;
-            return fbName.toLowerCase().includes(q);
-          });
-          if (variantMatches) return variant;
-          if (matchedFbs.length > 0) return { ...variant, flexbodies: matchedFbs };
-          return null;
-        }).filter(Boolean);
-        if (matchedVariants.length > 0) return { ...fam, variants: matchedVariants };
-        return null;
-      }).filter(Boolean);
-      if (matchedFams.length > 0) return { ...fg, families: matchedFams };
-      return null;
-    }).filter(Boolean);
-  }, [partsAndFlexbodiesData, explorerSearchQuery]);
-
-  // Filtered families, parts, and flexbodies for the 3-level Explorer search
-  const filteredFamilies = useMemo(() => {
-    return filteredFileGroups.flatMap(fg => fg.families || []);
-  }, [filteredFileGroups]);
-
-  const totalFilteredVariants = useMemo(() => {
-    return filteredFamilies.reduce((sum, f) => sum + (f.variants?.length || 0), 0);
-  }, [filteredFamilies]);
-
-  const totalFilteredFlexbodies = useMemo(() => {
-    return filteredFamilies.reduce((sum, f) => {
-      return sum + (f.variants || []).reduce((vSum, v) => vSum + (v.flexbodies?.length || 0), 0);
-    }, 0);
-  }, [filteredFamilies]);
-
-  // Extract submesh candidate names from active JBeam part(s), flexbodies, and props (filtered by isolation)
-  const activeMatchingMeshNames = useMemo(() => {
-    const names = new Set();
-    if (!jbeamParts) return names;
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
-
-    for (const pKey of partKeys) {
-      if (hasActiveIsolation && !isPartVisible(pKey)) continue;
-
-      const part = jbeamParts[pKey];
-      if (!part) continue;
-
-      let declaredExplicitMesh = false;
-
-      // 1. Extract from flexbodies table
-      if (part.flexbodies) {
-        const rows = Array.isArray(part.flexbodies) ? part.flexbodies : Object.values(part.flexbodies);
-        for (const row of rows) {
-          if (!row || typeof row !== 'object') continue;
-          const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
-          if (rawMesh && typeof rawMesh === 'string' && rawMesh.toLowerCase() !== 'mesh') {
-            const clean = rawMesh.replace(/^['"]|['"]$/g, '').trim();
-            if (clean) {
-              names.add(clean.toLowerCase());
-              declaredExplicitMesh = true;
-            }
-          }
-        }
-      }
-
-      // 2. Extract from props table (steering wheel, lights, gauges, mirrors)
-      if (part.props) {
-        const rows = Array.isArray(part.props) ? part.props : Object.values(part.props);
-        for (const row of rows) {
-          if (!row || typeof row !== 'object') continue;
-          const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
-          if (rawMesh && typeof rawMesh === 'string' && rawMesh.toLowerCase() !== 'mesh') {
-            const clean = rawMesh.replace(/^['"]|['"]$/g, '').trim();
-            if (clean) {
-              names.add(clean.toLowerCase());
-              declaredExplicitMesh = true;
-            }
-          }
-        }
-      }
-
-      // 3. Fallback: only if part has NO flexbodies and NO props declared, allow partName
-      // (Never allow generic root chassis/model names like 'percheron', 'untitled', 'document')
-      if (!declaredExplicitMesh && pKey && pKey.length >= 3) {
-        const lowerKey = pKey.toLowerCase();
-        if (
-          lowerKey !== 'main' &&
-          lowerKey !== 'vehicle' &&
-          lowerKey !== 'percheron' &&
-          lowerKey !== 'untitled' &&
-          lowerKey !== 'document'
-        ) {
-          if (visualMeshManagerRef.current?.hasSubmesh(lowerKey)) {
-            names.add(lowerKey);
-          }
-        }
-      }
-    }
-    return names;
-  }, [jbeamParts, hasActiveIsolation, isPartVisible, meshStats]);
-
-  // Tracks whether the loaded JBeam parts declare any flexbody or prop meshes at all (even if currently hidden)
-  const jbeamDefinesFlexbodies = useMemo(() => {
-    if (!jbeamParts) return false;
-    for (const pKey of Object.keys(jbeamParts).filter(k => k !== '__meta')) {
-      const part = jbeamParts[pKey];
-      if (!part) continue;
-      for (const table of [part.flexbodies, part.props]) {
-        if (!table) continue;
-        const rows = Array.isArray(table) ? table : Object.values(table);
-        for (const row of rows) {
-          if (!row || typeof row !== 'object') continue;
-          const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
-          if (rawMesh && typeof rawMesh === 'string' && rawMesh.toLowerCase() !== 'mesh' && rawMesh.replace(/^['"]|['"]$/g, '').trim()) {
-            return true;
-          }
-        }
-      }
-    }
-    return false;
-  }, [jbeamParts]);
-
-  const [isHudOpen, setIsHudOpen] = useState(false);
-  const [hudActiveTab, setHudActiveTab] = useState('parts'); // 'parts' | 'type' | 'crash' | 'heatmap'
-  const [activeHeatmap, setActiveHeatmap] = useState(null); // null | 'mass' | 'stiffness' | 'deform' | 'strength'
-  const [isColorHudCollapsed, setIsColorHudCollapsed] = useState(false);
-  const [typeFilters, setTypeFilters] = useState({
-    beams: {
-      '|NORMAL': true,
-      '|SUPPORT': true,
-      '|HYDRO': true,
-      '|BOUNDED': true,
-      '|ANISOTROPIC': true,
-      '|PRESSURED': true,
-      '|VIRTUAL': true
-    },
-    nodes: {
-      collisionOnly: true,
-      selfCollision: true,
-      nonCollidable: true,
-      wheelHub: true,
-      mount: true,
-      fixed: true,
-      external: true
-    },
-    surfaces: {
-      NORMALTYPE: true,
-      NONCOLLIDABLE: true,
-      PRESSURE: true
-    }
+  const {
+    PART_FLEXBODY_PALETTE,
+    flexbodyAssociations,
+    partsAndFlexbodiesData,
+    isolatedPartKeys,
+    setIsolatedPartKeys,
+    soloFileGroupKey,
+    setSoloFileGroupKey,
+    soloFamilyKey,
+    setSoloFamilyKey,
+    soloPartKey,
+    setSoloPartKey,
+    hiddenFlexbodyNames,
+    setHiddenFlexbodyNames,
+    soloFlexbodyName,
+    setSoloFlexbodyName,
+    expandedFileGroupKeys,
+    setExpandedFileGroupKeys,
+    expandedFamilyKeys,
+    setExpandedFamilyKeys,
+    expandedPartKeys,
+    setExpandedPartKeys,
+    explorerSearchQuery,
+    setExplorerSearchQuery,
+    soloFlexbodyPartKeys,
+    hasActiveIsolation,
+    clearAllIsolation,
+    toggleHideUnhideAll,
+    isPartVisible,
+    toggleFileGroupVisibility,
+    toggleSoloFileGroup,
+    toggleExpandFileGroup,
+    toggleFamilyVisibility,
+    toggleSoloFamily,
+    toggleExpandFamily,
+    togglePartVisibility,
+    toggleSoloPart,
+    toggleFlexbodyVisibility,
+    toggleSoloFlexbody,
+    toggleExpandPart,
+    filteredFileGroups,
+    filteredFamilies,
+    totalFilteredVariants,
+    totalFilteredFlexbodies,
+    activeMatchingMeshNames,
+    jbeamDefinesFlexbodies
+  } = usePartIsolation({
+    jbeamParts,
+    meshStats,
+    visualMeshManagerRef
   });
 
-  const toggleTypeFilter = useCallback((category, typeKey) => {
-    setTypeFilters(prev => ({
-      ...prev,
-      [category]: {
-        ...prev[category],
-        [typeKey]: !prev[category]?.[typeKey]
-      }
-    }));
-  }, []);
-
-  const soloTypeFilter = useCallback((category, typeKey) => {
-    setTypeFilters(prev => {
-      const current = prev[category] || {};
-      const nextGroup = {};
-      for (const k of Object.keys(current)) {
-        nextGroup[k] = (k === typeKey);
-      }
-      return {
-        ...prev,
-        [category]: nextGroup
-      };
-    });
-  }, []);
-
-  const resetTypeFilterGroup = useCallback((category) => {
-    setTypeFilters(prev => {
-      const current = prev[category] || {};
-      const nextGroup = {};
-      for (const k of Object.keys(current)) {
-        nextGroup[k] = true;
-      }
-      return {
-        ...prev,
-        [category]: nextGroup
-      };
-    });
-  }, []);
-
-  const showAllTypes = useCallback(() => {
-    setTypeFilters({
-      beams: {
-        '|NORMAL': true,
-        '|SUPPORT': true,
-        '|HYDRO': true,
-        '|BOUNDED': true,
-        '|ANISOTROPIC': true,
-        '|PRESSURED': true,
-        '|VIRTUAL': true
-      },
-      nodes: {
-        collisionOnly: true,
-        selfCollision: true,
-        nonCollidable: true,
-        wheelHub: true,
-        mount: true,
-        fixed: true,
-        external: true
-      },
-      surfaces: {
-        NORMALTYPE: true,
-        NONCOLLIDABLE: true,
-        PRESSURE: true
-      }
-    });
-  }, []);
-
-  const hasActiveTypeFilter = useMemo(() => {
-    if (!typeFilters) return false;
-    const b = typeFilters.beams || {};
-    const n = typeFilters.nodes || {};
-    const s = typeFilters.surfaces || {};
-    return Object.values(b).some(v => v === false) ||
-           Object.values(n).some(v => v === false) ||
-           Object.values(s).some(v => v === false);
-  }, [typeFilters]);
-
-  const isNormalClean = colorMode === 'default' &&
-    !activeHeatmap &&
-    !hasActiveIsolation &&
-    !hasActiveTypeFilter &&
-    !activeCrashGroup;
-
-  const handleResetToNormal = useCallback(() => {
-    setColorMode('default');
-    setActiveHeatmap(null);
-    showAllTypes();
-    setActiveCrashGroup(null);
-    clearAllIsolation();
-    setHudActiveTab('parts');
-    setIsColorHudCollapsed(false);
-  }, [showAllTypes, clearAllIsolation]);
-
-  const { nodeMode: effectiveNodeColorMode, beamMode: effectiveBeamColorMode } = useMemo(() => {
-    return computeEffectiveColorModes({
-      activeHeatmap,
-      colorMode,
-      hudActiveTab,
-      hasActiveTypeFilter
-    });
-  }, [activeHeatmap, colorMode, hudActiveTab, hasActiveTypeFilter]);
-
-  const vehicleCounts = useMemo(() => {
-    if (!jbeamParts) return { beamCounts: {}, nodeCounts: {}, surfaceCounts: {}, totalBeams: 0, totalNodes: 0, totalSurfaces: 0, localNodeCount: 0, externalNodeCount: 0 };
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
-    const beams = {};
-    const nodes = {};
-    const tris = {};
-    const quads = {};
-    for (const pk of partKeys) {
-      const p = jbeamParts[pk];
-      if (!p) continue;
-      if (p.beams) Object.assign(beams, p.beams);
-      if (p.hydros) Object.assign(beams, p.hydros);
-      if (p.nodes) Object.assign(nodes, p.nodes);
-      if (p.triangles) Object.assign(tris, p.triangles);
-      if (p.quads) Object.assign(quads, p.quads);
-    }
-    const counts = countVehicleElementTypes(beams, nodes, tris, quads, externalNodes);
-    const localNodeCount = Object.keys(nodes).filter(k => k !== '__meta').length;
-    const totalExternalNodes = counts.nodeCounts?.external || 0;
-    return {
-      ...counts,
-      localNodeCount,
-      externalNodeCount: totalExternalNodes,
-      totalBeams: Object.keys(beams).filter(k => k !== '__meta').length,
-      totalNodes: localNodeCount + totalExternalNodes,
-      totalSurfaces: Object.keys(tris).filter(k => k !== '__meta').length + Object.keys(quads).filter(k => k !== '__meta').length
-    };
-  }, [jbeamParts, externalNodes]);
+  const {
+    isHudOpen,
+    setIsHudOpen,
+    hudActiveTab,
+    setHudActiveTab,
+    activeHeatmap,
+    setActiveHeatmap,
+    isColorHudCollapsed,
+    setIsColorHudCollapsed,
+    typeFilters,
+    setTypeFilters,
+    toggleTypeFilter,
+    soloTypeFilter,
+    resetTypeFilterGroup,
+    showAllTypes,
+    hasActiveTypeFilter,
+    isNormalClean,
+    handleResetToNormal,
+    effectiveNodeColorMode,
+    effectiveBeamColorMode,
+    vehicleCounts
+  } = useViewportFilters({
+    jbeamParts,
+    externalNodes,
+    colorMode,
+    setColorMode,
+    activeCrashGroup,
+    setActiveCrashGroup,
+    hasActiveIsolation,
+    clearAllIsolation
+  });
 
   const [showFrontIndicator, setShowFrontIndicator] = useState(true);
 
@@ -1511,6 +1003,10 @@ export function JBeamViewport({
   // Supports both 'select' and 'boxSelect' modes
   const updateTransformGizmoAttachment = useCallback((customMulti = null, customSingleId = null) => {
     if (!transformControlsRef.current || !nodesGroupRef.current) return;
+    if (isReadOnlyModeRef.current) {
+      transformControlsRef.current.detach();
+      return;
+    }
     const curTool = activeToolRef.current;
     if (curTool !== 'select' && curTool !== 'boxSelect') {
       transformControlsRef.current.detach();
@@ -1699,1617 +1195,107 @@ export function JBeamViewport({
     }
   };
 
-  // Initialize Three.js scene
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 600;
-
-    // Scene
-    const scene = new THREE.Scene();
-    const bgPreset = VIEWPORT_BG_PRESETS[viewportBg] || VIEWPORT_BG_PRESETS.editorGray;
-    scene.background = new THREE.Color(bgPreset.threeColor);
-    sceneRef.current = scene;
-
-    // Camera
-    const camera = new THREE.PerspectiveCamera(50, width / height, 0.05, 500);
-    camera.position.set(-2.5, 2.0, -3.5);
-    cameraRef.current = camera;
-
-    // Renderer (High-Performance Discrete GPU Priority: NVIDIA / AMD over Integrated)
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-      precision: 'highp',
-      failIfMajorPerformanceCaveat: false
-    });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = false;
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    renderer.domElement.style.display = 'block';
-    container.appendChild(renderer.domElement);
-    rendererRef.current = renderer;
-
-    // WebGL Context Loss Recovery
-    const handleContextLost = (e) => {
-      e.preventDefault();
-      console.warn('[JBeam Viewport] WebGL Context Lost. Attempting GPU recovery...');
-    };
-    const handleContextRestored = () => {
-      console.log('[JBeam Viewport] WebGL Context Restored.');
-    };
-    renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
-    renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false);
-
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-    scene.add(ambientLight);
-
-    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight1.position.set(5, 10, 7);
-    scene.add(dirLight1);
-
-    const dirLight2 = new THREE.DirectionalLight(0x90caf9, 0.4);
-    dirLight2.position.set(-5, -5, -5);
-    scene.add(dirLight2);
-
-    // Environment (Ground grid & Origin axes)
-    const envGroup = buildEnvironmentGroup();
-    scene.add(envGroup);
-
-    // Front Vehicle Direction Indicator (+Y Forward in BeamNG)
-    const frontIndicatorGroup = buildFrontIndicatorGroup();
-    scene.add(frontIndicatorGroup);
-    frontIndicatorGroupRef.current = frontIndicatorGroup;
-
-    // Structure root group
-    const structureGroup = new THREE.Group();
-    structureGroup.name = 'structure_root';
-    scene.add(structureGroup);
-    structureGroupRef.current = structureGroup;
-
-    // Visual Mesh Overlay (.dae Collada) Root Group
-    scene.add(visualMeshManagerRef.current.meshGroup);
-
-    // Blueprint Reference Planes Root Group
-    const blueprintGroup = new THREE.Group();
-    blueprintGroup.name = 'blueprint_root';
-    scene.add(blueprintGroup);
-    blueprintGroupRef.current = blueprintGroup;
-
-    // Code-Hover Overlay Group (Dynamic 3D Focus for Monaco Hover)
-    const codeHoverGroup = new THREE.Group();
-    codeHoverGroup.name = 'code_hover_overlay';
-    scene.add(codeHoverGroup);
-    codeHoverGroupRef.current = codeHoverGroup;
-
-    // Creation Tools Overlay Group
-    const toolOverlayGroup = new THREE.Group();
-    toolOverlayGroup.name = 'tool_overlay';
-    scene.add(toolOverlayGroup);
-
-    // 1. Ghost placement sphere for +Node
-    const ghostGeom = new THREE.SphereGeometry(0.038, 16, 16);
-    const ghostMat = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      emissive: 0x0088cc,
-      emissiveIntensity: 0.6,
-      transparent: true,
-      opacity: 0.8
-    });
-    const ghostMesh = new THREE.Mesh(ghostGeom, ghostMat);
-    ghostMesh.visible = false;
-    toolOverlayGroup.add(ghostMesh);
-    ghostMeshRef.current = ghostMesh;
-
-    // 2. Mirror ghost placement sphere
-    const mirrorGhostMat = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.5
-    });
-    const mirrorGhostMesh = new THREE.Mesh(ghostGeom, mirrorGhostMat);
-    mirrorGhostMesh.visible = false;
-    toolOverlayGroup.add(mirrorGhostMesh);
-    mirrorGhostMeshRef.current = mirrorGhostMesh;
-
-    // 3. Snap Ring for node hover in +Beam and +Tri
-    const snapGeom = new THREE.RingGeometry(0.048, 0.065, 32);
-    const snapMat = new THREE.MeshBasicMaterial({
-      color: 0x00ff88,
-      side: THREE.DoubleSide,
-      depthTest: false
-    });
-    const snapRing = new THREE.Mesh(snapGeom, snapMat);
-    snapRing.visible = false;
-    snapRing.renderOrder = 999;
-    toolOverlayGroup.add(snapRing);
-    snapRingRef.current = snapRing;
-
-    // 4. Rubber-band line for +Beam and +Tri
-    const lineGeom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-    const lineMat = new THREE.LineBasicMaterial({
-      color: 0x38bdf8,
-      linewidth: 3,
-      depthTest: false
-    });
-    const rubberBandLine = new THREE.Line(lineGeom, lineMat);
-    rubberBandLine.visible = false;
-    rubberBandLine.renderOrder = 998;
-    toolOverlayGroup.add(rubberBandLine);
-    rubberBandLineRef.current = rubberBandLine;
-
-    // 5. Triangle Preview Mesh
-    const triGeom = new THREE.BufferGeometry();
-    const triMat = new THREE.MeshBasicMaterial({
-      color: 0x00e5ff,
-      transparent: true,
-      opacity: 0.45,
-      side: THREE.DoubleSide,
-      depthTest: false
-    });
-    const triMesh = new THREE.Mesh(triGeom, triMat);
-    triMesh.visible = false;
-    triMesh.renderOrder = 997;
-    toolOverlayGroup.add(triMesh);
-    triPreviewMeshRef.current = triMesh;
-
-    // 6. Normal Arrow Helper for +Tri
-    const normalArrow = new THREE.ArrowHelper(
-      new THREE.Vector3(0, 1, 0),
-      new THREE.Vector3(),
-      0.3,
-      0xffd600,
-      0.08,
-      0.04
-    );
-    normalArrow.visible = false;
-    toolOverlayGroup.add(normalArrow);
-    normalArrowRef.current = normalArrow;
-
-    // Controls
-    const orbitControls = new OrbitControls(camera, renderer.domElement);
-    orbitControls.enableDamping = true;
-    orbitControls.dampingFactor = 0.08;
-    orbitControls.target.set(0, 0.5, 0);
-    orbitControls.mouseButtons.LEFT = isPanModeRef.current ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
-    orbitControlsRef.current = orbitControls;
-
-    // Detect when user rotates away from a snapped view (side/front/top) and automatically switch to iso mode
-    const handleOrbitChange = () => {
-      const currentPreset = viewPresetRef.current;
-      if (!currentPreset || currentPreset === 'iso') return;
-
-      const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
-
-      let isAligned = false;
-      if (currentPreset === 'side' || currentPreset === 'side-left') {
-        isAligned = dir.x > 0.996;
-      } else if (currentPreset === 'side-right') {
-        isAligned = dir.x < -0.996;
-      } else if (currentPreset === 'front') {
-        isAligned = dir.z > 0.996;
-      } else if (currentPreset === 'rear') {
-        isAligned = dir.z < -0.996;
-      } else if (currentPreset === 'top') {
-        isAligned = dir.y < -0.996;
-      } else if (currentPreset === 'bottom') {
-        isAligned = dir.y > 0.996;
-      }
-
-      if (!isAligned) {
-        viewPresetRef.current = 'iso';
-        setViewPreset('iso');
-      }
-    };
-    orbitControls.addEventListener('change', handleOrbitChange);
-
-    // TransformControls for node manipulation
-    const transformControls = new TransformControls(camera, renderer.domElement);
-    transformControls.size = 0.85;
-    transformControls.setTranslationSnap(0.001); // 1mm snapping
-    transformControlsRef.current = transformControls;
-    scene.add(transformControls);
-    scene.add(multiSelectPivotRef.current);
-
-    // Helper to live update beam line vertices for moved nodes during gizmo drag
-    const updateBeamsForMovedNodes = (movedNodeIdSet) => {
-      const beamsGroup = beamsGroupRef.current;
-      if (!beamsGroup || !beamsGroup.userData?.beamSegments || !nodesGroupRef.current) return;
-      const segments = beamsGroup.userData.beamSegments;
-      const posAttr = beamsGroup.userData.positionAttr;
-      const supportPosAttr = beamsGroup.userData.supportPosAttr;
-      const virtualPosAttr = beamsGroup.userData.virtualPosAttr;
-      let beamModified = false;
-      let supportModified = false;
-      let virtualModified = false;
-
-      const nodeMeshMap = new Map();
-      for (const child of nodesGroupRef.current.children) {
-        if (child.userData?.id && movedNodeIdSet.has(child.userData.id)) {
-          nodeMeshMap.set(child.userData.id, child.position);
-        }
-      }
-
-      for (const seg of segments) {
-        const targetAttr = seg.isVirtual ? virtualPosAttr : (seg.isSupport ? supportPosAttr : posAttr);
-        if (!targetAttr) continue;
-
-        if (nodeMeshMap.has(seg.id1)) {
-          const p = nodeMeshMap.get(seg.id1);
-          targetAttr.setXYZ(seg.vertexIdx1, p.x, p.y, p.z);
-          if (seg.isVirtual) virtualModified = true; else if (seg.isSupport) supportModified = true; else beamModified = true;
-        }
-        if (nodeMeshMap.has(seg.id2)) {
-          const p = nodeMeshMap.get(seg.id2);
-          targetAttr.setXYZ(seg.vertexIdx2, p.x, p.y, p.z);
-          if (seg.isVirtual) virtualModified = true; else if (seg.isSupport) supportModified = true; else beamModified = true;
-        }
-      }
-      if (beamModified && posAttr) posAttr.needsUpdate = true;
-      if (supportModified && supportPosAttr) {
-        supportPosAttr.needsUpdate = true;
-        beamsGroup.userData.supportLines?.computeLineDistances();
-      }
-      if (virtualModified && virtualPosAttr) {
-        virtualPosAttr.needsUpdate = true;
-        beamsGroup.userData.virtualLines?.computeLineDistances();
-      }
-    };
-
-    transformControls.addEventListener('dragging-changed', (event) => {
-      orbitControls.enabled = !event.value;
-      isTransformDraggingRef.current = Boolean(event.value);
-      isTransformInteractingRef.current = Boolean(event.value);
-
-      if (event.value) {
-        // Drag started -> snapshot positions if multi-select pivot
-        const attachedMesh = transformControls.object;
-        if (attachedMesh === multiSelectPivotRef.current) {
-          const nodeStarts = new Map();
-          const mirrorStarts = new Map();
-          const curMulti = multiSelectedNodesRef.current || [];
-          for (const nid of curMulti) {
-            const m = nodesGroupRef.current?.children.find(c => matchesNode(c, nid) && !c.userData?.isNonActive);
-            if (m) {
-              nodeStarts.set(nid, m.position.clone());
-              if (symmetryEnabledRef.current) {
-                const mirrorId = getSymmetricNodeId(nid);
-                if (mirrorId && mirrorId !== nid) {
-                  const mMesh = nodesGroupRef.current?.children.find(c => matchesNode(c, mirrorId) && !c.userData?.isNonActive);
-                  if (mMesh) mirrorStarts.set(mirrorId, mMesh.position.clone());
-                }
-              }
-            }
-          }
-          multiDragStateRef.current = {
-            pivotStart: multiSelectPivotRef.current.position.clone(),
-            nodeStarts,
-            mirrorStarts
-          };
-        }
-      } else {
-        justFinishedTransformDragRef.current = Date.now();
-        // Drag finished -> commit new coordinates in a single batch
-        const attachedMesh = transformControls.object;
-        if (attachedMesh === multiSelectPivotRef.current) {
-          const { nodeStarts, mirrorStarts } = multiDragStateRef.current;
-          if ((nodeStarts.size > 0 || mirrorStarts.size > 0) && onNodeMovedRef.current) {
-            const batch = [];
-            const processedIds = new Set();
-            for (const nid of nodeStarts.keys()) {
-              const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, nid) && !c.userData?.isNonActive);
-              if (mesh) {
-                const newPos = threeToBeamng(mesh.position.x, mesh.position.y, mesh.position.z);
-                batch.push({ id: nid, pos: newPos });
-                processedIds.add(nid);
-              }
-            }
-            if (symmetryEnabledRef.current) {
-              for (const mid of mirrorStarts.keys()) {
-                if (processedIds.has(mid)) continue;
-                const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, mid) && !c.userData?.isNonActive);
-                if (mesh) {
-                  const newPos = threeToBeamng(mesh.position.x, mesh.position.y, mesh.position.z);
-                  batch.push({ id: mid, pos: newPos });
-                  processedIds.add(mid);
-                }
-              }
-            }
-            if (batch.length > 0) {
-              onNodeMovedRef.current(batch);
-            }
-          }
-          multiDragStateRef.current = { pivotStart: null, nodeStarts: new Map(), mirrorStarts: new Map() };
-        } else if (attachedMesh && attachedMesh.userData?.id) {
-          const newPos = threeToBeamng(
-            attachedMesh.position.x,
-            attachedMesh.position.y,
-            attachedMesh.position.z
-          );
-          if (onNodeMovedRef.current) {
-            onNodeMovedRef.current(attachedMesh.userData.id, newPos);
-            // Symmetrical Live Node Editing: commit counterpart node in JBeam
-            if (symmetryEnabledRef.current) {
-              const mirrorId = getSymmetricNodeId(attachedMesh.userData.id);
-              if (mirrorId) {
-                const mirrorPos = [-newPos[0], newPos[1], newPos[2]];
-                onNodeMovedRef.current(mirrorId, mirrorPos);
-              }
-            }
-          }
-        }
-      }
-    });
-
-    transformControls.addEventListener('objectChange', () => {
-      const attachedMesh = transformControls.object;
-      if (!attachedMesh) return;
-
-      // Case A: Multi-node transformation via selection centroid pivot
-      if (attachedMesh === multiSelectPivotRef.current && multiDragStateRef.current.pivotStart) {
-        const delta = multiSelectPivotRef.current.position.clone().sub(multiDragStateRef.current.pivotStart);
-        const { nodeStarts, mirrorStarts } = multiDragStateRef.current;
-        const movedIds = new Set();
-
-        for (const [nid, sPos] of nodeStarts.entries()) {
-          const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, nid) && !c.userData?.isNonActive);
-          if (mesh) {
-            mesh.position.copy(sPos.clone().add(delta));
-            mesh.updateMatrix();
-            movedIds.add(nid);
-          }
-        }
-
-        if (symmetryEnabledRef.current) {
-          const mirrorDelta = new THREE.Vector3(-delta.x, delta.y, delta.z);
-          for (const [mirrorId, sPos] of mirrorStarts.entries()) {
-            const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, mirrorId) && !c.userData?.isNonActive);
-            if (mesh) {
-              mesh.position.copy(sPos.clone().add(mirrorDelta));
-              mesh.updateMatrix();
-              movedIds.add(mirrorId);
-            }
-          }
-        }
-
-        updateBeamsForMovedNodes(movedIds);
-        return;
-      }
-
-      // Case B: Single node transformation
-      if (attachedMesh.userData?.id) {
-        // Direct DAE Mesh Magnetic Vertex Snapping
-        if (snapToMeshVertexRef.current && visualMeshManagerRef.current) {
-          const meshSnap = visualMeshManagerRef.current.findClosestVertex(attachedMesh.position, 0.35);
-          if (meshSnap.found && meshSnap.point) {
-            attachedMesh.position.copy(meshSnap.point);
-          }
-        }
-
-        const livePos = threeToBeamng(
-          attachedMesh.position.x,
-          attachedMesh.position.y,
-          attachedMesh.position.z
-        );
-
-        let mirrorId = null;
-        if (symmetryEnabledRef.current) {
-          mirrorId = getSymmetricNodeId(attachedMesh.userData.id);
-          if (mirrorId && nodesGroupRef.current) {
-            const mirroredMesh = nodesGroupRef.current.children.find(c => c.userData?.id === mirrorId && !c.userData?.isNonActive);
-            if (mirroredMesh) {
-              mirroredMesh.position.set(-attachedMesh.position.x, attachedMesh.position.y, attachedMesh.position.z);
-              mirroredMesh.updateMatrix();
-            }
-          }
-        }
-
-        const movedIds = new Set([attachedMesh.userData.id]);
-        if (mirrorId) movedIds.add(mirrorId);
-        updateBeamsForMovedNodes(movedIds);
-
-        if (onLiveNodeMoveRef.current) {
-          onLiveNodeMoveRef.current(attachedMesh.userData.id, livePos);
-        }
-      }
-    });
-
-    // Raycaster for interaction & visual creation
-    const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
-
-    // High-precision node snapping helper (direct raycast + screen proximity fallback)
-    const findHoveredOrNearNode = (clientX, clientY, maxScreenDistance = 18) => {
-      if (!nodesGroupRef.current || !nodesGroupRef.current.parent || !camera) return null;
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) return null;
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-
-      // 1. Direct mesh intersection (skip hidden/un-isolated nodes)
-      const hits = raycaster.intersectObjects(nodesGroupRef.current.children, false);
-      const visibleHit = hits.find(h => h.object.visible && h.object.userData?.id);
-      if (visibleHit) {
-        return visibleHit.object;
-      }
-
-      // 2. Proximity check with screen-space distance threshold (18px radius)
-      let bestNode = null;
-      let minDistanceSq = maxScreenDistance * maxScreenDistance;
-
-      for (const child of nodesGroupRef.current.children) {
-        if (!child.visible || !child.userData?.id) continue;
-        const screenPos = child.position.clone().project(camera);
-        if (screenPos.z > 1) continue; // Behind camera
-        const sx = ((screenPos.x + 1) / 2) * rect.width;
-        const sy = ((-screenPos.y + 1) / 2) * rect.height;
-        const distSq = (clientX - rect.left - sx) ** 2 + (clientY - rect.top - sy) ** 2;
-        if (distSq < minDistanceSq) {
-          minDistanceSq = distSq;
-          bestNode = child;
-        }
-      }
-      return bestNode;
-    };
-
-    // Helper: 2D segment distance squared from (px, py) to (x1, y1)-(x2, y2)
-    const distToSegmentSq2D = (px, py, x1, y1, x2, y2) => {
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const lenSq = dx * dx + dy * dy;
-      if (lenSq === 0) return { distSq: (px - x1) * (px - x1) + (py - y1) * (py - y1), t: 0.5 };
-      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
-      t = Math.max(0, Math.min(1, t));
-      const nx = x1 + t * dx;
-      const ny = y1 + t * dy;
-      return { distSq: (px - nx) * (px - nx) + (py - ny) * (py - ny), t };
-    };
-
-    // Find nearest beam segment under mouse pointer (using screen-space projection for effortless clicking at any zoom distance)
-    const findHoveredBeamSegment = (clientX, clientY, maxScreenDistance = 20) => {
-      const beamsGroup = beamsGroupRef.current;
-      if (!beamsGroup || !beamsGroup.parent || !beamsGroup.userData?.beamSegments || !camera) return null;
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) return null;
-      const segments = beamsGroup.userData.beamSegments;
-      const rect = renderer.domElement.getBoundingClientRect();
-      const mx = clientX - rect.left;
-      const my = clientY - rect.top;
-
-      let bestSeg = null;
-      let minScreenDistSq = maxScreenDistance * maxScreenDistance;
-      let closestCamDist = Infinity;
-
-      for (const seg of segments) {
-        if (!seg.pos1 || !seg.pos2) continue;
-        const p1Proj = seg.pos1.clone().project(camera);
-        const p2Proj = seg.pos2.clone().project(camera);
-
-        // Skip if both points are behind the camera (z > 1 or z < -1 in NDC)
-        if (p1Proj.z > 1 && p2Proj.z > 1) continue;
-        if (p1Proj.z < -1 && p2Proj.z < -1) continue;
-
-        const x1 = ((p1Proj.x + 1) / 2) * rect.width;
-        const y1 = ((-p1Proj.y + 1) / 2) * rect.height;
-        const x2 = ((p2Proj.x + 1) / 2) * rect.width;
-        const y2 = ((-p2Proj.y + 1) / 2) * rect.height;
-
-        const { distSq, t } = distToSegmentSq2D(mx, my, x1, y1, x2, y2);
-        if (distSq < minScreenDistSq) {
-          const ptOnBeam = new THREE.Vector3().lerpVectors(seg.pos1, seg.pos2, t);
-          const camDist = camera.position.distanceTo(ptOnBeam);
-
-          const isSignificantlyCloserOnScreen = distSq < minScreenDistSq - 16;
-          const isComparableScreenDist = Math.abs(distSq - minScreenDistSq) <= 16;
-          const isCloserInDepth = isComparableScreenDist && (camDist < closestCamDist);
-
-          if (isSignificantlyCloserOnScreen || isCloserInDepth || !bestSeg) {
-            minScreenDistSq = distSq;
-            closestCamDist = camDist;
-            bestSeg = {
-              ...seg,
-              pointOnBeam: ptOnBeam,
-              screenDist: Math.sqrt(distSq),
-              t
-            };
-          }
-        }
-      }
-      return bestSeg;
-    };
-
-    // Adaptive 3D Construction Plane for Node Placement
-    // Calculates view-aligned / dominant axis planes through the target reference point
-    const getConstructionPlaneIntersection = (clientX, clientY) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-
-      // Height/depth reference: selected node, orbit target, or default vehicle center
-      let refPt = (orbitControls && orbitControls.target) ? orbitControls.target.clone() : new THREE.Vector3(0, 0.5, 0);
-      if (selectedNodeId && nodePosMapRef.current && nodePosMapRef.current.has(selectedNodeId)) {
-        refPt = nodePosMapRef.current.get(selectedNodeId).clone();
-      }
-
-      const intersect = new THREE.Vector3();
-      const curView = viewPresetRef.current;
-
-      // 1. View-aligned construction planes for Top, Front, Side orthographic presets
-      if (curView === 'top') {
-        const topPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -refPt.y);
-        if (raycaster.ray.intersectPlane(topPlane, intersect)) return intersect;
-      } else if (curView === 'front') {
-        const frontPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -refPt.z);
-        if (raycaster.ray.intersectPlane(frontPlane, intersect)) return intersect;
-      } else if (curView === 'side') {
-        const sidePlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), -refPt.x);
-        if (raycaster.ray.intersectPlane(sidePlane, intersect)) return intersect;
-      }
-
-      // 2. Perspective / 3D Orbit: dynamically pick the dominant camera viewing axis plane
-      const camDir = camera.getWorldDirection(new THREE.Vector3());
-      const absX = Math.abs(camDir.x);
-      const absY = Math.abs(camDir.y);
-      const absZ = Math.abs(camDir.z);
-
-      if (absY >= absX && absY >= absZ) {
-        // Camera looking primarily up/down -> horizontal plane (normal 0, 1, 0)
-        const hPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -refPt.y);
-        if (raycaster.ray.intersectPlane(hPlane, intersect)) return intersect;
-      } else if (absZ >= absX && absZ >= absY) {
-        // Camera looking primarily front/back -> coronal plane (normal 0, 0, 1)
-        const cPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -refPt.z);
-        if (raycaster.ray.intersectPlane(cPlane, intersect)) return intersect;
-      } else {
-        // Camera looking primarily left/right -> sagittal side plane (normal 1, 0, 0)
-        const sPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), -refPt.x);
-        if (raycaster.ray.intersectPlane(sPlane, intersect)) return intersect;
-      }
-
-      // 3. Fallback: Plane facing camera through reference point
-      const camNormal = camDir.clone().negate();
-      const camPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(camNormal, refPt);
-      if (raycaster.ray.intersectPlane(camPlane, intersect)) {
-        return intersect;
-      }
-
-      return null;
-    };
-
-    // Unified 3D Space Node Placement Resolver
-    // Resolves screen coordinates into precise 3D points via direct DAE mesh raycasting or adaptive planes
-    const resolveNodePlacementPoint = (clientX, clientY) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-
-      // 1. Direct DAE 3D Mesh Magnetic Vertex / Surface Snapping
-      if (snapToMeshVertexRef.current && visualMeshManagerRef.current) {
-        const meshSnap = visualMeshManagerRef.current.snapRayToMesh(raycaster, 0.35);
-        if (meshSnap.found && meshSnap.point) {
-          const threePt = meshSnap.point.clone();
-          const bPos = threeToBeamng(threePt.x, threePt.y, threePt.z);
-          // Centerline snap: if lateral position within 3cm of center, snap to 0
-          if (Math.abs(bPos[0]) < 0.03) {
-            bPos[0] = 0;
-            const reThree = beamngToThree(bPos[0], bPos[1], bPos[2]);
-            threePt.x = reThree.x;
-          }
-          return {
-            threePoint: threePt,
-            beamngPos: bPos,
-            isMeshSnap: true,
-            isVertex: meshSnap.isVertex,
-            submesh: meshSnap.submesh
-          };
-        }
-      }
-
-      // 2. Adaptive Construction Plane
-      const planeIntersect = getConstructionPlaneIntersection(clientX, clientY);
-      if (!planeIntersect) return null;
-
-      let bPos = threeToBeamng(planeIntersect.x, planeIntersect.y, planeIntersect.z);
-      const snapStep = gridSnapRef.current;
-
-      // Only apply grid snap rounding when Grid Snap is active and DAE Snap is OFF
-      if (!snapToMeshVertexRef.current && snapStep > 0) {
-        bPos[0] = Math.round(bPos[0] / snapStep) * snapStep;
-        bPos[1] = Math.round(bPos[1] / snapStep) * snapStep;
-        bPos[2] = Math.round(bPos[2] / snapStep) * snapStep;
-      }
-
-      // Centerline snap
-      if (Math.abs(bPos[0]) < 0.03) {
-        bPos[0] = 0;
-      }
-
-      const snappedThree = beamngToThree(bPos[0], bPos[1], bPos[2]);
-      return {
-        threePoint: snappedThree,
-        beamngPos: bPos,
-        isMeshSnap: false,
-        isVertex: false,
-        submesh: null
-      };
-    };
-
-    // Pointer Move Handler for live hover cues & creation previews
-    const handlePointerMove = (e) => {
-      // If user is dragging or interacting with the transform gizmo, skip hover updates
-      if (isTransformDraggingRef.current || isTransformInteractingRef.current || (transformControlsRef.current && transformControlsRef.current.dragging)) {
-        return;
-      }
-
-      // 0. Marquee Box Dragging
-      if (isBoxSelectingRef.current) {
-        const minX = Math.min(pointerDownPosRef.current.x, e.clientX);
-        const maxX = Math.max(pointerDownPosRef.current.x, e.clientX);
-        const minY = Math.min(pointerDownPosRef.current.y, e.clientY);
-        const maxY = Math.max(pointerDownPosRef.current.y, e.clientY);
-        setMarqueeBox({ x: minX, y: minY, w: maxX - minX, h: maxY - minY });
-        return;
-      }
-
-      const curTool = activeToolRef.current;
-
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) {
-        hoveredNodeIdRef.current = null;
-        setHoveredNodeId(null);
-        hoveredNodeInfoRef.current = null;
-        setHoveredNodeInfo(null);
-        hoveredBeamRef.current = null;
-        setHoveredBeamInfo(null);
-        if (ghostMeshRef.current) { ghostMeshRef.current.position.set(0, -9999, 0); ghostMeshRef.current.visible = false; }
-        if (mirrorGhostMeshRef.current) { mirrorGhostMeshRef.current.position.set(0, -9999, 0); mirrorGhostMeshRef.current.visible = false; }
-        if (snapRingRef.current) { snapRingRef.current.position.set(0, -9999, 0); snapRingRef.current.visible = false; }
-        if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-        if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
-        if (normalArrowRef.current) normalArrowRef.current.visible = false;
-        setCursorCoords(null);
-        setBeamLength(null);
-        return;
-      }
-
-      const hitNode = findHoveredOrNearNode(e.clientX, e.clientY);
-
-      if (hitNode) {
-        const nid = hitNode.userData.id;
-        const nPart = hitNode.userData.partName;
-        const nTab = hitNode.userData.tabTitle || nPart || '';
-        const isNonActive = Boolean(hitNode.userData.isNonActive);
-        hoveredNodeIdRef.current = nid;
-        setHoveredNodeId(nid);
-        const hInfo = {
-          id: nid,
-          partName: nPart,
-          tabTitle: nTab,
-          isNonActive,
-          mesh: hitNode
-        };
-        hoveredNodeInfoRef.current = hInfo;
-        setHoveredNodeInfo(hInfo);
-      } else {
-        hoveredNodeIdRef.current = null;
-        setHoveredNodeId(null);
-        hoveredNodeInfoRef.current = null;
-        setHoveredNodeInfo(null);
-      }
-
-      // 2. Mode-Specific Visual Feedback
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) {
-        hoveredBeamRef.current = null;
-        setHoveredBeamInfo(null);
-        ghostMesh.position.set(0, -9999, 0);
-        ghostMesh.visible = false;
-        mirrorGhostMesh.position.set(0, -9999, 0);
-        mirrorGhostMesh.visible = false;
-        snapRing.position.set(0, -9999, 0);
-        snapRing.visible = false;
-        rubberBandLine.visible = false;
-        triMesh.visible = false;
-        normalArrow.visible = false;
-        setCursorCoords(null);
-        setBeamLength(null);
-        return;
-      }
-
-      if (curTool === 'addNode') {
-        // Check if hovering near an existing beam to offer Subdivide Node insertion
-        const hitBeam = findHoveredBeamSegment(e.clientX, e.clientY);
-        if (hitBeam) {
-          hoveredBeamRef.current = hitBeam;
-          setHoveredBeamInfo(hitBeam);
-          ghostMesh.position.copy(hitBeam.pointOnBeam);
-          ghostMesh.visible = true;
-
-          const bPos = threeToBeamng(hitBeam.pointOnBeam.x, hitBeam.pointOnBeam.y, hitBeam.pointOnBeam.z);
-          if (symmetryEnabledRef.current && Math.abs(bPos[0]) > 0.005) {
-            mirrorGhostMesh.position.set(-hitBeam.pointOnBeam.x, hitBeam.pointOnBeam.y, hitBeam.pointOnBeam.z);
-            mirrorGhostMesh.visible = true;
-          } else {
-            mirrorGhostMesh.visible = false;
-          }
-
-          snapRing.position.copy(hitBeam.pointOnBeam);
-          snapRing.visible = true;
-          setCursorCoords(bPos);
-          return;
-        }
-
-        hoveredBeamRef.current = null;
-        setHoveredBeamInfo(null);
-
-        const placement = resolveNodePlacementPoint(e.clientX, e.clientY);
-        if (placement) {
-          ghostMesh.position.copy(placement.threePoint);
-          ghostMesh.visible = true;
-
-          if (placement.isMeshSnap) {
-            snapRing.position.copy(placement.threePoint);
-            snapRing.visible = true;
-          } else {
-            snapRing.visible = false;
-          }
-
-          if (symmetryEnabledRef.current && Math.abs(placement.beamngPos[0]) > 0.005) {
-            mirrorGhostMesh.position.set(-placement.threePoint.x, placement.threePoint.y, placement.threePoint.z);
-            mirrorGhostMesh.visible = true;
-          } else {
-            mirrorGhostMesh.visible = false;
-          }
-
-          setCursorCoords(placement.beamngPos);
-        }
-      } else if (curTool === 'addBeam') {
-        ghostMesh.visible = false;
-        mirrorGhostMesh.visible = false;
-
-        let targetPos = null;
-        if (hitNode) {
-          targetPos = hitNode.position.clone();
-          snapRing.position.copy(targetPos);
-          snapRing.lookAt(camera.position);
-          snapRing.visible = true;
-        } else {
-          snapRing.visible = false;
-          const planeIntersect = getConstructionPlaneIntersection(e.clientX, e.clientY);
-          if (planeIntersect) {
-            targetPos = planeIntersect;
-          }
-        }
-
-        if (pendingBeamStartRef.current && targetPos) {
-          const startData = pendingBeamStartRef.current;
-          const startPos = startData.pos || (typeof startData === 'string' && nodePosMapRef.current ? nodePosMapRef.current.get(startData) : null);
-          if (startPos) {
-            rubberBandLine.geometry.setFromPoints([startPos, targetPos]);
-            rubberBandLine.visible = true;
-            const dist = startPos.distanceTo(targetPos);
-            setBeamLength(dist);
-
-            const isCrossPart = hitNode && (
-              hitNode.userData.partName !== startData.partName ||
-              Boolean(hitNode.userData.isNonActive) !== Boolean(startData.isNonActive)
-            );
-            if (isCrossPart) {
-              rubberBandLine.material.color.setHex(0xf59e0b); // Bright Amber / Gold for cross-part mount preview!
-            } else {
-              rubberBandLine.material.color.setHex(0x38bdf8); // Sky blue
-            }
-          }
-        } else {
-          rubberBandLine.visible = false;
-          setBeamLength(null);
-        }
-      } else if (curTool === 'addTri') {
-        ghostMesh.visible = false;
-        mirrorGhostMesh.visible = false;
-
-        let targetPos = null;
-        if (hitNode) {
-          targetPos = hitNode.position.clone();
-          snapRing.position.copy(targetPos);
-          snapRing.lookAt(camera.position);
-          snapRing.visible = true;
-        } else {
-          snapRing.visible = false;
-          const planeIntersect = getConstructionPlaneIntersection(e.clientX, e.clientY);
-          if (planeIntersect) {
-            targetPos = planeIntersect;
-          }
-        }
-
-        const triNodes = pendingTriNodesRef.current;
-        if (triNodes.length === 1 && targetPos && nodePosMapRef.current) {
-          const p0 = nodePosMapRef.current.get(triNodes[0]);
-          if (p0) {
-            rubberBandLine.geometry.setFromPoints([p0, targetPos]);
-            rubberBandLine.visible = true;
-            triMesh.visible = false;
-            normalArrow.visible = false;
-          }
-        } else if (triNodes.length === 2 && targetPos && nodePosMapRef.current) {
-          const p0 = nodePosMapRef.current.get(triNodes[0]);
-          const p1 = nodePosMapRef.current.get(triNodes[1]);
-          if (p0 && p1) {
-            rubberBandLine.visible = false;
-            triMesh.geometry.setFromPoints([p0, p1, targetPos]);
-            triMesh.geometry.computeVertexNormals();
-            triMesh.visible = true;
-
-            // Compute outward normal
-            const vA = new THREE.Vector3().subVectors(p1, p0);
-            const vB = new THREE.Vector3().subVectors(targetPos, p0);
-            const normal = new THREE.Vector3().crossVectors(vA, vB).normalize();
-            const center = new THREE.Vector3().add(p0).add(p1).add(targetPos).divideScalar(3);
-
-            normalArrow.position.copy(center);
-            normalArrow.setDirection(normal);
-            normalArrow.visible = true;
-          }
-        } else {
-          rubberBandLine.visible = false;
-          triMesh.visible = false;
-          normalArrow.visible = false;
-        }
-      } else if (curTool === 'addQuad') {
-        ghostMesh.visible = false;
-        mirrorGhostMesh.visible = false;
-
-        let targetPos = null;
-        if (hitNode) {
-          targetPos = hitNode.position.clone();
-          snapRing.position.copy(targetPos);
-          snapRing.lookAt(camera.position);
-          snapRing.visible = true;
-        } else {
-          snapRing.visible = false;
-          const planeIntersect = getConstructionPlaneIntersection(e.clientX, e.clientY);
-          if (planeIntersect) {
-            targetPos = planeIntersect;
-          }
-        }
-
-        const quadNodes = pendingQuadNodesRef.current;
-        if (quadNodes.length === 1 && targetPos && nodePosMapRef.current) {
-          const p0 = nodePosMapRef.current.get(quadNodes[0]);
-          if (p0) {
-            rubberBandLine.geometry.setFromPoints([p0, targetPos]);
-            rubberBandLine.visible = true;
-            triMesh.visible = false;
-            normalArrow.visible = false;
-          }
-        } else if (quadNodes.length === 2 && targetPos && nodePosMapRef.current) {
-          const p0 = nodePosMapRef.current.get(quadNodes[0]);
-          const p1 = nodePosMapRef.current.get(quadNodes[1]);
-          if (p0 && p1) {
-            rubberBandLine.visible = false;
-            triMesh.geometry.setFromPoints([p0, p1, targetPos]);
-            triMesh.geometry.computeVertexNormals();
-            triMesh.visible = true;
-            normalArrow.visible = false;
-          }
-        } else if (quadNodes.length === 3 && targetPos && nodePosMapRef.current) {
-          const p0 = nodePosMapRef.current.get(quadNodes[0]);
-          const p1 = nodePosMapRef.current.get(quadNodes[1]);
-          const p2 = nodePosMapRef.current.get(quadNodes[2]);
-          if (p0 && p1 && p2) {
-            rubberBandLine.visible = false;
-            triMesh.geometry.setFromPoints([p0, p1, p2, p0, p2, targetPos]);
-            triMesh.geometry.computeVertexNormals();
-            triMesh.visible = true;
-
-            const vA = new THREE.Vector3().subVectors(p1, p0);
-            const vB = new THREE.Vector3().subVectors(p2, p0);
-            const normal = new THREE.Vector3().crossVectors(vA, vB).normalize();
-            const center = new THREE.Vector3().add(p0).add(p1).add(p2).add(targetPos).divideScalar(4);
-
-            normalArrow.position.copy(center);
-            normalArrow.setDirection(normal);
-            normalArrow.visible = true;
-          }
-        } else {
-          rubberBandLine.visible = false;
-          triMesh.visible = false;
-          normalArrow.visible = false;
-        }
-      } else {
-        // Select tool
-        ghostMesh.visible = false;
-        mirrorGhostMesh.visible = false;
-        snapRing.visible = false;
-        rubberBandLine.visible = false;
-        triMesh.visible = false;
-        normalArrow.visible = false;
-      }
-    };
-
-    // Track click vs drag for OrbitControls & Marquee Box Selection
-    const handlePointerDown = (e) => {
-      pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
-      const curTool = activeToolRef.current;
-
-      // If user presses pointer on the TransformControls gizmo axis, disable OrbitControls so dragging doesn't rotate camera
-      if (transformControlsRef.current && (transformControlsRef.current.dragging || transformControlsRef.current.axis !== null)) {
-        if (orbitControls) orbitControls.enabled = false;
-      }
-
-      // In box select or creation modes, keep OrbitControls from hijacking Left-Click
-      if (e.button === 0 && orbitControls) {
-        if (curTool === 'boxSelect' || (curTool === 'select' && e.shiftKey)) {
-          isBoxSelectingRef.current = true;
-          orbitControls.enabled = false;
-        } else if (curTool !== 'select') {
-          orbitControls.enabled = false;
-        }
-      }
-    };
-
-    // Pointer Click Handler (fires on release)
-    const handlePointerUp = (e) => {
-      if (e.button !== 0) return; // Only process left click
-
-      // If user was actively dragging the transform gizmo, do NOT process click raycast or deselect
-      const justDraggedTransform = (Date.now() - (justFinishedTransformDragRef.current || 0)) < 250;
-      const wasTransformDragging = isTransformDraggingRef.current || justDraggedTransform;
-
-      isTransformInteractingRef.current = false;
-      isTransformDraggingRef.current = false;
-
-      // Restore orbit controls
-      if (orbitControls) {
-        orbitControls.enabled = true;
-      }
-
-      if (wasTransformDragging) {
-        justFinishedTransformDragRef.current = 0;
-        return;
-      }
-
-      const distMoved = Math.hypot(
-        e.clientX - pointerDownPosRef.current.x,
-        e.clientY - pointerDownPosRef.current.y
-      );
-
-      const curTool = activeToolRef.current;
-
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) {
-        hoveredNodeIdRef.current = null;
-        setHoveredNodeId(null);
-        hoveredNodeInfoRef.current = null;
-        setHoveredNodeInfo(null);
-        hoveredBeamRef.current = null;
-        setHoveredBeamInfo(null);
-        if (ghostMeshRef.current) { ghostMeshRef.current.position.set(0, -9999, 0); ghostMeshRef.current.visible = false; }
-        if (mirrorGhostMeshRef.current) { mirrorGhostMeshRef.current.position.set(0, -9999, 0); mirrorGhostMeshRef.current.visible = false; }
-        if (snapRingRef.current) { snapRingRef.current.position.set(0, -9999, 0); snapRingRef.current.visible = false; }
-        if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-        if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
-        if (normalArrowRef.current) normalArrowRef.current.visible = false;
-        setCursorCoords(null);
-        setBeamLength(null);
-        return;
-      }
-
-      const hitNode = findHoveredOrNearNode(e.clientX, e.clientY);
-
-      if (curTool === 'addNode') {
-        if (distMoved <= 16) {
-          // If hovering over an existing beam, subdivide it by inserting a node in between!
-          if (hoveredBeamRef.current) {
-            const hitBeam = hoveredBeamRef.current;
-            const bPos = threeToBeamng(hitBeam.pointOnBeam.x, hitBeam.pointOnBeam.y, hitBeam.pointOnBeam.z);
-            if (onSubdivideBeamRef.current) {
-              onSubdivideBeamRef.current({
-                partName: hitBeam.partName,
-                id1: hitBeam.id1,
-                id2: hitBeam.id2,
-                point: bPos
-              });
-            }
-            return;
-          }
-
-          const placement = resolveNodePlacementPoint(e.clientX, e.clientY);
-          if (placement && onAddNodeRef.current) {
-            onAddNodeRef.current(placement.beamngPos);
-          }
-        }
-        return;
-      }
-
-      if (curTool === 'addBeam') {
-        if (hitNode) {
-          const nid = hitNode.userData.id;
-          const nPart = hitNode.userData.partName;
-          const nTab = hitNode.userData.tabTitle || nPart || 'component';
-          const isNonActive = Boolean(hitNode.userData.isNonActive);
-          const isExternal = Boolean(hitNode.userData.isExternal);
-
-          if (!pendingBeamStartRef.current) {
-            const startData = {
-              id: nid,
-              partName: nPart,
-              tabTitle: nTab,
-              isNonActive,
-              isExternal,
-              pos: hitNode.position.clone(),
-              mesh: hitNode
-            };
-            setPendingBeamStart(startData);
-            pendingBeamStartRef.current = startData;
-          } else {
-            const startData = pendingBeamStartRef.current;
-            // If user clicked the exact same mesh object, cancel pending start
-            if (startData.mesh === hitNode) {
-              setPendingBeamStart(null);
-              pendingBeamStartRef.current = null;
-              if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-              return;
-            }
-
-            const isCrossPart = startData.partName !== nPart || startData.isNonActive !== isNonActive || startData.isExternal !== isExternal;
-            const hasCollision = isCrossPart && (startData.id === nid);
-            const presetProps = BEAM_PRESETS[beamPresetRef.current]?.properties || {};
-
-            if (onAddBeamRef.current) {
-              onAddBeamRef.current(startData.id, nid, presetProps, isCrossPart, {
-                startData,
-                endData: { id: nid, partName: nPart, tabTitle: nTab, isNonActive, isExternal, pos: hitNode.position.clone(), mesh: hitNode },
-                hasCollision
-              });
-            }
-
-            if (isCrossPart) {
-              // End chain after cross-part link to allow clean next selection
-              setPendingBeamStart(null);
-              pendingBeamStartRef.current = null;
-              if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-            } else {
-              // Continuous chaining within the same component
-              const nextStart = {
-                id: nid,
-                partName: nPart,
-                tabTitle: nTab,
-                isNonActive,
-                pos: hitNode.position.clone(),
-                mesh: hitNode
-              };
-              setPendingBeamStart(nextStart);
-              pendingBeamStartRef.current = nextStart;
-            }
-          }
-        } else if (distMoved <= 8) {
-          // Clicked empty space: end chain
-          setPendingBeamStart(null);
-          pendingBeamStartRef.current = null;
-          if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-        }
-        return;
-      }
-
-      if (curTool === 'addTri') {
-        if (hitNode) {
-          const nid = hitNode.userData.id;
-          const currentList = pendingTriNodesRef.current;
-          if (currentList.length === 0) {
-            setPendingTriNodes([nid]);
-            pendingTriNodesRef.current = [nid];
-          } else if (currentList.length === 1 && currentList[0] !== nid) {
-            setPendingTriNodes([currentList[0], nid]);
-            pendingTriNodesRef.current = [currentList[0], nid];
-          } else if (currentList.length === 2 && !currentList.includes(nid)) {
-            if (onAddTriangleRef.current) {
-              onAddTriangleRef.current(currentList[0], currentList[1], nid);
-            }
-            setPendingTriNodes([]);
-            pendingTriNodesRef.current = [];
-            if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-            if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
-            if (normalArrowRef.current) normalArrowRef.current.visible = false;
-          }
-        }
-        return;
-      }
-
-      if (curTool === 'addQuad') {
-        if (hitNode) {
-          const nid = hitNode.userData.id;
-          const currentList = pendingQuadNodesRef.current;
-          if (currentList.length === 0) {
-            setPendingQuadNodes([nid]);
-            pendingQuadNodesRef.current = [nid];
-          } else if (currentList.length === 1 && currentList[0] !== nid) {
-            setPendingQuadNodes([currentList[0], nid]);
-            pendingQuadNodesRef.current = [currentList[0], nid];
-          } else if (currentList.length === 2 && !currentList.includes(nid)) {
-            setPendingQuadNodes([currentList[0], currentList[1], nid]);
-            pendingQuadNodesRef.current = [currentList[0], currentList[1], nid];
-          } else if (currentList.length === 3 && !currentList.includes(nid)) {
-            if (onAddQuadRef.current) {
-              onAddQuadRef.current(currentList[0], currentList[1], currentList[2], nid);
-            }
-            setPendingQuadNodes([]);
-            pendingQuadNodesRef.current = [];
-            if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
-            if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
-            if (normalArrowRef.current) normalArrowRef.current.visible = false;
-          }
-        }
-        return;
-      }
-
-      if (curTool === 'batchRename') {
-        if (hitNode && distMoved <= 16) {
-          const clickedId = hitNode.userData.id;
-          if (onBatchRenameNodeRef.current) {
-            onBatchRenameNodeRef.current(clickedId);
-          }
-        }
-        return;
-      }
-
-      if (curTool === 'extrude') {
-        if (distMoved <= 16) {
-          const placement = resolveNodePlacementPoint(e.clientX, e.clientY);
-          if (placement) {
-            const bPos = placement.beamngPos;
-            const refNodeId = selectedNodeId || (multiSelectedNodesRef.current[0]);
-            let delta = [0, -0.3, 0];
-            if (refNodeId && nodePosMapRef.current && nodePosMapRef.current.has(refNodeId)) {
-              const refThree = nodePosMapRef.current.get(refNodeId);
-              const refB = threeToBeamng(refThree.x, refThree.y, refThree.z);
-              delta = [bPos[0] - refB[0], bPos[1] - refB[1], bPos[2] - refB[2]];
-            }
-            handleExtrude(delta);
-          }
-        }
-        return;
-      }
-
-      // 0. Handle Box Marquee Drag Release
-      if (isBoxSelectingRef.current) {
-        isBoxSelectingRef.current = false;
-        setMarqueeBox(null);
-        if (orbitControls) orbitControls.enabled = true;
-
-        if (distMoved > 8) {
-          const minX = Math.min(pointerDownPosRef.current.x, e.clientX);
-          const maxX = Math.max(pointerDownPosRef.current.x, e.clientX);
-          const minY = Math.min(pointerDownPosRef.current.y, e.clientY);
-          const maxY = Math.max(pointerDownPosRef.current.y, e.clientY);
-
-          const rect = renderer.domElement.getBoundingClientRect();
-          const newlySelected = [];
-          if (nodesGroupRef.current) {
-            for (const child of nodesGroupRef.current.children) {
-              if (!child.userData?.id) continue;
-              const screenPos = child.position.clone().project(camera);
-              if (screenPos.z > 1) continue; // Behind camera
-              const sx = ((screenPos.x + 1) / 2) * rect.width + rect.left;
-              const sy = ((-screenPos.y + 1) / 2) * rect.height + rect.top;
-              if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
-                newlySelected.push(child.userData.id);
-              }
-            }
-          }
-
-          if (newlySelected.length > 0) {
-            const merged = e.shiftKey
-              ? Array.from(new Set([...(multiSelectedNodesRef.current || []), ...newlySelected]))
-              : newlySelected;
-            setMultiSelectedNodes(merged);
-            multiSelectedNodesRef.current = merged;
-            if (merged.length === 1) {
-              if (onSelectNodeRef.current) onSelectNodeRef.current(merged[0]);
-            } else {
-              if (onMultiSelectChange) onMultiSelectChange(merged);
-              if (onSelectNodeRef.current) onSelectNodeRef.current(merged[0], true);
-            }
-            updateTransformGizmoAttachmentRef.current?.(merged, merged[0]);
-            return;
-          }
-        }
-      }
-
-      if (distMoved > 10) {
-        // User dragged camera to orbit in select mode
-        return;
-      }
-
-      // Default: Select Tool (Single Click)
-      // 1. Direct Node Mesh Intersection & Screen-Space Proximity Snapping
-      const rect = renderer.domElement.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-
-      let nearestNode = null;
-      let minNodeDist = 18; // 18px snapping radius for nodes
-
-      if (nodesGroupRef.current && camera) {
-        // Direct raycast hit takes absolute precedence (screenDist = 0)
-        const directNodeHits = raycaster.intersectObjects(nodesGroupRef.current.children || [], false);
-        if (directNodeHits.length > 0 && directNodeHits[0].object.userData?.id) {
-          nearestNode = { mesh: directNodeHits[0].object, screenDist: 0 };
-        } else {
-          // Screen proximity to node centers
-          for (const child of nodesGroupRef.current.children) {
-            if (!child.userData?.id) continue;
-            const screenPos = child.position.clone().project(camera);
-            if (screenPos.z > 1 || screenPos.z < -1) continue;
-            const sx = ((screenPos.x + 1) / 2) * rect.width + rect.left;
-            const sy = ((-screenPos.y + 1) / 2) * rect.height + rect.top;
-            const dist = Math.hypot(e.clientX - sx, e.clientY - sy);
-            if (dist < minNodeDist) {
-              minNodeDist = dist;
-              nearestNode = { mesh: child, screenDist: dist };
-            }
-          }
-        }
-      }
-
-      // 2. Screen-Space Beam Proximity (16px tolerance)
-      const hitBeam = findHoveredBeamSegment(e.clientX, e.clientY, 16);
-
-      // 3. 3D Surface Face Raycasting (Triangles & Quads)
-      const surfacesGroup = surfacesGroupRef.current;
-      let surfaceHitMeta = null;
-      if (surfacesGroup && surfacesGroup.children.length > 0) {
-        const surfaceMeshes = surfacesGroup.children.filter(c => c.userData?.type === 'surface_mesh');
-        if (surfaceMeshes.length > 0) {
-          const sHits = raycaster.intersectObjects(surfaceMeshes, false);
-          if (sHits.length > 0) {
-            const hit = sHits[0];
-            if (hit.faceIndex !== undefined && hit.object.userData?.surfaceLookup) {
-              surfaceHitMeta = hit.object.userData.surfaceLookup[hit.faceIndex];
-            }
-          }
-        }
-      }
-
-      // Determine what was clicked with smart prioritization
-      let selectedType = null;
-      if (nearestNode && hitBeam) {
-        // When clicking near a node junction, favor the node unless mouse is significantly closer to beam line
-        if (nearestNode.screenDist <= 8 || nearestNode.screenDist <= hitBeam.screenDist + 4) {
-          selectedType = 'node';
-        } else {
-          selectedType = 'beam';
-        }
-      } else if (nearestNode) {
-        selectedType = 'node';
-      } else if (hitBeam && (!surfaceHitMeta || hitBeam.screenDist <= 14)) {
-        selectedType = 'beam';
-      } else if (surfaceHitMeta) {
-        selectedType = 'surface';
-      } else if (hitBeam) {
-        selectedType = 'beam';
-      }
-
-      if (selectedType === 'node') {
-        const targetNode = nearestNode.mesh;
-        const nid = targetNode.userData.id;
-        if (e.shiftKey || e.ctrlKey) {
-          const prev = multiSelectedNodesRef.current || [];
-          const next = prev.includes(nid) ? prev.filter(x => x !== nid) : [...prev, nid];
-          setMultiSelectedNodes(next);
-          multiSelectedNodesRef.current = next;
-          updateTransformGizmoAttachmentRef.current?.(next, next[next.length - 1]);
-          if (next.length > 1) {
-            if (onMultiSelectChange) onMultiSelectChange(next);
-            if (onSelectNodeRef.current) onSelectNodeRef.current(next[next.length - 1], true);
-          } else if (next.length === 1) {
-            if (onSelectNodeRef.current) onSelectNodeRef.current(next[0]);
-          } else {
-            if (onSelectNodeRef.current) onSelectNodeRef.current(null);
-          }
-        } else {
-          setMultiSelectedNodes([nid]);
-          multiSelectedNodesRef.current = [nid];
-          if (transformControlsRef.current && (activeToolRef.current === 'select' || activeToolRef.current === 'boxSelect')) {
-            transformControlsRef.current.attach(targetNode);
-          }
-          if (onSelectNodeRef.current) onSelectNodeRef.current(nid);
-        }
-        return;
-      }
-
-      if (selectedType === 'beam') {
-        if (transformControlsRef.current) transformControlsRef.current.detach();
-        setMultiSelectedNodes([]);
-        multiSelectedNodesRef.current = [];
-        if (onSelectBeamRef.current) {
-          onSelectBeamRef.current(hitBeam.partName, hitBeam.beamKey, hitBeam.beamData || {
-            'id1:': hitBeam.id1,
-            'id2:': hitBeam.id2,
-            beamType: hitBeam.beamType,
-            partName: hitBeam.partName,
-            beamKey: hitBeam.beamKey
-          });
-        }
-        return;
-      }
-
-      if (selectedType === 'surface') {
-        if (transformControlsRef.current) transformControlsRef.current.detach();
-        setMultiSelectedNodes([]);
-        multiSelectedNodesRef.current = [];
-        const pName = surfaceHitMeta.partName || Object.keys(jbeamParts || {})[0] || 'default_part';
-        if (onSelectSurfaceRef.current) {
-          onSelectSurfaceRef.current({ ...surfaceHitMeta, partName: pName });
-        }
-        return;
-      }
-
-      // Check Pressure Wheels 3D raycasting
-      let hitWheel = null;
-      if (pressureWheelsGroupRef.current && pressureWheelsGroupRef.current.children.length > 0) {
-        const wheelHits = raycaster.intersectObjects(pressureWheelsGroupRef.current.children, true);
-        if (wheelHits.length > 0) {
-          let curr = wheelHits[0].object;
-          while (curr && curr !== pressureWheelsGroupRef.current) {
-            if (curr.userData?.type === 'pressureWheel' && curr.userData.wheelDef) {
-              hitWheel = curr.userData;
-              break;
-            }
-            curr = curr.parent;
-          }
-        }
-      }
-
-      if (hitWheel && !selectedType) {
-        if (transformControlsRef.current) transformControlsRef.current.detach();
-        setMultiSelectedNodes([]);
-        multiSelectedNodesRef.current = [];
-        if (onSelectWheelRef.current) {
-          onSelectWheelRef.current(hitWheel);
-        }
-        return;
-      }
-
-      // Check Torsion Bars 3D raycasting
-      let hitTorsionBar = null;
-      if (torsionBarsGroupRef.current && torsionBarsGroupRef.current.children.length > 0) {
-        const tbHits = raycaster.intersectObjects(torsionBarsGroupRef.current.children, true);
-        if (tbHits.length > 0) {
-          let curr = tbHits[0].object;
-          while (curr && curr !== torsionBarsGroupRef.current) {
-            if (curr.userData?.type === 'torsionbar' && curr.userData.torsionBar) {
-              hitTorsionBar = curr.userData;
-              break;
-            }
-            curr = curr.parent;
-          }
-        }
-      }
-
-      if (hitTorsionBar && !selectedType) {
-        if (transformControlsRef.current) transformControlsRef.current.detach();
-        setMultiSelectedNodes([]);
-        multiSelectedNodesRef.current = [];
-        if (onSelectTorsionBarRef.current) {
-          onSelectTorsionBarRef.current(hitTorsionBar.torsionBar);
-        }
-        return;
-      }
-
-      // Check SlideNodes & Rails 3D raycasting
-      let hitSlideNodeOrRail = null;
-      if (slideNodesGroupRef.current && slideNodesGroupRef.current.children.length > 0) {
-        const snHits = raycaster.intersectObjects(slideNodesGroupRef.current.children, true);
-        if (snHits.length > 0) {
-          let curr = snHits[0].object;
-          while (curr && curr !== slideNodesGroupRef.current) {
-            if (curr.userData?.type === 'slidenode' || curr.userData?.type === 'rail') {
-              hitSlideNodeOrRail = curr.userData;
-              break;
-            }
-            curr = curr.parent;
-          }
-        }
-      }
-
-      if (hitSlideNodeOrRail && !selectedType) {
-        if (transformControlsRef.current) transformControlsRef.current.detach();
-        setMultiSelectedNodes([]);
-        multiSelectedNodesRef.current = [];
-        if (onSelectSlideNodeRef.current) {
-          onSelectSlideNodeRef.current(hitSlideNodeOrRail);
-        }
-        return;
-      }
-
-      // Direct 3D Submesh Raycasting (Collada .dae Visual Mesh Panel)
-      const visualMeshManager = visualMeshManagerRef.current;
-      if (visualMeshManager && visualMeshManager.meshGroup && visualMeshManager.meshGroup.visible && visualMeshManager.meshGroup.children.length > 0) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(mouse, camera);
-
-        const submeshHits = raycaster.intersectObjects(visualMeshManager.meshGroup.children, true);
-        if (submeshHits.length > 0) {
-          const hitObj = submeshHits[0].object;
-          const submeshName = hitObj.name;
-          if (submeshName && onHighlightSubmeshRef.current) {
-            if (transformControlsRef.current) transformControlsRef.current.detach();
-            setMultiSelectedNodes([]);
-            multiSelectedNodesRef.current = [];
-            onHighlightSubmeshRef.current(submeshName);
-            if (onSelectNodeRef.current) onSelectNodeRef.current(null);
-            if (onSelectBeamRef.current) onSelectBeamRef.current(null, null, null);
-            if (onSelectSurfaceRef.current) onSelectSurfaceRef.current(null);
-            if (onSelectWheelRef.current) onSelectWheelRef.current(null);
-            if (onSelectTorsionBarRef.current) onSelectTorsionBarRef.current(null);
-            if (onSelectSlideNodeRef.current) onSelectSlideNodeRef.current(null);
-            return;
-          }
-        }
-      }
-
-      // Clicked empty space
-      if (transformControlsRef.current) transformControlsRef.current.detach();
-      setMultiSelectedNodes([]);
-      multiSelectedNodesRef.current = [];
-      if (onSelectNodeRef.current) onSelectNodeRef.current(null);
-      if (onSelectBeamRef.current) onSelectBeamRef.current(null, null, null);
-      if (onSelectSurfaceRef.current) onSelectSurfaceRef.current(null);
-      if (onSelectWheelRef.current) onSelectWheelRef.current(null);
-      if (onSelectTorsionBarRef.current) onSelectTorsionBarRef.current(null);
-      if (onSelectSlideNodeRef.current) onSelectSlideNodeRef.current(null);
-      if (onHighlightSubmeshRef.current) onHighlightSubmeshRef.current(null);
-    };
-
-    const handleContextMenu = (e) => {
-      e.preventDefault();
-      handleCancelTool();
-    };
-
-    const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.closest('.monaco-editor')) {
-        return;
-      }
-
-      if (e.altKey && (e.key === 'f' || e.key === 'F')) {
-        e.preventDefault();
-        setFocusConnectedTopology(prev => !prev);
-        return;
-      }
-
-      if (e.key === 'w' || e.key === 'W' || e.key === 'v' || e.key === 'V') {
-        handleSetTool('select');
-      } else if (e.key === 'b' || e.key === 'B') {
-        handleSetTool(activeToolRef.current === 'boxSelect' ? 'select' : 'boxSelect');
-      } else if (e.key === 'n' || e.key === 'N') {
-        handleSetTool(activeToolRef.current === 'addNode' ? 'select' : 'addNode');
-      } else if (e.key === 'c' || e.key === 'C') {
-        handleSetTool(activeToolRef.current === 'addBeam' ? 'select' : 'addBeam');
-      } else if (e.key === 't' || e.key === 'T') {
-        handleSetTool(activeToolRef.current === 'addTri' ? 'select' : 'addTri');
-      } else if (e.key === 'q' || e.key === 'Q') {
-        handleSetTool(activeToolRef.current === 'addQuad' ? 'select' : 'addQuad');
-      } else if (e.key === 'e' || e.key === 'E') {
-        if (selectedNodeId || multiSelectedNodesRef.current.length > 0) {
-          handleExtrude([0, -0.3, 0]);
-        } else {
-          handleSetTool(activeToolRef.current === 'extrude' ? 'select' : 'extrude');
-        }
-      } else if (e.key === 'f' || e.key === 'F') {
-        handleQuickConnect();
-      } else if (e.key === 'r' || e.key === 'R') {
-        handleSetTool(activeToolRef.current === 'batchRename' ? 'select' : 'batchRename');
-      } else if (e.key === 'g' || e.key === 'G') {
-        if (snapModeRef.current === 'grid') {
-          cycleGridSnap();
-        } else {
-          handleToggleDaeSnapValue();
-        }
-      } else if (e.key === 'Escape') {
-        handleCancelTool();
-        if (isPanModeRef.current) {
-          setIsPanMode(false);
-        }
-      } else if (e.key === 'Delete') {
-        const targetTag = e.target?.tagName?.toLowerCase();
-        if (targetTag !== 'input' && targetTag !== 'textarea') {
-          e.preventDefault();
-          handleDeleteClick();
-        }
-      } else if (e.key === '.' || e.key === 'Home') {
-        fitToStructureRef.current?.();
-      }
-    };
-
-    renderer.domElement.addEventListener('pointermove', handlePointerMove);
-    renderer.domElement.addEventListener('pointerdown', handlePointerDown);
-    renderer.domElement.addEventListener('pointerup', handlePointerUp);
-    renderer.domElement.addEventListener('contextmenu', handleContextMenu);
-
-    const currentWindow = container.ownerDocument?.defaultView || window;
-    currentWindow.addEventListener('keydown', handleKeyDown);
-
-    // Animation Loop with disposal guard
-    let animationFrameId;
-    let isDisposed = false;
-    const animate = () => {
-      if (isDisposed) return;
-      animationFrameId = requestAnimationFrame(animate);
-      orbitControls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    // Resize Observer to keep Three.js drawing buffer and aspect ratio in sync
-    let resizeTimer = null;
-    let resizeRafId = null;
-    let lastW = 0;
-    let lastH = 0;
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const { width: newW, height: newH } = entry.contentRect;
-        if (newW > 0 && newH > 0 && (Math.abs(newW - lastW) > 1 || Math.abs(newH - lastH) > 1)) {
-          lastW = newW;
-          lastH = newH;
-          // Immediately update camera aspect per frame without clearing the GPU buffer
-          camera.aspect = newW / newH;
-          camera.updateProjectionMatrix();
-
-          // Debounce heavy WebGL buffer reallocations during CSS transitions to prevent flickering
-          if (resizeTimer) clearTimeout(resizeTimer);
-          resizeTimer = setTimeout(() => {
-            if (isDisposed || !containerRef.current) return;
-            if (resizeRafId) cancelAnimationFrame(resizeRafId);
-            resizeRafId = requestAnimationFrame(() => {
-              if (isDisposed || !containerRef.current) return;
-              renderer.setSize(newW, newH, false);
-              renderer.domElement.style.width = '100%';
-              renderer.domElement.style.height = '100%';
-              renderer.render(scene, camera);
-            });
-          }, 100);
-        }
-      }
-    });
-    resizeObserver.observe(container);
-
-    return () => {
-      isDisposed = true;
-      cancelAnimationFrame(animationFrameId);
-      if (resizeTimer) clearTimeout(resizeTimer);
-      if (resizeRafId) cancelAnimationFrame(resizeRafId);
-      resizeObserver.disconnect();
-      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
-      renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
-      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
-      renderer.domElement.removeEventListener('contextmenu', handleContextMenu);
-      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
-      currentWindow.removeEventListener('keydown', handleKeyDown);
-      transformControls.dispose();
-      orbitControls.removeEventListener('change', handleOrbitChange);
-      orbitControls.dispose();
-      if (typeof renderer.forceContextLoss === 'function') {
-        renderer.forceContextLoss();
-      }
-      renderer.dispose();
-      if (container.contains(renderer.domElement)) {
-        container.removeChild(renderer.domElement);
-      }
-    };
-  }, []);
-
+  const fitToStructureRef = useRef(null);
+
+  useViewportScene({
+    containerRef,
+    sceneRef,
+    cameraRef,
+    rendererRef,
+    orbitControlsRef,
+    transformControlsRef,
+    multiSelectPivotRef,
+    multiDragStateRef,
+    isTransformInteractingRef,
+    blueprintGroupRef,
+    isTransformDraggingRef,
+    justFinishedTransformDragRef,
+    structureGroupRef,
+    nodesGroupRef,
+    beamsGroupRef,
+    surfacesGroupRef,
+    frontIndicatorGroupRef,
+    nodePosMapRef,
+    jbeamPartsRef,
+    onNodeMovedRef,
+    onLiveNodeMoveRef,
+    onAddNodeRef,
+    onAddBeamRef,
+    onAddTriangleRef,
+    onAddQuadRef,
+    onSubdivideBeamRef,
+    onSelectNodeRef,
+    onSelectBeamRef,
+    onSelectSurfaceRef,
+    onSelectWheelRef,
+    onSelectTorsionBarRef,
+    onSelectSlideNodeRef,
+    onSelectMechanismRef,
+    onBatchRenameNodeRef,
+    onHighlightSubmeshRef,
+    activeToolRef,
+    symmetryEnabledRef,
+    gridSnapRef,
+    isReadOnlyModeRef,
+    beamPresetRef,
+    nodePresetRef,
+    surfacePresetRef,
+    setPendingBeamStart,
+    pendingBeamStartRef,
+    setPendingTriNodes,
+    pendingTriNodesRef,
+    setPendingQuadNodes,
+    pendingQuadNodesRef,
+    setHoveredNodeId,
+    hoveredNodeIdRef,
+    setHoveredNodeInfo,
+    hoveredNodeInfoRef,
+    hoveredBeamRef,
+    setHoveredBeamInfo,
+    pointerDownPosRef,
+    setCursorCoords,
+    setBeamLength,
+    viewPresetRef,
+    visualMeshManagerRef,
+    snapToMeshVertexRef,
+    snapModeRef,
+    handleToggleDaeSnapValue,
+    setMultiSelectedNodes,
+    multiSelectedNodesRef,
+    setMarqueeBox,
+    isBoxSelectingRef,
+    codeHoverGroupRef,
+    pressureWheelsGroupRef,
+    torsionBarsGroupRef,
+    slideNodesGroupRef,
+    mechanismsGroupRef,
+    envGroupRef,
+    setFocusConnectedTopology,
+    setViewportWidth,
+    viewportBg,
+    ghostMeshRef,
+    mirrorGhostMeshRef,
+    snapRingRef,
+    rubberBandLineRef,
+    triPreviewMeshRef,
+    normalArrowRef,
+    setViewPreset,
+    setIsPanMode,
+    isPanModeRef,
+    updateTransformGizmoAttachmentRef,
+    matchesNode,
+    handleSetTool,
+    cycleGridSnap,
+    handleCancelTool,
+    handleQuickConnect,
+    handleExtrude,
+    handleDeleteClick,
+    appSettings,
+    selectedNodeId,
+    onMultiSelectChange,
+    jbeamParts,
+    fitToStructureRef
+  });
   // Update Blueprint 3D reference planes
   useEffect(() => {
     const group = blueprintGroupRef.current;
@@ -3391,9 +1377,10 @@ export function JBeamViewport({
     if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
     if (normalArrowRef.current) normalArrowRef.current.visible = false;
 
-    if (!jbeamParts || typeof jbeamParts !== 'object') return;
+    const activeParts = tunedJbeamParts || jbeamParts;
+    if (!activeParts || typeof activeParts !== 'object') return;
 
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+    const partKeys = Object.keys(activeParts).filter(k => k !== '__meta');
     if (partKeys.length === 0) return;
     let mergedNodes = {};
     let mergedBeams = {};
@@ -3446,7 +1433,10 @@ export function JBeamViewport({
           }
           const scopedKey = `${partKey}_${nKey}`;
           mergedNodes[scopedKey] = n;
-          if (!mergedNodes[nKey] || (mergedNodes[nKey].__isNonActive && !n.__isNonActive)) {
+          const existing = mergedNodes[nKey];
+          const existingIsCommon = Boolean(existing?.__filePath?.startsWith('beamng-common://'));
+          const newIsCommon = Boolean(n?.__filePath?.startsWith('beamng-common://'));
+          if (!existing || (existing.__isNonActive && !n.__isNonActive) || (existingIsCommon && !newIsCommon)) {
             mergedNodes[nKey] = n;
           }
           const [px, py, pz] = extractNodeCoords(n);
@@ -3595,7 +1585,9 @@ export function JBeamViewport({
         {
           focusConnected,
           activeCrashGroup,
-          crashGroupType
+          crashGroupType,
+          beamShapeMode: appSettings?.beamShapeMode || '3d',
+          beamThickness: appSettings?.beamThickness || 1.0
         }
       );
       structureGroup.add(beamsGroup);
@@ -3677,7 +1669,9 @@ export function JBeamViewport({
           activeCrashGroup,
           crashGroupType,
           multiPartFocusNodeIds,
-          clashNodeIds
+          clashNodeIds,
+          nodeShapeMode: appSettings?.nodeShapeMode || '3d',
+          nodeScale: appSettings?.nodeScale || 1.0
         }
       );
       structureGroup.add(nodesGroup);
@@ -3694,7 +1688,7 @@ export function JBeamViewport({
         ? selectedNodeId
         : (Array.isArray(selectedNodeId) && selectedNodeId.length === 1 ? selectedNodeId[0] : (multiSelectedNodes.length === 1 ? multiSelectedNodes[0] : null));
 
-      if ((activeToolRef.current === 'select' || activeToolRef.current === 'boxSelect') && transformControlsRef.current) {
+      if (!isReadOnlyMode && (activeToolRef.current === 'select' || activeToolRef.current === 'boxSelect') && transformControlsRef.current) {
         if (multiSelectedNodes.length > 1) {
           const center = new THREE.Vector3();
           let count = 0;
@@ -3741,7 +1735,7 @@ export function JBeamViewport({
       const visibleJbeamParts = {};
       for (const pk of partKeys) {
         if (isPartVisible(pk)) {
-          visibleJbeamParts[pk] = jbeamParts[pk];
+          visibleJbeamParts[pk] = activeParts[pk];
         }
       }
 
@@ -3770,7 +1764,7 @@ export function JBeamViewport({
       }
 
       // Suspension Physics: Torsion Bars (Anti-roll / Swaybars)
-      if (showTorsionBars && !soloFlexbodyName) {
+      if (showTorsionBars && !soloFlexbodyName && typeFilters.kinematics?.torsionbars !== false) {
         const tbars = extractTorsionBars(visibleJbeamParts);
         if (tbars.length > 0) {
           const tbarsGroup = buildTorsionBarsGroup(tbars, mergedNodes, {
@@ -3787,11 +1781,15 @@ export function JBeamViewport({
       }
 
       // Suspension Physics: Rails & SlideNodes
-      if (showSlideNodes && !soloFlexbodyName) {
+      const allowRails = typeFilters.kinematics?.rails !== false;
+      const allowSlideNodes = typeFilters.kinematics?.slideNodes !== false;
+      if (showSlideNodes && !soloFlexbodyName && (allowRails || allowSlideNodes)) {
         const { rails, slideNodes } = extractRailsAndSlideNodes(visibleJbeamParts);
         if (Object.keys(rails).length > 0 || slideNodes.length > 0) {
           const snGroup = buildSlideNodesGroup(rails, slideNodes, mergedNodes, {
-            selectedRailOrNode: selectedSlideNodeInfo?.id || selectedSlideNodeInfo?.railName
+            selectedRailOrNode: selectedSlideNodeInfo?.id || selectedSlideNodeInfo?.railName,
+            showRails: allowRails,
+            showSlideNodes: allowSlideNodes
           });
           structureGroup.add(snGroup);
           slideNodesGroupRef.current = snGroup;
@@ -3800,6 +1798,29 @@ export function JBeamViewport({
         }
       } else {
         slideNodesGroupRef.current = null;
+      }
+
+      // Mechanisms: Thrusters, Couplers, Props, Lights
+      const allowThrusters = typeFilters.kinematics?.thrusters !== false;
+      const allowCouplers = typeFilters.kinematics?.couplers !== false;
+      const allowProps = typeFilters.kinematics?.props !== false;
+      const allowLights = typeFilters.kinematics?.lights !== false;
+      if (!soloFlexbodyName && (allowThrusters || allowCouplers || allowProps || allowLights)) {
+        const mechs = extractMechanisms(visibleJbeamParts);
+        if (mechs.thrusters.length > 0 || mechs.couplers.length > 0 || mechs.props.length > 0 || mechs.lights.length > 0) {
+          const mechGroup = buildMechanismsGroup(mechs, mergedNodes, {
+            showThrusters: allowThrusters,
+            showCouplers: allowCouplers,
+            showProps: allowProps,
+            showLights: allowLights
+          });
+          structureGroup.add(mechGroup);
+          mechanismsGroupRef.current = mechGroup;
+        } else {
+          mechanismsGroupRef.current = null;
+        }
+      } else {
+        mechanismsGroupRef.current = null;
       }
 
       // Aerodynamics & Center of Pressure (CoP)
@@ -3855,7 +1876,7 @@ export function JBeamViewport({
 
     // Inside Meshes tab: Hide JBeam wireframe to isolate 3D visual meshes being inspected
     structureGroup.visible = !isMeshesTabActive;
-  }, [jbeamParts, selectedNodeId, multiSelectedNodes, selectedBeamKey, selectedBeamInfo, selectedSurfaceInfo, selectedWheelInfo, selectedTorsionBarInfo, selectedSlideNodeInfo, visibility, colorMode, typeFilters, externalNodes, externalWheelContextParts, highlightedFlexbodyNodeIds, faceOrientation, showNormals, showPressureWheels, showGhostWheels, showCogMarker, showTorsionBars, showSlideNodes, showAeroCoP, showAeroVectors, showRefNodes, showCamerasInternal, nonActiveViewType, activeTool, viewportSource, isMeshesTabActive, focusConnectedTopology, symmetryEnabled, activeCrashGroup, crashGroupType, partsAndFlexbodiesData, isolatedPartKeys, soloFileGroupKey, soloFamilyKey, soloPartKey, hiddenFlexbodyNames, soloFlexbodyName, soloFlexbodyPartKeys, flexbodyAssociations, activeHeatmap, hudActiveTab, hasActiveTypeFilter, effectiveNodeColorMode, effectiveBeamColorMode, collidingNodes, highlightClashesIn3D]);
+  }, [jbeamParts, tunedJbeamParts, appSettings?.nodeShapeMode, appSettings?.beamShapeMode, appSettings?.nodeScale, appSettings?.beamThickness, selectedNodeId, multiSelectedNodes, selectedBeamKey, selectedBeamInfo, selectedSurfaceInfo, selectedWheelInfo, selectedTorsionBarInfo, selectedSlideNodeInfo, visibility, colorMode, typeFilters, externalNodes, externalWheelContextParts, highlightedFlexbodyNodeIds, faceOrientation, showNormals, showPressureWheels, showGhostWheels, showCogMarker, showTorsionBars, showSlideNodes, showAeroCoP, showAeroVectors, showRefNodes, showCamerasInternal, nonActiveViewType, activeTool, viewportSource, isMeshesTabActive, focusConnectedTopology, symmetryEnabled, activeCrashGroup, crashGroupType, partsAndFlexbodiesData, isolatedPartKeys, soloFileGroupKey, soloFamilyKey, soloPartKey, hiddenFlexbodyNames, soloFlexbodyName, soloFlexbodyPartKeys, flexbodyAssociations, activeHeatmap, hudActiveTab, hasActiveTypeFilter, effectiveNodeColorMode, effectiveBeamColorMode, collidingNodes, highlightClashesIn3D]);
 
   // Live 3D Focus Highlight & Non-Hovered Dimming for Code/Structure Hover & Multi-line Selection
   useEffect(() => {
@@ -3972,6 +1993,30 @@ export function JBeamViewport({
       }
     }
 
+    // When PressureWheels skeleton/ghost wheels are ON, suppress wheel/tire DAE submeshes
+    // in both PART and ASSEMBLY views so they don't overlap or render un-offset at [0,0,0].
+    if (showPressureWheels) {
+      const wheelPartRegex = /(^|[_-])(wheel|tire|rim|tyre)([_-]|$)/i;
+      const ignorePartRegex = /(wheeldata|steering|flywheel|wheelwell|fender)/i;
+
+      for (const pData of (partsAndFlexbodiesData?.parts || [])) {
+        const pName = String(pData.key || '');
+        if (wheelPartRegex.test(pName) && !ignorePartRegex.test(pName)) {
+          for (const fb of pData.flexbodies || []) {
+            const fbName = typeof fb === 'string' ? fb : fb.name;
+            if (fbName) hiddenMeshes.add(fbName);
+          }
+        }
+      }
+
+      const allDaeNames = visualMeshManagerRef.current.submeshNames || [];
+      for (const subName of allDaeNames) {
+        if (wheelPartRegex.test(subName) && !ignorePartRegex.test(subName)) {
+          hiddenMeshes.add(subName);
+        }
+      }
+    }
+
     visualMeshManagerRef.current.applySubmeshIsolation({
       hiddenMeshNames: hiddenMeshes,
       soloMeshName: soloFlexbodyName,
@@ -3991,6 +2036,7 @@ export function JBeamViewport({
     hiddenFlexbodyNames,
     soloFlexbodyName,
     partsAndFlexbodiesData,
+    showPressureWheels,
     isMechanicalTabActive
   ]);
 
@@ -4256,7 +2302,6 @@ export function JBeamViewport({
     orbitControls.update();
   }, [isMeshesTabActive]);
 
-  const fitToStructureRef = useRef(fitToStructure);
   useEffect(() => {
     fitToStructureRef.current = fitToStructure;
   }, [fitToStructure]);
@@ -4409,7 +2454,100 @@ export function JBeamViewport({
     orbitControls.update();
   };
 
+  const handleToggleAutoMountPreview = useCallback(() => {
+    setAutoMountPreview((prev) => {
+      if (prev) return null;
+      if (!onPreviewAutoLinkMounts) return null;
+      try {
+        return onPreviewAutoLinkMounts();
+      } catch (_) {
+        return null;
+      }
+    });
+  }, [onPreviewAutoLinkMounts]);
+
+  const handleCloseAutoMountPreview = useCallback(() => {
+    setAutoMountPreview(null);
+  }, []);
+
+  useEffect(() => {
+    if (viewportSource !== 'openTabs') {
+      setAutoMountPreview(null);
+    }
+  }, [viewportSource]);
+
+  // Render 3D Auto-Mount preview lines & endpoint markers without rebuilding structureGroup
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (autoMountPreviewGroupRef.current && scene) {
+      scene.remove(autoMountPreviewGroupRef.current);
+      autoMountPreviewGroupRef.current.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+      autoMountPreviewGroupRef.current = null;
+    }
+
+    const candidates = autoMountPreview?.candidates;
+    if (!scene || !Array.isArray(candidates) || candidates.length === 0 || viewportSource !== 'openTabs') {
+      return;
+    }
+
+    const group = new THREE.Group();
+    group.name = 'autoMountPreviewGroup';
+    const positions = [];
+    const sphereGeo = new THREE.SphereGeometry(0.018, 10, 10);
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0x5B9BDF, depthTest: false, transparent: true, opacity: 0.95 });
+
+    for (const c of candidates) {
+      const v1 = beamngToThree(c.p1[0], c.p1[1], c.p1[2]);
+      const v2 = beamngToThree(c.p2[0], c.p2[1], c.p2[2]);
+      positions.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
+
+      const m1 = new THREE.Mesh(sphereGeo, sphereMat);
+      m1.position.copy(v1);
+      m1.renderOrder = 1002;
+      group.add(m1);
+
+      const m2 = new THREE.Mesh(sphereGeo, sphereMat);
+      m2.position.copy(v2);
+      m2.renderOrder = 1002;
+      group.add(m2);
+    }
+
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    const lineMat = new THREE.LineDashedMaterial({
+      color: 0x5B9BDF,
+      dashSize: 0.03,
+      gapSize: 0.015,
+      depthTest: false,
+      transparent: true,
+      opacity: 0.95
+    });
+    const lines = new THREE.LineSegments(lineGeo, lineMat);
+    lines.computeLineDistances();
+    lines.renderOrder = 1001;
+    group.add(lines);
+
+    scene.add(group);
+    autoMountPreviewGroupRef.current = group;
+
+    return () => {
+      if (autoMountPreviewGroupRef.current && sceneRef.current) {
+        sceneRef.current.remove(autoMountPreviewGroupRef.current);
+        autoMountPreviewGroupRef.current.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+        autoMountPreviewGroupRef.current = null;
+      }
+    };
+  }, [autoMountPreview, viewportSource]);
+
   const currentTool = activeTool || internalTool;
+  const isCompactHeader = viewportWidth < 960;
+  const isNarrowHeader = viewportWidth < 660;
 
   return (
     <div
@@ -4420,15 +2558,17 @@ export function JBeamViewport({
       <div ref={containerRef} className="blender-viewport-canvas" />
 
       {/* Blender 3D Orientation & Spatial Navigation Gizmo */}
-      <BlenderOrientationGizmo
-        cameraRef={cameraRef}
-        orbitControlsRef={orbitControlsRef}
-        onSetPreset={setCameraPreset}
-        onFit={fitToStructure}
-        viewPreset={viewPreset}
-        isPanMode={isPanMode}
-        onTogglePan={() => setIsPanMode(prev => !prev)}
-      />
+      {(appSettings?.showGizmo !== false) && (
+        <BlenderOrientationGizmo
+          cameraRef={cameraRef}
+          orbitControlsRef={orbitControlsRef}
+          onSetPreset={setCameraPreset}
+          onFit={fitToStructure}
+          viewPreset={viewPreset}
+          isPanMode={isPanMode}
+          onTogglePan={() => setIsPanMode(prev => !prev)}
+        />
+      )}
 
       {/* 2D Marquee Box Selection Overlay */}
       {marqueeBox && (
@@ -4449,1060 +2589,164 @@ export function JBeamViewport({
       )}
 
       {/* Top Blender Viewport Header Bar */}
-      <div className="blender-viewport-header">
-        {/* Header Left: Tool Settings & Controls */}
-        <div className="header-left">
-          {/* 3D View Mode Dropdown Button */}
-          {onChangeViewportSource && (
-            <div className="viewport-dropdown-container view-mode-dropdown-container" ref={viewModeMenuRef}>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowViewModeDropdown(prev => !prev);
-                }}
-                onPointerDown={(e) => e.stopPropagation()}
-                className={`header-pill-btn view-mode-trigger-btn ${showViewModeDropdown ? 'active' : ''}`}
-                title="Switch 3D Viewport Mode: Single Part or Multi-Part Linkage"
-              >
-                {isMeshesTabActive ? (
-                  <CubeIcon size={13} style={{ color: '#38bdf8' }} />
-                ) : viewportSource === 'assembly' ? (
-                  <AssemblyIcon size={13} />
-                ) : viewportSource === 'openTabs' ? (
-                  <LinkIcon size={13} />
-                ) : isMechanicalTabActive ? (
-                  <MechanicalIcon size={13} />
-                ) : (
-                  <FileIcon size={13} />
-                )}
-                <span className="view-mode-active-pill" style={isMeshesTabActive ? { color: '#38bdf8', fontWeight: 600 } : undefined}>
-                  {isMeshesTabActive
-                    ? '3D Meshes'
-                    : viewportSource === 'assembly'
-                    ? 'Assembly'
-                    : viewportSource === 'openTabs'
-                    ? 'Multi-Part'
-                    : isMechanicalTabActive
-                    ? 'Mechanical'
-                    : 'Part'}
-                </span>
-                <ChevronDownIcon size={10} className={`dropdown-chevron ${showViewModeDropdown ? 'rotate-180' : ''}`} />
-              </button>
+      <ViewportHeaderBar
+        isCompactHeader={isCompactHeader}
+        isNarrowHeader={isNarrowHeader}
+        onChangeViewportSource={onChangeViewportSource}
+        isMeshesTabActive={isMeshesTabActive}
+        isMechanicalTabActive={isMechanicalTabActive}
+        viewportSource={viewportSource}
+        viewModeMenuRef={viewModeMenuRef}
+        toggleHeaderMenu={toggleHeaderMenu}
+        showViewModeDropdown={showViewModeDropdown}
+        setShowViewModeDropdown={setShowViewModeDropdown}
+        hasAssembly={hasAssembly}
+        onOpenMechanicalWorkspace={onOpenMechanicalWorkspace}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        snapMode={snapMode}
+        handleToggleSnapMode={handleToggleSnapMode}
+        snapToMeshVertex={snapToMeshVertex}
+        handleToggleDaeSnapValue={handleToggleDaeSnapValue}
+        internalGridSnap={internalGridSnap}
+        cycleGridSnap={cycleGridSnap}
+        symmetryEnabled={symmetryEnabled}
+        onToggleSymmetry={onToggleSymmetry}
+        currentTool={currentTool}
+        beamPreset={beamPreset}
+        setBeamPreset={setBeamPreset}
+        mirrorPlaneFeedback={mirrorPlaneFeedback}
+        isHudOpen={isHudOpen}
+        setIsHudOpen={setIsHudOpen}
+        isColorHudCollapsed={isColorHudCollapsed}
+        setIsColorHudCollapsed={setIsColorHudCollapsed}
+        partsAndFlexbodiesData={partsAndFlexbodiesData}
+        declaredVariables={declaredVariables}
+        varOverrides={varOverrides}
+        setVarOverrides={setVarOverrides}
+        handleDetectPlanes={handleDetectPlanes}
+        appSettings={appSettings}
+        onUpdateAppSettings={onUpdateAppSettings}
+        focusConnectedTopology={focusConnectedTopology}
+        setFocusConnectedTopology={setFocusConnectedTopology}
+        isNormalClean={isNormalClean}
+        hasActiveIsolation={hasActiveIsolation}
+        hasActiveTypeFilter={hasActiveTypeFilter}
+        activeHeatmap={activeHeatmap}
+        colorMode={colorMode}
+        activeCrashGroup={activeCrashGroup}
+        visibility={visibility}
+        setVisibility={setVisibility}
+        physicsMenuRef={physicsMenuRef}
+        showPhysicsMenu={showPhysicsMenu}
+        setShowPhysicsMenu={setShowPhysicsMenu}
+        detectedPhysics={detectedPhysics}
+        showCogMarker={showCogMarker}
+        setShowCogMarker={setShowCogMarker}
+        massStats={massStats}
+        showPressureWheels={showPressureWheels}
+        setShowPressureWheels={setShowPressureWheels}
+        showGhostWheels={showGhostWheels}
+        setShowGhostWheels={setShowGhostWheels}
+        showTorsionBars={showTorsionBars}
+        setShowTorsionBars={setShowTorsionBars}
+        showSlideNodes={showSlideNodes}
+        setShowSlideNodes={setShowSlideNodes}
+        showAeroCoP={showAeroCoP}
+        setShowAeroCoP={setShowAeroCoP}
+        showAeroVectors={showAeroVectors}
+        setShowAeroVectors={setShowAeroVectors}
+        aeroStats={aeroStats}
+        showRefNodes={showRefNodes}
+        setShowRefNodes={setShowRefNodes}
+        showCamerasInternal={showCamerasInternal}
+        setShowCamerasInternal={setShowCamerasInternal}
+        refNodesData={refNodesData}
+        camerasData={camerasData}
+        viewMenuRef={viewMenuRef}
+        showViewMenu={showViewMenu}
+        setShowViewMenu={setShowViewMenu}
+        showFrontIndicator={showFrontIndicator}
+        setShowFrontIndicator={setShowFrontIndicator}
+        faceOrientation={faceOrientation}
+        setFaceOrientation={setFaceOrientation}
+        showNormals={showNormals}
+        setShowNormals={setShowNormals}
+        viewportBg={viewportBg}
+        setViewportBg={setViewportBg}
+        onOpenBlueprintModal={onOpenBlueprintModal}
+        onOpenObjModal={onOpenObjModal}
+        blueprintConfig={blueprintConfig}
+        daeMenuRef={daeMenuRef}
+        showDaeDropdown={showDaeDropdown}
+        setShowDaeDropdown={setShowDaeDropdown}
+        visualMeshName={visualMeshName}
+        meshStats={meshStats}
+        meshVisible={meshVisible}
+        setMeshVisible={setMeshVisible}
+        meshWireframe={meshWireframe}
+        setMeshWireframe={setMeshWireframe}
+        meshOpacity={meshOpacity}
+        setMeshOpacity={setMeshOpacity}
+        effectiveIsolateMesh={effectiveIsolateMesh}
+        handleToggleIsolate={handleToggleIsolate}
+        onToggleIsolateMesh={onToggleIsolateMesh}
+        discoveredDaeFiles={discoveredDaeFiles}
+        selectedDaePath={selectedDaePath}
+        onSelectProjectDae={onSelectProjectDae}
+        onUnloadVisualMesh={onUnloadVisualMesh}
+        onOpenDaeDialog={onOpenDaeDialog}
+        handleDaeFileChosen={handleDaeFileChosen}
+        visualMeshDaeText={visualMeshDaeText}
+        visualMeshManagerRef={visualMeshManagerRef}
+        daeInputRef={daeInputRef}
+        overflowMenuRef={overflowMenuRef}
+        showOverflowMenu={showOverflowMenu}
+        setShowOverflowMenu={setShowOverflowMenu}
+        onDetachViewport={onDetachViewport}
+      />
 
-              {showViewModeDropdown && (
-                <div
-                  className="viewport-dropdown-menu view-mode-menu"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="dropdown-section-title">Viewport View Mode</div>
-
-                  <div
-                    className={`dropdown-menu-action-item view-mode-option ${viewportSource === 'activeDocument' || (!viewportSource || viewportSource === 'default') ? 'active' : ''}`}
-                    onClick={() => {
-                      onChangeViewportSource('activeDocument');
-                      setShowViewModeDropdown(false);
-                    }}
-                  >
-                    <div className="view-mode-option-icon">
-                      <FileIcon size={14} />
-                    </div>
-                    <div className="view-mode-option-text">
-                      <div className="view-mode-option-title">Part (Single Component)</div>
-                      <div className="view-mode-option-desc">Focused editing of active JBeam document</div>
-                    </div>
-                    {(viewportSource === 'activeDocument' || !viewportSource || viewportSource === 'default') && (
-                      <span className="view-mode-option-check"><CheckIcon size={12} /></span>
-                    )}
-                  </div>
-
-                  <div
-                    className={`dropdown-menu-action-item view-mode-option ${viewportSource === 'openTabs' ? 'active' : ''}`}
-                    onClick={() => {
-                      onChangeViewportSource('openTabs');
-                      setShowViewModeDropdown(false);
-                    }}
-                  >
-                    <div className="view-mode-option-icon">
-                      <LinkIcon size={14} />
-                    </div>
-                    <div className="view-mode-option-text">
-                      <div className="view-mode-option-title">Multi-Part Linkage</div>
-                      <div className="view-mode-option-desc">Multi-tab CAD wireframe, mount nodes & links</div>
-                    </div>
-                    {viewportSource === 'openTabs' && <span className="view-mode-option-check"><CheckIcon size={12} /></span>}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Multi-Part Display Layer Modes vs Mutating Actions */}
-          {viewportSource === 'openTabs' && (
-            <>
-              <div className="header-pill-group non-active-style-selector multipart-view-pills">
-                <button
-                  type="button"
-                  onClick={() => onChangeNonActiveViewType && onChangeNonActiveViewType('cadWire')}
-                  className={`header-pill-btn ${nonActiveViewType === 'cadWire' || nonActiveViewType === 'wireframe' ? 'active' : ''}`}
-                  title="CAD Wire View: Color-code each open component with clean CAD wireframe"
-                >
-                  <span>CAD Wire</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeNonActiveViewType && onChangeNonActiveViewType('mountPoints')}
-                  className={`header-pill-btn ${nonActiveViewType === 'mountPoints' ? 'active' : ''}`}
-                  title="Joints View: Isolate & highlight nearby interface nodes (≤0.15m) ready for mounting"
-                >
-                  <JointIcon size={11} />
-                  <span>Joints</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeNonActiveViewType && onChangeNonActiveViewType('crossBeams')}
-                  className={`header-pill-btn ${nonActiveViewType === 'crossBeams' ? 'active' : ''}`}
-                  title="Cross-Beams View: Isolate inter-component mounting & virtual connector beams"
-                >
-                  <BeamIcon size={11} />
-                  <span>Cross</span>
-                </button>
-              </div>
-
-              {(onAutoLinkMounts || (nodeCollisionCount > 0 && onPrefixActiveNodes)) && (
-                <>
-                  <div className="header-divider multipart-actions-divider" />
-                  <div className="header-pill-group multipart-actions-group">
-                    {onAutoLinkMounts && (
-                      <button
-                        type="button"
-                        onClick={onAutoLinkMounts}
-                        className="header-pill-btn auto-mount-btn"
-                        title="Action: Auto-Mount creates optional mounting beams (optional: true) between closest nearby component nodes (≤0.15m)"
-                      >
-                        <LinkIcon size={11} />
-                        <span>Auto-Mount</span>
-                      </button>
-                    )}
-                    {nodeCollisionCount > 0 && onPrefixActiveNodes && (
-                      <div className="multipart-clash-anchor" ref={clashMenuRef}>
-                        <button
-                          type="button"
-                          onClick={() => setShowClashPopover(prev => !prev)}
-                          className={`header-pill-btn prefix-nodes-btn ${showClashPopover ? 'active' : ''}`}
-                          title={`Inspect ${nodeCollisionCount} colliding node ID${nodeCollisionCount === 1 ? '' : 's'} shared with other open tabs & fix with '${suggestedPrefix}*'`}
-                        >
-                          <WarningIcon size={11} />
-                          <span>Clashes ({nodeCollisionCount})</span>
-                        </button>
-
-                        {showClashPopover && (
-                          <div
-                            className="multipart-clash-popover"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="clash-popover-header">
-                              <div className="clash-popover-title">
-                                <WarningIcon size={13} />
-                                <span>{nodeCollisionCount} Node ID Clash{nodeCollisionCount === 1 ? '' : 'es'}</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="clash-popover-close"
-                                onClick={() => setShowClashPopover(false)}
-                                title="Close"
-                              >
-                                <CloseIcon size={11} />
-                              </button>
-                            </div>
-                            <div className="clash-popover-desc">
-                              Duplicate node IDs across open tabs overwrite or merge in BeamNG.
-                            </div>
-                            {Array.isArray(collidingNodes) && collidingNodes.length > 0 && (
-                              <div className="clash-popover-list">
-                                {collidingNodes.slice(0, 24).map(c => (
-                                  <div key={c.id} className="clash-popover-row">
-                                    <code className="clash-node-id">{c.id}</code>
-                                    <span className="clash-tab-list" title={c.tabs.join(', ')}>
-                                      {c.tabs.join(', ')}
-                                    </span>
-                                  </div>
-                                ))}
-                                {collidingNodes.length > 24 && (
-                                  <div className="clash-popover-more">
-                                    +{collidingNodes.length - 24} more colliding nodes
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                            <div className="clash-popover-actions">
-                              <button
-                                type="button"
-                                className={`clash-highlight-btn ${highlightClashesIn3D ? 'active' : ''}`}
-                                onClick={() => setHighlightClashesIn3D(prev => !prev)}
-                                title="Highlight colliding nodes in bright crimson inside 3D viewport"
-                              >
-                                <EyeIcon size={11} />
-                                <span>{highlightClashesIn3D ? 'Hide 3D Clashes' : 'Highlight in 3D'}</span>
-                              </button>
-                              <button
-                                type="button"
-                                className="clash-fix-btn"
-                                onClick={() => {
-                                  setShowClashPopover(false);
-                                  onPrefixActiveNodes();
-                                }}
-                                title={`Rename active colliding nodes & references with '${suggestedPrefix}' prefix`}
-                              >
-                                <CheckIcon size={11} />
-                                <span>Prefix Active ({suggestedPrefix}*)</span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </>
-          )}
-
-          {/* Undo & Redo Controls */}
-          {(onUndo || onRedo) && (
-            <div className="header-pill-group undo-redo-group">
-              <button
-                type="button"
-                onClick={onUndo}
-                className="header-icon-action-btn"
-                title="Undo last change in 3D or Code Editor (Ctrl+Z)"
-              >
-                <UndoIcon size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={onRedo}
-                className="header-icon-action-btn"
-                title="Redo change in 3D or Code Editor (Ctrl+Y)"
-              >
-                <RedoIcon size={13} />
-              </button>
-            </div>
-          )}
-
-          <div className="header-divider" />
-
-          {/* Combined Snap Mode & Value Pill Group */}
-          <div className="header-pill-group snap-pill-group">
-            <button
-              type="button"
-              onClick={handleToggleSnapMode}
-              className="header-pill-btn snap-mode-btn"
-              title={`Snap Mode: ${snapMode === 'grid' ? 'Grid Snap' : 'DAE Mesh Snap'}. Click to switch to ${snapMode === 'grid' ? 'DAE Snap' : 'Grid Snap'}.`}
-            >
-              <SnapIcon
-                size={12}
-                active={
-                  (snapMode === 'grid' && internalGridSnap > 0) ||
-                  (snapMode === 'dae' && snapToMeshVertex)
-                }
-              />
-              <span className="snap-mode-label">{snapMode === 'grid' ? 'Grid' : 'DAE'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={snapMode === 'grid' ? cycleGridSnap : handleToggleDaeSnapValue}
-              className={`header-pill-btn snap-value-pill ${
-                (snapMode === 'grid' && internalGridSnap > 0) || (snapMode === 'dae' && snapToMeshVertex)
-                  ? 'active'
-                  : ''
-              }`}
-              title={
-                snapMode === 'grid'
-                  ? 'Grid Snap: Free, 0.05m, 0.1m, 0.25m, 0.5m. Click to cycle. [G]'
-                  : `DAE Mesh Snapping: ${snapToMeshVertex ? 'ON' : 'OFF'}. Click to toggle.`
-              }
-            >
-              <span>
-                {snapMode === 'grid'
-                  ? (internalGridSnap > 0 ? `${internalGridSnap}m` : 'Free')
-                  : (snapToMeshVertex ? 'ON' : 'OFF')}
-              </span>
-            </button>
-          </div>
-
-          {/* Bilateral Symmetry (X-Mirror) */}
-          <div className="header-pill-group symmetry-pill-group">
-            <button
-              type="button"
-              onClick={() => onToggleSymmetry && onToggleSymmetry()}
-              className={`header-pill-btn ${symmetryEnabled ? 'active' : ''}`}
-              title={`Bilateral Left/Right Symmetry Mirroring (X-Axis): ${symmetryEnabled ? 'ON' : 'OFF'}`}
-            >
-              <SymmetryIcon size={13} active={Boolean(symmetryEnabled)} />
-              <span className="symmetry-label">X-Mirror</span>
-            </button>
-          </div>
-
-          {/* Connected Topology Focus Pill */}
-          {(selectedNodeId || multiSelectedNodes.length > 0) && (
-            <div className="header-pill-group focus-pill-group">
-              <button
-                type="button"
-                onClick={() => setFocusConnectedTopology(prev => !prev)}
-                className={`header-pill-btn ${focusConnectedTopology ? 'active' : ''}`}
-                style={focusConnectedTopology ? { borderColor: 'rgba(56, 189, 248, 0.4)', background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8' } : {}}
-                title={`Connected Topology Focus (Neighborhood X-Ray): ${focusConnectedTopology ? 'ON (Highlighting connections, dimming background geometry)' : 'OFF'}. Click or press Alt+F to toggle.`}
-              >
-                <FocusIcon size={12} active={Boolean(focusConnectedTopology)} />
-                <span>
-                  {focusConnectedTopology
-                    ? (focusStatsRef.current ? `Focus: ${focusStatsRef.current.beams} Beams, ${focusStatsRef.current.neighbors} Nodes` : 'Focus Connected')
-                    : 'Focus: OFF'}
-                </span>
-              </button>
-            </div>
-          )}
-
-          {/* Quick Action Pills for Selection (Extrude E, Connect F, Subdivide W) */}
-          {(selectedNodeId || multiSelectedNodes.length > 0) && (
-            <div className="header-pill-group selection-actions-group">
-              <button
-                type="button"
-                onClick={() => handleExtrude([0, -0.3, 0])}
-                className="header-pill-btn"
-                title="Extrude Selected Node(s) with connecting beams and cross-bracing (E)"
-              >
-                <ExtrudeIcon size={12} />
-                <span>Extrude</span>
-              </button>
-              {multiSelectedNodes.length >= 2 && (
-                <button
-                  type="button"
-                  onClick={handleQuickConnect}
-                  className="header-pill-btn"
-                  title="Quick-Connect Selected Nodes into Beam, Triangle, or Quad (F)"
-                >
-                  <LinkIcon size={12} />
-                  <span>Connect</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {selectedBeamKey && (
-            <div className="header-pill-group selection-actions-group">
-              <button
-                type="button"
-                onClick={handleSubdivideSelectedBeam}
-                className="header-pill-btn"
-                title="Subdivide Selected Beam into Two Segments (W)"
-              >
-                <SubdivideIcon size={12} />
-                <span>Subdivide</span>
-              </button>
-            </div>
-          )}
-
-          {/* Mirror Plane Detection Feedback Toast */}
-          {mirrorPlaneFeedback && (
-            <div className="header-pill-group">
-              <span className="header-pill-btn active" style={{ color: '#38bdf8' }}>
-                {mirrorPlaneFeedback}
-              </span>
-            </div>
-          )}
-
-          {/* Beam Physics Preset Dropdown (when adding beams) */}
-          {currentTool === 'addBeam' && (
-            <div className="header-preset-group">
-              <span className="header-label">Preset:</span>
-              <CustomSelect
-                value={beamPreset}
-                options={[
-                  { value: 'standard', label: 'Standard (2MN/m)' },
-                  { value: 'rigid', label: 'Rigid (8MN/m)' },
-                  { value: 'support', label: 'Support' },
-                  { value: 'light', label: 'Light (800kN/m)' },
-                  { value: 'inherit', label: 'Inherit' }
-                ]}
-                onChange={(val) => setBeamPreset(val)}
-                compact={true}
-                searchable={false}
-                className="header-custom-select"
-                title="Beam Physics Preset"
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Header Center: Single Unified View Modes Button */}
-        <div className="header-center">
-          <button
-            type="button"
-            className={`header-pill-btn unified-hud-launcher-btn ${isHudOpen ? 'open' : ''} ${!isNormalClean ? 'has-active-modes' : ''}`}
-            onClick={() => {
-              if (!isHudOpen) {
-                setIsHudOpen(true);
-                setIsColorHudCollapsed(false);
-              } else if (isColorHudCollapsed) {
-                setIsColorHudCollapsed(false);
-              } else {
-                setIsHudOpen(false);
-              }
-            }}
-            title="Toggle View Modes Panel (Parts & Flexbodies, Type Filters, Crash Zones, Heatmaps)"
-          >
-            <SlidersIcon size={13} />
-            <span>View Modes</span>
-            {(() => {
-              const activeBadges = [];
-              if (hasActiveIsolation) activeBadges.push('Isolated');
-              if (hasActiveTypeFilter || colorMode === 'type') activeBadges.push('Type');
-              if (activeCrashGroup || colorMode === 'crashZones') activeBadges.push('Crash');
-              if (activeHeatmap) activeBadges.push(activeHeatmap[0].toUpperCase() + activeHeatmap.slice(1));
-              if (activeBadges.length > 0) {
-                return (
-                  <span className="hud-launcher-active-summary">
-                    {activeBadges.join(' + ')}
-                  </span>
-                );
-              }
-              return (
-                <span className="segmented-mode-badge">
-                  {partsAndFlexbodiesData.parts.length || 0}
-                </span>
-              );
-            })()}
-            <ChevronDownIcon size={10} className={`dropdown-chevron ${isHudOpen && !isColorHudCollapsed ? 'rotate-180' : ''}`} />
-          </button>
-        </div>
-
-        {/* Header Right: Primary Geometry, Physics & Viewport Menus */}
-        <div className="header-right">
-          {/* Primary Geometry Visibility */}
-          <div className="header-pill-group">
-            <button
-              type="button"
-              onClick={() => setVisibility(v => ({ ...v, nodes: !v.nodes }))}
-              className={`header-pill-btn ${visibility.nodes ? 'active' : ''}`}
-              title="Toggle Nodes Visibility"
-            >
-              Nodes
-            </button>
-            <button
-              type="button"
-              onClick={() => setVisibility(v => ({ ...v, beams: !v.beams }))}
-              className={`header-pill-btn ${visibility.beams ? 'active' : ''}`}
-              title="Toggle Beams Visibility"
-            >
-              Beams
-            </button>
-            <button
-              type="button"
-              onClick={() => setVisibility(v => ({ ...v, triangles: !v.triangles }))}
-              className={`header-pill-btn ${visibility.triangles ? 'active' : ''}`}
-              title="Toggle Triangles Visibility"
-            >
-              Tris
-            </button>
-          </div>
-
-          {/* Focused Physics Diagnostics Popover */}
-          <div className="viewport-dropdown-container" ref={physicsMenuRef}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowPhysicsMenu(prev => !prev);
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className={`header-pill-btn overlays-dropdown-trigger ${showPhysicsMenu ? 'active' : ''}`}
-              title="Physics & Kinematics Diagnostics (Wheels, Swaybars, SlideNodes, CoG, Aerodynamics, RefNodes, Cameras)"
-            >
-              <MechanicalIcon size={12} />
-              <span>Physics</span>
-              <ChevronDownIcon size={11} className={`dropdown-chevron ${showPhysicsMenu ? 'rotate-180' : ''}`} />
-            </button>
-
-            {showPhysicsMenu && (
-              <div
-                className="viewport-dropdown-menu"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                style={{ minWidth: 260 }}
-              >
-                <div className="dropdown-section-title">Physics Diagnostics</div>
-
-                <label className="dropdown-menu-item" title="Render soft-body tire carcass, rim spokes, and pressure surfaces">
-                  <input
-                    type="checkbox"
-                    checked={showPressureWheels}
-                    onChange={() => setShowPressureWheels(w => !w)}
-                  />
-                  <span className="dropdown-item-label">PressureWheels Skeleton</span>
-                  {detectedPhysics.wheelCount > 0 && (
-                    <span className="dropdown-item-badge">{detectedPhysics.wheelCount}</span>
-                  )}
-                </label>
-
-                {showPressureWheels && (
-                  <label className="dropdown-menu-item" style={{ paddingLeft: 28 }} title="Render parametric 3D tire and rim geometry overlay">
-                    <input
-                      type="checkbox"
-                      checked={showGhostWheels}
-                      onChange={() => setShowGhostWheels(w => !w)}
-                    />
-                    <span className="dropdown-item-label">Ghost Wheels & Tires</span>
-                  </label>
-                )}
-
-                <label className="dropdown-menu-item" title="Render anti-roll / swaybar torsion axis cylinders and lever arms">
-                  <input
-                    type="checkbox"
-                    checked={showTorsionBars}
-                    onChange={() => setShowTorsionBars(t => !t)}
-                  />
-                  <span className="dropdown-item-label">Torsion Bars / Swaybars</span>
-                  {detectedPhysics.torsionBarCount > 0 && (
-                    <span className="dropdown-item-badge">{detectedPhysics.torsionBarCount}</span>
-                  )}
-                </label>
-
-                <label className="dropdown-menu-item" title="Render guide rails, end caps, and sliding collar nodes">
-                  <input
-                    type="checkbox"
-                    checked={showSlideNodes}
-                    onChange={() => setShowSlideNodes(s => !s)}
-                  />
-                  <span className="dropdown-item-label">Rails & SlideNodes</span>
-                  {detectedPhysics.hasRailsOrSlideNodes && (
-                    <span className="dropdown-item-badge">Active</span>
-                  )}
-                </label>
-
-                <label className="dropdown-menu-item" title="Display total center of mass marker in 3D space">
-                  <input
-                    type="checkbox"
-                    checked={showCogMarker}
-                    onChange={() => setShowCogMarker(c => !c)}
-                  />
-                  <span className="dropdown-item-label">Center of Gravity</span>
-                  <span className="dropdown-item-badge">{massStats.totalMassKg} kg</span>
-                </label>
-
-                <label className="dropdown-menu-item" title="Visualize aerodynamic surface Center of Pressure (CoP) & frontal projected area">
-                  <input
-                    type="checkbox"
-                    checked={showAeroCoP}
-                    onChange={() => setShowAeroCoP(a => !a)}
-                  />
-                  <span className="dropdown-item-label">Aerodynamics & CoP</span>
-                  {aeroStats?.valid && (
-                    <span className="dropdown-item-badge">{aeroStats.frontalAreaM2.toFixed(2)} m²</span>
-                  )}
-                </label>
-
-                {showAeroCoP && (
-                  <label className="dropdown-menu-item" style={{ paddingLeft: 28 }} title="Show 3D aerodynamic airflow normal vectors on surfaces">
-                    <input
-                      type="checkbox"
-                      checked={showAeroVectors}
-                      onChange={() => setShowAeroVectors(v => !v)}
-                    />
-                    <span className="dropdown-item-label">Surface Flow Vectors</span>
-                  </label>
-                )}
-
-                <label className="dropdown-menu-item" title="Vehicle coordinate reference frame triad (refNodes: ref, back, left, up)">
-                  <input
-                    type="checkbox"
-                    checked={showRefNodes}
-                    onChange={() => setShowRefNodes(r => !r)}
-                  />
-                  <span className="dropdown-item-label">Frame Triad (refNodes)</span>
-                  {refNodesData?.valid && (
-                    <span className="dropdown-item-badge">[{refNodesData.refNode}]</span>
-                  )}
-                </label>
-
-                <label className="dropdown-menu-item" title="Driver / cockpit internal camera view frustums (camerasInternal)">
-                  <input
-                    type="checkbox"
-                    checked={showCamerasInternal}
-                    onChange={() => setShowCamerasInternal(c => !c)}
-                  />
-                  <span className="dropdown-item-label">Cockpit Cameras</span>
-                  {camerasData?.length > 0 && (
-                    <span className="dropdown-item-badge">{camerasData.length}</span>
-                  )}
-                </label>
-
-                <div className="dropdown-menu-divider" />
-                <div
-                  className="dropdown-menu-action-item"
-                  onClick={() => {
-                    handleDetectPlanes();
-                    setShowPhysicsMenu(false);
-                  }}
-                  title="Detect model symmetry plane via Principal Component Analysis (PCA)"
-                >
-                  <SymmetryIcon size={12} />
-                  <span>Analyze PCA Symmetry Planes</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Focused View Overlays & Background Popover */}
-          <div className="viewport-dropdown-container" ref={viewMenuRef}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowViewMenu(prev => !prev);
-              }}
-              onPointerDown={(e) => e.stopPropagation()}
-              className={`header-pill-btn overlays-dropdown-trigger ${showViewMenu ? 'active' : ''}`}
-              title="Display Overlays, Shading & Viewport Background"
-            >
-              <EyeIcon size={12} />
-              <span>View</span>
-              <ChevronDownIcon size={11} className={`dropdown-chevron ${showViewMenu ? 'rotate-180' : ''}`} />
-            </button>
-
-            {showViewMenu && (
-              <div
-                className="viewport-dropdown-menu"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                style={{ minWidth: 240 }}
-              >
-                <div className="dropdown-section-title">Display Overlays</div>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={visibility.labels}
-                    onChange={() => setVisibility(v => ({ ...v, labels: !v.labels }))}
-                  />
-                  <span className="dropdown-item-label">Node Name Labels</span>
-                </label>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={showFrontIndicator}
-                    onChange={() => setShowFrontIndicator(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Forward Direction (-Y)</span>
-                </label>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={showNormals}
-                    onChange={() => setShowNormals(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Surface Normal Vectors</span>
-                </label>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={faceOrientation}
-                    onChange={() => setFaceOrientation(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Face Orientation (Blue/Red)</span>
-                </label>
-
-                <label className="dropdown-menu-item" title="Highlight directly connected beams & neighbor nodes, dimming unconnected vehicle geometry (Alt+F)">
-                  <input
-                    type="checkbox"
-                    checked={focusConnectedTopology}
-                    onChange={() => setFocusConnectedTopology(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Focus Connected Topology (Alt+F)</span>
-                </label>
-
-                <div className="dropdown-menu-divider" />
-                <div className="dropdown-section-title">Viewport Background</div>
-                <div className="dropdown-bg-theme-pills">
-                  {Object.values(VIEWPORT_BG_PRESETS).map(preset => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`bg-theme-pill ${viewportBg === preset.id ? 'active' : ''}`}
-                      onClick={() => setViewportBg(preset.id)}
-                      title={preset.description}
-                    >
-                      <span className="bg-theme-color-dot" style={{ backgroundColor: preset.hex }} />
-                      <span className="bg-theme-label">{preset.label}</span>
-                      {viewportBg === preset.id && (
-                        <CheckIcon size={12} className="bg-theme-check-icon" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-
-                {(onOpenBlueprintModal || onOpenObjModal) && (
-                  <>
-                    <div className="dropdown-menu-divider" />
-                    <div className="dropdown-section-title">Tools</div>
-                    {onOpenBlueprintModal && (
-                      <div
-                        className="dropdown-menu-action-item"
-                        onClick={() => {
-                          onOpenBlueprintModal();
-                          setShowViewMenu(false);
-                        }}
-                        title="Open Blueprint & Reference Tracing Studio (2-Point Scale Calibration)"
-                      >
-                        <BlueprintIcon size={12} />
-                        <span>Blueprint & Reference Tracing</span>
-                      </div>
-                    )}
-                    {onOpenObjModal && (
-                      <div
-                        className="dropdown-menu-action-item"
-                        onClick={() => {
-                          onOpenObjModal();
-                          setShowViewMenu(false);
-                        }}
-                        title="Open Wavefront OBJ Converter"
-                      >
-                        <ObjModelIcon size={12} />
-                        <span>Wavefront OBJ Converter</span>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="header-divider" />
-
-          {/* Option 3: Collada Visual Mesh (.dae) Ghost Overlay */}
-          <div className="header-pill-group dae-pill-group">
-            <input
-              type="file"
-              ref={daeInputRef}
-              accept=".dae"
-              style={{ display: 'none' }}
-              onChange={handleDaeFileChosen}
-            />
-
-            {(discoveredDaeFiles && discoveredDaeFiles.length > 0) || visualMeshDaeText ? (
-              <div className="viewport-dropdown-container dae-dropdown-container" ref={daeMenuRef}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowDaeDropdown(prev => !prev);
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className={`header-pill-btn dae-dropdown-trigger ${showDaeDropdown ? 'active' : ''} ${visualMeshDaeText && meshVisible ? 'has-mesh' : ''}`}
-                  title={visualMeshDaeText ? `Visual Mesh: ${visualMeshName || 'Loaded'} (${meshVisible ? `${Math.round(meshOpacity * 100)}% Ghost` : 'Hidden'})` : "Visual Mesh Overlay: Select a 3D model (.dae) to overlay or adjust shading"}
-                >
-                  <MeshIcon size={12} />
-                  <span className="dae-trigger-label" style={{ opacity: visualMeshDaeText && !meshVisible ? 0.6 : 1 }}>
-                    {selectedDaePath === '__none__' || !visualMeshName
-                      ? 'No Visual Mesh'
-                      : (visualMeshName && (visualMeshName === '__all__' || visualMeshName.startsWith('All Project Models'))
-                        ? `All Models (${discoveredDaeFiles?.length || 0})`
-                        : visualMeshName)}
-                  </span>
-                  <ChevronDownIcon size={10} className={`dropdown-chevron ${showDaeDropdown ? 'rotate-180' : ''}`} />
-                </button>
-
-                {showDaeDropdown && (
-                  <div
-                    className="viewport-dropdown-menu dae-mesh-menu"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {/* Active Mesh Shading & Display Controls */}
-                    {visualMeshDaeText && (
-                      <div className="dae-menu-shading-section">
-                        <div className="dropdown-section-title">Mesh Shading & Display</div>
-                        <div className="dae-shading-pills">
-                          <button
-                            type="button"
-                            onClick={handleToggleIsolate}
-                            className={`header-pill-btn dae-pill-action ${effectiveIsolateMesh ? 'active' : ''}`}
-                            title={effectiveIsolateMesh
-                              ? "Currently showing ONLY 3D submeshes matching active .jbeam file. Click to show full vehicle."
-                              : "Currently showing entire 3D model. Click to isolate ONLY 3D submeshes matching active .jbeam file."
-                            }
-                          >
-                            <FocusIcon size={12} />
-                            <span>{effectiveIsolateMesh ? 'Active Only' : 'All Meshes'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setMeshWireframe(w => !w)}
-                            className={`header-pill-btn dae-pill-action ${meshWireframe ? 'active' : ''}`}
-                            title="Toggle Solid Surface vs Wireframe Cage"
-                          >
-                            <WireframeIcon size={12} />
-                            <span>{meshWireframe ? 'Wireframe' : 'Solid'}</span>
-                          </button>
-                        </div>
-
-                        <div className="dae-slider-row">
-                          <div className="dae-slider-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <button
-                              type="button"
-                              onClick={() => setMeshVisible(v => !v)}
-                              className={`header-pill-btn dae-pill-action ${meshVisible ? 'active' : ''}`}
-                              style={{ padding: '2px 8px', fontSize: 11, height: 'auto', display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                              title={meshVisible ? 'Visual Mesh Ghost Visible (Click to Hide)' : 'Visual Mesh Ghost Hidden (Click to Show)'}
-                            >
-                              <GhostIcon size={12} />
-                              <span>{meshVisible ? 'Ghost Mesh' : 'Mesh Hidden'}</span>
-                            </button>
-                            <span className="dae-slider-value" style={{ opacity: meshVisible ? 1 : 0.4 }}>
-                              {meshVisible ? `${Math.round(meshOpacity * 100)}%` : 'Hidden'}
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min="0.05"
-                            max="1"
-                            step="0.05"
-                            disabled={!meshVisible}
-                            value={meshOpacity}
-                            onChange={(e) => {
-                              setMeshOpacity(parseFloat(e.target.value));
-                              if (!meshVisible) setMeshVisible(true);
-                            }}
-                            className="dae-menu-opacity-slider"
-                            style={{ opacity: meshVisible ? 1 : 0.35, cursor: meshVisible ? 'pointer' : 'not-allowed' }}
-                            title={meshVisible ? `Adjust Ghost Opacity (${Math.round(meshOpacity * 100)}%)` : 'Click Ghost Mesh to enable and adjust opacity'}
-                          />
-                        </div>
-
-                        <div className="dropdown-menu-divider" />
-                      </div>
-                    )}
-
-                    <div className="dropdown-section-title">Select 3D Mesh (.dae)</div>
-
-                    {/* No Visual Mesh */}
-                    <div
-                      className={`dropdown-menu-action-item dae-menu-option ${selectedDaePath === '__none__' || !visualMeshName ? 'active' : ''}`}
-                      onClick={() => {
-                        if (visualMeshManagerRef.current) {
-                          visualMeshManagerRef.current.clear();
-                        }
-                        if (onUnloadVisualMesh) {
-                          onUnloadVisualMesh();
-                        }
-                        if (onSelectProjectDae) {
-                          onSelectProjectDae('__none__');
-                        }
-                        setShowDaeDropdown(false);
-                      }}
-                    >
-                      <div className="dae-option-icon">
-                        <CloseIcon size={12} />
-                      </div>
-                      <div className="dae-option-text">
-                        <div className="dae-option-title">No Visual Mesh</div>
-                        <div className="dae-option-desc">Hide all visual Collada meshes</div>
-                      </div>
-                      {(selectedDaePath === '__none__' || !visualMeshName) && <span className="view-mode-option-check"><CheckIcon size={12} /></span>}
-                    </div>
-
-                    {/* All Project Models */}
-                    {discoveredDaeFiles && discoveredDaeFiles.length > 1 && (
-                      <div
-                        className={`dropdown-menu-action-item dae-menu-option ${
-                          visualMeshName && (visualMeshName === '__all__' || visualMeshName.startsWith('All Project Models'))
-                            ? 'active'
-                            : ''
-                        }`}
-                        onClick={() => {
-                          if (onSelectProjectDae) onSelectProjectDae('__all__');
-                          setShowDaeDropdown(false);
-                        }}
-                      >
-                        <div className="dae-option-icon">
-                          <LayersIcon size={13} />
-                        </div>
-                        <div className="dae-option-text">
-                          <div className="dae-option-title">All Project Models ({discoveredDaeFiles.length} files)</div>
-                          <div className="dae-option-desc">Composite all discovered project .dae meshes</div>
-                        </div>
-                        {visualMeshName && (visualMeshName === '__all__' || visualMeshName.startsWith('All Project Models')) && (
-                          <span className="view-mode-option-check"><CheckIcon size={12} /></span>
-                        )}
-                      </div>
-                    )}
-
-                    {discoveredDaeFiles && discoveredDaeFiles.length > 0 && <div className="dropdown-menu-divider" />}
-                    {discoveredDaeFiles && discoveredDaeFiles.length > 0 && <div className="dropdown-section-title">Project DAE Files</div>}
-
-                    {discoveredDaeFiles && discoveredDaeFiles.map(d => {
-                      const isSelected = selectedDaePath !== '__none__' && (selectedDaePath === d.path || (!selectedDaePath && visualMeshName === d.name));
-                      return (
-                        <div
-                          key={d.path}
-                          className={`dropdown-menu-action-item dae-menu-option ${isSelected ? 'active' : ''}`}
-                          onClick={() => {
-                            if (onSelectProjectDae) onSelectProjectDae(d.path);
-                            setShowDaeDropdown(false);
-                          }}
-                        >
-                          <div className="dae-option-icon">
-                            <MeshIcon size={13} />
-                          </div>
-                          <div className="dae-option-text">
-                            <div className="dae-option-title">{d.name}</div>
-                            <div className="dae-option-desc">{d.path}</div>
-                          </div>
-                          {isSelected && <span className="view-mode-option-check"><CheckIcon size={12} /></span>}
-                        </div>
-                      );
-                    })}
-
-                    <div className="dropdown-menu-divider" />
-
-                    {/* Browse Other .dae */}
-                    <div
-                      className="dropdown-menu-action-item dae-menu-option browse-option"
-                      onClick={() => {
-                        setShowDaeDropdown(false);
-                        if (onOpenDaeDialog) onOpenDaeDialog();
-                        else daeInputRef.current?.click();
-                      }}
-                    >
-                      <div className="dae-option-icon">
-                        <FileIcon size={13} />
-                      </div>
-                      <div className="dae-option-text">
-                        <div className="dae-option-title">+ Browse other .dae...</div>
-                        <div className="dae-option-desc">Select a .dae file from local disk</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (onOpenDaeDialog) onOpenDaeDialog();
-                  else daeInputRef.current?.click();
-                }}
-                className={`header-pill-btn ${visualMeshDaeText ? 'active' : ''}`}
-                title="Load Collada (.dae) 3D Model Visual Overlay"
-              >
-                <MeshIcon size={12} />
-                <span>+ .dae</span>
-              </button>
-            )}
-          </div>
-
-          {/* Detach 3D Viewport Action */}
-          {onDetachViewport && (
-            <div className="header-pill-group">
-              <button
-                type="button"
-                onClick={onDetachViewport}
-                className="header-pill-btn detach-viewport-pill-btn"
-                title="Detach 3D Viewport to Separate Window"
-              >
-                <PopoutIcon size={12} />
-                <span>Detach</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Left Vertical Blender Tool Shelf (T-Panel) */}
-      <div className="blender-tool-shelf">
-        <button
-          onClick={() => handleSetTool('select')}
-          className={`blender-tool-btn ${currentTool === 'select' ? 'active' : ''}`}
-          title="Select & Move (W or V)"
-        >
-          <SelectIcon size={17} />
-          <span className="tool-tooltip">Select (W)</span>
-        </button>
-
-        <button
-          onClick={() => handleSetTool(currentTool === 'boxSelect' ? 'select' : 'boxSelect')}
-          className={`blender-tool-btn ${currentTool === 'boxSelect' ? 'active' : ''}`}
-          title="Box / Marquee Multi-Select (B or Shift+Drag)"
-        >
-          <BoxSelectIcon size={17} />
-          <span className="tool-tooltip">Box Select (B)</span>
-        </button>
-
-        <button
-          onClick={() => handleSetTool('addNode')}
-          className={`blender-tool-btn ${currentTool === 'addNode' ? 'active' : ''}`}
-          title="Add Node (N)"
-        >
-          <NodeIcon size={17} />
-          <span className="tool-tooltip">Add Node (N)</span>
-        </button>
-
-        <button
-          onClick={() => handleSetTool('addBeam')}
-          className={`blender-tool-btn ${currentTool === 'addBeam' ? 'active' : ''}`}
-          title="Connect Beam Between Nodes (C)"
-        >
-          <BeamIcon size={17} />
-          <span className="tool-tooltip">Connect Beam (C)</span>
-        </button>
-
-        <button
-          onClick={() => handleSetTool('addTri')}
-          className={`blender-tool-btn ${currentTool === 'addTri' ? 'active' : ''}`}
-          title="Build Triangle Surface (T)"
-        >
-          <TriangleIcon size={17} />
-          <span className="tool-tooltip">Add Triangle (T)</span>
-        </button>
-
-        <button
-          onClick={() => handleSetTool('addQuad')}
-          className={`blender-tool-btn ${currentTool === 'addQuad' ? 'active' : ''}`}
-          title="Build Quad Surface (Q)"
-        >
-          <QuadIcon size={17} />
-          <span className="tool-tooltip">Add Quad (Q)</span>
-        </button>
-
-        <button
-          onClick={() => handleSetTool(currentTool === 'batchRename' ? 'select' : 'batchRename')}
-          className={`blender-tool-btn ${currentTool === 'batchRename' ? 'active' : ''}`}
-          title="Batch Node Renamer (R) - Click nodes in 3D to rename sequentially"
-        >
-          <TagIcon size={17} />
-          <span className="tool-tooltip">Batch Renamer (R)</span>
-        </button>
-
-        <div className="blender-tool-divider" />
-
-        <button
-          onClick={handleDeleteClick}
-          disabled={!selectedNodeId && !selectedBeamKey && !selectedSurfaceInfo && multiSelectedNodes.length === 0}
-          className={`blender-tool-btn delete-tool-btn ${selectedNodeId || selectedBeamKey || selectedSurfaceInfo || multiSelectedNodes.length > 0 ? 'can-delete' : ''}`}
-          title={multiSelectedNodes.length > 1 ? `Delete ${multiSelectedNodes.length} Selected Nodes ${symmetryEnabled ? '(+Mirror)' : ''} (Delete)` : (selectedSurfaceInfo ? `Delete Surface ${symmetryEnabled ? '(+Mirror)' : ''} (Delete)` : `Delete Selected Element ${symmetryEnabled ? '(+Mirror)' : ''} (Delete)`)}
-        >
-          <TrashIcon size={17} />
-          <span className="tool-tooltip">Delete (Del)</span>
-        </button>
-      </div>
+      {/* Left Vertical Blender Tool Shelf (T-Panel) - Hidden in 3D Meshes tab */}
+      <ViewportToolShelf
+        isMeshesTabActive={isMeshesTabActive}
+        currentTool={currentTool}
+        handleSetTool={handleSetTool}
+        selectedNodeId={selectedNodeId}
+        multiSelectedNodes={multiSelectedNodes}
+        isReadOnlyMode={isReadOnlyMode}
+        selectedBeamKey={selectedBeamKey}
+        focusConnectedTopology={focusConnectedTopology}
+        setFocusConnectedTopology={setFocusConnectedTopology}
+        focusStatsRef={focusStatsRef}
+        handleExtrude={handleExtrude}
+        handleQuickConnect={handleQuickConnect}
+        handleSubdivideSelectedBeam={handleSubdivideSelectedBeam}
+        onDeleteSelected={onDeleteSelected}
+        handleDeleteClick={handleDeleteClick}
+        selectedSurfaceInfo={selectedSurfaceInfo}
+        symmetryEnabled={symmetryEnabled}
+        onBatchRenameNode={onBatchRenameNode}
+        nodePreset={nodePreset}
+        setNodePreset={setNodePreset}
+        surfacePreset={surfacePreset}
+        setSurfacePreset={setSurfacePreset}
+        viewportSource={viewportSource}
+        nonActiveViewType={nonActiveViewType}
+        onChangeNonActiveViewType={onChangeNonActiveViewType}
+        autoMountPreview={autoMountPreview}
+        onToggleAutoMountPreview={handleToggleAutoMountPreview}
+        onCloseAutoMountPreview={handleCloseAutoMountPreview}
+        onAutoLinkMounts={onAutoLinkMounts}
+        nodeCollisionCount={nodeCollisionCount}
+        clashMenuRef={clashMenuRef}
+        showClashPopover={showClashPopover}
+        setShowClashPopover={setShowClashPopover}
+        highlightClashesIn3D={highlightClashesIn3D}
+        setHighlightClashesIn3D={setHighlightClashesIn3D}
+        collidingNodes={collidingNodes}
+        suggestedPrefix={suggestedPrefix}
+        onPrefixActiveNodes={onPrefixActiveNodes}
+      />
 
       {/* Dynamic Creation Prompt Banner (Modern Dark Theme Matching Rest of Studio) */}
       {currentTool !== 'select' && (
@@ -5530,10 +2774,6 @@ export function JBeamViewport({
             <>
               {currentTool === 'addNode' && (
             <div className="prompt-content-row">
-              <span className="prompt-tool-badge">
-                <NodeIcon size={12} />
-                <span>Add Node</span>
-              </span>
               <span className="prompt-instruction-text">
                 Click in viewport to place node
                 {cursorCoords && (
@@ -5545,6 +2785,19 @@ export function JBeamViewport({
                   <span className="prompt-subtle-tag">+ Mirror Pair</span>
                 )}
               </span>
+              <span className="prompt-divider" />
+              <div className="prompt-preset-group">
+                <span className="prompt-preset-label">Preset</span>
+                <CustomSelect
+                  value={nodePreset}
+                  options={Object.values(NODE_PRESETS).map(p => ({ value: p.id, label: p.label }))}
+                  onChange={(val) => setNodePreset(val)}
+                  compact={true}
+                  searchable={false}
+                  className="prompt-custom-select"
+                  title="Node Physics Preset"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => handleSetTool('select')}
@@ -5559,10 +2812,6 @@ export function JBeamViewport({
 
           {currentTool === 'addBeam' && (
             <div className="prompt-content-row">
-              <span className="prompt-tool-badge">
-                <BeamIcon size={12} />
-                <span>Connect Beam</span>
-              </span>
               <span className="prompt-instruction-text">
                 {!pendingBeamStart ? (
                   'Click 1st node to start'
@@ -5592,6 +2841,25 @@ export function JBeamViewport({
                   </>
                 )}
               </span>
+              <span className="prompt-divider" />
+              <div className="prompt-preset-group">
+                <span className="prompt-preset-label">Preset</span>
+                <CustomSelect
+                  value={beamPreset}
+                  options={[
+                    { value: 'standard', label: 'Standard (2MN/m)' },
+                    { value: 'rigid', label: 'Rigid (8MN/m)' },
+                    { value: 'support', label: 'Support' },
+                    { value: 'light', label: 'Light (800kN/m)' },
+                    { value: 'inherit', label: 'Inherit' }
+                  ]}
+                  onChange={(val) => setBeamPreset(val)}
+                  compact={true}
+                  searchable={false}
+                  className="prompt-custom-select"
+                  title="Beam Physics Preset"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -5609,16 +2877,25 @@ export function JBeamViewport({
 
           {currentTool === 'addTri' && (
             <div className="prompt-content-row">
-              <span className="prompt-tool-badge">
-                <TriangleIcon size={12} />
-                <span>Build Triangle</span>
-              </span>
               <span className="prompt-instruction-text">
                 Step {pendingTriNodes.length + 1} of 3:
                 <span className="prompt-data-badge">
                   {pendingTriNodes.length === 0 ? 'Click 1st vertex' : pendingTriNodes.join(' → ')}
                 </span>
               </span>
+              <span className="prompt-divider" />
+              <div className="prompt-preset-group">
+                <span className="prompt-preset-label">Preset</span>
+                <CustomSelect
+                  value={surfacePreset}
+                  options={Object.values(SURFACE_PRESETS).map(p => ({ value: p.id, label: p.label }))}
+                  onChange={(val) => setSurfacePreset(val)}
+                  compact={true}
+                  searchable={false}
+                  className="prompt-custom-select"
+                  title="Triangle Surface Preset"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -5636,16 +2913,25 @@ export function JBeamViewport({
 
           {currentTool === 'addQuad' && (
             <div className="prompt-content-row">
-              <span className="prompt-tool-badge">
-                <QuadIcon size={12} />
-                <span>Build Quad</span>
-              </span>
               <span className="prompt-instruction-text">
                 Step {pendingQuadNodes.length + 1} of 4:
                 <span className="prompt-data-badge">
                   {pendingQuadNodes.length === 0 ? 'Click 1st vertex' : pendingQuadNodes.join(' → ')}
                 </span>
               </span>
+              <span className="prompt-divider" />
+              <div className="prompt-preset-group">
+                <span className="prompt-preset-label">Preset</span>
+                <CustomSelect
+                  value={surfacePreset}
+                  options={Object.values(SURFACE_PRESETS).map(p => ({ value: p.id, label: p.label }))}
+                  onChange={(val) => setSurfacePreset(val)}
+                  compact={true}
+                  searchable={false}
+                  className="prompt-custom-select"
+                  title="Quad Surface Preset"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -5663,10 +2949,6 @@ export function JBeamViewport({
 
           {currentTool === 'extrude' && (
             <div className="prompt-content-row">
-              <span className="prompt-tool-badge">
-                <ExtrudeIcon size={12} />
-                <span>Extrude</span>
-              </span>
               <span className="prompt-instruction-text">
                 Click destination in 3D viewport or press <kbd>E</kbd> to extend selected node(s).
               </span>
@@ -5684,10 +2966,6 @@ export function JBeamViewport({
 
           {currentTool === 'batchRename' && (
             <div className="prompt-content-row">
-              <span className="prompt-tool-badge">
-                <TagIcon size={12} />
-                <span>Batch Renamer</span>
-              </span>
               <div className="prompt-inline-group">
                 <label>Pattern:</label>
                 <input
@@ -5811,871 +3089,78 @@ export function JBeamViewport({
       )}
 
       {/* 3D Unified Viewport Controls HUD */}
-      {!isMeshesTabActive && isHudOpen &&
-        jbeamParts && Object.keys(jbeamParts).filter(k => k !== '__meta').length > 0 && (
-        isColorHudCollapsed ? (
-          <div
-            className="heatmap-legend-hud collapsed"
-            onClick={() => setIsColorHudCollapsed(false)}
-            title="Click bar or Expand to open full HUD"
-          >
-            <div className="hud-collapsed-bar">
-              <div className="hud-collapsed-tabs">
-                {[
-                  { id: 'parts', label: 'Parts', icon: <MeshIcon size={11} />, dot: hasActiveIsolation },
-                  { id: 'type', label: 'Type', icon: '⚡', dot: hasActiveTypeFilter || colorMode === 'type' },
-                  { id: 'crash', label: 'Crash', icon: '💥', dot: Boolean(activeCrashGroup) || colorMode === 'crashZones' },
-                  { id: 'heatmap', label: activeHeatmap ? activeHeatmap[0].toUpperCase() + activeHeatmap.slice(1) : 'Heat', icon: '🌡️', dot: Boolean(activeHeatmap) }
-                ].map(t => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`hud-collapsed-mini-tab ${hudActiveTab === t.id ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setHudActiveTab(t.id);
-                      if (t.id === 'parts' && colorMode === 'default') setColorMode('part');
-                      if (t.id === 'type' && colorMode === 'default') setColorMode('type');
-                      if (t.id === 'crash') setColorMode('crashZones');
-                      if (t.id === 'heatmap' && !activeHeatmap) setActiveHeatmap('mass');
-                      setIsColorHudCollapsed(false);
-                    }}
-                    title={`Switch to ${t.label} and expand HUD`}
-                  >
-                    <span className="mini-tab-icon">{t.icon}</span>
-                    <span>{t.label}</span>
-                    {t.dot && <span className="tab-indicator-dot">•</span>}
-                  </button>
-                ))}
-              </div>
-              <div className="hud-collapsed-divider" />
-              <div className="hud-collapsed-quick-actions" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  className={`hud-collapsed-action-btn ${hasActiveIsolation ? 'unhide-all' : 'hide-all'}`}
-                  onClick={toggleHideUnhideAll}
-                  title={hasActiveIsolation ? 'Unhide all parts & flexbodies' : 'Hide all parts to isolate components'}
-                >
-                  {hasActiveIsolation ? 'Unhide' : 'Hide All'}
-                </button>
-                {!isNormalClean && (
-                  <button
-                    type="button"
-                    className="hud-collapsed-action-btn reset-btn"
-                    onClick={handleResetToNormal}
-                    title="Reset all filters, heatmaps, and isolations to Normal"
-                  >
-                    ↺ Normal
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="hud-header-btn"
-                  onClick={() => setIsColorHudCollapsed(false)}
-                  title="Expand HUD"
-                >
-                  <ChevronDownIcon size={11} />
-                </button>
-                <button
-                  type="button"
-                  className="hud-header-btn close"
-                  onClick={() => setIsHudOpen(false)}
-                  title="Close HUD"
-                >
-                  <CloseIcon size={10} />
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-        <div className={`heatmap-legend-hud ${hudActiveTab === 'parts' ? 'explorer-hud' : ''}`} title="Viewport Controls HUD">
-          {/* Unique Toggle Tab Bar across all modes inside HUD */}
-          <div className="unified-hud-tab-bar">
-            <div className="unified-hud-tabs-group">
-              <button
-                type="button"
-                className={`unified-hud-tab-btn ${hudActiveTab === 'parts' ? 'active' : ''}`}
-                onClick={() => {
-                  setHudActiveTab('parts');
-                  if (colorMode === 'default') setColorMode('part');
-                }}
-                title="Parts & Flexbodies Explorer"
-              >
-                <MeshIcon size={11} />
-                <span>Parts</span>
-                {hasActiveIsolation && <span className="tab-indicator-dot">•</span>}
-              </button>
-              <button
-                type="button"
-                className={`unified-hud-tab-btn ${hudActiveTab === 'type' ? 'active' : ''}`}
-                onClick={() => {
-                  setHudActiveTab('type');
-                  if (colorMode === 'default') setColorMode('type');
-                }}
-                title="Physics Classification & Filters"
-              >
-                <span>⚡ Type</span>
-                {hasActiveTypeFilter && <span className="tab-indicator-dot">•</span>}
-              </button>
-              <button
-                type="button"
-                className={`unified-hud-tab-btn ${hudActiveTab === 'crash' ? 'active' : ''}`}
-                onClick={() => {
-                  setHudActiveTab('crash');
-                  setColorMode('crashZones');
-                }}
-                title="Crash & Detachment Zones"
-              >
-                <span>💥 Crash</span>
-                {activeCrashGroup && <span className="tab-indicator-dot">•</span>}
-              </button>
-              <button
-                type="button"
-                className={`unified-hud-tab-btn ${hudActiveTab === 'heatmap' ? 'active' : ''}`}
-                onClick={() => {
-                  setHudActiveTab('heatmap');
-                  if (!activeHeatmap) setActiveHeatmap('mass');
-                }}
-                title="Physical Property Heatmaps"
-              >
-                <span>🌡️ Heat</span>
-                {activeHeatmap && <span className="tab-indicator-dot">•</span>}
-              </button>
-            </div>
-
-            <div className="unified-hud-header-actions">
-              <button
-                type="button"
-                className={`hud-reset-normal-btn ${isNormalClean ? 'is-normal' : ''}`}
-                onClick={handleResetToNormal}
-                title="Reset all filters, isolations, and heatmaps to Normal CAD creation view"
-              >
-                ↺ Normal
-              </button>
-              <button
-                type="button"
-                className="hud-header-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsColorHudCollapsed(true);
-                }}
-                title="Collapse HUD to compact quick-action bar"
-              >
-                —
-              </button>
-              <button
-                type="button"
-                className="hud-header-btn close"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsHudOpen(false);
-                }}
-                title="Close View Modes (keeps active filters/modes)"
-              >
-                <CloseIcon size={10} />
-              </button>
-            </div>
-          </div>
-
-          {/* Active Isolation Filter Strip (shown across non-parts modes if isolation is active) */}
-          {hasActiveIsolation && hudActiveTab !== 'parts' && (
-            <div className="hud-isolation-active-strip">
-              <span className="isolation-strip-text">
-                👁 Scoped to Isolated Component(s)
-              </span>
-              <button
-                type="button"
-                className="isolation-strip-btn"
-                onClick={clearAllIsolation}
-                title="Clear isolation and view full vehicle"
-              >
-                Unhide All
-              </button>
-            </div>
-          )}
-
-          {/* Type Classification & Interactive Filter Legend */}
-          {hudActiveTab === 'type' && (
-            <div className="type-legend-container">
-              {/* Quick Reset All Action */}
-              <div className="type-filter-global-bar">
-                <span className="text-muted" style={{ fontSize: 9 }}>Click chip to toggle, click [S] to solo:</span>
-                <button
-                  type="button"
-                  className="type-btn-all"
-                  onClick={showAllTypes}
-                  title="Restore all beam, node, and surface types"
-                >
-                  Show All Types
-                </button>
-              </div>
-
-              {/* BEAMS Section */}
-              <div className="type-legend-group">
-                <div className="type-legend-title-row">
-                  <span className="type-legend-title">BEAMS</span>
-                  <div className="type-legend-actions">
-                    <button type="button" className="type-action-btn" onClick={() => resetTypeFilterGroup('beams')}>All</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('beams', '|SUPPORT')} title="View only support beams">Solo Support</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('beams', '|VIRTUAL')} title="View only external mount connections">Solo External</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('beams', '|HYDRO')} title="View only hydro actuators">Solo Hydro</button>
-                  </div>
-                </div>
-                <div className="type-legend-grid">
-                  {[
-                    { id: '|NORMAL', label: 'Normal', color: '#22c55e' },
-                    { id: '|SUPPORT', label: 'Support', color: '#fbbf24' },
-                    { id: '|HYDRO', label: 'Hydro', color: '#00e5ff' },
-                    { id: '|BOUNDED', label: 'Bounded', color: '#d946ef' },
-                    { id: '|ANISOTROPIC', label: 'Aniso', color: '#ff6b00' },
-                    { id: '|PRESSURED', label: 'Pressure', color: '#818cf8' },
-                    { id: '|VIRTUAL', label: 'External (-·-)', color: '#c084fc', hint: 'External dash-dot (-·-·-) beams colored by actual beam type' }
-                  ].map(b => {
-                    const isActive = typeFilters.beams?.[b.id] !== false;
-                    const count = vehicleCounts.beamCounts?.[b.id] || 0;
-                    return (
-                      <div
-                        key={b.id}
-                        className={`type-interactive-chip ${isActive ? 'active' : 'inactive'}`}
-                        onClick={() => toggleTypeFilter('beams', b.id)}
-                        title={b.hint || `Toggle ${b.label} Beams (${count} in vehicle)`}
-                      >
-                        <span className="color-dot" style={{ backgroundColor: b.color, opacity: isActive ? 1 : 0.3 }} />
-                        <span className="type-chip-label">{b.label}</span>
-                        <span className="type-chip-count">{count}</span>
-                        <button
-                          type="button"
-                          className="type-chip-solo-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            soloTypeFilter('beams', b.id);
-                          }}
-                          title={`Solo ${b.label} beams only`}
-                        >
-                          S
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* NODES Section */}
-              <div className="type-legend-group">
-                <div className="type-legend-title-row">
-                  <span className="type-legend-title">NODES</span>
-                  <div className="type-legend-actions">
-                    <button type="button" className="type-action-btn" onClick={() => resetTypeFilterGroup('nodes')}>All</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('nodes', 'mount')} title="View only engine/drivetrain mounts">Solo Mounts</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('nodes', 'wheelHub')} title="View only wheel hubs">Solo Hubs</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('nodes', 'external')} title="View only external anchor reference nodes">Solo External</button>
-                  </div>
-                </div>
-                <div className="type-legend-grid">
-                  {[
-                    { id: 'collisionOnly', label: 'Collision', color: '#f8fafc' },
-                    { id: 'selfCollision', label: 'Self-Coll', color: '#38bdf8' },
-                    { id: 'nonCollidable', label: 'Non-Coll', color: '#64748b' },
-                    { id: 'wheelHub', label: 'Wheel Hub', color: '#eab308' },
-                    { id: 'mount', label: 'Mount', color: '#ef4444' },
-                    { id: 'fixed', label: 'Fixed', color: '#ff0033' },
-                    { id: 'external', label: 'External (◇)', color: '#c084fc', hint: 'External nodes (violet diamond cage ◇) colored by actual node type' }
-                  ].map(n => {
-                    const isActive = typeFilters.nodes?.[n.id] !== false;
-                    const count = vehicleCounts.nodeCounts?.[n.id] || 0;
-                    return (
-                      <div
-                        key={n.id}
-                        className={`type-interactive-chip ${isActive ? 'active' : 'inactive'}`}
-                        onClick={() => toggleTypeFilter('nodes', n.id)}
-                        title={n.hint || `Toggle ${n.label} Nodes (${count} in vehicle)`}
-                      >
-                        <span className="color-dot" style={{ backgroundColor: n.color, opacity: isActive ? 1 : 0.3 }} />
-                        <span className="type-chip-label">{n.label}</span>
-                        <span className="type-chip-count">{count}</span>
-                        <button
-                          type="button"
-                          className="type-chip-solo-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            soloTypeFilter('nodes', n.id);
-                          }}
-                          title={`Solo ${n.label} nodes only`}
-                        >
-                          S
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* SURFACES Section */}
-              <div className="type-legend-group">
-                <div className="type-legend-title-row">
-                  <span className="type-legend-title">SURFACES (Tris & Quads)</span>
-                  <div className="type-legend-actions">
-                    <button type="button" className="type-action-btn" onClick={() => resetTypeFilterGroup('surfaces')}>All</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('surfaces', 'NONCOLLIDABLE')} title="View only aerodynamic surfaces">Solo Aero</button>
-                    <button type="button" className="type-action-btn" onClick={() => soloTypeFilter('surfaces', 'NORMALTYPE')} title="View only collision hull surfaces">Solo Hull</button>
-                  </div>
-                </div>
-                <div className="type-legend-grid">
-                  {[
-                    { id: 'NORMALTYPE', label: 'Collision Hull', color: '#1e3a8a' },
-                    { id: 'NONCOLLIDABLE', label: 'Aero Only', color: '#065f46' },
-                    { id: 'PRESSURE', label: 'Pressure', color: '#881337' }
-                  ].map(s => {
-                    const isActive = typeFilters.surfaces?.[s.id] !== false;
-                    const count = vehicleCounts.surfaceCounts?.[s.id] || 0;
-                    return (
-                      <div
-                        key={s.id}
-                        className={`type-interactive-chip ${isActive ? 'active' : 'inactive'}`}
-                        onClick={() => toggleTypeFilter('surfaces', s.id)}
-                        title={`Toggle ${s.label} Surfaces (${count} in vehicle)`}
-                      >
-                        <span className="color-dot" style={{ backgroundColor: s.color, opacity: isActive ? 1 : 0.3 }} />
-                        <span className="type-chip-label">{s.label}</span>
-                        <span className="type-chip-count">{count}</span>
-                        <button
-                          type="button"
-                          className="type-chip-solo-btn"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            soloTypeFilter('surfaces', s.id);
-                          }}
-                          title={`Solo ${s.label} surfaces only`}
-                        >
-                          S
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Physical Property Heatmaps Content */}
-          {hudActiveTab === 'heatmap' && (
-            <div className="heatmap-hud-container">
-              {/* Heatmap Type Sub-Selector Chips */}
-              <div className="heatmap-selector-chips">
-                {[
-                  { id: 'mass', label: 'Mass', color: '#ff9800' },
-                  { id: 'stiffness', label: 'Stiffness', color: '#22c55e' },
-                  { id: 'deform', label: 'Deform', color: '#eab308' },
-                  { id: 'strength', label: 'Strength', color: '#ef4444' }
-                ].map(hm => (
-                  <button
-                    key={hm.id}
-                    type="button"
-                    className={`heatmap-chip-btn ${activeHeatmap === hm.id ? 'active' : ''}`}
-                    onClick={() => setActiveHeatmap(hm.id)}
-                  >
-                    <span className="color-dot" style={{ backgroundColor: hm.color }} />
-                    <span>{hm.label}</span>
-                  </button>
-                ))}
-                {activeHeatmap && (
-                  <button
-                    type="button"
-                    className="heatmap-chip-btn off-btn"
-                    onClick={() => setActiveHeatmap(null)}
-                    title="Turn off heatmap"
-                  >
-                    Off
-                  </button>
-                )}
-              </div>
-
-              {activeHeatmap ? (
-                <>
-                  <div className={`heatmap-hud-bar ${activeHeatmap}`} />
-                  <div className="heatmap-hud-labels">
-                    {activeHeatmap === 'mass' && (
-                      <>
-                        <span>{heatmapStats.mass.min}</span>
-                        <span>{heatmapStats.mass.mid}</span>
-                        <span>{heatmapStats.mass.max}</span>
-                      </>
-                    )}
-                    {activeHeatmap === 'stiffness' && (
-                      <>
-                        <span>{heatmapStats.stiffness.min}</span>
-                        <span>{heatmapStats.stiffness.mid}</span>
-                        <span>{heatmapStats.stiffness.max}</span>
-                      </>
-                    )}
-                    {activeHeatmap === 'deform' && (
-                      <>
-                        <span style={{ color: '#ff5252' }}>{heatmapStats.deform.min} (Crush)</span>
-                        <span style={{ color: '#ffd600' }}>{heatmapStats.deform.mid}</span>
-                        <span style={{ color: '#00e5ff' }}>{heatmapStats.deform.max} (Rigid)</span>
-                      </>
-                    )}
-                    {activeHeatmap === 'strength' && (
-                      <>
-                        <span style={{ color: '#ff1744' }}>{heatmapStats.strength.min} (Weak/Clip)</span>
-                        <span style={{ color: '#ffd600' }}>{heatmapStats.strength.mid}</span>
-                        <span style={{ color: '#00e5ff' }}>{heatmapStats.strength.max} (High/Infinite)</span>
-                      </>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="heatmap-empty-prompt">
-                  Select a physical property above to visualize weight or structural gradients on 3D elements.
-                </div>
-              )}
-            </div>
-          )}
-
-          {hudActiveTab === 'crash' && (
-            <div className="crash-zones-hud-container" style={{ maxHeight: 340, overflowY: 'auto' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span className="text-muted" style={{ fontSize: 9 }}>
-                  {crashZones.allBreakGroupNames.length} Break / {crashZones.allDeformGroupNames.length} Deform Groups
-                </span>
-                {activeCrashGroup && (
-                  <button
-                    type="button"
-                    className="type-btn-all"
-                    onClick={() => setActiveCrashGroup(null)}
-                    title="Clear solo filter"
-                    style={{ fontSize: 9, padding: '2px 6px', background: 'rgba(255,255,255,0.08)', borderRadius: 3 }}
-                  >
-                    Show All
-                  </button>
-                )}
-              </div>
-
-              {/* Sub-filter tabs: All, Break Only, Deform Only */}
-              <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-                {[
-                  { id: 'all', label: 'All Zones' },
-                  { id: 'breakGroup', label: `Break (${crashZones.allBreakGroupNames.length})` },
-                  { id: 'deformGroup', label: `Deform (${crashZones.allDeformGroupNames.length})` }
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className={`color-chip-btn ${crashGroupType === tab.id ? 'active' : ''}`}
-                    style={{ fontSize: 9, padding: '2px 6px' }}
-                    onClick={() => {
-                      setCrashGroupType(tab.id);
-                      if (activeCrashGroup) {
-                        const inBreak = crashZones.allBreakGroupNames.includes(activeCrashGroup);
-                        const inDeform = crashZones.allDeformGroupNames.includes(activeCrashGroup);
-                        if (tab.id === 'breakGroup' && !inBreak) setActiveCrashGroup(null);
-                        if (tab.id === 'deformGroup' && !inDeform) setActiveCrashGroup(null);
-                      }
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Group list */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {(() => {
-                  const items = [];
-                  if (crashGroupType === 'all' || crashGroupType === 'breakGroup') {
-                    for (const bgName of crashZones.allBreakGroupNames) {
-                      const bgData = crashZones.breakGroups[bgName];
-                      items.push({
-                        name: bgName,
-                        type: 'breakGroup',
-                        color: getCrashGroupColor(bgName),
-                        beamCount: bgData.beams.length,
-                        flexbodies: []
-                      });
-                    }
-                  }
-                  if (crashGroupType === 'all' || crashGroupType === 'deformGroup') {
-                    for (const dgName of crashZones.allDeformGroupNames) {
-                      const dgData = crashZones.deformGroups[dgName];
-                      items.push({
-                        name: dgName,
-                        type: 'deformGroup',
-                        color: getCrashGroupColor(dgName),
-                        beamCount: dgData.beams.length,
-                        flexbodies: dgData.flexbodies || []
-                      });
-                    }
-                  }
-
-                  if (items.length === 0) {
-                    return (
-                      <div style={{ fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic', padding: 4 }}>
-                        No {crashGroupType !== 'all' ? crashGroupType : 'crash'} groups defined in current part(s).
-                      </div>
-                    );
-                  }
-
-                  return items.map(item => {
-                    const isSolo = activeCrashGroup === item.name;
-                    return (
-                      <div
-                        key={`${item.type}_${item.name}`}
-                        onClick={() => setActiveCrashGroup(isSolo ? null : item.name)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '4px 6px',
-                          borderRadius: 4,
-                          cursor: 'pointer',
-                          background: isSolo ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0.03)',
-                          border: isSolo ? `1px solid ${item.color}` : '1px solid transparent'
-                        }}
-                        title={`Click to ${isSolo ? 'unsolo' : 'solo'} ${item.name}`}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                          <span
-                            style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: '50%',
-                              backgroundColor: item.color,
-                              flexShrink: 0
-                            }}
-                          />
-                          <span style={{ fontSize: 10, fontWeight: 600, color: '#f1f5f9', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {item.name}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                          <span
-                            style={{
-                              fontSize: 8.5,
-                              padding: '1px 4px',
-                              borderRadius: 3,
-                              backgroundColor: item.type === 'breakGroup' ? 'rgba(244,63,94,0.2)' : 'rgba(14,165,233,0.2)',
-                              color: item.type === 'breakGroup' ? '#fda4af' : '#7dd3fc',
-                              fontWeight: 600
-                            }}
-                          >
-                            {item.type === 'breakGroup' ? 'BREAK' : 'DEFORM'}
-                          </span>
-                          <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>
-                            {item.beamCount}b
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            </div>
-          )}
-
-          {hudActiveTab === 'parts' && (
-            <div className="explorer-hud-container">
-              {/* Search & Global Actions Bar */}
-              <div className="explorer-search-bar">
-                <input
-                  type="text"
-                  className="explorer-search-input"
-                  placeholder="Filter parts or submeshes..."
-                  value={explorerSearchQuery}
-                  onChange={(e) => setExplorerSearchQuery(e.target.value)}
-                />
-                {explorerSearchQuery && (
-                  <button
-                    type="button"
-                    className="explorer-search-clear"
-                    onClick={() => setExplorerSearchQuery('')}
-                    title="Clear filter"
-                  >
-                    <CloseIcon size={10} />
-                  </button>
-                )}
-              </div>
-
-              {/* Status and Action Buttons */}
-              <div className="explorer-quick-actions-bar">
-                <span className="explorer-summary-text">
-                  {filteredFileGroups.length > 1 ? `${filteredFileGroups.length} Files • ` : ''}
-                  {filteredFamilies.length} Families • {totalFilteredVariants} Configs • {totalFilteredFlexbodies} Meshes
-                  {hasActiveIsolation && (
-                    <span className="explorer-isolation-tag">Isolated</span>
-                  )}
-                </span>
-                <div className="explorer-action-buttons">
-                  <button
-                    type="button"
-                    className={`explorer-action-btn ${hasActiveIsolation ? 'unhide-all' : 'hide-all'}`}
-                    onClick={toggleHideUnhideAll}
-                    title={hasActiveIsolation ? "Unhide all parts and flexbodies" : "Hide all parts to isolate specific components"}
-                  >
-                    {hasActiveIsolation ? 'Unhide All' : 'Hide All'}
-                  </button>
-                  <button
-                    type="button"
-                    className="explorer-action-btn"
-                    onClick={() => {
-                      const allExp = expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0);
-                      if (allExp) {
-                        setExpandedFileGroupKeys(new Set());
-                        setExpandedFamilyKeys(new Set());
-                        setExpandedPartKeys(new Set());
-                      } else {
-                        setExpandedFileGroupKeys(new Set((partsAndFlexbodiesData.fileGroups || []).map(fg => fg.key)));
-                        setExpandedFamilyKeys(new Set((partsAndFlexbodiesData.families || []).map(f => f.key)));
-                        setExpandedPartKeys(new Set((partsAndFlexbodiesData.parts || []).map(p => p.key)));
-                      }
-                    }}
-                    title={expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0) ? "Collapse all groups" : "Expand all groups"}
-                  >
-                    {expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0) ? 'Collapse' : 'Expand'}
-                  </button>
-                </div>
-              </div>
-
-              {/* 3/4-Level Explorer Tree: [File/Tab in Multi-Part] -> Family -> Variant Config -> Flexbody Submesh */}
-              <div className="explorer-tree-scrollable">
-                {filteredFamilies.length === 0 ? (
-                  <div className="explorer-empty-filter">
-                    No parts or submeshes matching "{explorerSearchQuery}"
-                  </div>
-                ) : (() => {
-                  const hasMultiFileGroups = (partsAndFlexbodiesData?.fileGroups?.length || 0) > 1;
-                  const renderFamilyGroup = (family) => {
-                    const isFamilyExpanded = expandedFamilyKeys.has(family.key) || Boolean(explorerSearchQuery);
-                    const isFamilySolo = soloFamilyKey === family.key;
-                    const isFamilyHidden = family.variants.every(v => isolatedPartKeys.has(v.key));
-                    const displayFamName = family.name || family.key;
-
-                    return (
-                      <div key={family.key} className={`explorer-family-group ${isFamilyHidden ? 'is-hidden' : ''} ${isFamilySolo ? 'is-solo' : ''}`}>
-                        {/* Level 1: Component Family Row */}
-                        <div
-                          className="explorer-family-row"
-                          onClick={() => toggleExpandFamily(family.key)}
-                          title={`Family: ${displayFamName} (${family.variants.length} config${family.variants.length > 1 ? 's' : ''}, ${family.totalNodes} nodes, ${family.totalBeams} beams)`}
-                        >
-                          <span className={`explorer-caret ${isFamilyExpanded ? 'expanded' : ''}`}>
-                            <ChevronDownIcon size={11} />
-                          </span>
-                          <span className="explorer-family-swatch" style={{ backgroundColor: family.color }} />
-                          <span className="explorer-family-name">{displayFamName}</span>
-                          <span className="explorer-family-configs-badge">
-                            {family.variants.length} config{family.variants.length > 1 ? 's' : ''}
-                          </span>
-                          <div className="explorer-part-badges">
-                            <span className="explorer-mini-badge nodes-badge">{family.totalNodes}n</span>
-                            <span className="explorer-mini-badge beams-badge">{family.totalBeams}b</span>
-                            {family.totalFlexbodies > 0 && (
-                              <span className="explorer-mini-badge meshes-badge">{family.totalFlexbodies}m</span>
-                            )}
-                          </div>
-                          <div className="explorer-row-actions" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              className={`explorer-icon-btn eye-btn ${isFamilyHidden ? 'hidden' : 'visible'}`}
-                              onClick={() => toggleFamilyVisibility(family.key)}
-                              title={isFamilyHidden ? `Show all in ${family.key}` : `Hide all in ${family.key}`}
-                            >
-                              <EyeIcon size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              className={`explorer-icon-btn solo-btn ${isFamilySolo ? 'active' : ''}`}
-                              onClick={() => toggleSoloFamily(family.key)}
-                              title={isFamilySolo ? `Unsolo ${family.key}` : `Solo family ${family.key}`}
-                            >
-                              S
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Level 2: Part Config Variants */}
-                        {isFamilyExpanded && (
-                          <div className="explorer-family-children">
-                            {family.variants.map((part) => {
-                              const isPartExpanded = expandedPartKeys.has(part.key) || Boolean(explorerSearchQuery);
-                              const isPartHidden = isFamilyHidden || isolatedPartKeys.has(part.key);
-                              const isPartSolo = soloPartKey === part.key;
-                              const flexbodies = part.flexbodies || [];
-
-                              return (
-                                <div key={part.key} className={`explorer-part-group ${isPartHidden ? 'is-hidden' : ''} ${isPartSolo ? 'is-solo' : ''}`}>
-                                  {/* Level 2: Config Variant Row */}
-                                  <div
-                                    className="explorer-part-row"
-                                    onClick={() => flexbodies.length > 0 && toggleExpandPart(part.key)}
-                                    title={`${part.key} (${part.nodeCount} nodes, ${part.beamCount} beams, ${flexbodies.length} submeshes)`}
-                                  >
-                                    {flexbodies.length > 0 ? (
-                                      <span className={`explorer-caret ${isPartExpanded ? 'expanded' : ''}`}>
-                                        <ChevronDownIcon size={10} />
-                                      </span>
-                                    ) : (
-                                      <span className="explorer-tree-bullet">•</span>
-                                    )}
-                                    <span className="explorer-part-swatch" style={{ backgroundColor: part.color }} />
-                                    <span className="explorer-part-name">{part.key}</span>
-                                    <div className="explorer-part-badges">
-                                      <span className="explorer-mini-badge nodes-badge">{part.nodeCount}n</span>
-                                      <span className="explorer-mini-badge beams-badge">{part.beamCount}b</span>
-                                      {flexbodies.length > 0 && (
-                                        <span className="explorer-mini-badge meshes-badge">{flexbodies.length}m</span>
-                                      )}
-                                    </div>
-                                    <div className="explorer-row-actions" onClick={(e) => e.stopPropagation()}>
-                                      <button
-                                        type="button"
-                                        className={`explorer-icon-btn eye-btn ${isPartHidden ? 'hidden' : 'visible'}`}
-                                        onClick={() => togglePartVisibility(part.key)}
-                                        title={isPartHidden ? `Show ${part.key}` : `Hide ${part.key}`}
-                                      >
-                                        <EyeIcon size={10} />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className={`explorer-icon-btn solo-btn ${isPartSolo ? 'active' : ''}`}
-                                        onClick={() => toggleSoloPart(part.key)}
-                                        title={isPartSolo ? `Unsolo ${part.key}` : `Solo ${part.key}`}
-                                      >
-                                        S
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {/* Level 3: Bound Flexbody Submeshes */}
-                                  {isPartExpanded && flexbodies.length > 0 && (
-                                    <div className="explorer-flexbody-children">
-                                      {flexbodies.map((fb) => {
-                                        const fbName = typeof fb === 'string' ? fb : fb.name;
-                                        const fbColor = (typeof fb === 'object' && fb.color) || part.color;
-                                        const isFbHidden = isPartHidden || hiddenFlexbodyNames.has(fbName);
-                                        const isFbSolo = soloFlexbodyName === fbName;
-
-                                        return (
-                                          <div
-                                            key={fbName}
-                                            className={`explorer-flexbody-row ${isFbHidden ? 'is-hidden' : ''} ${isFbSolo ? 'is-solo' : ''}`}
-                                            onMouseEnter={() => {
-                                              if (visualMeshManagerRef.current) {
-                                                visualMeshManagerRef.current.highlightSubmesh(fbName);
-                                              }
-                                            }}
-                                            onMouseLeave={() => {
-                                              if (visualMeshManagerRef.current) {
-                                                visualMeshManagerRef.current.highlightSubmesh(null);
-                                              }
-                                            }}
-                                            title={`Flexbody Mesh: ${fbName}${fb.triangles ? ` (${fb.triangles.toLocaleString()} triangles)` : ''}`}
-                                          >
-                                            <span className="explorer-tree-line" />
-                                            <span className="explorer-flexbody-dot" style={{ backgroundColor: fbColor }} />
-                                            <span className="explorer-flexbody-name">{fbName}</span>
-                                            {fb.triangles > 0 && (
-                                              <span className="explorer-mini-badge tris-badge">
-                                                {fb.triangles > 999 ? `${(fb.triangles / 1000).toFixed(1)}k` : fb.triangles} △
-                                              </span>
-                                            )}
-                                            <div className="explorer-row-actions">
-                                              <button
-                                                type="button"
-                                                className={`explorer-icon-btn eye-btn ${isFbHidden ? 'hidden' : 'visible'}`}
-                                                onClick={() => toggleFlexbodyVisibility(fbName)}
-                                                title={isFbHidden ? `Show ${fbName}` : `Hide ${fbName}`}
-                                              >
-                                                <EyeIcon size={9} />
-                                              </button>
-                                              <button
-                                                type="button"
-                                                className={`explorer-icon-btn solo-btn ${isFbSolo ? 'active' : ''}`}
-                                                onClick={() => toggleSoloFlexbody(fbName)}
-                                                title={isFbSolo ? `Unsolo ${fbName}` : `Solo ${fbName}`}
-                                              >
-                                                S
-                                              </button>
-                                            </div>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  };
-
-                  if (!hasMultiFileGroups) {
-                    return filteredFamilies.map(renderFamilyGroup);
-                  }
-
-                  return filteredFileGroups.map((fg) => {
-                    const isFileExpanded = expandedFileGroupKeys.has(fg.key) || Boolean(explorerSearchQuery);
-                    const isFileSolo = soloFileGroupKey === fg.key;
-                    const isFileHidden = fg.partKeys.every(pk => isolatedPartKeys.has(pk));
-
-                    return (
-                      <div key={fg.key} className={`explorer-file-group ${isFileHidden ? 'is-hidden' : ''} ${isFileSolo ? 'is-solo' : ''}`}>
-                        {/* Level 0: File / Tab Group Row (Multi-Part View) */}
-                        <div
-                          className="explorer-file-row"
-                          onClick={() => toggleExpandFileGroup(fg.key)}
-                          title={`File: ${fg.title} (${fg.families.length} families, ${fg.totalNodes} nodes, ${fg.totalBeams} beams)`}
-                        >
-                          <span className={`explorer-caret ${isFileExpanded ? 'expanded' : ''}`}>
-                            <ChevronDownIcon size={11} />
-                          </span>
-                          <span className="explorer-file-icon" style={{ color: fg.color }}>
-                            <FileIcon size={12} />
-                          </span>
-                          <span className="explorer-file-name">{fg.key}</span>
-                          <span className="explorer-family-configs-badge">
-                            {fg.families.length} {fg.families.length === 1 ? 'part' : 'parts'}
-                          </span>
-                          <div className="explorer-part-badges">
-                            <span className="explorer-mini-badge nodes-badge">{fg.totalNodes}n</span>
-                            <span className="explorer-mini-badge beams-badge">{fg.totalBeams}b</span>
-                          </div>
-                          <div className="explorer-row-actions" onClick={(e) => e.stopPropagation()}>
-                            <button
-                              type="button"
-                              className={`explorer-icon-btn eye-btn ${isFileHidden ? 'hidden' : 'visible'}`}
-                              onClick={() => toggleFileGroupVisibility(fg.key)}
-                              title={isFileHidden ? `Show all parts in ${fg.key}` : `Hide all parts in ${fg.key}`}
-                            >
-                              <EyeIcon size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              className={`explorer-icon-btn solo-btn ${isFileSolo ? 'active' : ''}`}
-                              onClick={() => toggleSoloFileGroup(fg.key)}
-                              title={isFileSolo ? `Unsolo ${fg.key}` : `Solo file ${fg.key}`}
-                            >
-                              S
-                            </button>
-                          </div>
-                        </div>
-
-                        {isFileExpanded && (
-                          <div className="explorer-file-children">
-                            {fg.families.map(renderFamilyGroup)}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            </div>
-          )}
-        </div>
-        )
-      )}
+      <ViewportHudDrawer
+        isMeshesTabActive={isMeshesTabActive}
+        isHudOpen={isHudOpen}
+        setIsHudOpen={setIsHudOpen}
+        jbeamParts={jbeamParts}
+        isColorHudCollapsed={isColorHudCollapsed}
+        setIsColorHudCollapsed={setIsColorHudCollapsed}
+        hudActiveTab={hudActiveTab}
+        setHudActiveTab={setHudActiveTab}
+        colorMode={colorMode}
+        setColorMode={setColorMode}
+        activeHeatmap={activeHeatmap}
+        setActiveHeatmap={setActiveHeatmap}
+        heatmapStats={heatmapStats}
+        activeCrashGroup={activeCrashGroup}
+        setActiveCrashGroup={setActiveCrashGroup}
+        crashGroupType={crashGroupType}
+        setCrashGroupType={setCrashGroupType}
+        crashZones={crashZones}
+        hasActiveIsolation={hasActiveIsolation}
+        hasActiveTypeFilter={hasActiveTypeFilter}
+        isNormalClean={isNormalClean}
+        handleResetToNormal={handleResetToNormal}
+        clearAllIsolation={clearAllIsolation}
+        toggleHideUnhideAll={toggleHideUnhideAll}
+        partsAndFlexbodiesData={partsAndFlexbodiesData}
+        typeFilters={typeFilters}
+        setTypeFilters={setTypeFilters}
+        detectedPhysics={detectedPhysics}
+        showTorsionBars={showTorsionBars}
+        setShowTorsionBars={setShowTorsionBars}
+        showSlideNodes={showSlideNodes}
+        setShowSlideNodes={setShowSlideNodes}
+        toggleTypeFilter={toggleTypeFilter}
+        soloTypeFilter={soloTypeFilter}
+        resetTypeFilterGroup={resetTypeFilterGroup}
+        showAllTypes={showAllTypes}
+        vehicleCounts={vehicleCounts}
+        explorerSearchQuery={explorerSearchQuery}
+        setExplorerSearchQuery={setExplorerSearchQuery}
+        filteredFileGroups={filteredFileGroups}
+        filteredFamilies={filteredFamilies}
+        totalFilteredVariants={totalFilteredVariants}
+        totalFilteredFlexbodies={totalFilteredFlexbodies}
+        isolatedPartKeys={isolatedPartKeys}
+        soloFileGroupKey={soloFileGroupKey}
+        soloFamilyKey={soloFamilyKey}
+        soloPartKey={soloPartKey}
+        hiddenFlexbodyNames={hiddenFlexbodyNames}
+        soloFlexbodyName={soloFlexbodyName}
+        expandedFileGroupKeys={expandedFileGroupKeys}
+        setExpandedFileGroupKeys={setExpandedFileGroupKeys}
+        expandedFamilyKeys={expandedFamilyKeys}
+        setExpandedFamilyKeys={setExpandedFamilyKeys}
+        expandedPartKeys={expandedPartKeys}
+        setExpandedPartKeys={setExpandedPartKeys}
+        isPartVisible={isPartVisible}
+        toggleFileGroupVisibility={toggleFileGroupVisibility}
+        toggleSoloFileGroup={toggleSoloFileGroup}
+        toggleExpandFileGroup={toggleExpandFileGroup}
+        toggleFamilyVisibility={toggleFamilyVisibility}
+        toggleSoloFamily={toggleSoloFamily}
+        toggleExpandFamily={toggleExpandFamily}
+        togglePartVisibility={togglePartVisibility}
+        toggleSoloPart={toggleSoloPart}
+        toggleFlexbodyVisibility={toggleFlexbodyVisibility}
+        toggleSoloFlexbody={toggleSoloFlexbody}
+        toggleExpandPart={toggleExpandPart}
+        highlightedSubmesh={highlightedSubmesh}
+        onHighlightSubmesh={onHighlightSubmesh}
+        visualMeshManagerRef={visualMeshManagerRef}
+      />
 
 
     </div>
@@ -6683,3 +3168,4 @@ export function JBeamViewport({
 }
 
 export default JBeamViewport;
+

@@ -287,21 +287,31 @@ export function BlenderOrientationGizmo({
             </radialGradient>
           </defs>
 
-          {/* Guidance Disc - Translucent Dark Glass */}
+          {/* Guidance Disc - Flat CAD Glass */}
           <circle
             cx={center}
             cy={center}
-            r="44"
-            fill="rgba(18, 20, 26, 0.65)"
-            stroke="rgba(255, 255, 255, 0.12)"
+            r="43"
+            fill="rgba(24, 30, 39, 0.78)"
+            stroke="rgba(220, 227, 236, 0.1)"
             strokeWidth="1"
+          />
+          <circle
+            cx={center}
+            cy={center}
+            r="24"
+            fill="none"
+            stroke="rgba(220, 227, 236, 0.05)"
+            strokeWidth="1"
+            strokeDasharray="2 3"
           />
 
           {/* Render axes sorted by depth */}
           {projectedAxes.map((axis) => {
             const isHovered = hoveredAxis === axis.id;
             const isActive = viewPreset === axis.preset;
-            const bubbleRadius = axis.isPositive ? 9.5 : 5.5;
+            const depthAlpha = Math.max(0.42, Math.min(1, 0.72 + (Number.isFinite(axis.depth) ? axis.depth : 0) * 0.28));
+            const bubbleRadius = axis.isPositive ? 9 : (isHovered ? 7.5 : 5.5);
 
             const getFill = () => {
               if (axis.isPositive) {
@@ -309,13 +319,14 @@ export function BlenderOrientationGizmo({
                 if (axis.id === 'y-front') return 'url(#gizmo-grad-y)';
                 return 'url(#gizmo-grad-z)';
               }
-              return isHovered ? axis.color : 'rgba(20, 22, 28, 0.88)';
+              return isHovered ? axis.color : 'rgba(24, 30, 39, 0.92)';
             };
 
             return (
               <g
                 key={axis.id}
                 className={`gizmo-axis-group ${isHovered ? 'hovered' : ''} ${isActive ? 'active-axis' : ''}`}
+                style={{ cursor: 'pointer', opacity: isHovered || isActive ? 1 : depthAlpha }}
                 onPointerEnter={() => setHoveredAxis(axis.id)}
                 onPointerLeave={() => setHoveredAxis(null)}
                 onPointerDown={(e) => {
@@ -325,7 +336,6 @@ export function BlenderOrientationGizmo({
                   e.stopPropagation();
                   if (onSetPreset) onSetPreset(axis.preset);
                 }}
-                style={{ cursor: 'pointer' }}
               >
                 {/* Connecting stem line */}
                 <line
@@ -334,9 +344,9 @@ export function BlenderOrientationGizmo({
                   x2={axis.x}
                   y2={axis.y}
                   stroke={axis.color}
-                  strokeWidth={axis.isPositive ? 2.5 : 1.5}
+                  strokeWidth={axis.isPositive ? 2 : 1.2}
                   strokeDasharray={axis.isPositive ? 'none' : '2 2'}
-                  opacity={axis.isPositive ? 0.92 : 0.45}
+                  opacity={axis.isPositive ? 0.9 : 0.45}
                   strokeLinecap="round"
                 />
 
@@ -345,23 +355,23 @@ export function BlenderOrientationGizmo({
                   <circle
                     cx={axis.x}
                     cy={axis.y}
-                    r={bubbleRadius + 3.5}
+                    r={bubbleRadius + 3}
                     fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="2"
+                    stroke="#38bdf8"
+                    strokeWidth="1.75"
                     opacity="0.95"
                   />
                 )}
 
-                {/* Hover Glow Halo */}
+                {/* Hover Halo */}
                 {isHovered && !isActive && (
                   <circle
                     cx={axis.x}
                     cy={axis.y}
-                    r={bubbleRadius + 3.5}
+                    r={bubbleRadius + 3}
                     fill="none"
                     stroke={axis.color}
-                    strokeWidth="1.8"
+                    strokeWidth="1.5"
                     opacity="0.85"
                   />
                 )}
@@ -370,27 +380,22 @@ export function BlenderOrientationGizmo({
                 <circle
                   cx={axis.x}
                   cy={axis.y}
-                  r={isHovered && !axis.isPositive ? 7 : bubbleRadius}
+                  r={bubbleRadius}
                   fill={getFill()}
-                  stroke={axis.isPositive ? 'rgba(255,255,255,0.2)' : axis.color}
-                  strokeWidth={axis.isPositive ? 0.8 : 2}
-                  style={{
-                    filter: axis.isPositive
-                      ? 'drop-shadow(0 2px 4px rgba(0,0,0,0.5))'
-                      : 'none',
-                    transition: 'r 0.12s ease'
-                  }}
+                  stroke={axis.isPositive ? 'rgba(255,255,255,0.22)' : axis.color}
+                  strokeWidth={axis.isPositive ? 0.8 : 1.6}
+                  style={{ transition: 'r 0.12s ease' }}
                 />
 
                 {/* Axis Letter Label */}
-                {axis.isPositive && (
+                {(axis.isPositive || isHovered) && (
                   <text
                     x={axis.x}
-                    y={axis.y + 3.5}
+                    y={axis.y + 3.2}
                     textAnchor="middle"
                     fill="#ffffff"
-                    fontSize="9.5"
-                    fontWeight="800"
+                    fontSize={axis.isPositive ? '9' : '7.5'}
+                    fontWeight="700"
                     fontFamily="system-ui, -apple-system, sans-serif"
                     pointerEvents="none"
                   >
@@ -414,10 +419,17 @@ export function BlenderOrientationGizmo({
           <circle
             cx={center}
             cy={center}
-            r="9"
-            fill="rgba(28, 30, 38, 0.9)"
-            stroke="rgba(255, 255, 255, 0.2)"
+            r="6"
+            fill="rgba(32, 38, 48, 0.95)"
+            stroke="rgba(220, 227, 236, 0.25)"
             strokeWidth="1.2"
+            style={{ pointerEvents: 'none' }}
+          />
+          <circle
+            cx={center}
+            cy={center}
+            r="2"
+            fill="rgba(220, 227, 236, 0.55)"
             style={{ pointerEvents: 'none' }}
           />
         </svg>
@@ -430,7 +442,7 @@ export function BlenderOrientationGizmo({
         )}
       </div>
 
-      {/* Blender Navigation Controls (Zoom, Pan, Iso, Fit) */}
+      {/* CAD Camera Navigation Controls (Zoom, Pan | Iso, Frame Fit) */}
       <div className="blender-gizmo-nav-column">
         {/* Zoom Button */}
         <button
@@ -443,9 +455,9 @@ export function BlenderOrientationGizmo({
           onPointerUp={handlePointerUpGizmo}
           onPointerCancel={handlePointerUpGizmo}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="11" cy="11" r="7.5" />
+            <line x1="20.5" y1="20.5" x2="16.3" y2="16.3" />
             <line x1="11" y1="8" x2="11" y2="14" />
             <line x1="8" y1="11" x2="14" y2="11" />
           </svg>
@@ -465,7 +477,7 @@ export function BlenderOrientationGizmo({
           onPointerUp={handlePointerUpGizmo}
           onPointerCancel={handlePointerUpGizmo}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="5 9 2 12 5 15" />
             <polyline points="9 5 12 2 15 5" />
             <polyline points="15 19 12 22 9 19" />
@@ -475,6 +487,8 @@ export function BlenderOrientationGizmo({
           </svg>
         </button>
 
+        <div className="gizmo-nav-divider" />
+
         {/* Isometric Snap Button */}
         <button
           type="button"
@@ -482,7 +496,7 @@ export function BlenderOrientationGizmo({
           title="Isometric 3D Perspective View (Iso)"
           onClick={() => onSetPreset && onSetPreset('iso')}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
             <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
             <line x1="12" y1="22.08" x2="12" y2="12" />
@@ -496,12 +510,12 @@ export function BlenderOrientationGizmo({
           title="Frame / Fit Entire Vehicle into View (. or Home)"
           onClick={() => onFit && onFit()}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-            <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-            <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-            <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="2.75" />
+            <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8" />
+            <path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8" />
+            <path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16" />
+            <path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
           </svg>
         </button>
       </div>

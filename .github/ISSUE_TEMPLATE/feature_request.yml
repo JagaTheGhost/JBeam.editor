@@ -1,0 +1,38 @@
+name: Feature Request
+description: Suggest a new feature, BeamNG JBeam diagnostic, or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make JBeam.editor better for BeamNG.drive modding? Share it below!
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What modding workflow problem does this solve?
+      description: A clear description of the pain point or missing capability.
+      placeholder: I'm often frustrated when editing...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you would like this feature to work in the editor or 3D viewport.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered (Optional)
+      description: Any workarounds or alternative approaches you've tried.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context (Optional)
+      description: Links to BeamNG.drive documentation, mockups, or example `.jbeam` structures.

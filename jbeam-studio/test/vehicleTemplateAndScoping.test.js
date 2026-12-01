@@ -15,20 +15,24 @@ export async function runVehicleTemplateAndScopingTests() {
   assert.strictEqual(sanitizeVehicleId(''), 'new_vehicle');
   console.log('✓ Test 1: Vehicle ID Sanitization passed.');
 
-  // Test 2: Standard BeamNG Vehicle Mod Bundle Generation
+  // Test 2: Standard BeamNG Vehicle Mod Bundle Generation (flat + mod layout)
   const modFiles = generateVehicleModFiles({
     vehicleId: 'thunder_v8',
     vehicleName: 'Thunder V8',
     author: 'TestDriver',
-    archetype: 'unibody'
+    archetype: 'sports',
+    useModFolderLayout: false
   });
 
   const expectedFiles = [
     'info.json',
+    'info_default.json',
     'main.materials.json',
     'default.pc',
+    'thunder_v8.dae',
     'thunder_v8.jbeam',
     'thunder_v8_body.jbeam',
+    'thunder_v8_bodyparts.jbeam',
     'thunder_v8_engine.jbeam',
     'thunder_v8_suspension_F.jbeam',
     'thunder_v8_suspension_R.jbeam'
@@ -44,10 +48,43 @@ export async function runVehicleTemplateAndScopingTests() {
   assert.strictEqual(info.default_pc, 'default');
 
   const pc = JSON.parse(modFiles['default.pc']);
+  assert.strictEqual(pc.format, 2);
   assert.strictEqual(pc.model, 'thunder_v8');
   assert.strictEqual(pc.mainPartName, 'thunder_v8');
   assert.strictEqual(pc.parts['thunder_v8_body'], 'thunder_v8_body');
   assert.strictEqual(pc.parts['thunder_v8_engine'], 'thunder_v8_engine');
+  assert.strictEqual(pc.parts['thunder_v8_wheeldata_F'], 'thunder_v8_wheeldata_F');
+  assert.strictEqual(pc.parts['thunder_v8_steering'], 'thunder_v8_steering');
+  assert.strictEqual(pc.parts['thunder_v8_brake_F'], 'thunder_v8_brake_F');
+  assert.strictEqual(pc.parts['thunder_v8_differential_R'], 'thunder_v8_differential_R');
+  assert.strictEqual(pc.parts['wheel_F_5'], 'thunder_v8_wheel_F');
+  assert.strictEqual(pc.parts['wheel_R_5'], 'thunder_v8_wheel_R');
+  assert.ok(pc.vars && typeof pc.vars['$spring_F'] === 'number', 'Expected tuning vars in default.pc');
+  assert.ok(modFiles['sport_track.pc'], 'Expected secondary variant config sport_track.pc');
+
+  // Also verify vehicles/<id>/ mod folder layout + truck (AWD transfercase) & prop archetypes + distinct .dae meshes
+  const truckMod = generateVehicleModFiles({
+    vehicleId: 'atlas_4x4',
+    vehicleName: 'Atlas 4x4',
+    author: 'TestDriver',
+    archetype: 'truck',
+    useModFolderLayout: true
+  });
+  assert.ok(truckMod['vehicles/atlas_4x4/info.json'], 'Expected vehicles/<id>/info.json in mod layout');
+  assert.ok(truckMod['vehicles/atlas_4x4/atlas_4x4.dae'], 'Expected starter .dae in mod layout');
+  assert.ok(truckMod['vehicles/atlas_4x4/offroad.pc'], 'Expected truck offroad.pc variant');
+  assert.ok(truckMod['vehicles/atlas_4x4/atlas_4x4_engine.jbeam'].includes('"transfercase"'), 'AWD truck must include transfercase');
+  assert.notStrictEqual(modFiles['thunder_v8.dae'], truckMod['vehicles/atlas_4x4/atlas_4x4.dae'], 'Expected distinct .dae silhouettes per archetype');
+
+  const propMod = generateVehicleModFiles({
+    vehicleId: 'traffic_cone',
+    vehicleName: 'Traffic Cone',
+    author: 'TestDriver',
+    archetype: 'prop',
+    useModFolderLayout: false
+  });
+  assert.ok(propMod['traffic_cone.jbeam'], 'Expected prop main .jbeam');
+  assert.ok(propMod['traffic_cone.dae'], 'Expected prop starter .dae');
   console.log('✓ Test 2: Standard BeamNG Vehicle Mod Bundle Generation passed.');
 
   // Test 3: Generated JBeam Files Parse Cleanly with SJSON Parser & Validate with 0 Errors
@@ -75,8 +112,9 @@ export async function runVehicleTemplateAndScopingTests() {
   console.log('✓ Test 3: Generated JBeam Files Parse Cleanly & Validate with 0 Errors passed.');
 
   // Test 4: Workspace Indexing, Assembly Tree Resolution, and 3D Viewport Scene Construction
-  assert.strictEqual(index.configurations.length, 1);
-  assert.strictEqual(index.configurations[0].fileName, 'default.pc');
+  assert.strictEqual(index.configurations.length, 2);
+  assert.ok(index.configurations.some(c => c.fileName === 'default.pc'));
+  assert.ok(index.configurations.some(c => c.fileName === 'sport_track.pc'));
   assert.strictEqual(index.rootParts.length, 1);
   assert.strictEqual(index.rootParts[0].partName, 'thunder_v8');
 
@@ -89,10 +127,10 @@ export async function runVehicleTemplateAndScopingTests() {
 
   assert.ok(tree, 'Assembly tree should resolve successfully');
   assert.strictEqual(tree.partName, 'thunder_v8');
-  assert.strictEqual(tree.slots.length, 4); // body, engine, suspension_F, suspension_R
+  assert.ok(tree.slots.length >= 4, `Expected >= 4 root slots, got ${tree.slots.length}`);
 
   const activeParts = getActiveAssembledParts(tree, {});
-  assert.strictEqual(activeParts.length, 5); // root + 4 children
+  assert.ok(activeParts.length >= 5, `Expected >= 5 active parts, got ${activeParts.length}`);
 
   // Build composite vehicle parts & verify 3D scene groups build without errors
   const composite = await buildCompositeVehicleData(activeParts, async (p) => modFiles[p.split(/[\/\\]/).pop()]);

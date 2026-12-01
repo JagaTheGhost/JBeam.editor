@@ -1,101 +1,119 @@
 import React, { useState, useEffect } from 'react';
-import { WarningIcon, CloseIcon } from './Icons.jsx';
+import { WarningIcon } from './Icons.jsx';
 
 /**
- * Early Beta Safety Notice Modal
- * Warns users to backup existing working vehicle mods before editing.
+ * Early Development Beta Notice Modal
+ * Strict acknowledgment warning requiring explicit button click to dismiss.
  */
 export function BetaCautionModal({
   isOpen,
-  version = 'v0.2Beta',
-  onAcknowledge,
-  onClose
+  version = 'v0.4Beta',
+  onAcknowledge
 }) {
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      setDontShowAgain(false);
-    }
+    if (!isOpen) return;
+    setDontShowAgain(false);
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleConfirm = () => {
-    onAcknowledge(dontShowAgain);
-  };
-
   return (
-    <div className="blueprint-modal-backdrop beta-caution-backdrop" onClick={onClose}>
+    <div className="modal-overlay dev-notice-overlay">
       <div
-        className="bng-dialog-card beta-caution-card"
+        className="modal-container dev-notice-modal"
         onClick={(e) => e.stopPropagation()}
-        role="dialog"
+        role="alertdialog"
         aria-modal="true"
-        aria-labelledby="beta-caution-title"
+        aria-labelledby="dev-notice-title"
       >
         {/* Header */}
-        <div className="bng-dialog-header beta-caution-header">
-          <div className="beta-caution-header-title">
-            <span className="beta-caution-icon-pill">
-              <WarningIcon size={18} />
-            </span>
-            <span id="beta-caution-title" className="bng-dialog-title">
-              Early Development Beta Notice ({version})
-            </span>
+        <div className="dev-notice-header">
+          <div className="dev-notice-icon-wrap">
+            <WarningIcon size={20} />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="bng-dialog-close-btn"
-            title="Close Notice (Esc)"
-          >
-            <CloseIcon size={12} />
-          </button>
+          <div className="dev-notice-header-copy">
+            <div className="dev-notice-brand-row">
+              <span className="dev-notice-brand">
+                JBeam<span className="dev-notice-brand-ext">.editor</span>
+              </span>
+              <span className="dev-notice-version-pill">{version}</span>
+            </div>
+            <h3 id="dev-notice-title" className="dev-notice-heading">
+              Early Development Beta Warning
+            </h3>
+          </div>
         </div>
 
-        {/* Body Content */}
-        <div className="bng-dialog-body beta-caution-body">
-          <div className="beta-caution-lead">
-            <strong>⚠️ Important Safety Recommendation:</strong>
-          </div>
-          <p className="beta-caution-paragraph">
-            This editor is currently in active <strong>Beta ({version})</strong> — an early development stage. You can expect occasional bugs, syntax glitches, or unexpected file writes that could alter or ruin your previous work.
+        {/* Body */}
+        <div className="dev-notice-body">
+          <p className="dev-notice-intro">
+            <strong className="dev-notice-brand-inline">
+              JBeam<span className="dev-notice-brand-ext">.editor</span>
+            </strong>{' '}
+            is in active <strong>Beta ({version})</strong>. Features and file writers are still evolving, so unexpected file edits or parser edge cases can occur.
           </p>
 
-          <div className="beta-caution-callout">
-            <div className="beta-caution-callout-icon">💾</div>
-            <div className="beta-caution-callout-text">
-              <strong>Please take time to create a backup copy</strong> of your previous working vehicle mods before opening and editing them in JBeam.editor.
-              <br />
-              <span className="beta-caution-callout-sub">Do not directly edit your only working copy of a project!</span>
+          <div className="dev-notice-card">
+            <div className="dev-notice-card-header">
+              <WarningIcon size={13} />
+              <span className="dev-notice-card-title">Before You Start Editing</span>
+            </div>
+            <div className="dev-notice-checklist">
+              <div className="dev-notice-check-item">
+                <span className="dev-notice-step-num">1</span>
+                <div className="dev-notice-step-copy">
+                  <strong>Create a backup copy</strong> of your vehicle mod before opening or saving files.
+                </div>
+              </div>
+              <div className="dev-notice-check-item">
+                <span className="dev-notice-step-num">2</span>
+                <div className="dev-notice-step-copy">
+                  <strong>Never edit your only working copy</strong> — always work on a duplicate folder.
+                </div>
+              </div>
             </div>
           </div>
 
-          <p className="beta-caution-note">
-            The developer suggests always working on a duplicate copy. Thank you for testing and supporting JBeam.editor development!
-          </p>
+          <div className="dev-notice-agentic-note">
+            *Project is been developed under <span>AGENTIC WORKFLOW</span>
+          </div>
         </div>
 
-        {/* Footer Actions */}
-        <div className="beta-caution-footer">
-          <label className="beta-caution-checkbox-label">
+        {/* Footer */}
+        <div className="dev-notice-footer">
+          <label className="dev-notice-checkbox-label">
             <input
               type="checkbox"
+              className="dev-notice-checkbox-input"
               checked={dontShowAgain}
               onChange={(e) => setDontShowAgain(e.target.checked)}
-              className="beta-caution-checkbox"
             />
-            <span>Don't show again until next update ({version})</span>
+            <span className="dev-notice-checkbox-box" aria-hidden="true">
+              {dontShowAgain && (
+                <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                  <path
+                    d="M2.5 6.2L4.9 8.6L9.5 3.6"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              )}
+            </span>
+            <span className="dev-notice-checkbox-text">
+              Don&apos;t show again until next update
+            </span>
           </label>
 
           <button
             type="button"
-            className="bng-btn primary beta-caution-confirm-btn"
-            onClick={handleConfirm}
-            title="Acknowledge notice and continue"
+            className="dev-notice-btn-primary"
+            onClick={() => onAcknowledge(dontShowAgain)}
           >
-            Thanks for the headsUP dev
+            I Understand, Continue
           </button>
         </div>
       </div>

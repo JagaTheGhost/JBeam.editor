@@ -2,6 +2,8 @@
 
 Welcome to the official **JBeam.editor** documentation! This wiki documents every tool, panel, viewport mode, and physics diagnostic in JBeam.editor in the style of BeamNG.drive's official modding documentation.
 
+> **Development Note:** This project is developed under an **Agentic Workflow**.
+
 ![JBeam.editor Assembly Overview](images/01-workspace-overview/1.png)
 
 ![JBeam.editor Split View](images/01-workspace-overview/2.png)

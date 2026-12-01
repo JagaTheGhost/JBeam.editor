@@ -10,9 +10,15 @@ import {
 } from '../src/features/jbeam/suspensionPhysicsParser.js';
 import {
   buildTorsionBarsGroup,
-  buildSlideNodesGroup
+  buildSlideNodesGroup,
+  KINEMATIC_COLORS
 } from '../src/features/viewport/suspensionVisualizer.js';
 import { validateJBeamDocument } from '../src/features/jbeam/jbeamValidator.js';
+import { extractMechanisms } from '../src/features/jbeam/mechanismParser.js';
+import { buildMechanismsGroup } from '../src/features/viewport/mechanismVisualizer.js';
+import { buildBeamsGroup, buildNodesGroup } from '../src/features/viewport/visualizers.js';
+import { extractCompletionSymbols } from '../src/features/jbeam/completionProvider.js';
+import { DEFAULT_APP_SETTINGS, loadAppSettings } from '../src/utils/appSettings.js';
 
 export function runSuspensionPhysicsTests() {
   console.log('\n--- Running Suspension Physics Tests (TorsionBars, Rails, SlideNodes, Kinematics) ---');
@@ -106,11 +112,12 @@ export function runSuspensionPhysicsTests() {
 
     const tbGroup = buildTorsionBarsGroup(tbars, nodes, { showLabels: false });
     assert.ok(tbGroup instanceof THREE.Group, 'Should construct Three.js group for torsionbars');
-    assert.ok(tbGroup.children.length >= 4, 'Should contain cylinder axis, reaction ring, lever arms and bushings');
+    assert.ok(tbGroup.children.length >= 6, 'Should contain cylinder axis, double torque arcs, 3D lever arms, end-joints, and clamp bushings');
 
-    const cylinder = tbGroup.children.find(c => c.geometry instanceof THREE.CylinderGeometry);
-    assert.ok(cylinder, 'Group must include central cylinder axis');
-    assert.strictEqual(cylinder.userData.type, 'torsionbar', 'Mesh userData should identify as torsionbar');
+    const cylinders = tbGroup.children.filter(c => c.geometry instanceof THREE.CylinderGeometry);
+    assert.ok(cylinders.length >= 5, 'Group must include central cylinder, 3D tubular lever arms, and bushing collars');
+    assert.strictEqual(cylinders[0].userData.type, 'torsionbar', 'Mesh userData should identify as torsionbar');
+    assert.strictEqual(KINEMATIC_COLORS.TORSIONBAR_AXIS, 0x2dd4bf, 'Torsionbar color should be Teal-Mint (distinct from |NORMAL green)');
 
     const rails = {
       test_rail: { links: ['r1', 'r2'], looped: false, capped: true }
@@ -124,9 +131,22 @@ export function runSuspensionPhysicsTests() {
     const tubeMesh = snGroup.children.find(c => c.geometry instanceof THREE.TubeGeometry);
     assert.ok(tubeMesh, 'Group must include guide rail tube');
     assert.strictEqual(tubeMesh.userData.type, 'rail', 'UserData must tag as rail');
+    assert.strictEqual(KINEMATIC_COLORS.RAIL_PATH, 0x3b82f6, 'Rail color should be Royal Cobalt (distinct from |HYDRO cyan)');
 
-    const collarMesh = snGroup.children.find(c => c.userData?.type === 'slidenode');
-    assert.ok(collarMesh, 'Group must include slidenode collar');
+    const carriageMesh = snGroup.children.find(c => c.userData?.type === 'slidenode' && c.geometry instanceof THREE.CylinderGeometry);
+    assert.ok(carriageMesh, 'Group must include rail-aligned slidenode carriage sleeve');
+    assert.ok(carriageMesh.userData.rail, 'SlideNode userData should link its parent rail');
+    const directionCones = snGroup.children.filter(c => c.userData?.type === 'slidenode' && c.geometry instanceof THREE.ConeGeometry);
+    assert.strictEqual(directionCones.length, 2, 'SlideNode carriage should include 2 opposing directional cones');
+
+    // Verify independent showRails / showSlideNodes filtering
+    const railsOnlyGroup = buildSlideNodesGroup(rails, slideNodes, nodes, { showRails: true, showSlideNodes: false });
+    assert.ok(railsOnlyGroup.children.some(c => c.userData?.type === 'rail'), 'Rails-only filter must render rails');
+    assert.ok(!railsOnlyGroup.children.some(c => c.userData?.type === 'slidenode'), 'Rails-only filter must hide slidenodes');
+
+    const slidesOnlyGroup = buildSlideNodesGroup(rails, slideNodes, nodes, { showRails: false, showSlideNodes: true });
+    assert.ok(!slidesOnlyGroup.children.some(c => c.userData?.type === 'rail'), 'SlideNodes-only filter must hide rails');
+    assert.ok(slidesOnlyGroup.children.some(c => c.userData?.type === 'slidenode'), 'SlideNodes-only filter must still render slidenodes');
 
     console.log('✓ Test 4: Three.js 3D scene construction passed.');
   }
@@ -171,6 +191,112 @@ export function runSuspensionPhysicsTests() {
     assert.ok(undefinedRailErr, 'Must flag slidenode referencing undefined rail');
 
     console.log('✓ Test 4: Structural diagnostics detection passed.');
+  }
+
+  // --------------------------------------------------------------------------
+  // Test 5: Specialized Beam 3D Geometry & Thrusters/Couplers/Props Visualizers
+  // --------------------------------------------------------------------------
+  {
+    const nodes = {
+      n1: { posX: 0, posY: 0, posZ: 0 },
+      n2: { posX: 0, posY: 0.5, posZ: 0 },
+      n3: { posX: 0.4, posY: 0.2, posZ: 0 },
+      n4: { posX: 0, posY: 0, posZ: 0.4 }
+    };
+    const beams = {
+      b_bounded: { 'id1:': 'n1', 'id2:': 'n2', beamType: '|BOUNDED' },
+      b_aniso: { 'id1:': 'n1', 'id2:': 'n3', beamType: '|ANISOTROPIC' },
+      b_lbeam: { 'id1:': 'n2', 'id2:': 'n3', 'id3:': 'n1', beamType: '|LBEAM' }
+    };
+
+    const beamsGroup = buildBeamsGroup(beams, nodes, null, { colorMode: 'type' });
+    assert.ok(beamsGroup.getObjectByName('bounded_limiters_group'), 'Should build 3D damper/collars for |BOUNDED');
+    assert.ok(beamsGroup.getObjectByName('anisotropic_beams_group'), 'Should build 3D diamond sleeve for |ANISOTROPIC');
+    assert.ok(beamsGroup.getObjectByName('lbeam_limiters_group'), 'Should build 3D bracket & tether for |LBEAM');
+
+    const mechPart = {
+      name: 'jet_coupler_part',
+      thrusters: [
+        ['id1:', 'id2:', 'factor', 'thrustLimit', 'control'],
+        ['n1', 'n2', 1.5, 5000, 'G']
+      ],
+      couplers: [
+        ['id1:', 'id2:'],
+        ['n3', 'n4', { couplerTag: 'tow_hook', couplerRadius: 0.08 }]
+      ],
+      props: [
+        ['func', 'mesh', 'idRef:', 'idX:', 'idY:'],
+        ['steering', 'wheel_mesh', 'n1', 'n3', 'n2']
+      ],
+      spotlights: [
+        ['id:', 'idX:', 'idY:', 'func'],
+        ['n2', 'n3', 'n4', 'headlight']
+      ]
+    };
+
+    const mechs = extractMechanisms(mechPart);
+    assert.strictEqual(mechs.thrusters.length, 1, 'Should extract 1 thruster');
+    assert.strictEqual(mechs.couplers.length, 1, 'Should extract 1 coupler');
+    assert.strictEqual(mechs.props.length, 1, 'Should extract 1 prop');
+    assert.strictEqual(mechs.lights.length, 1, 'Should extract 1 light');
+
+    const mechGroup = buildMechanismsGroup(mechs, nodes);
+    assert.ok(mechGroup.children.some(c => c.userData?.type === 'thruster'), 'Should render 3D thruster nozzle & plume');
+    assert.ok(mechGroup.children.some(c => c.userData?.type === 'coupler'), 'Should render 3D coupler latch rings');
+    assert.ok(mechGroup.children.some(c => c.userData?.type === 'prop'), 'Should render 3D prop pivot & spindle');
+    assert.ok(mechGroup.children.some(c => c.userData?.type === 'light'), 'Should render 3D light lens & aim frustum');
+
+    const syms = extractCompletionSymbols(`{
+      "variables": [["$trackoffset", "range", "m", "Wheels", 0.02, -0.05, 0.05]],
+      "nodes": [["fl1", 0.7, -1.2, 0.3], ["fl2", "$trackoffset", -1.2, 0.3]]
+    }`);
+    assert.ok(syms.nodeIds.includes('fl1') && syms.nodeIds.includes('fl2'), 'Completion extractor should find node IDs');
+    assert.ok(syms.varNames.includes('$trackoffset'), 'Completion extractor should find $variables');
+
+    console.log('✓ Test 5: Specialized beam 3D geometry & Thrusters/Couplers/Props/Lights/Autocomplete passed.');
+  }
+
+  // --------------------------------------------------------------------------
+  // Test 6: 3D vs 2D Node/Beam Shapes & App Settings Store
+  // --------------------------------------------------------------------------
+  {
+    const defaults = loadAppSettings();
+    assert.strictEqual(defaults.nodeShapeMode, '3d', 'Default nodeShapeMode should be 3d');
+    assert.strictEqual(defaults.beamShapeMode, '3d', 'Default beamShapeMode should be 3d');
+    assert.strictEqual(DEFAULT_APP_SETTINGS.editorTabSize, 2, 'Default editorTabSize should be 2');
+
+    const typedNodes = {
+      c1: { posX: 0, posY: 0, posZ: 0 },
+      sc1: { posX: 0.2, posY: 0, posZ: 0, selfCollision: true },
+      nc1: { posX: 0.4, posY: 0, posZ: 0, collision: false },
+      fw1r: { posX: 0.6, posY: 0, posZ: 0 },
+      em1: { posX: 0.8, posY: 0, posZ: 0 },
+      fx1: { posX: 1.0, posY: 0, posZ: 0, fixed: true }
+    };
+
+    const g3d = buildNodesGroup(typedNodes, null, 'type', null, null, 'ghost', null, { nodeShapeMode: '3d', nodeScale: 1.2 });
+    assert.ok(g3d.getObjectByName('node_sc1').geometry instanceof THREE.OctahedronGeometry, 'selfCollision 3D node should use OctahedronGeometry');
+    assert.ok(g3d.getObjectByName('node_fw1r').geometry instanceof THREE.CylinderGeometry, 'wheelHub 3D node should use CylinderGeometry');
+    assert.ok(g3d.getObjectByName('node_em1').geometry instanceof THREE.TetrahedronGeometry, 'mount 3D node should use TetrahedronGeometry');
+    assert.ok(g3d.getObjectByName('node_fx1').geometry instanceof THREE.BoxGeometry, 'fixed 3D node should use BoxGeometry');
+
+    const g2d = buildNodesGroup(typedNodes, null, 'type', null, null, 'ghost', null, { nodeShapeMode: '2d' });
+    assert.ok(g2d.getObjectByName('node_sc1').geometry instanceof THREE.SphereGeometry, '2D mode should use uniform SphereGeometry');
+    assert.ok(g2d.getObjectByName('node_fw1r').geometry instanceof THREE.SphereGeometry, '2D mode should use uniform SphereGeometry for hubs');
+
+    const typedBeams = {
+      b1: { 'id1:': 'c1', 'id2:': 'sc1', beamType: '|NORMAL' },
+      b2: { 'id1:': 'sc1', 'id2:': 'nc1', beamType: '|SUPPORT' }
+    };
+    const b3d = buildBeamsGroup(typedBeams, typedNodes, null, 'type', null, 'ghost', null, null, { beamShapeMode: '3d', beamThickness: 1.25 });
+    assert.ok(b3d.getObjectByName('3d_beams_instanced') instanceof THREE.InstancedMesh, '3D beam mode should render InstancedMesh rods');
+    assert.ok(b3d.getObjectByName('3d_support_dashes_instanced') instanceof THREE.InstancedMesh, '3D beam mode should render InstancedMesh support dashes');
+
+    const b2d = buildBeamsGroup(typedBeams, typedNodes, null, 'type', null, 'ghost', null, null, { beamShapeMode: '2d' });
+    assert.ok(b2d.getObjectByName('beams_lines') instanceof THREE.LineSegments, '2D beam mode should render LineSegments');
+    assert.ok(b2d.getObjectByName('support_beams_lines') instanceof THREE.LineSegments, '2D beam mode should render dashed support LineSegments');
+
+    console.log('✓ Test 6: 3D vs 2D Node/Beam shapes & App Settings store passed.');
   }
 
   console.log('All Suspension Physics tests passed successfully!\n');

@@ -1,0 +1,63 @@
+name: Bug Report
+description: Report a bug, crash, parser issue, or unexpected behavior in JBeam.editor
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please fill out the details below so we can reproduce and fix the issue quickly.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: Describe what went wrong and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: How can we reproduce this behavior?
+      value: |
+        1. Open JBeam.editor and load '...'
+        2. Click / press '...'
+        3. Observe error / unexpected behavior
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: JBeam.editor Version
+      description: Check the titlebar, Settings, or package.json version (e.g. v0.4Beta, v0.3Beta, or main branch).
+      placeholder: e.g. v0.4Beta
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - Other (please specify below)
+    validations:
+      required: true
+
+  - type: textarea
+    id: jbeam-snippet
+    attributes:
+      label: Relevant .jbeam / .pc Snippet or Logs (Optional)
+      description: If the issue happens with a specific JBeam file, paste a minimal snippet or console/Problems output.
+      render: json
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Context / Screenshots
+      description: Add any screenshots, dual-monitor setup details, or extra context here.

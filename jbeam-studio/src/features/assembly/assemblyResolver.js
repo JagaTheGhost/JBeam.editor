@@ -133,6 +133,7 @@ export function resolveAssemblyTree(
       description: slot.description || slot.name,
       allowTypes: slot.allowTypes,
       coreSlot: slot.coreSlot,
+      defaultPart: slot.default || '',
       chosenPart: chosenPartName,
       isNone,
       availableParts: compatibleParts,
@@ -226,6 +227,36 @@ export function applyNodeOffsets(node, slotOptions = null, variables = {}) {
   node.posZ = finalZ;
 }
 
+// Bounded cross-call cache of decoded & table-processed JBeam files (keyed by filePath, validated by exact text)
+const parsedBundleCache = new Map();
+const MAX_PARSED_BUNDLE_CACHE = 200;
+
+function cloneSectionDict(dict) {
+  if (!dict || typeof dict !== 'object') return dict;
+  if (Array.isArray(dict)) return dict.map(item => (item && typeof item === 'object' ? { ...item } : item));
+  const out = {};
+  for (const k of Object.keys(dict)) {
+    const val = dict[k];
+    if (val && typeof val === 'object') {
+      out[k] = Array.isArray(val) ? [...val] : { ...val };
+    } else {
+      out[k] = val;
+    }
+  }
+  return out;
+}
+
+function clonePartTemplate(part) {
+  if (!part || typeof part !== 'object') return part;
+  return {
+    ...part,
+    nodes: cloneSectionDict(part.nodes),
+    beams: cloneSectionDict(part.beams),
+    triangles: cloneSectionDict(part.triangles),
+    quads: cloneSectionDict(part.quads)
+  };
+}
+
 /**
  * Loads, parses, and merges full structural data for all active assembled parts.
  *
@@ -236,77 +267,117 @@ export function applyNodeOffsets(node, slotOptions = null, variables = {}) {
  */
 export async function buildCompositeVehicleData(activeParts, readFileFn, configVars = {}) {
   const compositeParts = {};
+  const loadedEntries = [];
+  const vehicleDefaultVars = {};
+  const callParsedCache = new Map(); // filePath -> parsedParts within this call
 
+  // Pass 1: Load, decode (with per-file & cross-call caching), and collect vehicle-wide default variables
   for (const item of activeParts) {
     try {
-      const text = await readFileFn(item.filePath);
-      if (!text) continue;
+      let parsedParts = callParsedCache.get(item.filePath);
+      if (!parsedParts) {
+        const text = await readFileFn(item.filePath);
+        if (!text) continue;
 
-      const bundle = decodeWithMeta(text, item.filePath, true);
-      if (!bundle?.data) continue;
+        const cached = parsedBundleCache.get(item.filePath);
+        if (cached && cached.text === text) {
+          parsedParts = cached.parsedParts;
+        } else {
+          const bundle = decodeWithMeta(text, item.filePath, true);
+          if (!bundle?.data) continue;
+          const [processed] = processAllParts(bundle.data);
+          parsedParts = processed;
+          if (parsedBundleCache.size >= MAX_PARSED_BUNDLE_CACHE) {
+            const oldestKey = parsedBundleCache.keys().next().value;
+            parsedBundleCache.delete(oldestKey);
+          }
+          parsedBundleCache.set(item.filePath, { text, parsedParts });
+        }
+        callParsedCache.set(item.filePath, parsedParts);
+      }
 
-      const [parsedParts] = processAllParts(bundle.data);
       if (parsedParts && parsedParts[item.partName]) {
-        const partData = parsedParts[item.partName];
-        partData.__color = item.color;
-        partData.__filePath = item.filePath;
-        partData.__partName = item.partName;
-
-        // Resolve variables combining part defaults, slot options, and vehicle config (.pc)
-        const slotVars = item.slotOptions?.variables || {};
-        const combinedVars = {
-          ...(configVars || {}),
-          ...resolveSlotVariables(slotVars, configVars || {})
-        };
-        const activeVars = sanitizeVariables(partData.variablesMap || {}, combinedVars);
-        resolvePartNodesAndBeams(partData, activeVars);
-
-        // Tag all nodes with owning part info & color, and apply BeamNG node offsets
-        if (partData.nodes) {
-          for (const nKey of Object.keys(partData.nodes)) {
-            if (nKey === '__meta') continue;
-            const node = partData.nodes[nKey];
-            node.__partName = item.partName;
-            node.__partColor = item.color;
-            node.__filePath = item.filePath;
-            applyNodeOffsets(node, item.slotOptions, activeVars);
+        const partData = clonePartTemplate(parsedParts[item.partName]);
+        if (partData.variablesMap) {
+          for (const [vName, vDef] of Object.entries(partData.variablesMap)) {
+            if (vehicleDefaultVars[vName] === undefined && vDef?.default !== undefined) {
+              vehicleDefaultVars[vName] = vDef.default;
+            }
           }
         }
-
-        // Tag all beams with owning part info & color
-        if (partData.beams) {
-          for (const bKey of Object.keys(partData.beams)) {
-            if (bKey === '__meta') continue;
-            partData.beams[bKey].__partName = item.partName;
-            partData.beams[bKey].__partColor = item.color;
-            partData.beams[bKey].__filePath = item.filePath;
-          }
-        }
-
-        // Tag all triangles with owning part info & color
-        if (partData.triangles) {
-          for (const tKey of Object.keys(partData.triangles)) {
-            if (tKey === '__meta') continue;
-            partData.triangles[tKey].__partName = item.partName;
-            partData.triangles[tKey].__partColor = item.color;
-            partData.triangles[tKey].__filePath = item.filePath;
-          }
-        }
-
-        // Tag all quads with owning part info & color
-        if (partData.quads) {
-          for (const qKey of Object.keys(partData.quads)) {
-            if (qKey === '__meta') continue;
-            partData.quads[qKey].__partName = item.partName;
-            partData.quads[qKey].__partColor = item.color;
-            partData.quads[qKey].__filePath = item.filePath;
-          }
-        }
-
-        compositeParts[item.partName] = partData;
+        loadedEntries.push({ item, partData });
       }
     } catch (err) {
       console.warn(`[AssemblyResolver] Error loading part ${item.partName}:`, err);
+    }
+  }
+
+  // Pass 2: Resolve variables, expressions, and node offsets with full vehicle context
+  for (const { item, partData } of loadedEntries) {
+    try {
+      partData.__color = item.color;
+      partData.__filePath = item.filePath;
+      partData.__partName = item.partName;
+      partData.__slotOptions = item.slotOptions || null;
+
+      const baseVars = {
+        ...vehicleDefaultVars,
+        ...(configVars || {})
+      };
+      const slotVars = item.slotOptions?.variables || {};
+      const combinedVars = {
+        ...baseVars,
+        ...resolveSlotVariables(slotVars, baseVars)
+      };
+      const activeVars = sanitizeVariables(partData.variablesMap || {}, combinedVars);
+      partData.__activeVars = activeVars;
+      resolvePartNodesAndBeams(partData, activeVars);
+
+      // Tag all nodes with owning part info & color, and apply BeamNG node offsets
+      if (partData.nodes) {
+        for (const nKey of Object.keys(partData.nodes)) {
+          if (nKey === '__meta') continue;
+          const node = partData.nodes[nKey];
+          node.__partName = item.partName;
+          node.__partColor = item.color;
+          node.__filePath = item.filePath;
+          applyNodeOffsets(node, item.slotOptions, activeVars);
+        }
+      }
+
+      // Tag all beams with owning part info & color
+      if (partData.beams) {
+        for (const bKey of Object.keys(partData.beams)) {
+          if (bKey === '__meta') continue;
+          partData.beams[bKey].__partName = item.partName;
+          partData.beams[bKey].__partColor = item.color;
+          partData.beams[bKey].__filePath = item.filePath;
+        }
+      }
+
+      // Tag all triangles with owning part info & color
+      if (partData.triangles) {
+        for (const tKey of Object.keys(partData.triangles)) {
+          if (tKey === '__meta') continue;
+          partData.triangles[tKey].__partName = item.partName;
+          partData.triangles[tKey].__partColor = item.color;
+          partData.triangles[tKey].__filePath = item.filePath;
+        }
+      }
+
+      // Tag all quads with owning part info & color
+      if (partData.quads) {
+        for (const qKey of Object.keys(partData.quads)) {
+          if (qKey === '__meta') continue;
+          partData.quads[qKey].__partName = item.partName;
+          partData.quads[qKey].__partColor = item.color;
+          partData.quads[qKey].__filePath = item.filePath;
+        }
+      }
+
+      compositeParts[item.partName] = partData;
+    } catch (err) {
+      console.warn(`[AssemblyResolver] Error resolving part ${item.partName}:`, err);
     }
   }
 

@@ -1,7 +1,8 @@
 # JBeam.editor — Complete Reference Manual & Feature Guide
 
-> **Version:** v0.2Beta  
-> **Target Application:** BeamNG.drive Vehicle & Physics Development Environment
+> **Version:** v0.4Beta  
+> **Target Application:** BeamNG.drive Vehicle & Physics Development Environment  
+> **Development:** Developed under an **Agentic Workflow**
 
 ---
 
@@ -19,13 +20,14 @@
 10. [Geometry & Modeling Operations](#10-geometry--modeling-operations)
 11. [Multi-Part Vehicle Assembly & Slot Manager](#11-multi-part-vehicle-assembly--slot-manager)
 12. [Dedicated 3D Meshes (.DAE) Panel & Multi-Spawn](#12-dedicated-3d-meshes-dae-panel--multi-spawn)
-13. [Mechanical Workspace & Dyno Studio [EXPERIMENTAL]](#13-mechanical-workspace--dyno-studio-experimental)
-14. [Live Simulation Socket Connection (SimConnection)](#14-live-simulation-socket-connection-simconnection)
-15. [Multi-Layer Diagnostics & Problems Panel](#15-multi-layer-diagnostics--problems-panel)
-16. [PressureWheels & Soft-Body Tire Simulation](#16-pressurewheels--soft-body-tire-simulation)
-17. [Suspension Mechanics & Kinematics Sweep](#17-suspension-mechanics--kinematics-sweep)
-18. [Custom Web Bootstrapper Installer & Auto-Updates](#18-custom-web-bootstrapper-installer--auto-updates)
+13. [Live Simulation Socket Connection (SimConnection)](#13-live-simulation-socket-connection-simconnection)
+14. [Multi-Layer Diagnostics & Problems Panel](#14-multi-layer-diagnostics--problems-panel)
+15. [PressureWheels & Soft-Body Tire Simulation](#15-pressurewheels--soft-body-tire-simulation)
+16. [Suspension Mechanics & Kinematics Sweep](#16-suspension-mechanics--kinematics-sweep)
+17. [Crash & Detachment Zones (`breakGroup` & `deformGroup`)](#17-crash--detachment-zones-breakgroup--deformgroup)
+18. [Distribution & In-App Auto-Updates](#18-distribution--in-app-auto-updates)
 19. [Comprehensive Keyboard Shortcuts Cheat Sheet](#19-comprehensive-keyboard-shortcuts-cheat-sheet)
+- [In Development Features (`IN DEVELOPMENT`)](#in-development-features)
 
 ---
 
@@ -162,17 +164,7 @@ BeamNG vehicles are designed symmetrically across the vehicle centerline ($X=0$)
 
 ---
 
-## 13. Mechanical Workspace & Dyno Studio [EXPERIMENTAL]
-
-A comprehensive vehicle dynamics and powertrain analysis suite:
-* **Interactive Dyno**: Live horsepower and torque curves with RPM scrub slider and gear top speed calculator.
-* **Gearing & Sawtooth Simulator**: Analyzes transmission shift drops, final drive, and tire radius.
-* **Ackermann Steering Kinematics**: Lock-to-lock steering angle simulator visualizing inside vs outside wheel divergence.
-* **Device Architecture**: Hierarchical tree for engines, gearboxes, differentials, shafts, mounts, and fuel storage with **Focus 3D** and **Jump to Code**.
-
----
-
-## 14. Live Simulation Socket Connection (SimConnection)
+## 13. Live Simulation Socket Connection (SimConnection)
 
 Connects JBeam.editor directly to a running session of **BeamNG.drive**:
 * **Live Deformation Sync**: Mirrors real-time vehicle deformation from the simulator into the 3D viewport.
@@ -181,7 +173,7 @@ Connects JBeam.editor directly to a running session of **BeamNG.drive**:
 
 ---
 
-## 15. Multi-Layer Diagnostics & Problems Panel
+## 14. Multi-Layer Diagnostics & Problems Panel
 
 * Flags SJSON syntax errors, unclosed brackets, and broken tokens.
 * Detects dangling beams referencing missing node IDs.
@@ -190,7 +182,7 @@ Connects JBeam.editor directly to a running session of **BeamNG.drive**:
 
 ---
 
-## 16. PressureWheels & Soft-Body Tire Simulation
+## 15. PressureWheels & Soft-Body Tire Simulation
 
 * **BeamNG `pressureWheels` & Legacy `hubWheels` Parser**:
   * Decodes single-part and multi-part wheel assemblies (suspension spindle nodes + rim hub parameters + tire tread and PSI parameters).
@@ -211,7 +203,7 @@ Connects JBeam.editor directly to a running session of **BeamNG.drive**:
 
 ---
 
-## 17. Suspension Mechanics & Kinematics Sweep
+## 16. Suspension Mechanics & Kinematics Sweep
 
 * **TorsionBars (Anti-Roll / Swaybars)**:
   * Complete 4-node parser (`[id1, id2, id3, id4]`) decoding lever arm tips (`id1`, `id4`) and chassis pivots (`id2`, `id3`).
@@ -224,7 +216,7 @@ Connects JBeam.editor directly to a running session of **BeamNG.drive**:
 
 ---
 
-## 18. Crash & Detachment Zones (`breakGroup` & `deformGroup`)
+## 17. Crash & Detachment Zones (`breakGroup` & `deformGroup`)
 
 BeamNG handles part detachment and visual damage deformation using group triggers:
 * **`breakGroup` (Detachment Latches & Hinges)**:
@@ -242,19 +234,18 @@ BeamNG handles part detachment and visual damage deformation using group trigger
 
 ---
 
-## 19. Custom Web Bootstrapper Installer & Auto-Updates
+## 18. Distribution & In-App Auto-Updates
 
-* **Standalone Installer (`JBeam.editor-Setup-v0.2Beta.exe`)**:
-  * Auto-discovers BeamNG.drive Steam and userfolder locations.
-  * Registers file associations for `.jbeam` and `.pc`.
-  * Adds Windows Explorer right-click context menu (*Open in JBeam.editor*).
-* **In-App Auto-Updates**:
-  * Silently checks GitHub Releases API on startup.
-  * Displays a BeamNG-themed update notification banner with a 1-click update link.
+* **Portable Windows Releases**:
+  * Distributed as a standalone Windows x64 ZIP archive on [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases).
+  * Extract and launch `JBeam.editor.exe` directly with zero external installer dependencies.
+* **Universal In-Place Self-Updater**:
+  * Silently checks GitHub Releases API on startup (configurable in **Settings**).
+  * Displays an update notification banner with live streaming progress (percentage, speed, ETA) and performs a zero-downtime detached swap with automatic UAC elevation protection when needed.
 
 ---
 
-## 20. Comprehensive Keyboard Shortcuts Cheat Sheet
+## 19. Comprehensive Keyboard Shortcuts Cheat Sheet
 
 | Action | Shortcut | Context |
 | :--- | :--- | :--- |
@@ -273,4 +264,18 @@ BeamNG handles part detachment and visual damage deformation using group trigger
 | **Extrude Selected Nodes** | <kbd>E</kbd> | 3D Viewport (Node Selected) |
 | **Quick-Connect Beams** | <kbd>F</kbd> | 3D Viewport (2+ Nodes Selected) |
 | **Subdivide Selected Beam** | <kbd>W</kbd> | 3D Viewport (Beam Selected) |
+
+---
+
+## In Development Features
+
+> **Status: `IN DEVELOPMENT`** — The features below are currently hidden from the active UI while under redesign and are not yet included in the current release.
+
+### Mechanical Workspace & Dyno Studio `[IN DEVELOPMENT]`
+
+A vehicle dynamics and powertrain analysis suite currently under active development:
+* **Interactive Dyno**: Live horsepower and torque curves with RPM scrub slider and gear top speed calculator.
+* **Gearing & Sawtooth Simulator**: Analyzes transmission shift drops, final drive, and tire radius.
+* **Ackermann Steering Kinematics**: Lock-to-lock steering angle simulator visualizing inside vs outside wheel divergence.
+* **Device Architecture**: Hierarchical tree for engines, gearboxes, differentials, shafts, mounts, and fuel storage with **Focus 3D** and **Jump to Code**.
 

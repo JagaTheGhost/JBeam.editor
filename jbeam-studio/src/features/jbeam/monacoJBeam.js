@@ -6,8 +6,10 @@
 
 import { registerJBeamHoverProvider } from './hoverProvider.js';
 import { registerJBeamRenameProvider } from './renameProvider.js';
+import { registerJBeamCompletionProvider } from './completionProvider.js';
+import { JBEAM_LANGUAGE_ID } from '../../domain/jbeam/constants.js';
 
-export const JBEAM_LANGUAGE_ID = 'jbeam';
+export { JBEAM_LANGUAGE_ID };
 
 let symmetryGetter = () => true;
 export function setSymmetryGetter(fn) {
@@ -168,6 +170,9 @@ export function registerJBeamLanguage(monaco) {
 
   // Register Monaco Rename Provider (F2 / Rename Symbol) for cascading node renames
   registerJBeamRenameProvider(monaco, () => symmetryGetter());
+
+  // Register Monaco Completion Provider for node IDs, $variables, beamTypes, and JBeam properties
+  registerJBeamCompletionProvider(monaco);
 }
 
 export default {

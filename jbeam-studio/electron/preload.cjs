@@ -26,10 +26,18 @@ contextBridge.exposeInMainWorld('jbeamAPI', {
   saveFileDialog: (content, defaultPath) => ipcRenderer.invoke('dialog-save-file', { content, defaultPath }),
   saveDirectFile: (filePath, content) => ipcRenderer.invoke('file-save-direct', { filePath, content }),
   createDirectFolder: (folderPath) => ipcRenderer.invoke('folder-create-direct', { folderPath }),
+  renameFile: (oldPath, newName) => ipcRenderer.invoke('file-rename', { oldPath, newName }),
+  deleteFile: (targetPath) => ipcRenderer.invoke('file-delete', { targetPath }),
+  copyFile: (srcPath, targetDir) => ipcRenderer.invoke('file-copy', { srcPath, targetDir }),
+  moveFile: (srcPath, targetDir) => ipcRenderer.invoke('file-move', { srcPath, targetDir }),
   readFile: (filePath) => ipcRenderer.invoke('file-read', filePath),
   readWorkspaceTree: (folderPath) => ipcRenderer.invoke('workspace-read-tree', folderPath),
   readDirectory: (folderPath) => ipcRenderer.invoke('workspace-read-tree', folderPath),
   scanVehicle: (folderPath) => ipcRenderer.invoke('workspace-scan-vehicle', folderPath),
+  pickBeamngFolder: () => ipcRenderer.invoke('beamng-pick-folder'),
+  scanBeamngCommon: (gameOrCommonPath) => ipcRenderer.invoke('beamng-scan-common', gameOrCommonPath),
+  readBeamngCommonFiles: (gameOrCommonPath, targetPaths) => ipcRenderer.invoke('beamng-read-common-files', gameOrCommonPath, targetPaths),
+  readBeamngCommonDaesExact: (gameOrCommonPath, targetDirs) => ipcRenderer.invoke('beamng-read-common-daes-exact', gameOrCommonPath, targetDirs),
   createVehicleProject: (payload) => ipcRenderer.invoke('workspace-create-vehicle', payload),
 
   // BeamNG Live Simulation Socket Bridge

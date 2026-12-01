@@ -1,13 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   CubeIcon,
-  FolderIcon,
-  EyeIcon,
-  EyeOffIcon,
-  CheckIcon,
-  FilePlusIcon,
-  CloseIcon,
-  ChevronDownIcon
+  FolderIcon
 } from '../../components/Icons.jsx';
 import { sanitizeVehicleId } from '../templates/vehicleTemplateGenerator.js';
 import {
@@ -16,6 +10,8 @@ import {
   generateMultiMeshJBeam
 } from './meshJBeamGenerator.js';
 import { buildSubmeshPrefixTree } from './submeshTreeUtils.js';
+import { SubmeshTreeList } from './components/SubmeshTreeList.jsx';
+import { MeshJBeamGeneratorSection } from './components/MeshJBeamGeneratorSection.jsx';
 
 /**
  * Dedicated 3D Mesh (.DAE Collada) Sidebar Panel
@@ -41,7 +37,10 @@ export function DaeMeshPanel({
   onMeshOpacityChange = null,
   meshWireframe = false,
   onMeshWireframeChange = null,
-  onCreateJBeamForMesh = null
+  onCreateJBeamForMesh = null,
+  highlightedSubmesh = null,
+  onHighlightSubmesh = null,
+  onToggleGroupSpawn = null
 }) {
   // Search & Filter Tabs for Section 1
   const [searchQuery, setSearchQuery] = useState('');
@@ -720,272 +719,25 @@ export function DaeMeshPanel({
                   <div style={{ padding: '14px', textAlign: 'center', fontSize: '11px', color: '#64748b' }}>
                     {searchQuery ? `No meshes match "${searchQuery}"` : 'No meshes in this view filter'}
                   </div>
-                ) : (() => {
-                  const renderLeafRow = (name, displayLabel = name, depth = 0) => {
-                    const isSpawned = spawnedMeshNames.has(name);
-                    const isSelectedForJBeam = selectedMeshes.has(name);
-                    const details = visualMeshSubmeshDetails[name];
-
-                    return (
-                      <div
-                        key={name}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '4px 8px',
-                          paddingLeft: `${(explorerViewMode === 'tree' ? 6 : 8) + depth * 14}px`,
-                          borderRadius: '4px',
-                          marginBottom: '2px',
-                          background: isSelectedForJBeam
-                            ? 'rgba(56, 189, 248, 0.12)'
-                            : (isSpawned ? 'rgba(255, 255, 255, 0.03)' : 'transparent'),
-                          border: isSelectedForJBeam
-                            ? '1px solid rgba(56, 189, 248, 0.35)'
-                            : '1px solid transparent',
-                          transition: 'background 0.15s, border-color 0.15s'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
-                          {explorerViewMode === 'tree' && (
-                            <span style={{ width: '11px', flexShrink: 0 }} />
-                          )}
-                          <input
-                            type="checkbox"
-                            checked={isSelectedForJBeam}
-                            onChange={() => handleToggleMeshSelection(name)}
-                            onClick={(e) => e.stopPropagation()}
-                            title={isSelectedForJBeam ? 'Remove from JBeam part' : 'Include in JBeam part'}
-                            style={{
-                              accentColor: '#38bdf8',
-                              cursor: 'pointer',
-                              margin: 0
-                            }}
-                          />
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (onToggleSpawnMesh) onToggleSpawnMesh(name);
-                            }}
-                            title={isSpawned ? 'Despawn from 3D Viewport' : 'Spawn into 3D Viewport'}
-                            style={{
-                              background: isSpawned ? 'rgba(34, 197, 94, 0.2)' : 'rgba(255, 255, 255, 0.06)',
-                              border: isSpawned ? '1px solid rgba(34, 197, 94, 0.5)' : '1px solid rgba(255, 255, 255, 0.15)',
-                              color: isSpawned ? '#4ade80' : '#64748b',
-                              borderRadius: '3px',
-                              padding: '2px 4px',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
-                          >
-                            {isSpawned ? <EyeIcon size={12} /> : <EyeOffIcon size={12} />}
-                          </button>
-
-                          <span
-                            onClick={() => handleToggleMeshSelection(name)}
-                            title={name}
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: isSelectedForJBeam ? 600 : 500,
-                              color: isSelectedForJBeam ? '#38bdf8' : (isSpawned ? '#f1f5f9' : '#94a3b8'),
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              cursor: 'pointer',
-                              userSelect: 'none'
-                            }}
-                          >
-                            {displayLabel}
-                          </span>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-                          {isSelectedForJBeam && (
-                            <span style={{
-                              fontSize: '9px',
-                              color: '#38bdf8',
-                              background: 'rgba(56, 189, 248, 0.2)',
-                              padding: '1px 4px',
-                              borderRadius: '3px',
-                              fontWeight: 600
-                            }}>
-                              JBeam
-                            </span>
-                          )}
-
-                          {details && (
-                            <span style={{
-                              fontSize: '10px',
-                              color: '#64748b',
-                              background: 'rgba(255, 255, 255, 0.04)',
-                              padding: '1px 5px',
-                              borderRadius: '3px',
-                              whiteSpace: 'nowrap'
-                            }}>
-                              {details.triangles ? `${details.triangles.toLocaleString()} tris` : `${details.vertices || 0} pts`}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  };
-
-                  const renderTreeNode = (node, depth = 0) => {
-                    if (node.type === 'leaf') {
-                      return renderLeafRow(node.name, node.label, depth);
-                    }
-
-                    const isExpanded = Boolean(searchQuery.trim()) || expandedFolderIds.has(node.id);
-                    const allSelected = node.meshNames.every(m => selectedMeshes.has(m));
-                    const someSelected = !allSelected && node.meshNames.some(m => selectedMeshes.has(m));
-                    const spawnedInGroup = node.meshNames.filter(m => spawnedMeshNames.has(m)).length;
-                    const allSpawned = spawnedInGroup === node.meshCount;
-                    const someSpawned = !allSpawned && spawnedInGroup > 0;
-
-                    return (
-                      <div key={node.id}>
-                        <div
-                          onClick={() => toggleFolderExpand(node.id)}
-                          title={`${node.label} (${node.meshCount} meshes${node.totalTriangles > 0 ? `, ${node.totalTriangles.toLocaleString()} tris` : ''})`}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '4px 8px',
-                            paddingLeft: `${6 + depth * 14}px`,
-                            borderRadius: '4px',
-                            marginBottom: '2px',
-                            background: allSelected
-                              ? 'rgba(56, 189, 248, 0.14)'
-                              : 'rgba(255, 255, 255, 0.04)',
-                            border: someSelected || allSelected
-                              ? '1px solid rgba(56, 189, 248, 0.28)'
-                              : '1px solid rgba(255, 255, 255, 0.05)',
-                            cursor: 'pointer',
-                            userSelect: 'none'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: '#94a3b8',
-                              transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                              transition: 'transform 0.12s ease',
-                              flexShrink: 0
-                            }}>
-                              <ChevronDownIcon size={11} />
-                            </span>
-
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              ref={(el) => {
-                                if (el) el.indeterminate = someSelected;
-                              }}
-                              onChange={() => handleToggleGroupSelection(node.meshNames)}
-                              onClick={(e) => e.stopPropagation()}
-                              title={allSelected ? `Uncheck all ${node.meshCount} meshes in ${node.label}` : `Include all ${node.meshCount} meshes in ${node.label}`}
-                              style={{
-                                accentColor: '#38bdf8',
-                                cursor: 'pointer',
-                                margin: 0,
-                                flexShrink: 0
-                              }}
-                            />
-
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (onToggleSpawnMesh) onToggleSpawnMesh(node.meshNames);
-                              }}
-                              title={allSpawned ? `Despawn all ${node.meshCount} in ${node.label}` : `Spawn all ${node.meshCount} in ${node.label}`}
-                              style={{
-                                background: allSpawned
-                                  ? 'rgba(34, 197, 94, 0.2)'
-                                  : someSpawned
-                                    ? 'rgba(56, 189, 248, 0.18)'
-                                    : 'rgba(255, 255, 255, 0.06)',
-                                border: allSpawned
-                                  ? '1px solid rgba(34, 197, 94, 0.5)'
-                                  : someSpawned
-                                    ? '1px solid rgba(56, 189, 248, 0.45)'
-                                    : '1px solid rgba(255, 255, 255, 0.15)',
-                                color: allSpawned ? '#4ade80' : (someSpawned ? '#38bdf8' : '#64748b'),
-                                borderRadius: '3px',
-                                padding: '2px 4px',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0
-                              }}
-                            >
-                              {allSpawned || someSpawned ? <EyeIcon size={12} /> : <EyeOffIcon size={12} />}
-                            </button>
-
-                            <span style={{ display: 'inline-flex', color: '#38bdf8', flexShrink: 0 }}>
-                              <FolderIcon size={12} />
-                            </span>
-
-                            <span style={{
-                              fontSize: '11px',
-                              fontWeight: 600,
-                              color: '#e2e8f0',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap'
-                            }}>
-                              {node.label}
-                            </span>
-
-                            <span style={{
-                              fontSize: '9.5px',
-                              color: '#7dd3fc',
-                              background: 'rgba(56, 189, 248, 0.14)',
-                              padding: '0px 5px',
-                              borderRadius: '8px',
-                              fontWeight: 600,
-                              flexShrink: 0
-                            }}>
-                              {node.meshCount}
-                            </span>
-                          </div>
-
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                            {node.totalTriangles > 0 && (
-                              <span style={{
-                                fontSize: '10px',
-                                color: '#64748b',
-                                background: 'rgba(255, 255, 255, 0.04)',
-                                padding: '1px 5px',
-                                borderRadius: '3px',
-                                whiteSpace: 'nowrap'
-                              }}>
-                                {node.totalTriangles > 999
-                                  ? `${(node.totalTriangles / 1000).toFixed(1)}k tris`
-                                  : `${node.totalTriangles} tris`}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {isExpanded && node.children.map(child => renderTreeNode(child, depth + 1))}
-                      </div>
-                    );
-                  };
-
-                  if (explorerViewMode === 'flat') {
-                    return filteredSubnames.map(name => renderLeafRow(name, name, 0));
-                  }
-                  return submeshTree.nodes.map(node => renderTreeNode(node, 0));
-                })()}
+                ) : (
+                  <SubmeshTreeList
+                    filteredSubnames={filteredSubnames}
+                    submeshTree={submeshTree}
+                    explorerViewMode={explorerViewMode}
+                    searchQuery={searchQuery}
+                    expandedFolderIds={expandedFolderIds}
+                    toggleFolderExpand={toggleFolderExpand}
+                    spawnedMeshNames={spawnedMeshNames}
+                    selectedMeshes={selectedMeshes}
+                    visualMeshSubmeshDetails={visualMeshSubmeshDetails}
+                    highlightedSubmesh={highlightedSubmesh}
+                    onHighlightSubmesh={onHighlightSubmesh}
+                    onToggleSpawnMesh={onToggleSpawnMesh}
+                    onToggleGroupSpawn={onToggleGroupSpawn}
+                    handleToggleMeshSelection={handleToggleMeshSelection}
+                    handleToggleGroupSelection={handleToggleGroupSelection}
+                  />
+                )}
               </div>
 
               {/* Viewport Render Controls */}
@@ -1037,305 +789,27 @@ export function DaeMeshPanel({
 
             {/* ======================================================== */}
             {/* PART 2: Create JBeam File for Selected 3D Meshes         */}
-            {/* ======================================================== */}
-            <div className="dae-section-part2" style={{
-              background: 'rgba(0, 0, 0, 0.25)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
-              borderRadius: '8px',
-              padding: '12px 14px'
-            }}>
-              {/* Header with Selected Mesh Count Badge */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <FilePlusIcon size={14} style={{ color: '#38bdf8' }} />
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#f1f5f9', letterSpacing: '0.02em' }}>
-                    2. Create JBeam for 3D Mesh(es)
-                  </span>
-                </div>
-                <span style={{
-                  fontSize: '10px',
-                  padding: '1px 6px',
-                  borderRadius: '10px',
-                  background: selectedCount > 0 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                  color: selectedCount > 0 ? '#38bdf8' : '#94a3b8',
-                  fontWeight: 600
-                }}>
-                  {selectedCount} {selectedCount === 1 ? 'Mesh' : 'Meshes'} Included
-                </span>
-              </div>
-
-              {/* Feedback Notifications */}
-              {creationSuccessMsg && (
-                <div style={{
-                  padding: '6px 10px',
-                  background: 'rgba(34, 197, 94, 0.15)',
-                  border: '1px solid rgba(34, 197, 94, 0.3)',
-                  borderRadius: '4px',
-                  color: '#4ade80',
-                  fontSize: '11px',
-                  marginBottom: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}>
-                  <CheckIcon size={12} />
-                  <span>{creationSuccessMsg}</span>
-                </div>
-              )}
-
-              {creationErrorMsg && (
-                <div style={{
-                  padding: '6px 10px',
-                  background: 'rgba(239, 68, 68, 0.15)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  borderRadius: '4px',
-                  color: '#f87171',
-                  fontSize: '11px',
-                  marginBottom: '10px'
-                }}>
-                  {creationErrorMsg}
-                </div>
-              )}
-
-              {/* Quick Actions Row */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <button
-                  type="button"
-                  onClick={handleSelectAllSpawned}
-                  disabled={spawnedCount === 0}
-                  title="Include all currently spawned 3D meshes in this JBeam part"
-                  style={{
-                    background: 'rgba(56, 189, 248, 0.1)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
-                    color: '#38bdf8',
-                    padding: '3px 8px',
-                    borderRadius: '4px',
-                    fontSize: '10px',
-                    fontWeight: 600,
-                    cursor: spawnedCount === 0 ? 'not-allowed' : 'pointer',
-                    opacity: spawnedCount === 0 ? 0.5 : 1
-                  }}
-                >
-                  Use All Spawned in 3D ({spawnedCount})
-                </button>
-
-                {selectedCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearSelection}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#94a3b8',
-                      fontSize: '10px',
-                      cursor: 'pointer',
-                      padding: '2px 4px'
-                    }}
-                  >
-                    Clear Selection
-                  </button>
-                )}
-              </div>
-
-              {/* Selected Submeshes Chip Cloud (Uses Explorer solely for selection) */}
-              <div style={{
-                background: 'rgba(0, 0, 0, 0.25)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '6px',
-                padding: '6px',
-                marginBottom: '10px',
-                minHeight: '44px'
-              }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
-                  {Array.from(selectedMeshes).map(name => (
-                    <span
-                      key={name}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        background: 'rgba(56, 189, 248, 0.15)',
-                        border: '1px solid rgba(56, 189, 248, 0.35)',
-                        borderRadius: '4px',
-                        padding: '2px 6px',
-                        fontSize: '11px',
-                        color: '#f0f9ff'
-                      }}
-                    >
-                      <span title={name} style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveMeshFromSelection(name)}
-                        title={`Remove ${name} from JBeam part`}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#38bdf8',
-                          cursor: 'pointer',
-                          padding: 0,
-                          display: 'flex',
-                          alignItems: 'center',
-                          lineHeight: 1
-                        }}
-                      >
-                        <CloseIcon size={10} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-
-                {selectedCount === 0 && (
-                  <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic', padding: '4px 0' }}>
-                    Select meshes in the 3D Submesh Explorer above, or click "Use All Spawned in 3D".
-                  </div>
-                )}
-              </div>
-
-              {/* Combined Dimensions & Metrics Card */}
-              <div style={{
-                padding: '8px 10px',
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.2)',
-                borderRadius: '6px',
-                marginBottom: '10px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 600, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Combined 3D Bounds
-                  </span>
-                  {compositeBBox?.totalTriangles > 0 && (
-                    <span style={{ fontSize: '10px', color: '#94a3b8' }}>
-                      {compositeBBox.totalTriangles.toLocaleString()} total tris
-                    </span>
-                  )}
-                </div>
-
-                {compositeBBox?.hasBBox ? (
-                  <div style={{ display: 'flex', gap: '10px', fontSize: '11px', color: '#f1f5f9' }}>
-                    <span><b>Width (X):</b> {compositeBBox.size.x.toFixed(2)}m</span>
-                    <span style={{ color: 'rgba(255,255,255,0.2)' }}>•</span>
-                    <span><b>Length (Y):</b> {compositeBBox.size.y.toFixed(2)}m</span>
-                    <span style={{ color: 'rgba(255,255,255,0.2)' }}>•</span>
-                    <span><b>Height (Z):</b> {compositeBBox.size.z.toFixed(2)}m</span>
-                  </div>
-                ) : (
-                  <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>
-                    Select submeshes in Explorer to inspect geometry dimensions.
-                  </div>
-                )}
-              </div>
-
-              {/* JBeam Part ID & Filename */}
-              <div style={{ marginBottom: '8px' }}>
-                <label style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginBottom: '3px' }}>
-                  Part ID / Filename (.jbeam):
-                </label>
-                <input
-                  type="text"
-                  value={customPartName || derivedPartName}
-                  onChange={(e) => setCustomPartName(e.target.value)}
-                  placeholder="e.g. apex_gt_tanker_bed"
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    background: 'rgba(0, 0, 0, 0.25)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '4px',
-                    padding: '5px 8px',
-                    fontSize: '11px',
-                    color: '#f8fafc'
-                  }}
-                />
-              </div>
-
-              {/* Slot Type */}
-              <div style={{ marginBottom: '8px' }}>
-                <label style={{ fontSize: '11px', color: '#94a3b8', display: 'block', marginBottom: '3px' }}>
-                  Slot Type:
-                </label>
-                <input
-                  type="text"
-                  value={customSlotType || activePartKey}
-                  onChange={(e) => setCustomSlotType(e.target.value)}
-                  placeholder="e.g. apex_gt_tanker_bed"
-                  style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    background: 'rgba(0, 0, 0, 0.25)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '4px',
-                    padding: '5px 8px',
-                    fontSize: '11px',
-                    color: '#f8fafc'
-                  }}
-                />
-              </div>
-
-              {/* Live Flexbody Binding Code Preview */}
-              <div style={{
-                background: 'rgba(0, 0, 0, 0.3)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '5px',
-                padding: '6px 8px',
-                marginBottom: '12px'
-              }}>
-                <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '4px', fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Generated Flexbodies ({selectedCount}):</span>
-                  <span style={{ color: '#38bdf8' }}>BeamNG Standard</span>
-                </div>
-                <div style={{
-                  maxHeight: '75px',
-                  overflowY: 'auto',
-                  fontFamily: 'monospace',
-                  fontSize: '10px',
-                  lineHeight: '1.4',
-                  color: '#93c5fd'
-                }}>
-                  {selectedCount === 0 ? (
-                    <span style={{ color: '#64748b' }}>// Select meshes to preview flexbody bindings</span>
-                  ) : (
-                    Array.from(selectedMeshes).map((m, i) => (
-                      <div key={m}>
-                        ["{m}", ["{activePartKey}"]]{i < selectedCount - 1 ? ',' : ''}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Create Button */}
-              <button
-                type="button"
-                onClick={handleGenerateJBeam}
-                disabled={isCreatingJBeam || selectedCount === 0}
-                className="btn-primary"
-                style={{
-                  width: '100%',
-                  background: selectedCount > 0 ? '#0284c7' : '#334155',
-                  border: 'none',
-                  color: '#ffffff',
-                  padding: '8px 12px',
-                  borderRadius: '5px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: isCreatingJBeam ? 'wait' : (selectedCount > 0 ? 'pointer' : 'not-allowed'),
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  opacity: isCreatingJBeam || selectedCount === 0 ? 0.6 : 1
-                }}
-              >
-                <FilePlusIcon size={14} />
-                <span>
-                  {isCreatingJBeam
-                    ? 'Creating JBeam File...'
-                    : `Create ${activePartKey}.jbeam (${selectedCount} ${selectedCount === 1 ? 'Mesh' : 'Meshes'})`}
-                </span>
-              </button>
-            </div>
+            <MeshJBeamGeneratorSection
+              selectedCount={selectedCount}
+              spawnedCount={spawnedCount}
+              selectedMeshes={selectedMeshes}
+              handleSelectAllSpawned={handleSelectAllSpawned}
+              handleClearSelection={handleClearSelection}
+              handleRemoveMeshFromSelection={handleRemoveMeshFromSelection}
+              compositeBBox={compositeBBox}
+              customPartName={customPartName}
+              setCustomPartName={setCustomPartName}
+              derivedPartName={derivedPartName}
+              activePartKey={activePartKey}
+              customSlotType={customSlotType}
+              setCustomSlotType={setCustomSlotType}
+              customDescription={customDescription}
+              setCustomDescription={setCustomDescription}
+              creationSuccessMsg={creationSuccessMsg}
+              creationErrorMsg={creationErrorMsg}
+              handleGenerateJBeam={handleGenerateJBeam}
+              isCreatingJBeam={isCreatingJBeam}
+            />
           </>
         )}
       </div>
@@ -1344,3 +818,4 @@ export function DaeMeshPanel({
 }
 
 export default DaeMeshPanel;
+
