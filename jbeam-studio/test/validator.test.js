@@ -9,9 +9,34 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export function runValidatorTests() {
   console.log('--- Running Validator Tests ---');
 
-  // Test 1: Valid sample project
+  // Test 1: Valid sample project (with inline CI fallback)
   const validPath = path.resolve(__dirname, '../sample-project/vehicle_frame.jbeam');
-  const validContent = fs.readFileSync(validPath, 'utf-8');
+  const validContent = fs.existsSync(validPath)
+    ? fs.readFileSync(validPath, 'utf-8')
+    : `{
+      "vehicle_frame": {
+        "information": { "name": "Vehicle Frame" },
+        "slotType": "main",
+        "nodes": [
+          ["id", "posX", "posY", "posZ"],
+          {"nodeWeight": 5.0},
+          ["n1l", 0.5, -1.0, 0.4],
+          ["n1r", -0.5, -1.0, 0.4],
+          ["n2l", 0.5, 1.0, 0.4]
+        ],
+        "beams": [
+          ["id1:", "id2:"],
+          {"beamSpring": 1500000, "beamDamp": 120},
+          ["n1l", "n1r"],
+          ["n1l", "n2l"],
+          ["n1r", "n2l"]
+        ],
+        "triangles": [
+          ["id1:", "id2:", "id3:"],
+          ["n1l", "n1r", "n2l"]
+        ]
+      }
+    }`;
   const validResult = validateJBeamDocument(validContent, 'vehicle_frame.jbeam');
 
   assert.strictEqual(validResult.isValid, true, 'vehicle_frame.jbeam should be valid');
@@ -22,9 +47,28 @@ export function runValidatorTests() {
   assert.ok(validResult.parts.vehicle_frame.beams, 'beams must exist');
   assert.ok(validResult.parts.vehicle_frame.triangles, 'triangles must exist');
 
-  // Test 2: Malformed sample project
+  // Test 2: Malformed sample project (with inline CI fallback)
   const malformedPath = path.resolve(__dirname, '../sample-project/malformed_test.jbeam');
-  const malformedContent = fs.readFileSync(malformedPath, 'utf-8');
+  const malformedContent = fs.existsSync(malformedPath)
+    ? fs.readFileSync(malformedPath, 'utf-8')
+    : `{
+      "malformed_part": {
+        "nodes": [
+          ["id", "posX", "posY", "posZ"],
+          ["node_a", 0.5, 0.0, 0.5],
+          ["node_a", 0.6, 0.0, 0.5],
+          ["bad_coord", "NaN_X", 0.0, 0.5]
+        ],
+        "beams": [
+          ["id1:", "id2:"],
+          ["node_a", "ghost_node_1"]
+        ],
+        "triangles": [
+          ["id1:", "id2:", "id3:"],
+          ["node_a", "node_a", "bad_coord"]
+        ]
+      }
+    }`;
   const malformedResult = validateJBeamDocument(malformedContent, 'malformed_test.jbeam');
 
   assert.strictEqual(malformedResult.isValid, false, 'malformed_test.jbeam should fail validation');

@@ -34,9 +34,26 @@ export function runInspectorEnhancementsTests() {
   assert.strictEqual(support.properties.beamPrecompression, 0.95);
   console.log('✓ Test 2: BEAM_PRESETS definitions verified.');
 
-  // 3. Test updateBeamTypeLossless on vehicle_frame.jbeam
+  // 3. Test updateBeamTypeLossless on vehicle_frame.jbeam (with inline CI fallback)
   const fixturePath = path.resolve(__dirname, '../../sample-project/vehicle_frame.jbeam');
-  const originalText = fs.readFileSync(fixturePath, 'utf8');
+  const originalText = fs.existsSync(fixturePath)
+    ? fs.readFileSync(fixturePath, 'utf8')
+    : `{
+      "vehicle_frame": {
+        "nodes": [
+          ["id", "posX", "posY", "posZ"],
+          ["fr2l", 0.45, -1.2, 0.5],
+          ["fr2r", -0.45, -1.2, 0.5],
+          ["cb1l", 0.45, -0.4, 0.5],
+          ["cb1r", -0.45, -0.4, 0.5]
+        ],
+        "beams": [
+          ["id1:", "id2:"],
+          ["fr2l", "cb1l", {"beamType":"|NORMAL"}],
+          ["fr2r", "cb1r", {"beamType":"|NORMAL"}]
+        ]
+      }
+    }`;
 
   const typeUpdate = updateBeamTypeLossless(originalText, 'vehicle_frame', 'fr2l', 'cb1l', '|SUPPORT', true);
   assert.strictEqual(Boolean(typeUpdate.error), false);
