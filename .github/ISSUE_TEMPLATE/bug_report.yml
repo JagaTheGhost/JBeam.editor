@@ -8,6 +8,14 @@ body:
       value: |
         Thanks for taking the time to report a bug! Please fill out the details below so we can reproduce and fix the issue quickly.
 
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Check
+      options:
+        - label: I searched existing open/closed issues to check if this is already reported.
+          required: true
+
   - type: textarea
     id: description
     attributes:
@@ -33,8 +41,8 @@ body:
     id: version
     attributes:
       label: JBeam.editor Version
-      description: Check the titlebar, Settings, or package.json version (e.g. v0.4Beta, v0.3Beta, or main branch).
-      placeholder: e.g. v0.4Beta
+      description: Check the titlebar, Settings, or package.json version (e.g. v0.5 Microsoft Store, Portable .zip, or main branch).
+      placeholder: e.g. v0.5 (Microsoft Store)
     validations:
       required: true
 

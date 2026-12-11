@@ -96,9 +96,10 @@ class SimConnectionMain {
       const message = this.buffer.toString('utf8', 8, 8 + messageLength - 1);
       const consumed = 8 + messageLength;
       // Copy remaining bytes into a fresh buffer (or reset empty) so old buffer slabs can be GC'd
-      this.buffer = consumed >= this.buffer.length
-        ? Buffer.alloc(0)
-        : Buffer.from(this.buffer.subarray(consumed));
+      this.buffer =
+        consumed >= this.buffer.length
+          ? Buffer.alloc(0)
+          : Buffer.from(this.buffer.subarray(consumed));
 
       try {
         const parsed = JSON.parse(message);
@@ -114,13 +115,19 @@ class SimConnectionMain {
 
     if (msg.cmd === 'siminfo') {
       this.simInfo = msg.data;
-      console.log('[SimConnection] Connected to BeamNG.drive version:', this.simInfo?.versiond || 'Unknown');
+      console.log(
+        '[SimConnection] Connected to BeamNG.drive version:',
+        this.simInfo?.versiond || 'Unknown'
+      );
       this.status = 'connected';
       this.notifyRenderer();
       this.sendData({ cmd: 'getPlayerVehicleInfo' });
     } else if (msg.cmd === 'playerVehicleInfo') {
       this.playerVehicleInfo = msg.data;
-      console.log('[SimConnection] Active player vehicle:', this.playerVehicleInfo?.jbeam || 'None');
+      console.log(
+        '[SimConnection] Active player vehicle:',
+        this.playerVehicleInfo?.jbeam || 'None'
+      );
       this.notifyRenderer();
     } else if (msg.cmd === 'noPlayerVehicle') {
       this.playerVehicleInfo = null;
@@ -289,4 +296,3 @@ module.exports = {
   SimConnectionMain,
   registerSimIpc
 };
-

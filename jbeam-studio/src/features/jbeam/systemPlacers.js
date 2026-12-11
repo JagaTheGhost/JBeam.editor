@@ -111,23 +111,138 @@ export const TRIGGER_ACTIONS = [
 ];
 
 export const LIGHT_ROLES = [
-  { id: 'low', label: 'Low beam', bulb: 'headlightBulb_halogen_55W', electric: 'lowhighbeam', token: 'headlight_low', desc: 'lowbeam headlight', rot: { x: 0, y: 0, z: 180 }, pattern: true },
-  { id: 'high', label: 'High beam', bulb: 'headlightBulb_halogen_60W', electric: 'highbeam', token: 'headlight_high', desc: 'highbeam headlight', rot: { x: 0, y: 0, z: 180 }, pattern: true },
-  { id: 'signalF', label: 'Front signal', bulb: 'incandescent_amber_21W', electric: 'signal_L', token: 'signal_F', desc: 'front signal', rot: { x: 0, y: 0, z: 150 } },
-  { id: 'tail', label: 'Tail / brake', bulb: 'incandescent_red_21W', electric: 'brakelights', token: 'taillight', desc: 'taillight', rot: { x: 0, y: 0, z: 20 } },
-  { id: 'signalR', label: 'Rear signal', bulb: 'incandescent_red_21W', electric: 'signal_L', token: 'signal_R', desc: 'rear signal', rot: { x: 0, y: 0, z: 20 } },
-  { id: 'reverse', label: 'Reverse', bulb: 'incandescent_white_21W', electric: 'reverse', token: 'reverse', desc: 'reverse light', rot: { x: 0, y: 0, z: 0 } },
-  { id: 'fog', label: 'Fog', bulb: 'incandescent_white_55W', electric: 'fog', token: 'foglight', desc: 'fog light', rot: { x: 0, y: 0, z: 180 } },
-  { id: 'markerF', label: 'Marker front', bulb: 'incandescent_amber_5W', electric: 'lowhighbeam', token: 'marker_F', desc: 'front side marker', rot: { x: 0, y: 0, z: -270 }, small: true },
-  { id: 'markerR', label: 'Marker rear', bulb: 'incandescent_red_5W', electric: 'lowhighbeam', token: 'marker_R', desc: 'rear side marker', rot: { x: 0, y: 0, z: -270 }, small: true },
-  { id: 'plate', label: 'Plate', bulb: 'incandescent_white_5W', electric: 'lowhighbeam', token: 'licenseplate', desc: 'license plate light', rot: { x: 100, y: 0, z: 0 }, small: true, centre: true },
-  { id: 'interior', label: 'Interior', bulb: 'incandescent_white_5W', electric: 'lowhighbeam', token: 'interior', desc: 'interior light', rot: { x: 90, y: 0, z: 0 }, small: true, centre: true },
-  { id: 'trunk', label: 'Trunk', bulb: 'incandescent_white_5W', electric: 'lowhighbeam', token: 'trunk', desc: 'trunk light', rot: { x: 90, y: 0, z: 0 }, small: true, centre: true }
+  {
+    id: 'low',
+    label: 'Low beam',
+    bulb: 'headlightBulb_halogen_55W',
+    electric: 'lowhighbeam',
+    token: 'headlight_low',
+    desc: 'lowbeam headlight',
+    rot: { x: 0, y: 0, z: 180 },
+    pattern: true
+  },
+  {
+    id: 'high',
+    label: 'High beam',
+    bulb: 'headlightBulb_halogen_60W',
+    electric: 'highbeam',
+    token: 'headlight_high',
+    desc: 'highbeam headlight',
+    rot: { x: 0, y: 0, z: 180 },
+    pattern: true
+  },
+  {
+    id: 'signalF',
+    label: 'Front signal',
+    bulb: 'incandescent_amber_21W',
+    electric: 'signal_L',
+    token: 'signal_F',
+    desc: 'front signal',
+    rot: { x: 0, y: 0, z: 150 }
+  },
+  {
+    id: 'tail',
+    label: 'Tail / brake',
+    bulb: 'incandescent_red_21W',
+    electric: 'brakelights',
+    token: 'taillight',
+    desc: 'taillight',
+    rot: { x: 0, y: 0, z: 20 }
+  },
+  {
+    id: 'signalR',
+    label: 'Rear signal',
+    bulb: 'incandescent_red_21W',
+    electric: 'signal_L',
+    token: 'signal_R',
+    desc: 'rear signal',
+    rot: { x: 0, y: 0, z: 20 }
+  },
+  {
+    id: 'reverse',
+    label: 'Reverse',
+    bulb: 'incandescent_white_21W',
+    electric: 'reverse',
+    token: 'reverse',
+    desc: 'reverse light',
+    rot: { x: 0, y: 0, z: 0 }
+  },
+  {
+    id: 'fog',
+    label: 'Fog',
+    bulb: 'incandescent_white_55W',
+    electric: 'fog',
+    token: 'foglight',
+    desc: 'fog light',
+    rot: { x: 0, y: 0, z: 180 }
+  },
+  {
+    id: 'markerF',
+    label: 'Marker front',
+    bulb: 'incandescent_amber_5W',
+    electric: 'lowhighbeam',
+    token: 'marker_F',
+    desc: 'front side marker',
+    rot: { x: 0, y: 0, z: -270 },
+    small: true
+  },
+  {
+    id: 'markerR',
+    label: 'Marker rear',
+    bulb: 'incandescent_red_5W',
+    electric: 'lowhighbeam',
+    token: 'marker_R',
+    desc: 'rear side marker',
+    rot: { x: 0, y: 0, z: -270 },
+    small: true
+  },
+  {
+    id: 'plate',
+    label: 'Plate',
+    bulb: 'incandescent_white_5W',
+    electric: 'lowhighbeam',
+    token: 'licenseplate',
+    desc: 'license plate light',
+    rot: { x: 100, y: 0, z: 0 },
+    small: true,
+    centre: true
+  },
+  {
+    id: 'interior',
+    label: 'Interior',
+    bulb: 'incandescent_white_5W',
+    electric: 'lowhighbeam',
+    token: 'interior',
+    desc: 'interior light',
+    rot: { x: 90, y: 0, z: 0 },
+    small: true,
+    centre: true
+  },
+  {
+    id: 'trunk',
+    label: 'Trunk',
+    bulb: 'incandescent_white_5W',
+    electric: 'lowhighbeam',
+    token: 'trunk',
+    desc: 'trunk light',
+    rot: { x: 90, y: 0, z: 0 },
+    small: true,
+    centre: true
+  }
 ];
 
 export const COMMON_ELECTRICS = [
-  'lowhighbeam', 'lowbeam', 'highbeam', 'brakelights', 'reverse', 'fog',
-  'signal_L', 'signal_R', 'hazard', 'parkingbrake', 'lightbar'
+  'lowhighbeam',
+  'lowbeam',
+  'highbeam',
+  'brakelights',
+  'reverse',
+  'fog',
+  'signal_L',
+  'signal_R',
+  'hazard',
+  'parkingbrake',
+  'lightbar'
 ];
 
 export const BULB_TYPES = [
@@ -199,7 +314,10 @@ export function needsActionsEnabled(action) {
 
 export function bulbSlotRow(b) {
   const extra = Object.entries(b.extra ?? {})
-    .map(([k, v]) => `\n    ${JSON.stringify(k)}:${typeof v === 'number' ? fmtNum(v, 4) : JSON.stringify(v)},`)
+    .map(
+      ([k, v]) =>
+        `\n    ${JSON.stringify(k)}:${typeof v === 'number' ? fmtNum(v, 4) : JSON.stringify(v)},`
+    )
     .join('');
   return (
     `[${JSON.stringify(b.slotName)}, [${JSON.stringify(b.bulb)}], [], ${JSON.stringify(b.bulb)}, ${JSON.stringify(b.description)},` +
@@ -220,7 +338,8 @@ export function bulbSlotRow(b) {
 export function bulbDirection(rotX, rotZ) {
   const z = (rotZ * Math.PI) / 180;
   const x = (rotX * Math.PI) / 180;
-  const hx = Math.sin(z), hy = Math.cos(z);
+  const hx = Math.sin(z),
+    hy = Math.cos(z);
   return { x: hx, y: hy * Math.cos(x), z: -hy * Math.sin(x) };
 }
 

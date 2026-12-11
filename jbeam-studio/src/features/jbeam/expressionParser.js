@@ -16,19 +16,52 @@ export class ExpressionError extends Error {
 const nameRegex = /[a-zA-Z_][a-zA-Z0-9_]*/y;
 const numberRegex = /(?:0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
 const operators = [
-  '..', '==', '~=', '!=', '<=', '>=', '//', '<', '>', '=',
-  '+', '-', '*', '/', '%', '^', '(', ')', '[', ']', '{', '}', ',', '.', '#'
+  '..',
+  '==',
+  '~=',
+  '!=',
+  '<=',
+  '>=',
+  '//',
+  '<',
+  '>',
+  '=',
+  '+',
+  '-',
+  '*',
+  '/',
+  '%',
+  '^',
+  '(',
+  ')',
+  '[',
+  ']',
+  '{',
+  '}',
+  ',',
+  '.',
+  '#'
 ];
 const escapes = { n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', "'": "'" };
 
 const binaryOperators = {
-  'or': 1,
-  'and': 2,
-  '<': 3, '>': 3, '<=': 3, '>=': 3, '~=': 3, '!=': 3, '==': 3,
+  or: 1,
+  and: 2,
+  '<': 3,
+  '>': 3,
+  '<=': 3,
+  '>=': 3,
+  '~=': 3,
+  '!=': 3,
+  '==': 3,
   '..': 4,
-  '+': 5, '-': 5,
-  '*': 6, '/': 6, '//': 6, '%': 6,
-  '^': 8,
+  '+': 5,
+  '-': 5,
+  '*': 6,
+  '/': 6,
+  '//': 6,
+  '%': 6,
+  '^': 8
 };
 const unaryPrecedence = 7;
 
@@ -117,9 +150,9 @@ export function createEnvironment(source, vars = {}) {
     log10: Math.log10,
     pow: Math.pow,
     fmod: (a, b) => a % b,
-    modf: x => Math.trunc(x),
-    deg: a => (a * 180) / Math.PI,
-    rad: a => (a * Math.PI) / 180,
+    modf: (x) => Math.trunc(x),
+    deg: (a) => (a * 180) / Math.PI,
+    rad: (a) => (a * Math.PI) / 180,
     max: (...args) => Math.max(...args),
     min: (...args) => Math.min(...args),
     random: (min, max) => {
@@ -128,15 +161,15 @@ export function createEnvironment(source, vars = {}) {
       return Math.floor(random() * (Math.floor(max) - Math.floor(min) + 1)) + Math.floor(min);
     },
     randomseed: () => undefined,
-    round: value => Math.floor(value + 0.5),
-    square: value => value * value,
+    round: (value) => Math.floor(value + 0.5),
+    square: (value) => value * value,
     clamp,
-    sign: value => (value > 0 ? 1 : value < 0 ? -1 : 0),
-    smoothstep: value => {
+    sign: (value) => (value > 0 ? 1 : value < 0 ? -1 : 0),
+    smoothstep: (value) => {
       const v = clamp(value, 0, 1);
       return v * v * (3 - 2 * v);
     },
-    smootherstep: value => {
+    smootherstep: (value) => {
       const v = clamp(value, 0, 1);
       return v * v * v * (v * (v * 6 - 15) + 10);
     },
@@ -160,15 +193,15 @@ export function createEnvironment(source, vars = {}) {
       if (!table || typeof table !== 'object') return '';
       if (Array.isArray(table)) return table.join(sep);
       return Object.keys(table)
-        .filter(key => key !== '__meta')
-        .map(key => table[key])
+        .filter((key) => key !== '__meta')
+        .map((key) => table[key])
         .join(sep);
     },
     vec3: (x = 0, y = 0, z = 0) => ({ x, y, z }),
     quat: (x = 0, y = 0, z = 0, w = 1) => ({ x, y, z, w }),
     include: () => null,
-    var: value => '$' + (value ?? ''),
-    var_: value => {
+    var: (value) => '$' + (value ?? ''),
+    var_: (value) => {
       if (value === undefined || value === null) return '$';
       const key = '$' + value;
       return vars[key] ?? vars[value] ?? null;
@@ -228,7 +261,9 @@ export function tokenize(src) {
       }
       nameRegex.lastIndex = i + 1;
       const match = nameRegex.exec(src);
-      tokens.push(match ? { type: 'variable', name: '$' + match[0] } : { type: 'value', value: '$' });
+      tokens.push(
+        match ? { type: 'variable', name: '$' + match[0] } : { type: 'value', value: '$' }
+      );
       i += match ? match[0].length + 1 : 1;
       continue;
     }
@@ -241,7 +276,7 @@ export function tokenize(src) {
       continue;
     }
 
-    const operator = operators.find(op => src.startsWith(op, i));
+    const operator = operators.find((op) => src.startsWith(op, i));
     if (!operator) throw new ExpressionError(`unexpected character '${char}' at index ${i}`);
     tokens.push({ type: 'operator', name: operator });
     i += operator.length;
@@ -425,7 +460,7 @@ function compare(operator, left, right) {
  */
 function evaluateAstNode(node, ctx) {
   if (node.kind === 'const') return node.value;
-  if (node.kind === 'array') return node.values.map(val => evaluateAstNode(val, ctx));
+  if (node.kind === 'array') return node.values.map((val) => evaluateAstNode(val, ctx));
   if (node.kind === 'table') {
     const arr = [];
     const obj = {};
@@ -460,7 +495,9 @@ function evaluateAstNode(node, ctx) {
   if (node.kind === 'index') {
     const object = evaluateAstNode(node.object, ctx);
     if (object === null || typeof object !== 'object') {
-      throw new ExpressionError(`cannot read a field of ${object === null ? 'nil' : typeof object}`);
+      throw new ExpressionError(
+        `cannot read a field of ${object === null ? 'nil' : typeof object}`
+      );
     }
     const key = evaluateAstNode(node.key, ctx);
     // Lua arrays are 1-based
@@ -476,7 +513,7 @@ function evaluateAstNode(node, ctx) {
       const name = node.target.kind === 'name' ? node.target.name : 'value';
       throw new ExpressionError(`'${name}' is not a supported function`);
     }
-    return target(...node.args.map(arg => evaluateAstNode(arg, ctx))) ?? null;
+    return target(...node.args.map((arg) => evaluateAstNode(arg, ctx))) ?? null;
   }
 
   if (node.kind === 'unary') {
@@ -485,7 +522,7 @@ function evaluateAstNode(node, ctx) {
     if (node.operator === '-') return -toNumber(value, '-');
     if (typeof value === 'string') return value.length;
     if (value !== null && typeof value === 'object') {
-      return Object.keys(value).filter(key => key !== '__meta').length;
+      return Object.keys(value).filter((key) => key !== '__meta').length;
     }
     throw new ExpressionError("cannot use '#' on this value");
   }
@@ -506,7 +543,12 @@ function evaluateAstNode(node, ctx) {
   if (operator === '==') return left === right;
   if (operator === '~=' || operator === '!=') return left !== right;
   if (operator === '..') {
-    if (left === null || right === null || typeof left === 'boolean' || typeof right === 'boolean') {
+    if (
+      left === null ||
+      right === null ||
+      typeof left === 'boolean' ||
+      typeof right === 'boolean'
+    ) {
       throw new ExpressionError("cannot concatenate this value with '..'");
     }
     return toLuaString(left) + toLuaString(right);
@@ -599,8 +641,18 @@ export function evaluateJBeamValue(val, vars = {}) {
       return resCode === 0 && res !== undefined ? res : val;
     }
     if (val.startsWith('$.')) {
-      const prefix = typeof vars.$prefix === 'string' ? vars.$prefix : (typeof vars.prefix === 'string' ? vars.prefix : '');
-      const suffix = typeof vars.$suffix === 'string' ? vars.$suffix : (typeof vars.suffix === 'string' ? vars.suffix : '');
+      const prefix =
+        typeof vars.$prefix === 'string'
+          ? vars.$prefix
+          : typeof vars.prefix === 'string'
+            ? vars.prefix
+            : '';
+      const suffix =
+        typeof vars.$suffix === 'string'
+          ? vars.$suffix
+          : typeof vars.suffix === 'string'
+            ? vars.suffix
+            : '';
       return prefix + val.slice(2) + suffix;
     }
     // Simple variable reference (e.g. "$track", "$spring")
@@ -617,7 +669,7 @@ export function evaluateJBeamValue(val, vars = {}) {
   }
 
   if (Array.isArray(val)) {
-    return val.map(item => evaluateJBeamValue(item, vars));
+    return val.map((item) => evaluateJBeamValue(item, vars));
   }
 
   if (typeof val === 'object') {

@@ -53,8 +53,13 @@ export function parseLogContent(logText, options = {}) {
     const timestamp = parseFloat(timestampStr) || 0;
 
     // Check if the log line relates to vehicle physics, JBeam, flexbodies, powertrain, or Lua
-    const isVehicleRelated = /jbeam|powertrain|flexmesh|flexbody|suspension|wheel|prop|hydros|differential|engine|transmission|bng_sjson/i.test(origin) ||
-      /jbeam|powertrain|flexmesh|flexbody|suspension|wheelAxle|shaft|broken beam|weight|collision|spring|damp/i.test(message);
+    const isVehicleRelated =
+      /jbeam|powertrain|flexmesh|flexbody|suspension|wheel|prop|hydros|differential|engine|transmission|bng_sjson/i.test(
+        origin
+      ) ||
+      /jbeam|powertrain|flexmesh|flexbody|suspension|wheelAxle|shaft|broken beam|weight|collision|spring|damp/i.test(
+        message
+      );
 
     entries.push({
       lineNum: i + 1,
@@ -90,12 +95,13 @@ export function filterLogEntries(entries, filters = {}) {
   const vehicleOnly = Boolean(filters.vehicleOnly);
   const originFilter = (filters.origin || '').trim().toLowerCase();
 
-  return entries.filter(e => {
+  return entries.filter((e) => {
     if (!levels.has(e.level)) return false;
     if (vehicleOnly && !e.isVehicleRelated) return false;
     if (originFilter && !e.origin.toLowerCase().includes(originFilter)) return false;
     if (search) {
-      const matched = e.message.toLowerCase().includes(search) || e.origin.toLowerCase().includes(search);
+      const matched =
+        e.message.toLowerCase().includes(search) || e.origin.toLowerCase().includes(search);
       if (!matched) return false;
     }
     return true;
@@ -149,4 +155,3 @@ export default {
   filterLogEntries,
   getLogSummary
 };
-

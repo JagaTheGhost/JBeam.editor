@@ -1,5 +1,12 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { ErrorIcon, WarningIcon, InfoIcon, CheckIcon, ReloadIcon, CloseIcon } from '../../components/Icons.jsx';
+import {
+  ErrorIcon,
+  WarningIcon,
+  InfoIcon,
+  CheckIcon,
+  ReloadIcon,
+  CloseIcon
+} from '../../components/Icons.jsx';
 import { parseLogContent, filterLogEntries, getLogSummary } from '../logparser/logProcessor.js';
 
 export function ProblemsPanel({
@@ -10,7 +17,11 @@ export function ProblemsPanel({
 }) {
   const [activeTab, setActiveTab] = useState('problems');
   const [problemSearch, setProblemSearch] = useState('');
-  const [selectedProblemSeverities, setSelectedProblemSeverities] = useState(['error', 'warning', 'info']);
+  const [selectedProblemSeverities, setSelectedProblemSeverities] = useState([
+    'error',
+    'warning',
+    'info'
+  ]);
   const [logSearch, setLogSearch] = useState('');
   const [selectedLevels, setSelectedLevels] = useState(['error', 'warning', 'info']);
   const [vehicleOnly, setVehicleOnly] = useState(false);
@@ -18,10 +29,10 @@ export function ProblemsPanel({
   const fileInputRef = useRef(null);
 
   const handleToggleProblemSeverity = (sev) => {
-    setSelectedProblemSeverities(prev => {
+    setSelectedProblemSeverities((prev) => {
       if (prev.includes(sev)) {
         if (prev.length === 1) return prev; // Keep at least one severity visible
-        return prev.filter(s => s !== sev);
+        return prev.filter((s) => s !== sev);
       }
       return [...prev, sev];
     });
@@ -29,7 +40,7 @@ export function ProblemsPanel({
 
   const filteredProblems = useMemo(() => {
     const q = problemSearch.trim().toLowerCase();
-    return problems.filter(p => {
+    return problems.filter((p) => {
       const sev = p.severity || 'warning';
       if (!selectedProblemSeverities.includes(sev)) return false;
       if (!q) return true;
@@ -59,10 +70,10 @@ export function ProblemsPanel({
   }, [effectiveLogEntries]);
 
   const handleToggleLevel = (levelId) => {
-    setSelectedLevels(prev => {
+    setSelectedLevels((prev) => {
       if (prev.includes(levelId)) {
         if (prev.length === 1) return prev; // Keep at least one
-        return prev.filter(l => l !== levelId);
+        return prev.filter((l) => l !== levelId);
       }
       return [...prev, levelId];
     });
@@ -85,9 +96,9 @@ export function ProblemsPanel({
     e.target.value = '';
   };
 
-  const errorCount = problems.filter(p => p.severity === 'error').length;
-  const warningCount = problems.filter(p => p.severity === 'warning').length;
-  const infoCount = problems.filter(p => p.severity === 'info').length;
+  const errorCount = problems.filter((p) => p.severity === 'error').length;
+  const warningCount = problems.filter((p) => p.severity === 'warning').length;
+  const infoCount = problems.filter((p) => p.severity === 'info').length;
 
   return (
     <div className="problems-panel-container">
@@ -106,7 +117,9 @@ export function ProblemsPanel({
         >
           <span>BeamNG Game Log</span>
           <span className={`subtab-badge log-badge ${logSummary.errors > 0 ? 'has-errors' : ''}`}>
-            {effectiveLogEntries.length > 0 ? `${logSummary.errors}E / ${logSummary.warnings}W` : '0'}
+            {effectiveLogEntries.length > 0
+              ? `${logSummary.errors}E / ${logSummary.warnings}W`
+              : '0'}
           </span>
         </button>
       </div>
@@ -127,10 +140,14 @@ export function ProblemsPanel({
                     type="button"
                     onClick={() => handleToggleProblemSeverity('error')}
                     className={`summary-filter-btn error-text ${selectedProblemSeverities.includes('error') ? 'active' : 'inactive'}`}
-                    title={selectedProblemSeverities.includes('error') ? 'Hide Errors' : 'Show Errors'}
+                    title={
+                      selectedProblemSeverities.includes('error') ? 'Hide Errors' : 'Show Errors'
+                    }
                   >
                     <ErrorIcon size={13} className="summary-icon" />
-                    <span>{errorCount} {errorCount === 1 ? 'Error' : 'Errors'}</span>
+                    <span>
+                      {errorCount} {errorCount === 1 ? 'Error' : 'Errors'}
+                    </span>
                   </button>
                 )}
                 {warningCount > 0 && (
@@ -138,10 +155,16 @@ export function ProblemsPanel({
                     type="button"
                     onClick={() => handleToggleProblemSeverity('warning')}
                     className={`summary-filter-btn warning-text ${selectedProblemSeverities.includes('warning') ? 'active' : 'inactive'}`}
-                    title={selectedProblemSeverities.includes('warning') ? 'Hide Warnings' : 'Show Warnings'}
+                    title={
+                      selectedProblemSeverities.includes('warning')
+                        ? 'Hide Warnings'
+                        : 'Show Warnings'
+                    }
                   >
                     <WarningIcon size={13} className="summary-icon" />
-                    <span>{warningCount} {warningCount === 1 ? 'Warning' : 'Warnings'}</span>
+                    <span>
+                      {warningCount} {warningCount === 1 ? 'Warning' : 'Warnings'}
+                    </span>
                   </button>
                 )}
                 {infoCount > 0 && (
@@ -149,10 +172,14 @@ export function ProblemsPanel({
                     type="button"
                     onClick={() => handleToggleProblemSeverity('info')}
                     className={`summary-filter-btn info-text ${selectedProblemSeverities.includes('info') ? 'active' : 'inactive'}`}
-                    title={selectedProblemSeverities.includes('info') ? 'Hide Notices' : 'Show Notices'}
+                    title={
+                      selectedProblemSeverities.includes('info') ? 'Hide Notices' : 'Show Notices'
+                    }
                   >
                     <InfoIcon size={13} className="summary-icon" />
-                    <span>{infoCount} {infoCount === 1 ? 'Notice' : 'Notices'}</span>
+                    <span>
+                      {infoCount} {infoCount === 1 ? 'Notice' : 'Notices'}
+                    </span>
                   </button>
                 )}
                 {(selectedProblemSeverities.length < 3 || problemSearch.trim()) && (
@@ -200,7 +227,11 @@ export function ProblemsPanel({
                 filteredProblems.map((problem, idx) => {
                   const isError = problem.severity === 'error';
                   const isInfo = problem.severity === 'info';
-                  const rowClass = isError ? 'problem-error' : (isInfo ? 'problem-info' : 'problem-warning');
+                  const rowClass = isError
+                    ? 'problem-error'
+                    : isInfo
+                      ? 'problem-info'
+                      : 'problem-warning';
 
                   return (
                     <div
@@ -265,7 +296,7 @@ export function ProblemsPanel({
                 Info ({logSummary.info})
               </button>
               <button
-                onClick={() => setVehicleOnly(v => !v)}
+                onClick={() => setVehicleOnly((v) => !v)}
                 className={`log-filter-btn filter-vehicle ${vehicleOnly ? 'active' : ''}`}
                 title="Filter only vehicle physics, powertrain, and flexmesh entries"
               >
@@ -306,7 +337,10 @@ export function ProblemsPanel({
               {effectiveLogEntries.length === 0 ? (
                 <>
                   <InfoIcon size={18} className="info-icon" />
-                  <span>No log file loaded. Click <b>"Load beamng.log"</b> to inspect in-game engine and Lua exceptions live.</span>
+                  <span>
+                    No log file loaded. Click <b>"Load beamng.log"</b> to inspect in-game engine and
+                    Lua exceptions live.
+                  </span>
                 </>
               ) : (
                 <span>No log entries match the current filter criteria.</span>
@@ -317,12 +351,18 @@ export function ProblemsPanel({
               {filteredLogs.map((entry, idx) => {
                 const isErr = entry.level === 'error';
                 const isWarn = entry.level === 'warning';
-                const rowClass = isErr ? 'log-row-error' : (isWarn ? 'log-row-warning' : 'log-row-info');
+                const rowClass = isErr
+                  ? 'log-row-error'
+                  : isWarn
+                    ? 'log-row-warning'
+                    : 'log-row-info';
 
                 return (
                   <div key={idx} className={`game-log-row ${rowClass}`}>
                     <span className="log-time">{entry.timestamp.toFixed(3)}s</span>
-                    <span className={`log-badge log-badge-${entry.level}`}>{entry.level.toUpperCase()}</span>
+                    <span className={`log-badge log-badge-${entry.level}`}>
+                      {entry.level.toUpperCase()}
+                    </span>
                     <span className="log-origin">[{entry.origin}]</span>
                     <span className="log-msg">{entry.message}</span>
                   </div>

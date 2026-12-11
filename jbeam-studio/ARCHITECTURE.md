@@ -153,13 +153,13 @@ sequenceDiagram
 
 `electron/preload.cjs` exposes `window.jbeamAPI` via `contextBridge.exposeInMainWorld` with **33** IPC channels:
 
-| Domain | Module | Channels |
-|---|---|---|
-| Window Controls | `electron/main.cjs` | `window-minimize`, `window-maximize`, `window-close`, `window-is-maximized` |
-| File & Dialogs | `electron/ipc/fileHandlers.cjs` | `dialog-open-file`, `dialog-open-dae`, `dialog-open-folder`, `dialog-save-file`, `workspace-read-tree`, `file-read`, `file-save-direct`, `folder-create-direct`, `file-rename`, `file-delete`, `file-copy`, `file-move`, `app-open-docs` |
-| BeamNG & Scaffolding | `electron/ipc/beamngHandlers.cjs` | `workspace-scan-vehicle`, `beamng-pick-folder`, `beamng-scan-common`, `beamng-read-common-files`, `beamng-read-common-daes-exact`, `workspace-create-vehicle` |
-| Live Sim Socket | `electron/simConnectionMain.cjs` | `sim-connect`, `sim-disconnect`, `sim-reload-vehicle`, `sim-select-nodes`, `sim-get-status`, `sim-sync` |
-| Auto-Updater | `electron/updater.cjs` | `app-check-for-updates`, `app-download-update`, `app-install-update`, `app-open-external` |
+| Domain               | Module                            | Channels                                                                                                                                                                                                                                 |
+| -------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Window Controls      | `electron/main.cjs`               | `window-minimize`, `window-maximize`, `window-close`, `window-is-maximized`                                                                                                                                                              |
+| File & Dialogs       | `electron/ipc/fileHandlers.cjs`   | `dialog-open-file`, `dialog-open-dae`, `dialog-open-folder`, `dialog-save-file`, `workspace-read-tree`, `file-read`, `file-save-direct`, `folder-create-direct`, `file-rename`, `file-delete`, `file-copy`, `file-move`, `app-open-docs` |
+| BeamNG & Scaffolding | `electron/ipc/beamngHandlers.cjs` | `workspace-scan-vehicle`, `beamng-pick-folder`, `beamng-scan-common`, `beamng-read-common-files`, `beamng-read-common-daes-exact`, `workspace-create-vehicle`                                                                            |
+| Live Sim Socket      | `electron/simConnectionMain.cjs`  | `sim-connect`, `sim-disconnect`, `sim-reload-vehicle`, `sim-select-nodes`, `sim-get-status`, `sim-sync`                                                                                                                                  |
+| Auto-Updater         | `electron/updater.cjs`            | `app-check-for-updates`, `app-download-update`, `app-install-update`, `app-open-external`                                                                                                                                                |
 
 Main-to-renderer push events (`menu-*`, `detached-viewport-closed`, `sim-status-change`, `app-update-available`, `app-update-progress`) are subscribed through `preload.cjs` and cleaned up via returned unsubscribe functions (`useElectronMenu.js`).
 

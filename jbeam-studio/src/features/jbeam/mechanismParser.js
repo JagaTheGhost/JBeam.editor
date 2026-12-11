@@ -46,7 +46,7 @@ export function extractMechanisms(partsDictOrPart) {
 
   for (const [partKey, part] of Object.entries(parts)) {
     if (partKey === '__meta' || !part || typeof part !== 'object') continue;
-    const partOrigin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+    const partOrigin = partKey === '_single' ? part.name || 'active_part' : partKey;
 
     // 1. Thrusters: ["id1:", "id2:", "factor", "thrustLimit", "control"]
     if (part.thrusters) {
@@ -55,7 +55,7 @@ export function extractMechanisms(partsDictOrPart) {
       for (const row of normalizeArrayOrDictRows(part.thrusters)) {
         if (Array.isArray(row)) {
           if (typeof row[0] === 'string' && row[0].includes('id1')) {
-            header = row.map(c => String(c).replace(/:/g, '').trim());
+            header = row.map((c) => String(c).replace(/:/g, '').trim());
             continue;
           }
           const idx1 = header ? header.indexOf('id1') : 0;
@@ -69,7 +69,8 @@ export function extractMechanisms(partsDictOrPart) {
             id1,
             id2,
             factor: inline.factor ?? (typeof row[2] === 'number' ? row[2] : activeOpts.factor),
-            thrustLimit: inline.thrustLimit ?? (typeof row[3] === 'number' ? row[3] : activeOpts.thrustLimit),
+            thrustLimit:
+              inline.thrustLimit ?? (typeof row[3] === 'number' ? row[3] : activeOpts.thrustLimit),
             control: inline.control ?? (typeof row[4] === 'string' ? row[4] : activeOpts.control),
             lineRange: row.__meta?.range || null,
             partOrigin
@@ -100,7 +101,7 @@ export function extractMechanisms(partsDictOrPart) {
       for (const row of normalizeArrayOrDictRows(part.couplers)) {
         if (Array.isArray(row)) {
           if (typeof row[0] === 'string' && row[0].includes('id1')) {
-            header = row.map(c => String(c).replace(/:/g, '').trim());
+            header = row.map((c) => String(c).replace(/:/g, '').trim());
             continue;
           }
           const idx1 = header ? header.indexOf('id1') : 0;
@@ -159,7 +160,7 @@ export function extractMechanisms(partsDictOrPart) {
       for (const row of normalizeArrayOrDictRows(part.props)) {
         if (Array.isArray(row)) {
           if (typeof row[0] === 'string' && row[0] === 'func') {
-            header = row.map(c => String(c).replace(/:/g, '').trim());
+            header = row.map((c) => String(c).replace(/:/g, '').trim());
             continue;
           }
           const getCol = (name, fallbackIdx) => {
@@ -188,8 +189,8 @@ export function extractMechanisms(partsDictOrPart) {
             func: String(row.func || 'prop'),
             mesh: String(row.mesh || ''),
             idRef: String(idRef).trim(),
-            idX: (row.idX || row['idX:']) ? String(row.idX || row['idX:']).trim() : null,
-            idY: (row.idY || row['idY:']) ? String(row.idY || row['idY:']).trim() : null,
+            idX: row.idX || row['idX:'] ? String(row.idX || row['idX:']).trim() : null,
+            idY: row.idY || row['idY:'] ? String(row.idY || row['idY:']).trim() : null,
             lineRange: row.__meta?.range || null,
             partOrigin
           });
@@ -204,7 +205,7 @@ export function extractMechanisms(partsDictOrPart) {
       for (const row of normalizeArrayOrDictRows(part[lightSecName])) {
         if (Array.isArray(row)) {
           if (typeof row[0] === 'string' && (row[0].includes('id') || row[0] === 'func')) {
-            header = row.map(c => String(c).replace(/:/g, '').trim());
+            header = row.map((c) => String(c).replace(/:/g, '').trim());
             continue;
           }
           const getCol = (names, fallbackIdx) => {
@@ -238,8 +239,8 @@ export function extractMechanisms(partsDictOrPart) {
           lights.push({
             func: String(row.func || row.lightType || row.__key || lightSecName),
             idRef: String(idRef).trim(),
-            idX: (row.idX || row['idX:']) ? String(row.idX || row['idX:']).trim() : null,
-            idY: (row.idY || row['idY:']) ? String(row.idY || row['idY:']).trim() : null,
+            idX: row.idX || row['idX:'] ? String(row.idX || row['idX:']).trim() : null,
+            idY: row.idY || row['idY:'] ? String(row.idY || row['idY:']).trim() : null,
             lightColor: row.lightColor || null,
             lineRange: row.__meta?.range || null,
             partOrigin
@@ -255,7 +256,7 @@ export function extractMechanisms(partsDictOrPart) {
       for (const row of normalizeArrayOrDictRows(part[trigSecName])) {
         if (Array.isArray(row)) {
           if (typeof row[0] === 'string' && (row[0] === 'id' || row[0] === 'name')) {
-            header = row.map(c => String(c).replace(/:/g, '').trim());
+            header = row.map((c) => String(c).replace(/:/g, '').trim());
             continue;
           }
           const rec = {};
@@ -264,7 +265,12 @@ export function extractMechanisms(partsDictOrPart) {
               rec[header[ci]] = row[ci];
             }
             const last = row[row.length - 1];
-            if (row.length > header.length && last && typeof last === 'object' && !Array.isArray(last)) {
+            if (
+              row.length > header.length &&
+              last &&
+              typeof last === 'object' &&
+              !Array.isArray(last)
+            ) {
               Object.assign(rec, last);
             }
           } else {

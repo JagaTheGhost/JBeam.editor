@@ -16,10 +16,14 @@ function formatOf(four, dxgi) {
   if (four === FOURCC('DXT1')) return { format: THREE.RGBA_S3TC_DXT1_Format, block: 8, ext: S3TC };
   if (four === FOURCC('DXT3')) return { format: THREE.RGBA_S3TC_DXT3_Format, block: 16, ext: S3TC };
   if (four === FOURCC('DXT5')) return { format: THREE.RGBA_S3TC_DXT5_Format, block: 16, ext: S3TC };
-  if (four === FOURCC('ATI1') || four === FOURCC('BC4U')) return { format: THREE.RED_RGTC1_Format, block: 8, ext: RGTC, bc4: true, signed: false };
-  if (four === FOURCC('BC4S')) return { format: THREE.SIGNED_RED_RGTC1_Format, block: 8, ext: RGTC, bc4: true, signed: true };
-  if (four === FOURCC('ATI2') || four === FOURCC('BC5U')) return { format: THREE.RED_GREEN_RGTC2_Format, block: 16, ext: RGTC };
-  if (four === FOURCC('BC5S')) return { format: THREE.SIGNED_RED_GREEN_RGTC2_Format, block: 16, ext: RGTC };
+  if (four === FOURCC('ATI1') || four === FOURCC('BC4U'))
+    return { format: THREE.RED_RGTC1_Format, block: 8, ext: RGTC, bc4: true, signed: false };
+  if (four === FOURCC('BC4S'))
+    return { format: THREE.SIGNED_RED_RGTC1_Format, block: 8, ext: RGTC, bc4: true, signed: true };
+  if (four === FOURCC('ATI2') || four === FOURCC('BC5U'))
+    return { format: THREE.RED_GREEN_RGTC2_Format, block: 16, ext: RGTC };
+  if (four === FOURCC('BC5S'))
+    return { format: THREE.SIGNED_RED_GREEN_RGTC2_Format, block: 16, ext: RGTC };
 
   if (four === FOURCC('DX10')) {
     switch (dxgi) {
@@ -35,7 +39,13 @@ function formatOf(four, dxgi) {
       case 80:
         return { format: THREE.RED_RGTC1_Format, block: 8, ext: RGTC, bc4: true, signed: false };
       case 81:
-        return { format: THREE.SIGNED_RED_RGTC1_Format, block: 8, ext: RGTC, bc4: true, signed: true };
+        return {
+          format: THREE.SIGNED_RED_RGTC1_Format,
+          block: 8,
+          ext: RGTC,
+          bc4: true,
+          signed: true
+        };
       case 83:
         return { format: THREE.RED_GREEN_RGTC2_Format, block: 16, ext: RGTC };
       case 84:
@@ -83,12 +93,16 @@ function decodeBc4ToDataTexture(src, width, height, signed, renderer) {
       if (a0s > a1s) {
         for (let k = 1; k <= 6; k++) {
           const val = Math.round(((7 - k) * a0s + k * a1s) / 7);
-          pal[k + 1] = signed ? Math.max(0, Math.min(255, Math.round((val + 127) * (255 / 254)))) : val;
+          pal[k + 1] = signed
+            ? Math.max(0, Math.min(255, Math.round((val + 127) * (255 / 254))))
+            : val;
         }
       } else {
         for (let k = 1; k <= 4; k++) {
           const val = Math.round(((5 - k) * a0s + k * a1s) / 5);
-          pal[k + 1] = signed ? Math.max(0, Math.min(255, Math.round((val + 127) * (255 / 254)))) : val;
+          pal[k + 1] = signed
+            ? Math.max(0, Math.min(255, Math.round((val + 127) * (255 / 254))))
+            : val;
         }
         pal[6] = 0;
         pal[7] = 255;

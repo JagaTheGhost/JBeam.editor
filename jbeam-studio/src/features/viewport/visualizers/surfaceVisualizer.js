@@ -3,10 +3,7 @@
 */
 import * as THREE from 'three';
 import { beamngToThree } from '../coordinateUtils.js';
-import {
-  extractNodeCoords,
-  resolveSurfaceType
-} from '../../../domain/jbeam/elementUtils.js';
+import { extractNodeCoords, resolveSurfaceType } from '../../../domain/jbeam/elementUtils.js';
 
 function calcTriNormalAndArea(p1, p2, p3) {
   const v1 = new THREE.Vector3().subVectors(p2, p1);
@@ -73,7 +70,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
   const isSurfaceSelected = (type, nodes) => {
     if (!selectedSurface || selectedSurface.type !== type) return false;
     const selSet = new Set(selectedSurface.nodes);
-    return nodes.length === selSet.size && nodes.every(n => selSet.has(n));
+    return nodes.length === selSet.size && nodes.every((n) => selSet.has(n));
   };
 
   const resolvePartNode = (partName, id) => {
@@ -94,7 +91,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
 
   // 1. Process Triangles
   if (trianglesDict) {
-    const triKeys = Object.keys(trianglesDict).filter(k => k !== '__meta');
+    const triKeys = Object.keys(trianglesDict).filter((k) => k !== '__meta');
     for (const key of triKeys) {
       const tri = trianglesDict[key];
       if (!tri || typeof tri !== 'object') continue;
@@ -127,7 +124,9 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       const triMeta = {
         type: 'triangle',
         key,
-        id1, id2, id3,
+        id1,
+        id2,
+        id3,
         nodes: [id1, id2, id3],
         normal: [normal.x, normal.y, normal.z],
         area,
@@ -213,7 +212,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
 
   // 2. Process Quads (split each quad into 2 coplanar triangles for surface render)
   if (quadsDict) {
-    const quadKeys = Object.keys(quadsDict).filter(k => k !== '__meta');
+    const quadKeys = Object.keys(quadsDict).filter((k) => k !== '__meta');
     for (const key of quadKeys) {
       const quad = quadsDict[key];
       if (!quad || typeof quad !== 'object') continue;
@@ -252,7 +251,10 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       const quadMeta = {
         type: 'quad',
         key,
-        id1, id2, id3, id4,
+        id1,
+        id2,
+        id3,
+        id4,
         nodes: [id1, id2, id3, id4],
         normal: [avgNormal.x, avgNormal.y, avgNormal.z],
         area: quadArea,
@@ -400,7 +402,10 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
 
     if (nonActiveEdgePositions.length > 0) {
       const naEdgeGeom = new THREE.BufferGeometry();
-      naEdgeGeom.setAttribute('position', new THREE.Float32BufferAttribute(nonActiveEdgePositions, 3));
+      naEdgeGeom.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(nonActiveEdgePositions, 3)
+      );
       const naEdgeMat = new THREE.LineBasicMaterial({
         color: nonActiveViewType === 'ghost' ? 0x38bdf8 : 0x94a3b8,
         transparent: true,
@@ -436,7 +441,11 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       if (normalEdgePositions.length > 0) {
         const eGeom = new THREE.BufferGeometry();
         eGeom.setAttribute('position', new THREE.Float32BufferAttribute(normalEdgePositions, 3));
-        const eMat = new THREE.LineBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.55 });
+        const eMat = new THREE.LineBasicMaterial({
+          color: 0x3b82f6,
+          transparent: true,
+          opacity: 0.55
+        });
         const eLines = new THREE.LineSegments(eGeom, eMat);
         eLines.name = 'surfaces_wireframe_normal';
         group.add(eLines);
@@ -455,7 +464,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         metalness: 0.1,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: hasCustomTriOpacity ? Math.max(0.02, clampedTriOpacity * 0.65) : 0.20,
+        opacity: hasCustomTriOpacity ? Math.max(0.02, clampedTriOpacity * 0.65) : 0.2,
         depthWrite: false
       });
       const m = new THREE.Mesh(geom, mat);
@@ -466,7 +475,11 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       if (aeroEdgePositions.length > 0) {
         const eGeom = new THREE.BufferGeometry();
         eGeom.setAttribute('position', new THREE.Float32BufferAttribute(aeroEdgePositions, 3));
-        const eMat = new THREE.LineBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.65 });
+        const eMat = new THREE.LineBasicMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0.65
+        });
         const eLines = new THREE.LineSegments(eGeom, eMat);
         eLines.name = 'surfaces_wireframe_aero';
         group.add(eLines);
@@ -496,7 +509,11 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       if (pressureEdgePositions.length > 0) {
         const eGeom = new THREE.BufferGeometry();
         eGeom.setAttribute('position', new THREE.Float32BufferAttribute(pressureEdgePositions, 3));
-        const eMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 });
+        const eMat = new THREE.LineBasicMaterial({
+          color: 0xf43f5e,
+          transparent: true,
+          opacity: 0.65
+        });
         const eLines = new THREE.LineSegments(eGeom, eMat);
         eLines.name = 'surfaces_wireframe_pressure';
         group.add(eLines);
@@ -584,7 +601,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       const wireframeMaterial = new THREE.LineBasicMaterial({
         color: faceOrientation ? 0xffffff : 0x818cf8,
         transparent: true,
-        opacity: isFocusActive ? 0.15 : (faceOrientation ? 0.6 : 0.55)
+        opacity: isFocusActive ? 0.15 : faceOrientation ? 0.6 : 0.55
       });
       const wireframeLines = new THREE.LineSegments(edgeGeom, wireframeMaterial);
       wireframeLines.name = 'surfaces_wireframe';
@@ -628,7 +645,10 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
 
       if (selectedEdgePositions.length > 0) {
         const selEdgeGeom = new THREE.BufferGeometry();
-        selEdgeGeom.setAttribute('position', new THREE.Float32BufferAttribute(selectedEdgePositions, 3));
+        selEdgeGeom.setAttribute(
+          'position',
+          new THREE.Float32BufferAttribute(selectedEdgePositions, 3)
+        );
         const selEdgeMat = new THREE.LineBasicMaterial({
           color: 0xffeb3b,
           transparent: true,
@@ -651,13 +671,14 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
       wireframe: nonActiveViewType === 'wireframe',
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: nonActiveViewType === 'dimmed'
-        ? 0.25
-        : (nonActiveViewType === 'mountPoints' || nonActiveViewType === 'crossBeams')
-        ? 0.02
-        : nonActiveViewType === 'cadWire'
-        ? 0.05
-        : 0.12,
+      opacity:
+        nonActiveViewType === 'dimmed'
+          ? 0.25
+          : nonActiveViewType === 'mountPoints' || nonActiveViewType === 'crossBeams'
+            ? 0.02
+            : nonActiveViewType === 'cadWire'
+              ? 0.05
+              : 0.12,
       depthWrite: false
     });
     const naMesh = new THREE.Mesh(naGeom, naMat);
@@ -666,11 +687,15 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
 
     if (nonActiveEdgePositions.length > 0) {
       const naEdgeGeom = new THREE.BufferGeometry();
-      naEdgeGeom.setAttribute('position', new THREE.Float32BufferAttribute(nonActiveEdgePositions, 3));
+      naEdgeGeom.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(nonActiveEdgePositions, 3)
+      );
       const naEdgeMat = new THREE.LineBasicMaterial({
         color: 0x94a3b8,
         transparent: true,
-        opacity: (nonActiveViewType === 'mountPoints' || nonActiveViewType === 'crossBeams') ? 0.07 : 0.2
+        opacity:
+          nonActiveViewType === 'mountPoints' || nonActiveViewType === 'crossBeams' ? 0.07 : 0.2
       });
       const naEdgeLines = new THREE.LineSegments(naEdgeGeom, naEdgeMat);
       naEdgeLines.name = 'non_active_surfaces_edges';

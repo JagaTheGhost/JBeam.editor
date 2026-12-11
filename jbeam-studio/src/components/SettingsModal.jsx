@@ -1,11 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  CloseIcon,
-  SettingsIcon,
-  CubeIcon,
-  CodeIcon,
-  FolderIcon
-} from './Icons.jsx';
+import { CloseIcon, SettingsIcon, CubeIcon, CodeIcon, FolderIcon } from './Icons.jsx';
 import { DEFAULT_APP_SETTINGS } from '../utils/appSettings.js';
 import { CATEGORIES, CATEGORY_KEYS } from './settings/SettingsControls.jsx';
 import { SettingsCategoryPanels } from './settings/SettingsCategoryPanels.jsx';
@@ -99,68 +93,68 @@ export function SettingsModal({
         )}
       </div>
 
-        {/* Body */}
-        <div className="settings-body">
-          {/* Left Category Sidebar */}
-          <div className="settings-sidebar">
-            {CATEGORIES.map((cat) => {
-              const keys = CATEGORY_KEYS[cat.id] || [];
-              const modifiedCount = keys.filter((k) => s[k] !== DEFAULT_APP_SETTINGS[k]).length;
-              const isSelected = !q && activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setActiveCategory(cat.id);
-                  }}
-                  className={`settings-nav-btn ${isSelected ? 'active' : ''}`}
-                >
-                  <span className="settings-nav-left">
-                    {renderCategoryIcon(cat.id)}
-                    <span>{cat.label}</span>
+      {/* Body */}
+      <div className="settings-body">
+        {/* Left Category Sidebar */}
+        <div className="settings-sidebar">
+          {CATEGORIES.map((cat) => {
+            const keys = CATEGORY_KEYS[cat.id] || [];
+            const modifiedCount = keys.filter((k) => s[k] !== DEFAULT_APP_SETTINGS[k]).length;
+            const isSelected = !q && activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveCategory(cat.id);
+                }}
+                className={`settings-nav-btn ${isSelected ? 'active' : ''}`}
+              >
+                <span className="settings-nav-left">
+                  {renderCategoryIcon(cat.id)}
+                  <span>{cat.label}</span>
+                </span>
+                {modifiedCount > 0 && (
+                  <span className="settings-nav-count" title={`${modifiedCount} modified`}>
+                    {modifiedCount}
                   </span>
-                  {modifiedCount > 0 && (
-                    <span className="settings-nav-count" title={`${modifiedCount} modified`}>
-                      {modifiedCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <SettingsCategoryPanels
-            s={s}
-            q={q}
-            showCat={showCat}
-            matches={matches}
-            update={update}
-            resetCategory={resetCategory}
-            onUpdateSettings={onUpdateSettings}
-            onResetBetaNotice={onResetBetaNotice}
-          />
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Footer */}
-        <div className="modal-footer settings-footer">
-          <button
-            type="button"
-            className="modal-btn secondary"
-            onClick={() => onUpdateSettings({ ...DEFAULT_APP_SETTINGS })}
-          >
-            Reset All to Defaults
-          </button>
-          <button
-            type="button"
-            className={`modal-btn ${variant === 'tab' ? 'secondary' : 'primary'}`}
-            onClick={onClose}
-          >
-            {variant === 'tab' ? 'Close Tab' : 'Done'}
-          </button>
-        </div>
+        <SettingsCategoryPanels
+          s={s}
+          q={q}
+          showCat={showCat}
+          matches={matches}
+          update={update}
+          resetCategory={resetCategory}
+          onUpdateSettings={onUpdateSettings}
+          onResetBetaNotice={onResetBetaNotice}
+        />
       </div>
+
+      {/* Footer */}
+      <div className="modal-footer settings-footer">
+        <button
+          type="button"
+          className="modal-btn secondary"
+          onClick={() => onUpdateSettings({ ...DEFAULT_APP_SETTINGS })}
+        >
+          Reset All to Defaults
+        </button>
+        <button
+          type="button"
+          className={`modal-btn ${variant === 'tab' ? 'secondary' : 'primary'}`}
+          onClick={onClose}
+        >
+          {variant === 'tab' ? 'Close Tab' : 'Done'}
+        </button>
+      </div>
+    </div>
   );
 
   if (variant === 'tab') {
@@ -175,4 +169,3 @@ export function SettingsModal({
 }
 
 export default SettingsModal;
-

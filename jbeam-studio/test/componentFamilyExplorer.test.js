@@ -11,7 +11,9 @@ import VisualMeshManager from '../src/features/viewport/ColladaMeshManager.js';
 import { extractPressureWheels } from '../src/features/jbeam/pressureWheelsParser.js';
 
 export function runComponentFamilyExplorerTests() {
-  console.log('--- Running 3-Level Component Family Hierarchy & Synchronized Physics Isolation Tests ---');
+  console.log(
+    '--- Running 3-Level Component Family Hierarchy & Synchronized Physics Isolation Tests ---'
+  );
 
   // Test 1: derivePartFamily extracts slotType and strips config suffixes
   {
@@ -22,8 +24,14 @@ export function runComponentFamilyExplorerTests() {
     const strutSport = { slotType: 'bastion_strut_F', information: { name: 'Sport Front Strut' } };
     assert.strictEqual(derivePartFamily('bastion_strut_F_sport', strutSport), 'bastion_strut_F');
 
-    const swaybarRace = { slotType: 'bastion_swaybar_F', information: { name: 'Race Front Swaybar' } };
-    assert.strictEqual(derivePartFamily('bastion_swaybar_F_race', swaybarRace), 'bastion_swaybar_F');
+    const swaybarRace = {
+      slotType: 'bastion_swaybar_F',
+      information: { name: 'Race Front Swaybar' }
+    };
+    assert.strictEqual(
+      derivePartFamily('bastion_swaybar_F_race', swaybarRace),
+      'bastion_swaybar_F'
+    );
 
     const steeringRace = { slotType: 'bastion_steering', information: { name: 'Race Steering' } };
     assert.strictEqual(derivePartFamily('bastion_steering_race', steeringRace), 'bastion_steering');
@@ -88,12 +96,16 @@ export function runComponentFamilyExplorerTests() {
     }
 
     const hasVisibleWheelDef = Object.values(visibleParts).some(
-      p => p && (p.pressureWheels || p.hubWheels || p.wheelData || p.wheels)
+      (p) => p && (p.pressureWheels || p.hubWheels || p.wheelData || p.wheels)
     );
     assert.strictEqual(hasVisibleWheelDef, false, 'Soloed steering part has no wheel definition');
 
     const isolatedWheels = hasVisibleWheelDef ? extractPressureWheels(visibleParts) : [];
-    assert.strictEqual(isolatedWheels.length, 0, 'Wheel extraction MUST be empty when non-wheel part is soloed');
+    assert.strictEqual(
+      isolatedWheels.length,
+      0,
+      'Wheel extraction MUST be empty when non-wheel part is soloed'
+    );
     console.log('✓ Test 3: Wheel physics skeleton correctly suppressed under part isolation.');
   }
 
@@ -131,8 +143,16 @@ export function runComponentFamilyExplorerTests() {
       hudActiveTab: 'type',
       hasActiveTypeFilter: true
     });
-    assert.strictEqual(comboTypeAndMass.nodeMode, 'mass', 'Nodes must show Mass Heatmap gradient & scaling');
-    assert.strictEqual(comboTypeAndMass.beamMode, 'type', 'Beams must show beam type colors & filtering simultaneously');
+    assert.strictEqual(
+      comboTypeAndMass.nodeMode,
+      'mass',
+      'Nodes must show Mass Heatmap gradient & scaling'
+    );
+    assert.strictEqual(
+      comboTypeAndMass.beamMode,
+      'type',
+      'Beams must show beam type colors & filtering simultaneously'
+    );
 
     // Case B: User toggles Type and selects Stiffness Heatmap
     const comboTypeAndStiffness = computeEffectiveColorModes({
@@ -142,7 +162,11 @@ export function runComponentFamilyExplorerTests() {
       hasActiveTypeFilter: true
     });
     assert.strictEqual(comboTypeAndStiffness.nodeMode, 'type', 'Nodes must show node type roles');
-    assert.strictEqual(comboTypeAndStiffness.beamMode, 'stiffness', 'Beams must show beamSpring stiffness gradient');
+    assert.strictEqual(
+      comboTypeAndStiffness.beamMode,
+      'stiffness',
+      'Beams must show beamSpring stiffness gradient'
+    );
 
     // Case C: Reset to Normal CAD View
     const normalView = computeEffectiveColorModes({
@@ -163,7 +187,9 @@ export function runComponentFamilyExplorerTests() {
     assert.strictEqual(partAndMass.nodeMode, 'mass');
     assert.strictEqual(partAndMass.beamMode, 'part');
 
-    console.log('✓ Test 5: Simultaneous combination of controls (Type + Heatmap + Part colors) verified.');
+    console.log(
+      '✓ Test 5: Simultaneous combination of controls (Type + Heatmap + Part colors) verified.'
+    );
   }
 
   // Test 6: Hide All / Unhide All quick action toggle
@@ -188,7 +214,10 @@ export function runComponentFamilyExplorerTests() {
   {
     const partsAndFlexbodiesData = {
       parts: [
-        { key: 'bastion_suspension_F', flexbodies: [{ name: 'bastion_subframe_F' }, { name: 'bastion_strut_F' }] },
+        {
+          key: 'bastion_suspension_F',
+          flexbodies: [{ name: 'bastion_subframe_F' }, { name: 'bastion_strut_F' }]
+        },
         { key: 'bastion_wheeldata_F', flexbodies: [] },
         { key: 'bastion_steering_race', flexbodies: [{ name: 'bastion_tierod_F' }] }
       ],
@@ -216,7 +245,11 @@ export function runComponentFamilyExplorerTests() {
     const activeCfg = computeSubmeshIsolationConfig({
       effectiveIsolateMesh: true,
       hasActiveIsolation: false,
-      activeMatchingMeshNames: new Set(['bastion_subframe_f', 'bastion_strut_f', 'bastion_tierod_f']),
+      activeMatchingMeshNames: new Set([
+        'bastion_subframe_f',
+        'bastion_strut_f',
+        'bastion_tierod_f'
+      ]),
       jbeamDefinesFlexbodies: true,
       partsAndFlexbodiesData
     });
@@ -224,8 +257,16 @@ export function runComponentFamilyExplorerTests() {
     assert.strictEqual(activeCfg.allowedMeshNames.size, 3);
     const visA = mockManager.applySubmeshIsolation(activeCfg);
     assert.strictEqual(visA, 3);
-    assert.strictEqual(bodyMesh.visible, false, 'Unrelated car body must stay hidden in Active Only mode');
-    assert.strictEqual(hoodMesh.visible, false, 'Unrelated hood must stay hidden in Active Only mode');
+    assert.strictEqual(
+      bodyMesh.visible,
+      false,
+      'Unrelated car body must stay hidden in Active Only mode'
+    );
+    assert.strictEqual(
+      hoodMesh.visible,
+      false,
+      'Unrelated hood must stay hidden in Active Only mode'
+    );
     assert.strictEqual(subframeMesh.visible, true);
 
     // Case B: User clicks "Hide All" -> 0 parts visible, must NOT restore full car DAE!
@@ -268,7 +309,9 @@ export function runComponentFamilyExplorerTests() {
     assert.strictEqual(tierodMesh.visible, true);
     assert.strictEqual(bodyMesh.visible, false);
 
-    console.log('✓ Test 7: Full-DAE submesh leak prevention (Active Only, Hide All, 0-mesh solo) verified.');
+    console.log(
+      '✓ Test 7: Full-DAE submesh leak prevention (Active Only, Hide All, 0-mesh solo) verified.'
+    );
   }
 
   // Test 8: derivePartFamily safely handles SJSON object-array slotType ({0, 1, __meta})
@@ -278,7 +321,9 @@ export function runComponentFamilyExplorerTests() {
     assert.strictEqual(typeof famFromObj, 'string');
     assert.strictEqual(famFromObj, 'wheel_F_5');
 
-    const famFromJsArr = derivePartFamily('common_wheel_02_F', { slotType: ['wheel_F_6', 'wheel_F_5'] });
+    const famFromJsArr = derivePartFamily('common_wheel_02_F', {
+      slotType: ['wheel_F_6', 'wheel_F_5']
+    });
     assert.strictEqual(famFromJsArr, 'wheel_F_6');
     console.log('✓ Test 8: Array/SJSON-object slotType safely normalized to string family key.');
   }

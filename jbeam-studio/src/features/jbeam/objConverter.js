@@ -71,7 +71,7 @@ export function convertObjToJBeam(objText, options = {}) {
       rawVertices.push({ x, y, z });
     } else if (cmd === 'l') {
       // Line elements: l v1 v2 v3...
-      const indices = parts.slice(1).map(p => {
+      const indices = parts.slice(1).map((p) => {
         const vIdx = parseInt(p.split('/')[0], 10);
         return vIdx < 0 ? rawVertices.length + vIdx : vIdx - 1;
       });
@@ -85,7 +85,7 @@ export function convertObjToJBeam(objText, options = {}) {
       }
     } else if (cmd === 'f') {
       // Face elements: f v1 v2 v3 [v4]
-      const indices = parts.slice(1).map(p => {
+      const indices = parts.slice(1).map((p) => {
         const vIdx = parseInt(p.split('/')[0], 10);
         return vIdx < 0 ? rawVertices.length + vIdx : vIdx - 1;
       });
@@ -93,16 +93,30 @@ export function convertObjToJBeam(objText, options = {}) {
       if (indices.length === 3) {
         triangles.push(indices);
         // Add polygon boundary edges as beams
-        edgesSet.add(indices[0] < indices[1] ? `${indices[0]}_${indices[1]}` : `${indices[1]}_${indices[0]}`);
-        edgesSet.add(indices[1] < indices[2] ? `${indices[1]}_${indices[2]}` : `${indices[2]}_${indices[1]}`);
-        edgesSet.add(indices[2] < indices[0] ? `${indices[2]}_${indices[0]}` : `${indices[0]}_${indices[2]}`);
+        edgesSet.add(
+          indices[0] < indices[1] ? `${indices[0]}_${indices[1]}` : `${indices[1]}_${indices[0]}`
+        );
+        edgesSet.add(
+          indices[1] < indices[2] ? `${indices[1]}_${indices[2]}` : `${indices[2]}_${indices[1]}`
+        );
+        edgesSet.add(
+          indices[2] < indices[0] ? `${indices[2]}_${indices[0]}` : `${indices[0]}_${indices[2]}`
+        );
       } else if (indices.length === 4) {
         quads.push(indices);
         // Add quad perimeter edges as beams
-        edgesSet.add(indices[0] < indices[1] ? `${indices[0]}_${indices[1]}` : `${indices[1]}_${indices[0]}`);
-        edgesSet.add(indices[1] < indices[2] ? `${indices[1]}_${indices[2]}` : `${indices[2]}_${indices[1]}`);
-        edgesSet.add(indices[2] < indices[3] ? `${indices[2]}_${indices[3]}` : `${indices[3]}_${indices[2]}`);
-        edgesSet.add(indices[3] < indices[0] ? `${indices[3]}_${indices[0]}` : `${indices[0]}_${indices[3]}`);
+        edgesSet.add(
+          indices[0] < indices[1] ? `${indices[0]}_${indices[1]}` : `${indices[1]}_${indices[0]}`
+        );
+        edgesSet.add(
+          indices[1] < indices[2] ? `${indices[1]}_${indices[2]}` : `${indices[2]}_${indices[1]}`
+        );
+        edgesSet.add(
+          indices[2] < indices[3] ? `${indices[2]}_${indices[3]}` : `${indices[3]}_${indices[2]}`
+        );
+        edgesSet.add(
+          indices[3] < indices[0] ? `${indices[3]}_${indices[0]}` : `${indices[0]}_${indices[3]}`
+        );
       }
     }
   }
@@ -183,7 +197,12 @@ export function convertObjToJBeam(objText, options = {}) {
     const c = vertexRemap[q[2]];
     const d = vertexRemap[q[3]];
     if (a !== b && b !== c && c !== d && d !== a) {
-      jbeamQuads.push([nodeNameMap.get(a), nodeNameMap.get(b), nodeNameMap.get(c), nodeNameMap.get(d)]);
+      jbeamQuads.push([
+        nodeNameMap.get(a),
+        nodeNameMap.get(b),
+        nodeNameMap.get(c),
+        nodeNameMap.get(d)
+      ]);
     }
   }
 
@@ -198,32 +217,22 @@ export function convertObjToJBeam(objText, options = {}) {
   const jbeamObj = {
     [partName]: {
       information: {
-        authors: "JBeam Editor",
-        name: options.partTitle || "Imported OBJ Skeleton"
+        authors: 'JBeam Editor',
+        name: options.partTitle || 'Imported OBJ Skeleton'
       },
-      slotType: options.slotType || "main",
-      nodes: [
-        ["id", "posX", "posY", "posZ"],
-        { nodeWeight: nodeWeight },
-        ...nodes
-      ],
-      beams: [
-        ["id1:", "id2:"],
-        beamProps,
-        ...Array.from(beamPairs).map(p => JSON.parse(p))
-      ],
-      ...(jbeamTriangles.length > 0 ? {
-        triangles: [
-          ["id1:", "id2:", "id3:"],
-          ...jbeamTriangles
-        ]
-      } : {}),
-      ...(jbeamQuads.length > 0 ? {
-        quads: [
-          ["id1:", "id2:", "id3:", "id4:"],
-          ...jbeamQuads
-        ]
-      } : {})
+      slotType: options.slotType || 'main',
+      nodes: [['id', 'posX', 'posY', 'posZ'], { nodeWeight: nodeWeight }, ...nodes],
+      beams: [['id1:', 'id2:'], beamProps, ...Array.from(beamPairs).map((p) => JSON.parse(p))],
+      ...(jbeamTriangles.length > 0
+        ? {
+            triangles: [['id1:', 'id2:', 'id3:'], ...jbeamTriangles]
+          }
+        : {}),
+      ...(jbeamQuads.length > 0
+        ? {
+            quads: [['id1:', 'id2:', 'id3:', 'id4:'], ...jbeamQuads]
+          }
+        : {})
     }
   };
 
@@ -265,7 +274,7 @@ export function convertJBeamToObj(partData, options = {}) {
   let vIndex = 1;
 
   // 1. Write vertices
-  const nodeKeys = Object.keys(nodesDict).filter(k => k !== '__meta');
+  const nodeKeys = Object.keys(nodesDict).filter((k) => k !== '__meta');
   for (const k of nodeKeys) {
     const node = nodesDict[k];
     if (!node || typeof node !== 'object') continue;
@@ -277,7 +286,7 @@ export function convertJBeamToObj(partData, options = {}) {
   }
 
   // 2. Write beams as lines ('l v1 v2')
-  const beamKeys = Object.keys(beamsDict).filter(k => k !== '__meta');
+  const beamKeys = Object.keys(beamsDict).filter((k) => k !== '__meta');
   if (beamKeys.length > 0) {
     lines.push('g Beams');
     for (const bk of beamKeys) {
@@ -294,7 +303,7 @@ export function convertJBeamToObj(partData, options = {}) {
   }
 
   // 3. Write triangles as faces ('f v1 v2 v3')
-  const triKeys = Object.keys(trianglesDict).filter(k => k !== '__meta');
+  const triKeys = Object.keys(trianglesDict).filter((k) => k !== '__meta');
   if (triKeys.length > 0) {
     lines.push('g Triangles');
     for (const tk of triKeys) {
@@ -313,7 +322,7 @@ export function convertJBeamToObj(partData, options = {}) {
   }
 
   // 4. Write quads as faces ('f v1 v2 v3 v4')
-  const quadKeys = Object.keys(quadsDict).filter(k => k !== '__meta');
+  const quadKeys = Object.keys(quadsDict).filter((k) => k !== '__meta');
   if (quadKeys.length > 0) {
     lines.push('g Quads');
     for (const qk of quadKeys) {
@@ -341,4 +350,3 @@ export default {
   convertObjToJBeam,
   convertJBeamToObj
 };
-

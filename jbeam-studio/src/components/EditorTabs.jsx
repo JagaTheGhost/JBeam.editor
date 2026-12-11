@@ -152,8 +152,8 @@ export function EditorTabs({
   }
 
   const orderedTabs = [
-    ...(tabs || []).filter(t => t.pinned),
-    ...(tabs || []).filter(t => !t.pinned)
+    ...(tabs || []).filter((t) => t.pinned),
+    ...(tabs || []).filter((t) => !t.pinned)
   ];
 
   const effectiveMode = is3DOnlyTab ? 'viewport' : isNonGeometryTab ? 'code' : layoutMode;
@@ -180,10 +180,15 @@ export function EditorTabs({
               title={`${tab.title}${tab.pinned ? ' (Pinned)' : ''}${tab.filePath ? ` — ${tab.filePath}` : ''}${tab.isDirty ? ' (Unsaved Changes)' : ''}`}
             >
               {tab.pinned && (
-                <span className="tab-pin-indicator" title="Pinned tab (Right-click to unpin)">•</span>
+                <span className="tab-pin-indicator" title="Pinned tab (Right-click to unpin)">
+                  •
+                </span>
               )}
               {/* File Type Specific Icon */}
-              <span className={`tab-icon-wrapper ${fileInfo.type}`} style={{ color: fileInfo.color }}>
+              <span
+                className={`tab-icon-wrapper ${fileInfo.type}`}
+                style={{ color: fileInfo.color }}
+              >
                 {renderTabIcon(fileInfo.type)}
               </span>
 
@@ -193,7 +198,9 @@ export function EditorTabs({
               {/* Dirty indicator or close button */}
               <div className="tab-action-container">
                 {tab.isDirty && (
-                  <span className="tab-dirty-dot" title="Unsaved changes">●</span>
+                  <span className="tab-dirty-dot" title="Unsaved changes">
+                    ●
+                  </span>
                 )}
                 {!tab.pinned && (
                   <button
@@ -223,7 +230,7 @@ export function EditorTabs({
               className={`tab-bar-action-btn ${showDropdown ? 'active' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
-                setShowDropdown(prev => !prev);
+                setShowDropdown((prev) => !prev);
               }}
               title={`Open Tabs List (${tabs.length} file${tabs.length > 1 ? 's' : ''} open)`}
             >
@@ -238,7 +245,11 @@ export function EditorTabs({
                 disabled={isNonGeometryTab}
                 className={`tab-view-mode-btn ${effectiveMode === 'viewport' ? 'active' : ''}`}
                 onClick={() => onChangeLayoutMode('viewport')}
-                title={isNonGeometryTab ? '3D View is only available for .jbeam files' : '3D View (Ctrl+\\)'}
+                title={
+                  isNonGeometryTab
+                    ? '3D View is only available for .jbeam files'
+                    : '3D View (Ctrl+\\)'
+                }
               >
                 <CubeIcon size={12} />
                 <span>3D</span>
@@ -252,8 +263,8 @@ export function EditorTabs({
                   is3DOnlyTab
                     ? 'Controls are shown in the left sidebar'
                     : isNonGeometryTab
-                    ? 'Split View is only available for .jbeam files'
-                    : 'Split View: Code + 3D (Ctrl+\\)'
+                      ? 'Split View is only available for .jbeam files'
+                      : 'Split View: Code + 3D (Ctrl+\\)'
                 }
               >
                 <SplitIcon size={12} />
@@ -264,7 +275,9 @@ export function EditorTabs({
                 disabled={is3DOnlyTab}
                 className={`tab-view-mode-btn ${effectiveMode === 'code' ? 'active' : ''}`}
                 onClick={() => onChangeLayoutMode('code')}
-                title={is3DOnlyTab ? 'Controls are shown in the left sidebar' : 'Code View (Ctrl+\\)'}
+                title={
+                  is3DOnlyTab ? 'Controls are shown in the left sidebar' : 'Code View (Ctrl+\\)'
+                }
               >
                 <CodeIcon size={12} />
                 <span>Code</span>

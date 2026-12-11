@@ -15,9 +15,12 @@ export function quatFromEulerBng(x, y, z) {
   const hx = x * 0.5;
   const hy = y * 0.5;
   const hz = z * 0.5;
-  const sx = Math.sin(hx), cx = Math.cos(hx);
-  const sy = Math.sin(hy), cy = Math.cos(hy);
-  const sz = Math.sin(hz), cz = Math.cos(hz);
+  const sx = Math.sin(hx),
+    cx = Math.cos(hx);
+  const sy = Math.sin(hy),
+    cy = Math.cos(hy);
+  const sz = Math.sin(hz),
+    cz = Math.cos(hz);
   return {
     x: cz * sx * cy - sz * cx * sy,
     y: cz * cx * sy + sz * sx * cy,
@@ -56,7 +59,10 @@ export function rotateBng(q, x, y, z) {
 
 export function quatToEulerBng(q) {
   const { x, y, z, w } = q;
-  const xx = x * x, yy = y * y, zz = z * z, ww = w * w;
+  const xx = x * x,
+    yy = y * y,
+    zz = z * z,
+    ww = w * w;
   const cxsy = 2 * (w * y - x * z);
   const cxcy = ww - xx - yy + zz;
   const cx = Math.sqrt(cxsy * cxsy + cxcy * cxcy);
@@ -112,7 +118,9 @@ function opIndex(key, prefixLen) {
 
 function computeXform(rots, offs, moves, sign) {
   let rot = { x: 0, y: 0, z: 0, w: 1 };
-  let px = 0, py = 0, pz = 0;
+  let px = 0,
+    py = 0,
+    pz = 0;
   const idxs = new Set([...rots.keys(), ...offs.keys(), ...moves.keys()]);
   const sorted = [...idxs].sort((a, b) => a - b);
   for (const i of sorted) {
@@ -124,18 +132,24 @@ function computeXform(rots, offs, moves, sign) {
       const q = quatFromEulerBng(-r.x * RAD, -r.y * RAD, -r.z * RAD);
       const rv = rotateBng(q, cx, cy, cz);
       const d = rotateBng(rot, cx - rv.x, cy - rv.y, cz - rv.z);
-      px += d.x; py += d.y; pz += d.z;
+      px += d.x;
+      py += d.y;
+      pz += d.z;
       rot = quatMul(q, rot);
     }
     const o = offs.get(i);
     if (o) {
       const d = rotateBng(rot, sign * o.x, o.y, o.z);
-      px += d.x; py += d.y; pz += d.z;
+      px += d.x;
+      py += d.y;
+      pz += d.z;
     }
     const m = moves.get(i);
     if (m) {
       const d = rotateBng(rot, m.x, m.y, m.z);
-      px += d.x; py += d.y; pz += d.z;
+      px += d.x;
+      py += d.y;
+      pz += d.z;
     }
   }
   return { rot, t: { x: px, y: py, z: pz } };
@@ -156,10 +170,12 @@ export function getNodeXform(data, evalNumFn = null) {
   let moves = null;
   const ignoreOffset = Boolean(data.ignoreNodeOffset);
 
-  const evalNum = evalNumFn || ((v) => {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : NaN;
-  });
+  const evalNum =
+    evalNumFn ||
+    ((v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : NaN;
+    });
 
   for (const key of Object.keys(data)) {
     if (key.charCodeAt(0) !== 110 /* n */ || !key.startsWith('node')) continue;
@@ -214,7 +230,9 @@ export function invertNodeXform(xf, x, y, z) {
   if (!xf || xf.identity) return { x, y, z };
   const inv = xf.hasRot ? quatInverse(xf.rot) : null;
   const solve = (t) => {
-    const dx = x - t.x, dy = y - t.y, dz = z - t.z;
+    const dx = x - t.x,
+      dy = y - t.y,
+      dz = z - t.z;
     return inv ? rotateBng(inv, dx, dy, dz) : { x: dx, y: dy, z: dz };
   };
   const EPS = 1e-9;

@@ -122,7 +122,13 @@ export default function NumberStepper({
           tabIndex={-1}
           aria-label="Increase value"
         >
-          <svg width="7" height="4" viewBox="0 0 7 4" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg
+            width="7"
+            height="4"
+            viewBox="0 0 7 4"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
             <path d="M3.5 0.5L6.5 3.5H0.5L3.5 0.5Z" fill="currentColor" />
           </svg>
         </button>
@@ -136,7 +142,13 @@ export default function NumberStepper({
           tabIndex={-1}
           aria-label="Decrease value"
         >
-          <svg width="7" height="4" viewBox="0 0 7 4" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg
+            width="7"
+            height="4"
+            viewBox="0 0 7 4"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
             <path d="M3.5 3.5L0.5 0.5H6.5L3.5 3.5Z" fill="currentColor" />
           </svg>
         </button>

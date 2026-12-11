@@ -4,12 +4,7 @@ import CustomSelect from '../../components/CustomSelect.jsx';
 import { convertObjToJBeam, convertJBeamToObj, AXIS_PRESETS } from './objConverter.js';
 import { BEAM_PRESETS } from '../../domain/jbeam/constants.js';
 
-export function ObjConverterModal({
-  isOpen,
-  onClose,
-  activePartData,
-  onImportJBeamText
-}) {
+export function ObjConverterModal({ isOpen, onClose, activePartData, onImportJBeamText }) {
   const [activeTab, setActiveTab] = useState('import'); // 'import' | 'export'
 
   // Import options
@@ -50,7 +45,9 @@ export function ObjConverterModal({
             scale,
             weldDistance
           });
-          setImportStatus(`Parsed ${preview.nodeCount} nodes, ${preview.beamCount} beams, ${preview.triangleCount} triangles`);
+          setImportStatus(
+            `Parsed ${preview.nodeCount} nodes, ${preview.beamCount} beams, ${preview.triangleCount} triangles`
+          );
         } catch (err) {
           setImportStatus(`Error: ${err.message}`);
         }
@@ -110,7 +107,11 @@ export function ObjConverterModal({
 
   return (
     <div className="blueprint-modal-backdrop" onClick={onClose}>
-      <div className="blueprint-modal-window" style={{ maxWidth: 640 }} onClick={e => e.stopPropagation()}>
+      <div
+        className="blueprint-modal-window"
+        style={{ maxWidth: 640 }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="blueprint-modal-header">
           <div className="blueprint-modal-title">
             <FileIcon size={16} />
@@ -137,86 +138,175 @@ export function ObjConverterModal({
           </button>
         </div>
 
-        <div className="obj-modal-body" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div
+          className="obj-modal-body"
+          style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}
+        >
           {activeTab === 'import' ? (
             <>
-              <div className="obj-upload-card" style={{ border: '1px dashed var(--border-color)', borderRadius: 8, padding: 18, textAlign: 'center', backgroundColor: 'var(--bg-panel-alt)' }}>
+              <div
+                className="obj-upload-card"
+                style={{
+                  border: '1px dashed var(--border-color)',
+                  borderRadius: 8,
+                  padding: 18,
+                  textAlign: 'center',
+                  backgroundColor: 'var(--bg-panel-alt)'
+                }}
+              >
                 <p style={{ margin: '0 0 10px 0', fontSize: 13, color: 'var(--text-muted)' }}>
-                  {objFileName ? `Loaded: ${objFileName}` : 'Select a Wavefront .OBJ file to convert into nodes & beams'}
+                  {objFileName
+                    ? `Loaded: ${objFileName}`
+                    : 'Select a Wavefront .OBJ file to convert into nodes & beams'}
                 </p>
                 <label className="blueprint-file-upload-btn">
                   Choose .OBJ File...
-                  <input type="file" accept=".obj" style={{ display: 'none' }} onChange={handleFileLoad} />
+                  <input
+                    type="file"
+                    accept=".obj"
+                    style={{ display: 'none' }}
+                    onChange={handleFileLoad}
+                  />
                 </label>
                 {importStatus && (
-                  <p style={{ margin: '10px 0 0 0', fontSize: 12, color: 'var(--accent-blue)', fontWeight: 500 }}>{importStatus}</p>
+                  <p
+                    style={{
+                      margin: '10px 0 0 0',
+                      fontSize: 12,
+                      color: 'var(--accent-blue)',
+                      fontWeight: 500
+                    }}
+                  >
+                    {importStatus}
+                  </p>
                 )}
               </div>
 
               {/* Import Options Form */}
-              <div className="obj-options-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div
+                className="obj-options-grid"
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
+              >
                 <div>
-                  <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Part Identifier</label>
+                  <label
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: 5
+                    }}
+                  >
+                    Part Identifier
+                  </label>
                   <input
                     type="text"
                     value={partName}
-                    onChange={e => setPartName(e.target.value)}
+                    onChange={(e) => setPartName(e.target.value)}
                     className="blueprint-num-input"
                     style={{ width: '100%' }}
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Node Prefix</label>
+                  <label
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: 5
+                    }}
+                  >
+                    Node Prefix
+                  </label>
                   <input
                     type="text"
                     value={nodePrefix}
-                    onChange={e => setNodePrefix(e.target.value)}
+                    onChange={(e) => setNodePrefix(e.target.value)}
                     className="blueprint-num-input"
                     style={{ width: '100%' }}
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Coordinate Mapping</label>
+                  <label
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: 5
+                    }}
+                  >
+                    Coordinate Mapping
+                  </label>
                   <CustomSelect
                     value={axisPreset}
-                    onChange={val => setAxisPreset(val)}
+                    onChange={(val) => setAxisPreset(val)}
                     style={{ width: '100%' }}
                   >
-                    {Object.values(AXIS_PRESETS).map(ax => (
-                      <option key={ax.id} value={ax.id}>{ax.label}</option>
+                    {Object.values(AXIS_PRESETS).map((ax) => (
+                      <option key={ax.id} value={ax.id}>
+                        {ax.label}
+                      </option>
                     ))}
                   </CustomSelect>
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Beam Preset</label>
+                  <label
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: 5
+                    }}
+                  >
+                    Beam Preset
+                  </label>
                   <CustomSelect
                     value={beamPreset}
-                    onChange={val => setBeamPreset(val)}
+                    onChange={(val) => setBeamPreset(val)}
                     style={{ width: '100%' }}
                   >
                     {Object.entries(BEAM_PRESETS).map(([k, v]) => (
-                      <option key={k} value={k}>{v.label}</option>
+                      <option key={k} value={k}>
+                        {v.label}
+                      </option>
                     ))}
                   </CustomSelect>
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Default Node Weight (kg)</label>
+                  <label
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: 5
+                    }}
+                  >
+                    Default Node Weight (kg)
+                  </label>
                   <input
                     type="number"
                     step="0.5"
                     value={nodeWeight}
-                    onChange={e => setNodeWeight(parseFloat(e.target.value) || 5.0)}
+                    onChange={(e) => setNodeWeight(parseFloat(e.target.value) || 5.0)}
                     className="blueprint-num-input"
                     style={{ width: '100%' }}
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Vertex Weld Tolerance (m)</label>
+                  <label
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--text-muted)',
+                      display: 'block',
+                      marginBottom: 5
+                    }}
+                  >
+                    Vertex Weld Tolerance (m)
+                  </label>
                   <input
                     type="number"
                     step="0.001"
                     value={weldDistance}
-                    onChange={e => setWeldDistance(parseFloat(e.target.value) || 0.002)}
+                    onChange={(e) => setWeldDistance(parseFloat(e.target.value) || 0.002)}
                     className="blueprint-num-input"
                     style={{ width: '100%' }}
                   />
@@ -239,12 +329,28 @@ export function ObjConverterModal({
           ) : (
             <>
               {/* Export Tab */}
-              <div style={{ backgroundColor: 'var(--bg-panel-alt)', border: '1px solid var(--border-color)', borderRadius: 8, padding: 16 }}>
-                <p style={{ margin: '0 0 8px 0', fontSize: 13, color: 'var(--text-main)', fontWeight: 500 }}>
+              <div
+                style={{
+                  backgroundColor: 'var(--bg-panel-alt)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 8,
+                  padding: 16
+                }}
+              >
+                <p
+                  style={{
+                    margin: '0 0 8px 0',
+                    fontSize: 13,
+                    color: 'var(--text-main)',
+                    fontWeight: 500
+                  }}
+                >
                   Export active JBeam skeleton as a 3D Wavefront .OBJ wireframe.
                 </p>
                 <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                  Vertices are exported as <code>v</code> coordinates, beams as <code>l</code> edge elements, and triangles/quads as <code>f</code> polygon faces. You can open and model around this exact physics geometry in Blender.
+                  Vertices are exported as <code>v</code> coordinates, beams as <code>l</code> edge
+                  elements, and triangles/quads as <code>f</code> polygon faces. You can open and
+                  model around this exact physics geometry in Blender.
                 </p>
               </div>
 
@@ -275,4 +381,3 @@ export function ObjConverterModal({
 }
 
 export default ObjConverterModal;
-

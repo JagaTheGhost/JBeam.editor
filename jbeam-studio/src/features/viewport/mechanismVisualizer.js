@@ -8,12 +8,12 @@ import { beamngToThree } from './coordinateUtils.js';
 import { computeTriggerPlacement } from '../jbeam/triggersMath.js';
 
 export const MECHANISM_COLORS = {
-  THRUSTER_NOZZLE: 0xf43f5e,  // Rose-Crimson (#f43f5e)
-  THRUSTER_PLUME: 0xfb923c,   // Thrust Amber (#fb923c)
-  COUPLER_RING: 0xa855f7,     // Vivid Violet (#a855f7)
-  PROP_SPINDLE: 0x38bdf8,     // Sky-Cyan (#38bdf8)
-  LIGHT_HEAD: 0xfde047,       // Warm Headlight Yellow (#fde047)
-  LIGHT_TAIL: 0xef4444        // Taillight / Brake Red (#ef4444)
+  THRUSTER_NOZZLE: 0xf43f5e, // Rose-Crimson (#f43f5e)
+  THRUSTER_PLUME: 0xfb923c, // Thrust Amber (#fb923c)
+  COUPLER_RING: 0xa855f7, // Vivid Violet (#a855f7)
+  PROP_SPINDLE: 0x38bdf8, // Sky-Cyan (#38bdf8)
+  LIGHT_HEAD: 0xfde047, // Warm Headlight Yellow (#fde047)
+  LIGHT_TAIL: 0xef4444 // Taillight / Brake Red (#ef4444)
 };
 
 function getNodePos(node) {
@@ -31,7 +31,11 @@ function getNodePos(node) {
 /**
  * Builds a Three.js group containing 3D indicators for thrusters, couplers, and props.
  */
-export function buildMechanismsGroup({ thrusters = [], couplers = [], props = [], lights = [], triggers = [] }, nodesDict, options = {}) {
+export function buildMechanismsGroup(
+  { thrusters = [], couplers = [], props = [], lights = [], triggers = [] },
+  nodesDict,
+  options = {}
+) {
   const group = new THREE.Group();
   group.name = 'Mechanisms_Visual_Group';
   if (!nodesDict) return group;
@@ -151,7 +155,10 @@ export function buildMechanismsGroup({ thrusters = [], couplers = [], props = []
         const vy = new THREE.Vector3().subVectors(pY, pRef).normalize();
         const vz = new THREE.Vector3().crossVectors(vx, vy).normalize();
         if (vz.lengthSq() > 0.01) {
-          const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8), spindleMat);
+          const spindle = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8),
+            spindleMat
+          );
           spindle.position.copy(pRef).addScaledVector(vz, 0.045);
           spindle.quaternion.setFromUnitVectors(upVec, vz);
           spindle.userData = userData;
@@ -212,9 +219,10 @@ export function buildMechanismsGroup({ thrusters = [], couplers = [], props = []
     for (const tr of triggers) {
       const placed = computeTriggerPlacement(tr, nodesDict);
       if (!placed) continue;
-      const trigColor = Array.isArray(placed.color) && placed.color.length >= 3
-        ? new THREE.Color(placed.color[0], placed.color[1], placed.color[2])
-        : new THREE.Color(0xff9800);
+      const trigColor =
+        Array.isArray(placed.color) && placed.color.length >= 3
+          ? new THREE.Color(placed.color[0], placed.color[1], placed.color[2])
+          : new THREE.Color(0xff9800);
       const userData = { type: 'trigger', trigger: tr, placement: placed, selectable: true };
 
       const centerThree = beamngToThree(placed.center[0], placed.center[1], placed.center[2]);
@@ -222,7 +230,12 @@ export function buildMechanismsGroup({ thrusters = [], couplers = [], props = []
         const geom = new THREE.SphereGeometry(placed.radius, 14, 12);
         const fill = new THREE.Mesh(
           geom,
-          new THREE.MeshBasicMaterial({ color: trigColor, transparent: true, opacity: 0.28, depthWrite: false })
+          new THREE.MeshBasicMaterial({
+            color: trigColor,
+            transparent: true,
+            opacity: 0.28,
+            depthWrite: false
+          })
         );
         fill.position.copy(centerThree);
         fill.userData = userData;
@@ -230,21 +243,47 @@ export function buildMechanismsGroup({ thrusters = [], couplers = [], props = []
 
         const wire = new THREE.Mesh(
           geom,
-          new THREE.MeshBasicMaterial({ color: trigColor, wireframe: true, transparent: true, opacity: 0.75 })
+          new THREE.MeshBasicMaterial({
+            color: trigColor,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.75
+          })
         );
         wire.position.copy(centerThree);
         wire.userData = userData;
         group.add(wire);
       } else {
-        const geom = new THREE.BoxGeometry(Math.max(0.01, placed.size[0]), Math.max(0.01, placed.size[1]), Math.max(0.01, placed.size[2]));
-        const axX = beamngToThree(placed.frame.X[0], placed.frame.X[1], placed.frame.X[2]).normalize();
-        const axY = beamngToThree(placed.frame.Y[0], placed.frame.Y[1], placed.frame.Y[2]).normalize();
-        const axZ = beamngToThree(placed.frame.Z[0], placed.frame.Z[1], placed.frame.Z[2]).normalize();
+        const geom = new THREE.BoxGeometry(
+          Math.max(0.01, placed.size[0]),
+          Math.max(0.01, placed.size[1]),
+          Math.max(0.01, placed.size[2])
+        );
+        const axX = beamngToThree(
+          placed.frame.X[0],
+          placed.frame.X[1],
+          placed.frame.X[2]
+        ).normalize();
+        const axY = beamngToThree(
+          placed.frame.Y[0],
+          placed.frame.Y[1],
+          placed.frame.Y[2]
+        ).normalize();
+        const axZ = beamngToThree(
+          placed.frame.Z[0],
+          placed.frame.Z[1],
+          placed.frame.Z[2]
+        ).normalize();
         const basis = new THREE.Matrix4().makeBasis(axX, axY, axZ);
 
         const fill = new THREE.Mesh(
           geom,
-          new THREE.MeshBasicMaterial({ color: trigColor, transparent: true, opacity: 0.25, depthWrite: false })
+          new THREE.MeshBasicMaterial({
+            color: trigColor,
+            transparent: true,
+            opacity: 0.25,
+            depthWrite: false
+          })
         );
         fill.position.copy(centerThree);
         fill.quaternion.setFromRotationMatrix(basis);

@@ -42,10 +42,10 @@ export async function runPowertrainTests() {
   // -------------------------------------------------------------------------
   const engineFixture = {
     test_v8_engine: {
-      information: { name: "4.5L V8 Engine" },
+      information: { name: '4.5L V8 Engine' },
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["combustionEngine", "mainEngine", "dummy", 0]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['combustionEngine', 'mainEngine', 'dummy', 0]
       ],
       mainEngine: {
         idleRPM: 800,
@@ -53,7 +53,7 @@ export async function runPowertrainTests() {
         inertia: 0.18,
         friction: 14,
         torque: [
-          ["rpm", "torque"],
+          ['rpm', 'torque'],
           [0, 0],
           [1000, 280],
           [2000, 390],
@@ -86,48 +86,78 @@ export async function runPowertrainTests() {
   const fullDrivetrainFixture = {
     engine_part: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["combustionEngine", "mainEngine", "dummy", 0]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['combustionEngine', 'mainEngine', 'dummy', 0]
       ],
       mainEngine: { idleRPM: 700, maxRPM: 6000 }
     },
     trans_part: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["frictionClutch", "clutch", "mainEngine", 1],
-        ["manualGearbox", "gearbox", "clutch", 1, { gearRatios: [-3.8, 0, 3.9, 2.3, 1.5, 1.0, 0.75] }]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['frictionClutch', 'clutch', 'mainEngine', 1],
+        [
+          'manualGearbox',
+          'gearbox',
+          'clutch',
+          1,
+          { gearRatios: [-3.8, 0, 3.9, 2.3, 1.5, 1.0, 0.75] }
+        ]
       ]
     },
     tcase_part: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["transfercase", "transfercase", "gearbox", 1],
-        ["differential", "differential_F", "transfercase", 1, { diffType: ["open", "locked"], gearRatio: 4.10 }],
-        ["differential", "differential_R", "transfercase", 2, { diffType: ["lsd", "locked"], gearRatio: 4.10 }]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['transfercase', 'transfercase', 'gearbox', 1],
+        [
+          'differential',
+          'differential_F',
+          'transfercase',
+          1,
+          { diffType: ['open', 'locked'], gearRatio: 4.1 }
+        ],
+        [
+          'differential',
+          'differential_R',
+          'transfercase',
+          2,
+          { diffType: ['lsd', 'locked'], gearRatio: 4.1 }
+        ]
       ]
     },
     axles_part: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["shaft", "wheelaxle_FL", "differential_F", 1],
-        ["shaft", "wheelaxle_FR", "differential_F", 2],
-        ["shaft", "wheelaxle_RL", "differential_R", 1],
-        ["shaft", "wheelaxle_RR", "differential_R", 2]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['shaft', 'wheelaxle_FL', 'differential_F', 1],
+        ['shaft', 'wheelaxle_FR', 'differential_F', 2],
+        ['shaft', 'wheelaxle_RL', 'differential_R', 1],
+        ['shaft', 'wheelaxle_RR', 'differential_R', 2]
       ]
     }
   };
 
   const graph2 = parsePowertrainGraph(fullDrivetrainFixture);
-  assert.strictEqual(graph2.totalDevices, 10, 'Should have 10 total devices (1 engine, 1 clutch, 1 gearbox, 1 tcase, 2 diffs, 4 axles)');
+  assert.strictEqual(
+    graph2.totalDevices,
+    10,
+    'Should have 10 total devices (1 engine, 1 clutch, 1 gearbox, 1 tcase, 2 diffs, 4 axles)'
+  );
   assert.strictEqual(graph2.edges.length, 9, 'Should have 9 torque-flow edges');
   assert.strictEqual(graph2.roots.length, 1);
   assert.strictEqual(graph2.roots[0], 'mainEngine');
-  assert.strictEqual(graph2.drivetrainLayout, '4WD', 'Dual axle driven with transfer case must be 4WD');
+  assert.strictEqual(
+    graph2.drivetrainLayout,
+    '4WD',
+    'Dual axle driven with transfer case must be 4WD'
+  );
 
   // Verify downstream child branches
   const tc = graph2.devices['transfercase'];
   assert.ok(tc, 'transfercase must exist');
-  assert.strictEqual(tc.children.length, 2, 'transfercase must branch to 2 outputs (F and R differentials)');
+  assert.strictEqual(
+    tc.children.length,
+    2,
+    'transfercase must branch to 2 outputs (F and R differentials)'
+  );
   assert.strictEqual(tc.children[0].name, 'differential_F');
   assert.strictEqual(tc.children[1].name, 'differential_R');
 
@@ -143,12 +173,12 @@ export async function runPowertrainTests() {
   const fwdFixture = {
     fwd_car: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["combustionEngine", "mainEngine", "dummy", 0],
-        ["manualGearbox", "transaxle", "mainEngine", 1],
-        ["differential", "differential_F", "transaxle", 1],
-        ["shaft", "wheelaxle_FL", "differential_F", 1],
-        ["shaft", "wheelaxle_FR", "differential_F", 2]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['combustionEngine', 'mainEngine', 'dummy', 0],
+        ['manualGearbox', 'transaxle', 'mainEngine', 1],
+        ['differential', 'differential_F', 'transaxle', 1],
+        ['shaft', 'wheelaxle_FL', 'differential_F', 1],
+        ['shaft', 'wheelaxle_FR', 'differential_F', 2]
       ]
     }
   };
@@ -158,12 +188,12 @@ export async function runPowertrainTests() {
   const rwdFixture = {
     rwd_car: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["combustionEngine", "mainEngine", "dummy", 0],
-        ["manualGearbox", "gearbox", "mainEngine", 1],
-        ["differential", "differential_R", "gearbox", 1],
-        ["shaft", "wheelaxle_RL", "differential_R", 1],
-        ["shaft", "wheelaxle_RR", "differential_R", 2]
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['combustionEngine', 'mainEngine', 'dummy', 0],
+        ['manualGearbox', 'gearbox', 'mainEngine', 1],
+        ['differential', 'differential_R', 'gearbox', 1],
+        ['shaft', 'wheelaxle_RL', 'differential_R', 1],
+        ['shaft', 'wheelaxle_RR', 'differential_R', 2]
       ]
     }
   };
@@ -174,7 +204,10 @@ export async function runPowertrainTests() {
   // -------------------------------------------------------------------------
   // Test 5: Real Cherrier Percheron Mod Engine & Transmission Verification
   // -------------------------------------------------------------------------
-  const enginePath = path.resolve(__dirname, '../../percheron/vehicles/percheron/jbeams/mechanical/percheron_engine.jbeam');
+  const enginePath = path.resolve(
+    __dirname,
+    '../../percheron/vehicles/percheron/jbeams/mechanical/percheron_engine.jbeam'
+  );
   if (fs.existsSync(enginePath)) {
     const rawSjson = fs.readFileSync(enginePath, 'utf-8');
     const bundle = decodeWithMeta(rawSjson, 'percheron_engine.jbeam', false);
@@ -184,12 +217,17 @@ export async function runPowertrainTests() {
     assert.ok(parts['percheron_engine_I6'], 'Must parse percheron_engine_I6');
     const realGraph = parsePowertrainGraph({ percheron_engine_I6: parts['percheron_engine_I6'] });
 
-    assert.ok(realGraph.engineSpecs, 'Must extract real Cherrier Percheron 12.8L I6 Diesel engine specs');
+    assert.ok(
+      realGraph.engineSpecs,
+      'Must extract real Cherrier Percheron 12.8L I6 Diesel engine specs'
+    );
     assert.strictEqual(realGraph.engineSpecs.idleRpm, 630);
     assert.strictEqual(realGraph.engineSpecs.maxRpm, 3300);
     assert.strictEqual(realGraph.engineSpecs.peakTorqueNm, 854);
     assert.strictEqual(realGraph.engineSpecs.peakTorqueRpm, 1000);
-    console.log(`  Parsed Real Truck Engine: ${realGraph.engineSpecs.peakTorqueNm} Nm @ ${realGraph.engineSpecs.peakTorqueRpm} RPM, Peak Power: ${realGraph.engineSpecs.peakPowerHp} HP`);
+    console.log(
+      `  Parsed Real Truck Engine: ${realGraph.engineSpecs.peakTorqueNm} Nm @ ${realGraph.engineSpecs.peakTorqueRpm} RPM, Peak Power: ${realGraph.engineSpecs.peakPowerHp} HP`
+    );
     console.log('✓ Test 5: Real Cherrier Percheron truck engine verified.');
   }
 
@@ -199,20 +237,20 @@ export async function runPowertrainTests() {
   const brokenFixture = {
     broken_vehicle: {
       powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["combustionEngine", "mainEngine", "dummy", 0],
-        ["manualGearbox", "gearbox", "unknown_clutch", 1], // error: broken input
-        ["shaft", "wheelaxle_RL", "gearbox", 1] // warning: terminal shaft missing connectedWheel
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['combustionEngine', 'mainEngine', 'dummy', 0],
+        ['manualGearbox', 'gearbox', 'unknown_clutch', 1], // error: broken input
+        ['shaft', 'wheelaxle_RL', 'gearbox', 1] // warning: terminal shaft missing connectedWheel
       ]
     }
   };
   const brokenGraph = parsePowertrainGraph(brokenFixture);
   assert.ok(brokenGraph.diagnostics.length >= 2, 'Must detect at least 2 diagnostics');
-  const missingInputErr = brokenGraph.diagnostics.find(d => d.type === 'missing_input');
+  const missingInputErr = brokenGraph.diagnostics.find((d) => d.type === 'missing_input');
   assert.ok(missingInputErr, 'Must identify broken input error');
   assert.strictEqual(missingInputErr.deviceId, 'gearbox');
 
-  const missingWheelWarn = brokenGraph.diagnostics.find(d => d.type === 'missing_wheel_binding');
+  const missingWheelWarn = brokenGraph.diagnostics.find((d) => d.type === 'missing_wheel_binding');
   assert.ok(missingWheelWarn, 'Must identify missing wheel binding warning on terminal shaft');
   assert.strictEqual(missingWheelWarn.deviceId, 'wheelaxle_RL');
   console.log('✓ Test 6: Powertrain Diagnostic Linter passed.');
@@ -223,7 +261,7 @@ export async function runPowertrainTests() {
   const ratios = [-3.4, 0, 3.8, 2.2, 1.5, 1.15, 0.9, 0.75];
   const shiftDrops = calculateGearShiftDrops(ratios, 3.73, 6500, 0.36);
   assert.strictEqual(shiftDrops.length, 6, 'Must calculate for 6 forward gears');
-  
+
   // 1st gear check: ratio 3.8
   assert.strictEqual(shiftDrops[0].gearNum, 1);
   assert.strictEqual(shiftDrops[0].ratio, 3.8);
@@ -277,8 +315,14 @@ export async function runPowertrainTests() {
     'differential_R'
   );
 
-  assert.ok(updatedJBeam.includes('"gearRatios": [-3.8, 0, 4.2, 2.5, 1.6, 1.1, 0.85]'), 'Must update gearRatios in text');
-  assert.ok(updatedJBeam.includes('"gearRatio": 3.73'), 'Must update differential gearRatio in text');
+  assert.ok(
+    updatedJBeam.includes('"gearRatios": [-3.8, 0, 4.2, 2.5, 1.6, 1.1, 0.85]'),
+    'Must update gearRatios in text'
+  );
+  assert.ok(
+    updatedJBeam.includes('"gearRatio": 3.73'),
+    'Must update differential gearRatio in text'
+  );
   assert.ok(updatedJBeam.includes('"friction": 1.2'), 'Must preserve existing sibling properties');
   console.log('✓ Test 9: Lossless JBeam code update for gearbox & differential ratios passed.');
 

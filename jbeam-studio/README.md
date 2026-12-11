@@ -26,7 +26,7 @@ JBeam.editor is a dedicated desktop application engineered for BeamNG.drive modd
   - Renders **Triangles & Quads** as translucent aerodynamic and collision surfaces.
   - **Blender-Style Orientation Gizmo**: Interactive 3D coordinate cube in the top-right corner to snap into Front, Rear, Left, Right, Top, or Bottom orthographic views.
   - **Connected Topology Focus (Neighborhood X-Ray) `[EXPERIMENTAL]`**: Isolate directly connected beams and adjacent neighbor nodes with <kbd>Alt + F</kbd>, automatically dimming background geometry and decluttering labels.
-  - **Viewport Background Themes**: Switch between *Editor Gray* (`#1e2127`), *Theme Charcoal* (`#1a1a1a`), *CAD Slate* (`#282c34`), and *Pitch Black* (`#0d0e11`) with neutral ground grid.
+  - **Viewport Background Themes**: Switch between _Editor Gray_ (`#1e2127`), _Theme Charcoal_ (`#1a1a1a`), _CAD Slate_ (`#282c34`), and _Pitch Black_ (`#0d0e11`) with neutral ground grid.
   - Ground grid with vehicle-aligned coordinate axes (**X**: Lateral, **Y**: Longitudinal, **Z**: Vertical).
 - **Two-Way AST Synchronization & Symmetry**:
   - **Code to Viewport**: Editing source code instantly parses and updates the 3D structural model.
@@ -69,14 +69,16 @@ JBeam.editor is a dedicated desktop application engineered for BeamNG.drive modd
 ## 📖 Documentation
 
 The complete reference manual and feature breakdown is available:
-* **Interactive HTML Guide**: [`docs/index.html`](docs/index.html)
-* **Markdown Manual**: [`docs/README.md`](docs/README.md)
+
+- **Interactive HTML Guide**: [`docs/index.html`](docs/index.html)
+- **Markdown Manual**: [`docs/README.md`](docs/README.md)
 
 ---
 
 ## 🚀 Getting Started
 
 ### Development Setup
+
 ```bash
 # Clone the repository
 git clone https://github.com/JagaTheGhost/JBeam.editor.git
@@ -93,13 +95,17 @@ npm start
 ### Pre-Built Release (Windows)
 
 #### Microsoft Store (Recommended)
+
 [![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9pcd44k9gsbq?mode=direct)
 
 #### Portable ZIP (GitHub Releases)
+
 Download the latest portable ZIP from [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases), extract it, and run `JBeam.editor.exe`. In-app updates are handled automatically by the built-in self-updater.
 
 ### Running the Custom Installer
+
 From the project root:
+
 ```bat
 launch-installer.bat
 ```

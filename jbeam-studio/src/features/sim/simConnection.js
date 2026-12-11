@@ -45,14 +45,17 @@ export function initSimConnection() {
     });
 
     // Query initial state
-    window.jbeamAPI.simGetStatus?.().then((res) => {
-      if (res) {
-        currentSimStatus = res.status || 'disconnected';
-        currentSimInfo = res.simInfo || null;
-        currentPlayerVehicle = res.playerVehicleInfo || null;
-        notifyListeners();
-      }
-    }).catch(() => {});
+    window.jbeamAPI
+      .simGetStatus?.()
+      .then((res) => {
+        if (res) {
+          currentSimStatus = res.status || 'disconnected';
+          currentSimInfo = res.simInfo || null;
+          currentPlayerVehicle = res.playerVehicleInfo || null;
+          notifyListeners();
+        }
+      })
+      .catch(() => {});
   }
 }
 
@@ -230,4 +233,3 @@ export default {
   getSimStatus,
   subscribeSimStatus
 };
-

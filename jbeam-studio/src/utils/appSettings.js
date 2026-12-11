@@ -37,15 +37,15 @@ export const DEFAULT_APP_SETTINGS = {
   editorHighlightActiveLine: true,
 
   // 3D Viewport & Shapes
-  nodeShapeMode: '2d',    // '2d' clean scalable spheres ('3d' supported in visualizers)
-  beamShapeMode: '2d',    // '2d' clean scalable lines ('3d' supported in visualizers)
-  nodeScale: 1.0,         // 0.4 - 2.5
-  beamThickness: 1.0,     // 0.5 - 3.0
-  triangleOpacity: 0.32,  // 0.04 - 0.90
-  lightIntensity: 1.0,    // 0.4 - 2.0
+  nodeShapeMode: '2d', // '2d' clean scalable spheres ('3d' supported in visualizers)
+  beamShapeMode: '2d', // '2d' clean scalable lines ('3d' supported in visualizers)
+  nodeScale: 1.0, // 0.4 - 2.5
+  beamThickness: 1.0, // 0.5 - 3.0
+  triangleOpacity: 0.32, // 0.04 - 0.90
+  lightIntensity: 1.0, // 0.4 - 2.0
   showGrid: true,
   showGizmo: true,
-  viewportFov: 45,        // 30 - 75
+  viewportFov: 45, // 30 - 75
   viewportPixelRatioCap: 2, // 1 | 1.5 | 2
   daeOpacityDefault: 1.0, // 0.2 - 1.0
   viewportProjection: 'perspective', // 'perspective' | 'orthographic'
@@ -81,16 +81,16 @@ export const LAYOUT_PREFS_VERSION = 1;
 
 export const DEFAULT_LAYOUT_PREFS = {
   version: LAYOUT_PREFS_VERSION,
-  leftTab: 'files',         // 'files' | 'assembly' | 'meshes'
-  rightTab: 'inspector',    // 'inspector' | 'structure'
+  leftTab: 'files', // 'files' | 'assembly' | 'meshes'
+  rightTab: 'inspector', // 'inspector' | 'structure'
   leftSidebarOpen: true,
   rightSidebarOpen: true,
   bottomPanelOpen: true,
-  leftSidebarWidth: 300,    // 180 - 900
-  rightSidebarWidth: 340,   // 200 - 520
-  bottomPanelHeight: 170,   // 80 - 450
-  layoutMode: 'hybrid',     // 'viewport' | 'code' | 'hybrid'
-  splitRatio: 50            // 15 - 85
+  leftSidebarWidth: 300, // 180 - 900
+  rightSidebarWidth: 340, // 200 - 520
+  bottomPanelHeight: 170, // 80 - 450
+  layoutMode: 'hybrid', // 'viewport' | 'code' | 'hybrid'
+  splitRatio: 50 // 15 - 85
 };
 
 const VALID_LEFT_TABS = new Set(['files', 'assembly', 'meshes']);
@@ -111,18 +111,46 @@ export function sanitizeLayoutPrefs(raw) {
     version: LAYOUT_PREFS_VERSION,
     leftTab: VALID_LEFT_TABS.has(raw.leftTab) ? raw.leftTab : DEFAULT_LAYOUT_PREFS.leftTab,
     rightTab: VALID_RIGHT_TABS.has(raw.rightTab) ? raw.rightTab : DEFAULT_LAYOUT_PREFS.rightTab,
-    leftSidebarOpen: typeof raw.leftSidebarOpen === 'boolean' ? raw.leftSidebarOpen : DEFAULT_LAYOUT_PREFS.leftSidebarOpen,
-    rightSidebarOpen: typeof raw.rightSidebarOpen === 'boolean' ? raw.rightSidebarOpen : DEFAULT_LAYOUT_PREFS.rightSidebarOpen,
-    bottomPanelOpen: typeof raw.bottomPanelOpen === 'boolean' ? raw.bottomPanelOpen : DEFAULT_LAYOUT_PREFS.bottomPanelOpen,
-    leftSidebarWidth: clampFinite(raw.leftSidebarWidth, 180, 900, DEFAULT_LAYOUT_PREFS.leftSidebarWidth),
-    rightSidebarWidth: clampFinite(raw.rightSidebarWidth, 200, 520, DEFAULT_LAYOUT_PREFS.rightSidebarWidth),
-    bottomPanelHeight: clampFinite(raw.bottomPanelHeight, 80, 450, DEFAULT_LAYOUT_PREFS.bottomPanelHeight),
-    layoutMode: VALID_LAYOUT_MODES.has(raw.layoutMode) ? raw.layoutMode : DEFAULT_LAYOUT_PREFS.layoutMode,
+    leftSidebarOpen:
+      typeof raw.leftSidebarOpen === 'boolean'
+        ? raw.leftSidebarOpen
+        : DEFAULT_LAYOUT_PREFS.leftSidebarOpen,
+    rightSidebarOpen:
+      typeof raw.rightSidebarOpen === 'boolean'
+        ? raw.rightSidebarOpen
+        : DEFAULT_LAYOUT_PREFS.rightSidebarOpen,
+    bottomPanelOpen:
+      typeof raw.bottomPanelOpen === 'boolean'
+        ? raw.bottomPanelOpen
+        : DEFAULT_LAYOUT_PREFS.bottomPanelOpen,
+    leftSidebarWidth: clampFinite(
+      raw.leftSidebarWidth,
+      180,
+      900,
+      DEFAULT_LAYOUT_PREFS.leftSidebarWidth
+    ),
+    rightSidebarWidth: clampFinite(
+      raw.rightSidebarWidth,
+      200,
+      520,
+      DEFAULT_LAYOUT_PREFS.rightSidebarWidth
+    ),
+    bottomPanelHeight: clampFinite(
+      raw.bottomPanelHeight,
+      80,
+      450,
+      DEFAULT_LAYOUT_PREFS.bottomPanelHeight
+    ),
+    layoutMode: VALID_LAYOUT_MODES.has(raw.layoutMode)
+      ? raw.layoutMode
+      : DEFAULT_LAYOUT_PREFS.layoutMode,
     splitRatio: clampFinite(raw.splitRatio, 15, 85, DEFAULT_LAYOUT_PREFS.splitRatio)
   };
 }
 
-export function loadLayoutPrefs(storage = (typeof window !== 'undefined' ? window.localStorage : null)) {
+export function loadLayoutPrefs(
+  storage = typeof window !== 'undefined' ? window.localStorage : null
+) {
   if (!storage) return { ...DEFAULT_LAYOUT_PREFS };
   try {
     const raw = storage.getItem(LAYOUT_STORAGE_KEY);
@@ -133,7 +161,10 @@ export function loadLayoutPrefs(storage = (typeof window !== 'undefined' ? windo
   }
 }
 
-export function saveLayoutPrefs(prefs, storage = (typeof window !== 'undefined' ? window.localStorage : null)) {
+export function saveLayoutPrefs(
+  prefs,
+  storage = typeof window !== 'undefined' ? window.localStorage : null
+) {
   const sanitized = sanitizeLayoutPrefs({ ...(prefs || {}), version: LAYOUT_PREFS_VERSION });
   if (storage) {
     try {

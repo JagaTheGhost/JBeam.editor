@@ -19,7 +19,7 @@ const CRASH_PALETTE = [
   '#06b6d4', // Sky
   '#84cc16', // Lime
   '#d946ef', // Fuchsia
-  '#6366f1'  // Indigo
+  '#6366f1' // Indigo
 ];
 
 /**
@@ -46,7 +46,7 @@ export function getCrashGroupColor(name) {
 export function normalizeGroupList(val) {
   if (!val) return [];
   if (Array.isArray(val)) {
-    return val.map(v => (typeof v === 'string' ? v.trim() : '')).filter(Boolean);
+    return val.map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean);
   }
   if (typeof val === 'string') {
     const trimmed = val.trim();
@@ -64,8 +64,8 @@ export function normalizeGroupList(val) {
  */
 export function extractCrashZones(jbeamParts, options = {}) {
   const result = {
-    breakGroups: {},   // groupName -> { name, color, beams: [], parts: Set }
-    deformGroups: {},  // groupName -> { name, color, beams: [], flexbodies: [], parts: Set }
+    breakGroups: {}, // groupName -> { name, color, beams: [], parts: Set }
+    deformGroups: {}, // groupName -> { name, color, beams: [], flexbodies: [], parts: Set }
     totalBeamsWithBreakGroup: 0,
     totalBeamsWithDeformGroup: 0,
     totalUnguardedBeams: 0,
@@ -75,7 +75,7 @@ export function extractCrashZones(jbeamParts, options = {}) {
 
   if (!jbeamParts || typeof jbeamParts !== 'object') return result;
 
-  const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+  const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
 
   // 1. Process Beams
   for (const pKey of partKeys) {
@@ -83,7 +83,7 @@ export function extractCrashZones(jbeamParts, options = {}) {
     if (!part || !part.beams) continue;
 
     const beamsDict = part.beams;
-    const beamKeys = Object.keys(beamsDict).filter(k => k !== '__meta');
+    const beamKeys = Object.keys(beamsDict).filter((k) => k !== '__meta');
 
     for (const bKey of beamKeys) {
       const beam = beamsDict[bKey];

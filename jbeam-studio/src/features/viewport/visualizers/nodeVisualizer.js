@@ -3,10 +3,7 @@
 */
 import * as THREE from 'three';
 import { beamngToThree } from '../coordinateUtils.js';
-import {
-  SELECTION_COLOR,
-  NODE_DEFAULT_COLOR
-} from '../../../domain/jbeam/constants.js';
+import { SELECTION_COLOR, NODE_DEFAULT_COLOR } from '../../../domain/jbeam/constants.js';
 import {
   extractNodeCoords,
   resolveBaseNodeType,
@@ -30,25 +27,30 @@ export function buildNodesGroup(
 
   const focusConnected = options?.focusConnected;
   const isFocusActive = Boolean(focusConnected?.enabled);
-  const multiPartFocusNodeIds = options?.multiPartFocusNodeIds instanceof Set ? options.multiPartFocusNodeIds : null;
+  const multiPartFocusNodeIds =
+    options?.multiPartFocusNodeIds instanceof Set ? options.multiPartFocusNodeIds : null;
   const clashNodeIds = options?.clashNodeIds instanceof Set ? options.clashNodeIds : null;
-  const isMultiPartSubduedMode = (nonActiveStyle === 'mountPoints' || nonActiveStyle === 'crossBeams');
+  const isMultiPartSubduedMode =
+    nonActiveStyle === 'mountPoints' || nonActiveStyle === 'crossBeams';
 
   const sphereGeometry = new THREE.SphereGeometry(0.033, 16, 16);
   const nodeShapeMode = options?.nodeShapeMode || '3d';
   const nodeScale = Number(options?.nodeScale) > 0 ? Number(options.nodeScale) : 1.0;
-  const nodeShapeGeometries = nodeShapeMode === '3d' ? {
-    collisionOnly: sphereGeometry,
-    selfCollision: new THREE.OctahedronGeometry(0.038, 0),
-    nonCollidable: new THREE.BoxGeometry(0.042, 0.042, 0.042),
-    wheelHub: (() => {
-      const g = new THREE.CylinderGeometry(0.034, 0.034, 0.044, 6);
-      g.rotateZ(Math.PI / 2);
-      return g;
-    })(),
-    mount: new THREE.TetrahedronGeometry(0.042, 0),
-    fixed: new THREE.BoxGeometry(0.052, 0.052, 0.052)
-  } : null;
+  const nodeShapeGeometries =
+    nodeShapeMode === '3d'
+      ? {
+          collisionOnly: sphereGeometry,
+          selfCollision: new THREE.OctahedronGeometry(0.038, 0),
+          nonCollidable: new THREE.BoxGeometry(0.042, 0.042, 0.042),
+          wheelHub: (() => {
+            const g = new THREE.CylinderGeometry(0.034, 0.034, 0.044, 6);
+            g.rotateZ(Math.PI / 2);
+            return g;
+          })(),
+          mount: new THREE.TetrahedronGeometry(0.042, 0),
+          fixed: new THREE.BoxGeometry(0.052, 0.052, 0.052)
+        }
+      : null;
   const defaultMaterial = new THREE.MeshStandardMaterial({
     color: NODE_DEFAULT_COLOR,
     roughness: 0.28,
@@ -102,7 +104,7 @@ export function buildNodesGroup(
   const isTypeMode = colorMode === 'type';
 
   if (isMassMode) {
-    const nodeKeys = Object.keys(nodesDict).filter(k => k !== '__meta');
+    const nodeKeys = Object.keys(nodesDict).filter((k) => k !== '__meta');
     for (const key of nodeKeys) {
       const node = nodesDict[key];
       const w = Number(node?.nodeWeight) || 5.0;
@@ -138,11 +140,18 @@ export function buildNodesGroup(
     return color;
   };
 
-  const multiSet = multiSelectedNodeIds instanceof Set
-    ? multiSelectedNodeIds
-    : new Set(Array.isArray(multiSelectedNodeIds) ? multiSelectedNodeIds : (Array.isArray(selectedNodeId) ? selectedNodeId : []));
+  const multiSet =
+    multiSelectedNodeIds instanceof Set
+      ? multiSelectedNodeIds
+      : new Set(
+          Array.isArray(multiSelectedNodeIds)
+            ? multiSelectedNodeIds
+            : Array.isArray(selectedNodeId)
+              ? selectedNodeId
+              : []
+        );
 
-  const nodeKeys = Object.keys(nodesDict).filter(k => k !== '__meta');
+  const nodeKeys = Object.keys(nodesDict).filter((k) => k !== '__meta');
   for (const key of nodeKeys) {
     const node = nodesDict[key];
     if (!node || typeof node !== 'object') continue;
@@ -150,50 +159,59 @@ export function buildNodesGroup(
     const nodeId = node.id || node.name || key;
     const [px, py, pz] = extractNodeCoords(node);
     const worldPos = beamngToThree(px, py, pz);
-    const isPrimarySelected = typeof selectedNodeId === 'string' && (
-      selectedNodeId === nodeId ||
-      selectedNodeId === key ||
-      selectedNodeId === `${node.__partName}_${nodeId}` ||
-      (node.__partName && selectedNodeId.replace(`${node.__partName}_`, '') === nodeId)
-    );
-    const isMultiSelected = multiSet.has(nodeId) || multiSet.has(key) ||
-      (node.__partName && (
-        multiSet.has(`${node.__partName}_${nodeId}`) ||
-        Array.from(multiSet).some(id => id.replace(`${node.__partName}_`, '') === nodeId)
-      ));
+    const isPrimarySelected =
+      typeof selectedNodeId === 'string' &&
+      (selectedNodeId === nodeId ||
+        selectedNodeId === key ||
+        selectedNodeId === `${node.__partName}_${nodeId}` ||
+        (node.__partName && selectedNodeId.replace(`${node.__partName}_`, '') === nodeId));
+    const isMultiSelected =
+      multiSet.has(nodeId) ||
+      multiSet.has(key) ||
+      (node.__partName &&
+        (multiSet.has(`${node.__partName}_${nodeId}`) ||
+          Array.from(multiSet).some((id) => id.replace(`${node.__partName}_`, '') === nodeId)));
     const isSelected = isPrimarySelected || isMultiSelected;
-    const isHighlighted = highlightedNodeIds && (
-      highlightedNodeIds instanceof Set
+    const isHighlighted =
+      highlightedNodeIds &&
+      (highlightedNodeIds instanceof Set
         ? highlightedNodeIds.has(nodeId)
-        : (Array.isArray(highlightedNodeIds) ? highlightedNodeIds.includes(nodeId) : false)
-    );
+        : Array.isArray(highlightedNodeIds)
+          ? highlightedNodeIds.includes(nodeId)
+          : false);
     const isFixed = node.fixed === true;
     const isNonActive = node.__isNonActive === true;
 
-    const isNeighbor = isFocusActive && (
-      focusConnected.neighborNodeIds.has(nodeId) ||
-      focusConnected.neighborNodeIds.has(key) ||
-      (node.__partName && (
-        focusConnected.neighborNodeIds.has(`${node.__partName}_${nodeId}`) ||
-        Array.from(focusConnected.neighborNodeIds).some(id => id.replace(`${node.__partName}_`, '') === nodeId)
-      ))
-    );
+    const isNeighbor =
+      isFocusActive &&
+      (focusConnected.neighborNodeIds.has(nodeId) ||
+        focusConnected.neighborNodeIds.has(key) ||
+        (node.__partName &&
+          (focusConnected.neighborNodeIds.has(`${node.__partName}_${nodeId}`) ||
+            Array.from(focusConnected.neighborNodeIds).some(
+              (id) => id.replace(`${node.__partName}_`, '') === nodeId
+            ))));
 
     const isExternalNode = Boolean(node?.__isExternal === true || node?.__isNonActive === true);
     const resolvedNodeType = resolveNodeType(node, nodeId);
     const baseNodeType = isExternalNode ? resolveBaseNodeType(node, nodeId) : resolvedNodeType;
-    if (typeFilters?.nodes && (
-      typeFilters.nodes[resolvedNodeType] === false ||
-      (isExternalNode && typeFilters.nodes[baseNodeType] === false)
-    )) {
+    if (
+      typeFilters?.nodes &&
+      (typeFilters.nodes[resolvedNodeType] === false ||
+        (isExternalNode && typeFilters.nodes[baseNodeType] === false))
+    ) {
       continue;
     }
 
-    const isClashNode = Boolean(clashNodeIds && !isNonActive && (clashNodeIds.has(nodeId) || clashNodeIds.has(key)));
+    const isClashNode = Boolean(
+      clashNodeIds && !isNonActive && (clashNodeIds.has(nodeId) || clashNodeIds.has(key))
+    );
     const isMultiPartHighlighted = Boolean(
       isMultiPartSubduedMode &&
       multiPartFocusNodeIds &&
-      (multiPartFocusNodeIds.has(key) || multiPartFocusNodeIds.has(nodeId) || (node.__partName && multiPartFocusNodeIds.has(`${node.__partName}_${nodeId}`)))
+      (multiPartFocusNodeIds.has(key) ||
+        multiPartFocusNodeIds.has(nodeId) ||
+        (node.__partName && multiPartFocusNodeIds.has(`${node.__partName}_${nodeId}`)))
     );
 
     let nodeMaterial = defaultMaterial;
@@ -244,11 +262,14 @@ export function buildNodesGroup(
       const weight = Number(node.nodeWeight) || 5.0;
       const weightBucket = Math.round(weight * 10) / 10;
       if (!massMaterials.has(weightBucket)) {
-        massMaterials.set(weightBucket, new THREE.MeshStandardMaterial({
-          color: getMassHeatmapColor(weightBucket),
-          roughness: 0.35,
-          metalness: 0.2
-        }));
+        massMaterials.set(
+          weightBucket,
+          new THREE.MeshStandardMaterial({
+            color: getMassHeatmapColor(weightBucket),
+            roughness: 0.35,
+            metalness: 0.2
+          })
+        );
       }
       nodeMaterial = massMaterials.get(weightBucket);
     } else if (colorMode === 'type') {
@@ -256,50 +277,65 @@ export function buildNodesGroup(
       // External/non-active nodes keep their underlying physics type color and receive a violet diamond cage.
       if (baseNodeType === 'wheelHub') {
         if (!typeMaterials.has('wheelHub')) {
-          typeMaterials.set('wheelHub', new THREE.MeshStandardMaterial({
-            color: 0xeab308, // Radiant Sun Gold for Wheel Hubs & Spindles
-            roughness: 0.25,
-            metalness: 0.4
-          }));
+          typeMaterials.set(
+            'wheelHub',
+            new THREE.MeshStandardMaterial({
+              color: 0xeab308, // Radiant Sun Gold for Wheel Hubs & Spindles
+              roughness: 0.25,
+              metalness: 0.4
+            })
+          );
         }
         nodeMaterial = typeMaterials.get('wheelHub');
       } else if (baseNodeType === 'mount') {
         if (!typeMaterials.has('mount')) {
-          typeMaterials.set('mount', new THREE.MeshStandardMaterial({
-            color: 0xef4444, // Vivid Crimson Red for Drivetrain & Engine Mounts
-            roughness: 0.25,
-            metalness: 0.3
-          }));
+          typeMaterials.set(
+            'mount',
+            new THREE.MeshStandardMaterial({
+              color: 0xef4444, // Vivid Crimson Red for Drivetrain & Engine Mounts
+              roughness: 0.25,
+              metalness: 0.3
+            })
+          );
         }
         nodeMaterial = typeMaterials.get('mount');
       } else if (baseNodeType === 'nonCollidable') {
         if (!typeMaterials.has('nonCollidable')) {
-          typeMaterials.set('nonCollidable', new THREE.MeshStandardMaterial({
-            color: 0x64748b, // Graphite / Slate Grey for Non-Collidable nodes
-            roughness: 0.6,
-            transparent: true,
-            opacity: 0.45
-          }));
+          typeMaterials.set(
+            'nonCollidable',
+            new THREE.MeshStandardMaterial({
+              color: 0x64748b, // Graphite / Slate Grey for Non-Collidable nodes
+              roughness: 0.6,
+              transparent: true,
+              opacity: 0.45
+            })
+          );
         }
         nodeMaterial = typeMaterials.get('nonCollidable');
       } else if (baseNodeType === 'selfCollision') {
         if (!typeMaterials.has('selfCollision')) {
-          typeMaterials.set('selfCollision', new THREE.MeshStandardMaterial({
-            color: 0x38bdf8, // Electric Sky Blue for Self-Colliding body nodes
-            roughness: 0.25,
-            metalness: 0.2
-          }));
+          typeMaterials.set(
+            'selfCollision',
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8, // Electric Sky Blue for Self-Colliding body nodes
+              roughness: 0.25,
+              metalness: 0.2
+            })
+          );
         }
         nodeMaterial = typeMaterials.get('selfCollision');
       } else if (baseNodeType === 'fixed') {
         nodeMaterial = fixedMaterial;
       } else {
         if (!typeMaterials.has('collisionOnly')) {
-          typeMaterials.set('collisionOnly', new THREE.MeshStandardMaterial({
-            color: 0xf8fafc, // Diamond White / Platinum for Standard Collision (pops on colored beams)
-            roughness: 0.3,
-            metalness: 0.3
-          }));
+          typeMaterials.set(
+            'collisionOnly',
+            new THREE.MeshStandardMaterial({
+              color: 0xf8fafc, // Diamond White / Platinum for Standard Collision (pops on colored beams)
+              roughness: 0.3,
+              metalness: 0.3
+            })
+          );
         }
         nodeMaterial = typeMaterials.get('collisionOnly');
       }
@@ -315,11 +351,25 @@ export function buildNodesGroup(
         }
         nodeMaterial = partMaterials[compHex];
       } else if (nonActiveStyle === 'wireframe') {
-        nodeMaterial = new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.65 });
+        nodeMaterial = new THREE.MeshBasicMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.65
+        });
       } else if (nonActiveStyle === 'dimmed') {
-        nodeMaterial = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6, transparent: true, opacity: 0.6 });
+        nodeMaterial = new THREE.MeshStandardMaterial({
+          color: 0x64748b,
+          roughness: 0.6,
+          transparent: true,
+          opacity: 0.6
+        });
       } else {
-        nodeMaterial = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, transparent: true, opacity: 0.55 });
+        nodeMaterial = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          roughness: 0.4,
+          transparent: true,
+          opacity: 0.55
+        });
       }
     } else if (isFixed) {
       nodeMaterial = fixedMaterial;
@@ -334,7 +384,8 @@ export function buildNodesGroup(
       nodeMaterial = partMaterials[node.__partColor];
     }
 
-    const nodeGeometry = (nodeShapeGeometries && nodeShapeGeometries[baseNodeType]) || sphereGeometry;
+    const nodeGeometry =
+      (nodeShapeGeometries && nodeShapeGeometries[baseNodeType]) || sphereGeometry;
     const mesh = new THREE.Mesh(nodeGeometry, nodeMaterial);
     mesh.position.copy(worldPos);
     mesh.name = `node_${nodeId}`;
@@ -358,7 +409,11 @@ export function buildNodesGroup(
 
     // External nodes get a crisp violet wireframe diamond cage so they stay distinct from active nodes
     // even while the inner sphere shows their real BeamNG node type color (Collision, Self-Coll, Hub, etc.).
-    if (isExternalNode && !isMultiPartSubduedMode && !(isFocusActive && !isSelected && !isNeighbor)) {
+    if (
+      isExternalNode &&
+      !isMultiPartSubduedMode &&
+      !(isFocusActive && !isSelected && !isNeighbor)
+    ) {
       if (!partMaterials.__extDiamondGeo) {
         partMaterials.__extDiamondGeo = new THREE.OctahedronGeometry(0.042, 0);
       }
@@ -425,7 +480,12 @@ export function buildNodesGroup(
  * Creates billboard text sprites for node names.
  * Supports options.labelMode: 'off' | 'hovered' | 'selected' | 'all'
  */
-export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlightedNodeIds = null, options = {}) {
+export function buildNodeLabelsGroup(
+  nodesDict,
+  selectedNodeId = null,
+  highlightedNodeIds = null,
+  options = {}
+) {
   const group = new THREE.Group();
   group.name = 'jbeam_node_labels_group';
 
@@ -438,11 +498,13 @@ export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlight
   const focusConnected = options?.focusConnected;
   const isFocusActive = Boolean(focusConnected?.enabled);
   const hoveredNodeId = options?.hoveredNodeId || null;
-  const multiSet = new Set(Array.isArray(options?.multiSelectedNodeIds) ? options.multiSelectedNodeIds : []);
+  const multiSet = new Set(
+    Array.isArray(options?.multiSelectedNodeIds) ? options.multiSelectedNodeIds : []
+  );
   if (typeof selectedNodeId === 'string' && selectedNodeId) multiSet.add(selectedNodeId);
-  if (Array.isArray(selectedNodeId)) selectedNodeId.forEach(id => id && multiSet.add(id));
+  if (Array.isArray(selectedNodeId)) selectedNodeId.forEach((id) => id && multiSet.add(id));
 
-  const nodeKeys = Object.keys(nodesDict).filter(k => k !== '__meta');
+  const nodeKeys = Object.keys(nodesDict).filter((k) => k !== '__meta');
 
   // Prioritize selected and highlighted nodes
   const priorityKeys = [];
@@ -452,10 +514,16 @@ export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlight
     const nId = node?.id || node?.name || k;
     const isSel = multiSet.has(nId) || multiSet.has(k);
     const isHov = Boolean(hoveredNodeId && (hoveredNodeId === nId || hoveredNodeId === k));
-    const isHi = Boolean(highlightedNodeIds && (
-      highlightedNodeIds instanceof Set ? highlightedNodeIds.has(nId) : highlightedNodeIds.includes(nId)
-    ));
-    const isConn = Boolean(isFocusActive && (focusConnected.selectedNodeIds.has(nId) || focusConnected.neighborNodeIds.has(nId)));
+    const isHi = Boolean(
+      highlightedNodeIds &&
+      (highlightedNodeIds instanceof Set
+        ? highlightedNodeIds.has(nId)
+        : highlightedNodeIds.includes(nId))
+    );
+    const isConn = Boolean(
+      isFocusActive &&
+      (focusConnected.selectedNodeIds.has(nId) || focusConnected.neighborNodeIds.has(nId))
+    );
 
     if (labelMode === 'hovered') {
       if (isHov) priorityKeys.push(k);
@@ -466,9 +534,10 @@ export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlight
       else if (!isFocusActive) normalKeys.push(k);
     }
   }
-  const keysToRender = (labelMode === 'hovered' || labelMode === 'selected' || isFocusActive)
-    ? priorityKeys
-    : [...priorityKeys, ...normalKeys].slice(0, 300);
+  const keysToRender =
+    labelMode === 'hovered' || labelMode === 'selected' || isFocusActive
+      ? priorityKeys
+      : [...priorityKeys, ...normalKeys].slice(0, 300);
 
   for (const key of keysToRender) {
     const node = nodesDict[key];
@@ -478,11 +547,13 @@ export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlight
     const [px, py, pz] = extractNodeCoords(node);
     const worldPos = beamngToThree(px, py, pz);
     const isSelected = selectedNodeId === nodeId;
-    const isHighlighted = highlightedNodeIds && (
-      highlightedNodeIds instanceof Set
+    const isHighlighted =
+      highlightedNodeIds &&
+      (highlightedNodeIds instanceof Set
         ? highlightedNodeIds.has(nodeId)
-        : (Array.isArray(highlightedNodeIds) ? highlightedNodeIds.includes(nodeId) : false)
-    );
+        : Array.isArray(highlightedNodeIds)
+          ? highlightedNodeIds.includes(nodeId)
+          : false);
 
     // Create canvas texture for label
     const canvas = document.createElement('canvas');
@@ -511,7 +582,7 @@ export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlight
     ctx.roundRect(2, 2, 124, 32, 6);
     ctx.stroke();
 
-    ctx.fillStyle = (isSelected || isHighlighted) ? '#000000' : '#ffffff';
+    ctx.fillStyle = isSelected || isHighlighted ? '#000000' : '#ffffff';
     ctx.font = 'bold 16px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

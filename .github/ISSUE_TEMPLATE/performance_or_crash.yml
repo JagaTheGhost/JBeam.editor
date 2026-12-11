@@ -1,0 +1,40 @@
+name: Crash or Performance Issue
+description: Report an app crash, freeze, slow workspace switching, or low 3D viewport FPS
+title: "[Perf/Crash]: "
+labels: ["bug", "performance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for crashes, freezes, memory spikes, or slow UI/3D viewport performance.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Check
+      options:
+        - label: I searched existing open/closed issues to check if this is already reported.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: When does the crash or slowdown occur (e.g. switching workspaces, loading large DAE, editing)?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: JBeam.editor Version & Install Type
+      placeholder: e.g. v0.5 — Microsoft Store / Portable .zip
+    validations:
+      required: true
+
+  - type: input
+    id: specs
+    attributes:
+      label: System Specs (Optional)
+      description: Windows version, GPU, and RAM (helpful for 3D WebGL performance issues).
+      placeholder: e.g. Windows 11, RTX 3060, 16GB RAM

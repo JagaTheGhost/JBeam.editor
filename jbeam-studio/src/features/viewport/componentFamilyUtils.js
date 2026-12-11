@@ -13,7 +13,9 @@
  */
 export function extractSymmetricBaseName(rawName) {
   if (!rawName || typeof rawName !== 'string') return '';
-  let name = String(rawName).trim().toLowerCase()
+  let name = String(rawName)
+    .trim()
+    .toLowerCase()
     .replace(/^['"]|['"]$/g, '')
     .replace(/\.\d+$/, '')
     .replace(/_lod\d+$/i, '');
@@ -44,15 +46,20 @@ export function derivePartFamily(partKey, part = {}) {
   if (typeof rawSlot === 'string') {
     slot = rawSlot.trim();
   } else if (Array.isArray(rawSlot)) {
-    const first = rawSlot.find(v => typeof v === 'string' && v.trim());
+    const first = rawSlot.find((v) => typeof v === 'string' && v.trim());
     slot = first ? first.trim() : '';
   } else if (rawSlot && typeof rawSlot === 'object') {
-    const firstKey = Object.keys(rawSlot).find(k => k !== '__meta' && typeof rawSlot[k] === 'string' && rawSlot[k].trim());
+    const firstKey = Object.keys(rawSlot).find(
+      (k) => k !== '__meta' && typeof rawSlot[k] === 'string' && rawSlot[k].trim()
+    );
     slot = firstKey ? rawSlot[firstKey].trim() : '';
   }
 
   const baseFromKey = String(partKey)
-    .replace(/_(heavy|ultra_heavy|sport|gt|race|rally|drift|drag|offroad|v8|v6|i4|awd|rwd|fwd|adaptive|plus|tuned|stage\d|alt\d?)$/i, '')
+    .replace(
+      /_(heavy|ultra_heavy|sport|gt|race|rally|drift|drag|offroad|v8|v6|i4|awd|rwd|fwd|adaptive|plus|tuned|stage\d|alt\d?)$/i,
+      ''
+    )
     .trim();
 
   return String(slot || baseFromKey || partKey);
@@ -165,7 +172,7 @@ export function computeSubmeshIsolationConfig({
   }
 
   if (soloPartKey) {
-    const pData = partsAndFlexbodiesData?.parts?.find(p => p.key === soloPartKey);
+    const pData = partsAndFlexbodiesData?.parts?.find((p) => p.key === soloPartKey);
     return {
       allowedMeshNames: toLowerSet(pData?.flexbodies || []),
       forceExplicit: true
@@ -174,11 +181,11 @@ export function computeSubmeshIsolationConfig({
 
   if (soloFamilyKey) {
     const famParts = (partsAndFlexbodiesData?.parts || []).filter(
-      p => partsAndFlexbodiesData?.partFamilyMap?.get(p.key) === soloFamilyKey
+      (p) => partsAndFlexbodiesData?.partFamilyMap?.get(p.key) === soloFamilyKey
     );
     const famMeshes = new Set();
     for (const p of famParts) {
-      for (const fb of (p.flexbodies || [])) {
+      for (const fb of p.flexbodies || []) {
         const fbName = typeof fb === 'string' ? fb : fb?.name;
         if (fbName) famMeshes.add(String(fbName).trim().toLowerCase());
       }
@@ -213,5 +220,3 @@ export function computeSubmeshIsolationConfig({
     forceExplicit: false
   };
 }
-
-

@@ -34,13 +34,17 @@ const LAYER_FILTERS = [
 
 const MECH_SUBMESH_REGEX = {
   all: /(?:^|_)(?:engine|eng|trans|transmission|gearbox|diff|differential|halfshaft|driveshaft|propshaft|axle|exhaust|muffler|downpipe|turbo|supercharger|blower|intake|intercooler|radiator|oilpan|flywheel|clutch|suspension|susp|steering|steer|rack|tie_?rod|strut|spring|shock|coilover|swaybar|stabilizer|subframe|control_?arm|upper_?arm|lower_?arm|trailing_?arm|wishbone|hub|knuckle|spindle|brake|caliper|rotor|disc|wheel|tire|tyre|rim)(?:_|$|\d)/i,
-  powertrain: /(?:^|_)(?:engine|eng|trans|transmission|gearbox|diff|differential|halfshaft|driveshaft|propshaft|axle|exhaust|muffler|downpipe|turbo|supercharger|blower|intake|intercooler|radiator|oilpan|flywheel|clutch)(?:_|$|\d)/i,
-  suspension: /(?:^|_)(?:suspension|susp|steering|steer|rack|tie_?rod|strut|spring|shock|coilover|swaybar|stabilizer|subframe|control_?arm|upper_?arm|lower_?arm|trailing_?arm|wishbone|knuckle|spindle)(?:_|$|\d)/i,
+  powertrain:
+    /(?:^|_)(?:engine|eng|trans|transmission|gearbox|diff|differential|halfshaft|driveshaft|propshaft|axle|exhaust|muffler|downpipe|turbo|supercharger|blower|intake|intercooler|radiator|oilpan|flywheel|clutch)(?:_|$|\d)/i,
+  suspension:
+    /(?:^|_)(?:suspension|susp|steering|steer|rack|tie_?rod|strut|spring|shock|coilover|swaybar|stabilizer|subframe|control_?arm|upper_?arm|lower_?arm|trailing_?arm|wishbone|knuckle|spindle)(?:_|$|\d)/i,
   brakes: /(?:^|_)(?:brake|caliper|rotor|disc|wheel|tire|tyre|rim|hub)(?:_|$|\d)/i
 };
 
-const NON_MECH_BODY_RE = /(?:^|_)(?:body|frame_body|underbody|interior|roof|door|hood|trunk|tailgate|fender|bumper|grille|mirror|glass|windshield|headlight|taillight|lightbar|badge|lettering|tub|trim|moulding|spoiler|wing|seat|dash|carpet|pillar|quarterpanel|rocker|fascia|valance|splitter|diffuser|shield|antenna|beacon|pushbar|liner|mudflap|radiatorsupport|lip|skirt|wipers|steeringwheel)(?:_|$|\d)/i;
-const ALLOW_COVER_RE = /(?:engine_?cover|valve_?cover|timing_?cover|diff_?cover|clutch_?cover|coil_?cover)/i;
+const NON_MECH_BODY_RE =
+  /(?:^|_)(?:body|frame_body|underbody|interior|roof|door|hood|trunk|tailgate|fender|bumper|grille|mirror|glass|windshield|headlight|taillight|lightbar|badge|lettering|tub|trim|moulding|spoiler|wing|seat|dash|carpet|pillar|quarterpanel|rocker|fascia|valance|splitter|diffuser|shield|antenna|beacon|pushbar|liner|mudflap|radiatorsupport|lip|skirt|wipers|steeringwheel)(?:_|$|\d)/i;
+const ALLOW_COVER_RE =
+  /(?:engine_?cover|valve_?cover|timing_?cover|diff_?cover|clutch_?cover|coil_?cover)/i;
 const ORIGIN_WHEEL_TEMPLATE_RE = /(?:^|[_-])(wheel|tire|rim|tyre|hubcap)(?:[_-]|\d|$)/i;
 const WHEEL_IGNORE_RE = /(wheeldata|steeringwheel|flywheel|wheelaxle|wheelwell)/i;
 
@@ -53,7 +57,9 @@ function isNonMechanicalMeshName(name) {
 
 function isOriginWheelTemplateMesh(mesh) {
   if (!mesh || mesh.userData?.isFlexInstance) return false;
-  const s = String(mesh.name || '').trim().toLowerCase();
+  const s = String(mesh.name || '')
+    .trim()
+    .toLowerCase();
   return ORIGIN_WHEEL_TEMPLATE_RE.test(s) && !WHEEL_IGNORE_RE.test(s);
 }
 
@@ -69,7 +75,9 @@ function extractPartFlexbodyNames(partObj) {
     }
   };
   if (partObj.flexbodies) {
-    const rows = Array.isArray(partObj.flexbodies) ? partObj.flexbodies : Object.values(partObj.flexbodies);
+    const rows = Array.isArray(partObj.flexbodies)
+      ? partObj.flexbodies
+      : Object.values(partObj.flexbodies);
     rows.forEach(pushRow);
   }
   if (partObj.props) {
@@ -80,13 +88,13 @@ function extractPartFlexbodyNames(partObj) {
 }
 
 const ROLE_COLORS = {
-  mount: 0xf59e0b,      // amber
-  hydro: 0x10b981,      // emerald
-  bounded: 0xa78bfa,    // violet
-  support: 0x38bdf8,    // cyan
-  suspArm: 0x60a5fa,    // cornflower blue (control arms, links, knuckles)
-  selected: 0x22d3ee,   // bright cyan
-  chassisRef: 0x475569  // muted slate
+  mount: 0xf59e0b, // amber
+  hydro: 0x10b981, // emerald
+  bounded: 0xa78bfa, // violet
+  support: 0x38bdf8, // cyan
+  suspArm: 0x60a5fa, // cornflower blue (control arms, links, knuckles)
+  selected: 0x22d3ee, // bright cyan
+  chassisRef: 0x475569 // muted slate
 };
 
 export function MechanicalViewport3D({
@@ -165,7 +173,10 @@ export function MechanicalViewport3D({
     camera.position.set(2.8, 1.9, -3.2);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -334,10 +345,16 @@ export function MechanicalViewport3D({
     if (!vmm) return;
 
     const daeEntries = Array.isArray(visualMeshDaeText)
-      ? visualMeshDaeText.filter(m => m && typeof m.content === 'string' && m.content.length > 0)
-      : (typeof visualMeshDaeText === 'string' && visualMeshDaeText.length > 0
-          ? [{ fileName: visualMeshName || 'vehicle.dae', path: workspacePath || '', content: visualMeshDaeText }]
-          : []);
+      ? visualMeshDaeText.filter((m) => m && typeof m.content === 'string' && m.content.length > 0)
+      : typeof visualMeshDaeText === 'string' && visualMeshDaeText.length > 0
+        ? [
+            {
+              fileName: visualMeshName || 'vehicle.dae',
+              path: workspacePath || '',
+              content: visualMeshDaeText
+            }
+          ]
+        : [];
 
     if (daeEntries.length === 0) {
       vmm.clear();
@@ -345,7 +362,7 @@ export function MechanicalViewport3D({
       return;
     }
 
-    const sig = daeEntries.map(m => `${m.fileName || ''}:${m.content.length}`).join('|');
+    const sig = daeEntries.map((m) => `${m.fileName || ''}:${m.content.length}`).join('|');
     if (lastDaeSigRef.current !== sig) {
       lastDaeSigRef.current = sig;
       daeEntries.forEach((entry, idx) => {
@@ -380,9 +397,10 @@ export function MechanicalViewport3D({
       }
       const uniqueTargets = Array.from(new Set(rawTargets.filter(Boolean)));
       if (uniqueTargets.length > 0) {
-        const matched = typeof vmm.getMatchingSubmeshes === 'function'
-          ? vmm.getMatchingSubmeshes(uniqueTargets)
-          : uniqueTargets;
+        const matched =
+          typeof vmm.getMatchingSubmeshes === 'function'
+            ? vmm.getMatchingSubmeshes(uniqueTargets)
+            : uniqueTargets;
         for (const mName of [...uniqueTargets, ...matched]) {
           if (!isNonMechanicalMeshName(mName)) allowed.add(mName);
         }
@@ -397,11 +415,13 @@ export function MechanicalViewport3D({
         }
       }
 
-      const bucketList = overview?.mechMeshBuckets?.[layerFilter] || overview?.mechMeshBuckets?.all || [];
+      const bucketList =
+        overview?.mechMeshBuckets?.[layerFilter] || overview?.mechMeshBuckets?.all || [];
       if (bucketList.length > 0) {
-        const matchedFlex = typeof vmm.getMatchingSubmeshes === 'function'
-          ? vmm.getMatchingSubmeshes(bucketList)
-          : bucketList;
+        const matchedFlex =
+          typeof vmm.getMatchingSubmeshes === 'function'
+            ? vmm.getMatchingSubmeshes(bucketList)
+            : bucketList;
         for (const mName of [...bucketList, ...matchedFlex]) {
           if (!isNonMechanicalMeshName(mName)) allowed.add(mName);
         }
@@ -463,7 +483,19 @@ export function MechanicalViewport3D({
     return () => {
       cancelled = true;
     };
-  }, [visualMeshDaeText, visualMeshName, targetParts, overview, layerFilter, meshRenderMode, soloSelected, selectedItem, workspacePath, beamngFolder, activeConfigPaints]);
+  }, [
+    visualMeshDaeText,
+    visualMeshName,
+    targetParts,
+    overview,
+    layerFilter,
+    meshRenderMode,
+    soloSelected,
+    selectedItem,
+    workspacePath,
+    beamngFolder,
+    activeConfigPaints
+  ]);
 
   // 3. Build strictly mechanical JBeam nodes, role-colored beams & wheels
   const mergedNodesMap = useMemo(() => {
@@ -502,11 +534,13 @@ export function MechanicalViewport3D({
       let adjX = bx;
       let adjY = by;
       let adjZ = bz;
-      const isSuspNode = /^(fh|rh|fwh|rwh|ax|hub|sp|sh|susp|fa\d|ra\d|sw\d|2fa|2sw)/i.test(nid) || /suspension|axle|spring|airsp|shock/i.test(n.__partName || '');
+      const isSuspNode =
+        /^(fh|rh|fwh|rwh|ax|hub|sp|sh|susp|fa\d|ra\d|sw\d|2fa|2sw)/i.test(nid) ||
+        /suspension|axle|spring|airsp|shock/i.test(n.__partName || '');
       // Preview bump/droop + body roll on suspension / wheel / spindle / solid-axle nodes
       if (isSuspNode) {
         if (comp !== 0) adjZ += comp;
-        if (roll !== 0) adjZ += (bx >= 0 ? -roll : roll);
+        if (roll !== 0) adjZ += bx >= 0 ? -roll : roll;
       }
       // Preview steering lock rotation on front hub/knuckle/axle tie-rod nodes
       if (steer !== 0 && /^(f(h|wh|s|a\d)|2?sw|2fa)/i.test(nid)) {
@@ -560,15 +594,16 @@ export function MechanicalViewport3D({
         return true;
       }
       return Boolean(
-        (entry?.id1 && soloSeedNodes.has(entry.id1)) ||
-        (entry?.id2 && soloSeedNodes.has(entry.id2))
+        (entry?.id1 && soloSeedNodes.has(entry.id1)) || (entry?.id2 && soloSeedNodes.has(entry.id2))
       );
     };
 
     if (showPow && overview) {
       for (const dev of overview.devicesList || []) {
         if (isSoloingItem) {
-          const sameDev = dev.name === selectedItem?.name || (selectedItem?.partName && dev.partName === selectedItem.partName);
+          const sameDev =
+            dev.name === selectedItem?.name ||
+            (selectedItem?.partName && dev.partName === selectedItem.partName);
           if (!sameDev) continue;
         }
         for (const nid of dev.boundNodes || []) mechNodeSet.add(nid);
@@ -653,7 +688,11 @@ export function MechanicalViewport3D({
       if (!verts.length) return;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      const mat = new THREE.LineBasicMaterial({ color: hexColor, transparent: opacity < 1, opacity });
+      const mat = new THREE.LineBasicMaterial({
+        color: hexColor,
+        transparent: opacity < 1,
+        opacity
+      });
       mechGroup.add(new THREE.LineSegments(geo, mat));
     };
 
@@ -670,7 +709,8 @@ export function MechanicalViewport3D({
         const tb = extractTorsionBars(targetParts);
         if (tb?.length) mechGroup.add(buildTorsionBarsGroup(tb, mergedNodesMap, {}));
         const rs = extractRailsAndSlideNodes(targetParts);
-        if (rs?.slideNodes?.length) mechGroup.add(buildSlideNodesGroup(rs.rails || {}, rs.slideNodes, mergedNodesMap, {}));
+        if (rs?.slideNodes?.length)
+          mechGroup.add(buildSlideNodesGroup(rs.rails || {}, rs.slideNodes, mergedNodesMap, {}));
       } catch {
         // Non-fatal if parts don't define torsionbars/rails
       }
@@ -702,12 +742,18 @@ export function MechanicalViewport3D({
     }
 
     // Wheels / Brakes visualization when Brakes or All Mech layer is active
-    const soloShowsWheel = !isSoloingItem || selectedCategory === 'brakes' || /wheel|tire|brake|hub|axle|spindle/i.test(String(selectedItem?.partName || selectedItem?.name || ''));
+    const soloShowsWheel =
+      !isSoloingItem ||
+      selectedCategory === 'brakes' ||
+      /wheel|tire|brake|hub|axle|spindle/i.test(
+        String(selectedItem?.partName || selectedItem?.name || '')
+      );
     if ((showBrakes || layerFilter === 'all') && soloShowsWheel && targetParts) {
       try {
-        const wheelParts = isSoloingItem && selectedItem?.partName && targetParts[selectedItem.partName]
-          ? { [selectedItem.partName]: targetParts[selectedItem.partName] }
-          : targetParts;
+        const wheelParts =
+          isSoloingItem && selectedItem?.partName && targetParts[selectedItem.partName]
+            ? { [selectedItem.partName]: targetParts[selectedItem.partName] }
+            : targetParts;
         const wg = buildPressureWheelsGroup(wheelParts, mergedNodesMap, {
           renderMode: layerFilter === 'brakes' ? 'both' : 'skeleton',
           visible: true,
@@ -720,7 +766,19 @@ export function MechanicalViewport3D({
       }
     }
     requestRenderRef.current?.();
-  }, [targetParts, mergedNodesMap, overview, layerFilter, showChassisRef, kinematicsPreview, soloSelected, selectedCategory, selectedItem, pickedNodeIds, meshRenderMode]);
+  }, [
+    targetParts,
+    mergedNodesMap,
+    overview,
+    layerFilter,
+    showChassisRef,
+    kinematicsPreview,
+    soloSelected,
+    selectedCategory,
+    selectedItem,
+    pickedNodeIds,
+    meshRenderMode
+  ]);
 
   // 4. Selection Highlight & Reliable Focus 3D Camera Framing
   const frameBox = useCallback((box) => {
@@ -793,13 +851,13 @@ export function MechanicalViewport3D({
         ...(selectedItem?.partName && targetParts?.[selectedItem.partName]
           ? extractPartFlexbodyNames(targetParts[selectedItem.partName])
           : [])
-      ].map(s => String(s).toLowerCase());
+      ].map((s) => String(s).toLowerCase());
       if (vmm) {
         for (const m of [...vmm.allMeshes, ...vmm.flexInstanceMeshes]) {
           if (!m.visible) continue;
           if (rawBoundMeshes.length > 0) {
             const mName = String(m.name || '').toLowerCase();
-            if (rawBoundMeshes.some(b => mName === b || mName.startsWith(b + '_'))) {
+            if (rawBoundMeshes.some((b) => mName === b || mName.startsWith(b + '_'))) {
               box.expandByObject(m);
             }
           } else if (soloSelected && selectedItem) {
@@ -856,7 +914,9 @@ export function MechanicalViewport3D({
             title="Filter displayed mechanical subsystem in 3D"
           >
             {LAYER_FILTERS.map((lf) => (
-              <option key={lf.id} value={lf.id}>{lf.label}</option>
+              <option key={lf.id} value={lf.id}>
+                {lf.label}
+              </option>
             ))}
           </CustomSelect>
 
@@ -877,7 +937,7 @@ export function MechanicalViewport3D({
           <button
             type="button"
             className={`vp-layer-toggle ${showChassisRef ? 'is-on' : ''}`}
-            onClick={() => setShowChassisRef(prev => !prev)}
+            onClick={() => setShowChassisRef((prev) => !prev)}
             title="Show faint chassis frame lines for fitment reference"
           >
             <span className="vp-layer-dot" style={{ background: '#64748b' }} />
@@ -886,10 +946,17 @@ export function MechanicalViewport3D({
           <button
             type="button"
             className={`vp-solo-btn ${soloSelected ? 'is-active' : ''}`}
-            onClick={() => setSoloSelected(prev => !prev)}
+            onClick={() => setSoloSelected((prev) => !prev)}
             title="Isolate only the selected device/part in 3D instead of rendering the whole mechanical assembly"
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+            >
               <circle cx="12" cy="12" r="8" />
               <circle cx="12" cy="12" r="2.5" fill="currentColor" />
             </svg>
@@ -902,13 +969,16 @@ export function MechanicalViewport3D({
       {soloSelected && selectedItem && (
         <div className="mech-vp-solo-banner">
           <span>
-            Isolating: <strong>{selectedItem.name || selectedItem.partName || selectedItem.breakGroup || selectedItem.id1 || 'Selected Part'}</strong>
+            Isolating:{' '}
+            <strong>
+              {selectedItem.name ||
+                selectedItem.partName ||
+                selectedItem.breakGroup ||
+                selectedItem.id1 ||
+                'Selected Part'}
+            </strong>
           </span>
-          <button
-            type="button"
-            className="ws-filter-chip"
-            onClick={() => setSoloSelected(false)}
-          >
+          <button type="button" className="ws-filter-chip" onClick={() => setSoloSelected(false)}>
             Show All Parts
           </button>
         </div>
@@ -933,17 +1003,32 @@ export function MechanicalViewport3D({
           onFit={handleFitMechanical}
           viewPreset={viewPreset}
           isPanMode={isPanMode}
-          onTogglePan={() => setIsPanMode(prev => !prev)}
+          onTogglePan={() => setIsPanMode((prev) => !prev)}
         />
       </div>
 
       {/* Role Color Legend */}
       <div className="mech-vp-legend">
-        <span><i style={{ background: '#f59e0b' }} />Mounts</span>
-        <span><i style={{ background: '#10b981' }} />Hydros</span>
-        <span><i style={{ background: '#a78bfa' }} />Shocks</span>
-        <span><i style={{ background: '#38bdf8' }} />Bumpstops</span>
-        <span><i style={{ background: '#60a5fa' }} />Arms/Links</span>
+        <span>
+          <i style={{ background: '#f59e0b' }} />
+          Mounts
+        </span>
+        <span>
+          <i style={{ background: '#10b981' }} />
+          Hydros
+        </span>
+        <span>
+          <i style={{ background: '#a78bfa' }} />
+          Shocks
+        </span>
+        <span>
+          <i style={{ background: '#38bdf8' }} />
+          Bumpstops
+        </span>
+        <span>
+          <i style={{ background: '#60a5fa' }} />
+          Arms/Links
+        </span>
       </div>
     </div>
   );

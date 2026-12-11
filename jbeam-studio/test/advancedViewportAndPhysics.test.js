@@ -1,5 +1,8 @@
 import assert from 'assert';
-import { calculateMassProperties, buildCogMarkerGroup } from '../src/features/viewport/cogCalculator.js';
+import {
+  calculateMassProperties,
+  buildCogMarkerGroup
+} from '../src/features/viewport/cogCalculator.js';
 import { getSymmetricNodeId } from '../src/features/jbeam/symmetryUtils.js';
 import { buildCodeHoverGroup, buildTrianglesGroup } from '../src/features/viewport/visualizers.js';
 
@@ -34,12 +37,18 @@ export async function runAdvancedViewportAndPhysicsTests() {
     trunk: { posX: 0, posY: 1.5, posZ: 0.4, nodeWeight: 50 }
   };
   const frontHeavyProps = calculateMassProperties(frontHeavyNodes);
-  assert.ok(frontHeavyProps.frontWeightPercent > 60, `Front weight should be > 60%, got ${frontHeavyProps.frontWeightPercent}%`);
+  assert.ok(
+    frontHeavyProps.frontWeightPercent > 60,
+    `Front weight should be > 60%, got ${frontHeavyProps.frontWeightPercent}%`
+  );
   console.log('✓ Test 4: Center of Gravity & Mass Properties Calculator passed.');
 
   // Test 5: CoG 3D Marker Group Construction
   const cogMarker = buildCogMarkerGroup(frontHeavyProps, true);
-  assert.ok(cogMarker.children.length >= 4, 'CoG marker group should contain sphere, rings, drop-line, and shadow target');
+  assert.ok(
+    cogMarker.children.length >= 4,
+    'CoG marker group should contain sphere, rings, drop-line, and shadow target'
+  );
   console.log('✓ Test 5: CoG 3D Marker Group Construction passed.');
 
   // Test 6: Symmetrical Counterpart Resolution for Live Dragging
@@ -59,23 +68,49 @@ export async function runAdvancedViewportAndPhysicsTests() {
 
     // 7a. Hover Node
     const nodeHoverGroup = buildCodeHoverGroup({ type: 'node', id: 'n1' }, testNodes);
-    assert.strictEqual(nodeHoverGroup.children.length, 2, 'Node hover should render sphere and targeting ring');
+    assert.strictEqual(
+      nodeHoverGroup.children.length,
+      2,
+      'Node hover should render sphere and targeting ring'
+    );
 
     // 7b. Hover Beam
     const beamHoverGroup = buildCodeHoverGroup({ type: 'beam', id1: 'n1', id2: 'n2' }, testNodes);
-    assert.strictEqual(beamHoverGroup.children.length, 2, 'Beam hover should render line and volume cylinder');
+    assert.strictEqual(
+      beamHoverGroup.children.length,
+      2,
+      'Beam hover should render line and volume cylinder'
+    );
 
     // 7c. Hover Triangle
-    const triHoverGroup = buildCodeHoverGroup({ type: 'triangle', nodes: ['n1', 'n2', 'n3'] }, testNodes);
-    assert.strictEqual(triHoverGroup.children.length, 2, 'Triangle hover should render translucent surface and outline');
+    const triHoverGroup = buildCodeHoverGroup(
+      { type: 'triangle', nodes: ['n1', 'n2', 'n3'] },
+      testNodes
+    );
+    assert.strictEqual(
+      triHoverGroup.children.length,
+      2,
+      'Triangle hover should render translucent surface and outline'
+    );
 
     // 7d. Hover Quad
-    const quadHoverGroup = buildCodeHoverGroup({ type: 'quad', nodes: ['n1', 'n2', 'n3', 'n4'] }, testNodes);
-    assert.strictEqual(quadHoverGroup.children.length, 2, 'Quad hover should render translucent surface and outline');
+    const quadHoverGroup = buildCodeHoverGroup(
+      { type: 'quad', nodes: ['n1', 'n2', 'n3', 'n4'] },
+      testNodes
+    );
+    assert.strictEqual(
+      quadHoverGroup.children.length,
+      2,
+      'Quad hover should render translucent surface and outline'
+    );
 
     // 7e. Empty / Missing elements
     const emptyGroup = buildCodeHoverGroup(null, testNodes);
-    assert.strictEqual(emptyGroup.children.length, 0, 'Null hover element should yield empty group');
+    assert.strictEqual(
+      emptyGroup.children.length,
+      0,
+      'Null hover element should yield empty group'
+    );
 
     console.log('✓ Test 7: Code Hover 3D Focus Visualizer Group construction passed.');
   }
@@ -95,8 +130,11 @@ export async function runAdvancedViewportAndPhysicsTests() {
       nonActiveViewType: 'ghost'
     });
 
-    assert.ok(ghostSurfacesGroup.children.length > 0, 'Ghost surfaces group should contain meshes for non-active files');
-    const ghostMesh = ghostSurfacesGroup.children.find(c => c.name === 'non_active_surfaces');
+    assert.ok(
+      ghostSurfacesGroup.children.length > 0,
+      'Ghost surfaces group should contain meshes for non-active files'
+    );
+    const ghostMesh = ghostSurfacesGroup.children.find((c) => c.name === 'non_active_surfaces');
     assert.ok(ghostMesh, 'Must contain non_active_surfaces mesh');
     assert.strictEqual(ghostMesh.material.transparent, true, 'Ghost surface must be transparent');
 

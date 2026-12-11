@@ -1,0 +1,29 @@
+name: Stale Issue Cleanup
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  stale:
+    name: Mark & Close Stale Needs-Info / Questions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          only-issue-labels: 'needs-info,question'
+          exempt-issue-labels: 'pinned,security,bug,enhancement'
+          days-before-issue-stale: 30
+          days-before-issue-close: 14
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          stale-issue-label: 'stale'
+          stale-issue-message: >
+            This issue has been inactive for 30 days while waiting for more information or follow-up.
+            It will be closed automatically in 14 days if there is no new activity.
+          close-issue-message: >
+            Closing this issue due to inactivity. Feel free to reopen or open a new issue with updated details!

@@ -80,7 +80,7 @@ export function SlotTreeNode({
     const seen = new Set();
     const list = [];
     const cSet = new Set();
-    for (const partId of (availableParts || [])) {
+    for (const partId of availableParts || []) {
       const s = safeFormatStr(partId);
       if (s && !seen.has(s)) {
         seen.add(s);
@@ -88,7 +88,7 @@ export function SlotTreeNode({
       }
     }
     if (includeCommonInDropdowns && commonPartsBySlotType) {
-      for (const aType of (allowTypes || [])) {
+      for (const aType of allowTypes || []) {
         const candidates = commonPartsBySlotType[aType] || [];
         for (const cPart of candidates) {
           if (cPart && !seen.has(cPart)) {
@@ -103,18 +103,28 @@ export function SlotTreeNode({
       list.unshift(sChosenPart);
     }
     return { uniqueAvailableParts: list, commonPartSet: cSet };
-  }, [availableParts, allowTypes, includeCommonInDropdowns, commonPartsBySlotType, isNone, sChosenPart]);
+  }, [
+    availableParts,
+    allowTypes,
+    includeCommonInDropdowns,
+    commonPartsBySlotType,
+    isNone,
+    sChosenPart
+  ]);
 
   const isVisibleInTree = useMemo(
-    () => slotNodeMatchesFilters(slotItem, filterLower, onlyChanged, onlyPopulated, compareSelections),
+    () =>
+      slotNodeMatchesFilters(slotItem, filterLower, onlyChanged, onlyPopulated, compareSelections),
     [slotItem, filterLower, onlyChanged, onlyPopulated, compareSelections]
   );
 
   if (!isVisibleInTree) return null;
 
   const hasChildren = Boolean(child && child.slots && child.slots.length > 0);
-  const isVisible = child ? (partVisibility[child.partName] !== false) : true;
-  const isMissingPart = Boolean(!isNone && sChosenPart && sSlotName !== 'root' && !partsMap[sChosenPart]);
+  const isVisible = child ? partVisibility[child.partName] !== false : true;
+  const isMissingPart = Boolean(
+    !isNone && sChosenPart && sSlotName !== 'root' && !partsMap[sChosenPart]
+  );
   const isDiffFromCompare = Boolean(
     compareSelections &&
     sSlotName !== 'root' &&
@@ -145,12 +155,13 @@ export function SlotTreeNode({
         }}
       >
         {/* Expand/Collapse Arrow */}
-        <span
-          className="slot-expand-arrow"
-          onClick={() => setIsExpanded(prev => !prev)}
-        >
+        <span className="slot-expand-arrow" onClick={() => setIsExpanded((prev) => !prev)}>
           {hasChildren ? (
-            isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />
+            isExpanded ? (
+              <ChevronDownIcon size={12} />
+            ) : (
+              <ChevronRightIcon size={12} />
+            )
           ) : (
             <span className="dot">•</span>
           )}
@@ -181,7 +192,10 @@ export function SlotTreeNode({
 
         {/* Slot Info & Dropdown */}
         <div className="slot-details">
-          <div className="slot-title-row" title={`${sDesc} [${sSlotName}] (Click name to select in 3D; right-click for cross-tab copy)`}>
+          <div
+            className="slot-title-row"
+            title={`${sDesc} [${sSlotName}] (Click name to select in 3D; right-click for cross-tab copy)`}
+          >
             <span
               className="slot-name"
               style={child ? { cursor: 'pointer' } : undefined}
@@ -198,13 +212,26 @@ export function SlotTreeNode({
                   onJumpToSlotDeclaration?.(parentFilePath, sSlotName);
                 }
               }}
-              title={parentFilePath && sSlotName !== 'root' ? `Jump to "${sSlotName}" declaration in parent JBeam` : sSlotName}
+              title={
+                parentFilePath && sSlotName !== 'root'
+                  ? `Jump to "${sSlotName}" declaration in parent JBeam`
+                  : sSlotName
+              }
             >
               [{sSlotName}]
             </span>
-            {coreSlot && <span className="slot-tag-core" title="Core slot required by vehicle">CORE</span>}
+            {coreSlot && (
+              <span className="slot-tag-core" title="Core slot required by vehicle">
+                CORE
+              </span>
+            )}
             {!isNone && sChosenPart && partsMap[sChosenPart]?.isCommonPart && (
-              <span className="slot-tag-common" title="Loaded on-demand from BeamNG vehicles/common">COMMON</span>
+              <span
+                className="slot-tag-common"
+                title="Loaded on-demand from BeamNG vehicles/common"
+              >
+                COMMON
+              </span>
             )}
             {(slotItem.slotOptions?.nodeOffset || slotItem.slotOptions?.nodeMove) && (
               <span
@@ -221,12 +248,18 @@ export function SlotTreeNode({
               </span>
             )}
             {isMissingPart && (
-              <span className="slot-tag-missing" title={`Part "${sChosenPart}" not found in workspace (may be in vehicles/common)`}>
+              <span
+                className="slot-tag-missing"
+                title={`Part "${sChosenPart}" not found in workspace (may be in vehicles/common)`}
+              >
                 <WarningIcon size={10} /> External
               </span>
             )}
             {isDiffFromCompare && (
-              <span className="slot-tag-diff" title={`Differs from compared config (${compareSelections[sSlotName] || 'none'})`}>
+              <span
+                className="slot-tag-diff"
+                title={`Differs from compared config (${compareSelections[sSlotName] || 'none'})`}
+              >
                 DIFF
               </span>
             )}
@@ -234,10 +267,10 @@ export function SlotTreeNode({
 
           <div className="slot-selector-row">
             <CustomSelect
-              value={isNone ? 'none' : (sChosenPart || '')}
+              value={isNone ? 'none' : sChosenPart || ''}
               options={[
                 { value: 'none', label: '-- Empty / None --' },
-                ...uniqueAvailableParts.map(sPartId => ({
+                ...uniqueAvailableParts.map((sPartId) => ({
                   value: sPartId,
                   label: commonPartSet.has(sPartId) ? `${sPartId} (Common)` : sPartId
                 }))
@@ -265,7 +298,7 @@ export function SlotTreeNode({
       {/* Render Nested Children if chosen part has its own slots */}
       {hasChildren && isExpanded && (
         <div className="assembly-children">
-          {child.slots.map(subSlot => (
+          {child.slots.map((subSlot) => (
             <SlotTreeNode
               key={safeFormatStr(subSlot.slotName, Math.random().toString())}
               slotItem={subSlot}

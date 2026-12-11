@@ -10,13 +10,13 @@ import { beamngToThree } from './coordinateUtils.js';
 
 // Signature non-clashing color palette (distinct from BEAM_TYPE_COLORS)
 export const KINEMATIC_COLORS = {
-  TORSIONBAR_AXIS: 0x2dd4bf,     // Teal-Mint (#2dd4bf) — distinct from |NORMAL green (#22c55e)
-  TORSIONBAR_ARM: 0x5eead4,      // Bright Teal (#5eead4)
-  TORSIONBAR_CLAMP: 0xe2e8f0,    // Spring-Steel Silver (#e2e8f0)
-  RAIL_PATH: 0x3b82f6,           // Royal Cobalt (#3b82f6) — distinct from |HYDRO cyan (#00e5ff)
-  RAIL_CAP: 0x94a3b8,            // Slate-Steel end-stop (#94a3b8)
-  SLIDENODE_CARRIAGE: 0xfb7185,  // Coral-Rose (#fb7185) — high contrast on Cobalt rails
-  SELECTED: 0xffea00             // Bright Yellow (#ffea00)
+  TORSIONBAR_AXIS: 0x2dd4bf, // Teal-Mint (#2dd4bf) — distinct from |NORMAL green (#22c55e)
+  TORSIONBAR_ARM: 0x5eead4, // Bright Teal (#5eead4)
+  TORSIONBAR_CLAMP: 0xe2e8f0, // Spring-Steel Silver (#e2e8f0)
+  RAIL_PATH: 0x3b82f6, // Royal Cobalt (#3b82f6) — distinct from |HYDRO cyan (#00e5ff)
+  RAIL_CAP: 0x94a3b8, // Slate-Steel end-stop (#94a3b8)
+  SLIDENODE_CARRIAGE: 0xfb7185, // Coral-Rose (#fb7185) — high contrast on Cobalt rails
+  SELECTED: 0xffea00 // Bright Yellow (#ffea00)
 };
 
 const TORSIONBAR_AXIS_COLOR = KINEMATIC_COLORS.TORSIONBAR_AXIS;
@@ -47,7 +47,12 @@ function createCylinderSegment(pA, pB, radiusTop, radiusBottom, radialSegments, 
  * Creates a floating billboard label badge for a suspension element.
  * Headless-safe (Node.js test environments).
  */
-export function createSuspensionLabelSprite(text, position, isSelected = false, badgeColor = '#00e676') {
+export function createSuspensionLabelSprite(
+  text,
+  position,
+  isSelected = false,
+  badgeColor = '#00e676'
+) {
   if (typeof document === 'undefined') {
     const dummy = new THREE.Sprite();
     dummy.position.copy(position);
@@ -199,9 +204,15 @@ export function buildTorsionBarsGroup(torsionBars, nodesDict, options = {}) {
 
       // Billboard badge
       if (showLabels) {
-        const springStr = tb.spring >= 1000 ? `${(tb.spring / 1000).toFixed(1)}k N/m` : `${tb.spring} N/m`;
+        const springStr =
+          tb.spring >= 1000 ? `${(tb.spring / 1000).toFixed(1)}k N/m` : `${tb.spring} N/m`;
         const labelPos = midPoint.clone().add(new THREE.Vector3(0, 0.09, 0));
-        const badge = createSuspensionLabelSprite(`ARB: ${springStr}`, labelPos, isSelected, '#2dd4bf');
+        const badge = createSuspensionLabelSprite(
+          `ARB: ${springStr}`,
+          labelPos,
+          isSelected,
+          '#2dd4bf'
+        );
         group.add(badge);
       }
     }
@@ -246,7 +257,10 @@ export function buildTorsionBarsGroup(torsionBars, nodesDict, options = {}) {
 
     // 3. Stepped Bushing Clamp Collars at pivots id2 and id3
     const axisNorm = axisLength > 0.001 ? axisDir.clone().normalize() : new THREE.Vector3(1, 0, 0);
-    const collarQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axisNorm);
+    const collarQuat = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      axisNorm
+    );
     const bushingGeom = new THREE.CylinderGeometry(0.025, 0.025, 0.032, 12);
     const bushingMat = new THREE.MeshStandardMaterial({
       color: 0x334155,
@@ -317,11 +331,17 @@ export function buildSlideNodesGroup(rails, slideNodes, nodesDict, options = {})
 
       if (!showRails) continue;
 
-      const isSelected = selectedTarget && (railName === selectedTarget);
+      const isSelected = selectedTarget && railName === selectedTarget;
       const railColor = isSelected ? SLIDENODE_SELECTED_COLOR : RAIL_PATH_COLOR;
 
       // 4-sided chamfered square guide track (visually distinct from round |HYDRO cylinders)
-      const tubeGeom = new THREE.TubeGeometry(curve, Math.max(railPoints.length * 8, 12), 0.013, 4, Boolean(rail.looped));
+      const tubeGeom = new THREE.TubeGeometry(
+        curve,
+        Math.max(railPoints.length * 8, 12),
+        0.013,
+        4,
+        Boolean(rail.looped)
+      );
       const tubeMat = new THREE.MeshStandardMaterial({
         color: railColor,
         roughness: 0.28,
@@ -396,7 +416,8 @@ export function buildSlideNodesGroup(rails, slideNodes, nodesDict, options = {})
       const pos = getNodeThreePos(node);
       if (!pos) continue;
 
-      const isSelected = selectedTarget && (sn.id === selectedTarget || sn.railName === selectedTarget);
+      const isSelected =
+        selectedTarget && (sn.id === selectedTarget || sn.railName === selectedTarget);
       const collarColor = isSelected ? SLIDENODE_SELECTED_COLOR : SLIDENODE_COLLAR_COLOR;
 
       // Resolve rail tangent & nearest point on rail curve

@@ -1,13 +1,27 @@
 import assert from 'node:assert';
-import { decodeWithMeta, decodeWithMetaWithDiagnostics } from '../src/features/jbeam/sjsonParser.js';
+import {
+  decodeWithMeta,
+  decodeWithMetaWithDiagnostics
+} from '../src/features/jbeam/sjsonParser.js';
 import { parseSafe } from '../src/features/jbeam/expressionParser.js';
 import { processAllParts } from '../src/features/jbeam/tableSchema.js';
 import { extractPartVariables, resolvePartNodesAndBeams } from '../src/features/jbeam/variables.js';
-import { parseVehicleConfiguration, buildWorkspaceIndex } from '../src/features/assembly/vehicleIndexer.js';
-import { resolveAssemblyTree, getActiveAssembledParts, getAssembledPartsWithVisibility, buildCompositeVehicleData } from '../src/features/assembly/assemblyResolver.js';
+import {
+  parseVehicleConfiguration,
+  buildWorkspaceIndex
+} from '../src/features/assembly/vehicleIndexer.js';
+import {
+  resolveAssemblyTree,
+  getActiveAssembledParts,
+  getAssembledPartsWithVisibility,
+  buildCompositeVehicleData
+} from '../src/features/assembly/assemblyResolver.js';
 import { readDae, buildAllDaeMeshes } from '../src/features/viewport/daeParser.js';
 import { calculateMassProperties } from '../src/features/viewport/cogCalculator.js';
-import { extractTorsionBars, extractRailsAndSlideNodes } from '../src/features/jbeam/suspensionPhysicsParser.js';
+import {
+  extractTorsionBars,
+  extractRailsAndSlideNodes
+} from '../src/features/jbeam/suspensionPhysicsParser.js';
 import { toJsArray, getRowsList, stripMetaDeep } from '../src/domain/jbeam/elementUtils.js';
 
 export async function runOverhaulParityTests() {
@@ -23,14 +37,24 @@ export async function runOverhaulParityTests() {
       }
     }`;
     const bundle = decodeWithMetaWithDiagnostics(sjsonInput, 'test.jbeam');
-    assert.ok(bundle && bundle.data && bundle.errors.length === 0, 'BOM + .5 + inf + escapes should parse cleanly');
+    assert.ok(
+      bundle && bundle.data && bundle.errors.length === 0,
+      'BOM + .5 + inf + escapes should parse cleanly'
+    );
     assert.ok(Array.isArray(bundle.data.part_a.arr), 'Decoded SJSON array must be a real Array');
-    assert.ok(bundle.data.part_a.arr.__meta && bundle.data.part_a.arr.__meta.type === 'array', 'Array must preserve non-enumerable __meta');
-    assert.strictEqual(Object.prototype.propertyIsEnumerable.call(bundle.data.part_a.arr, '__meta'), false, '__meta must remain non-enumerable');
+    assert.ok(
+      bundle.data.part_a.arr.__meta && bundle.data.part_a.arr.__meta.type === 'array',
+      'Array must preserve non-enumerable __meta'
+    );
+    assert.strictEqual(
+      Object.prototype.propertyIsEnumerable.call(bundle.data.part_a.arr, '__meta'),
+      false,
+      '__meta must remain non-enumerable'
+    );
     assert.strictEqual(bundle.data.part_a.arr[0], 0.5);
     assert.strictEqual(bundle.data.part_a.arr[1], -Infinity);
     assert.strictEqual(bundle.data.part_a.arr[2], 'A/B');
-    assert.strictEqual(({}).polluted, undefined, '__proto__ must not pollute Object.prototype');
+    assert.strictEqual({}.polluted, undefined, '__proto__ must not pollute Object.prototype');
 
     // Error recovery without aborting
     const badBundle = decodeWithMetaWithDiagnostics('{"good": 1, "bad": [1, 2', 'bad.jbeam');
@@ -49,7 +73,9 @@ export async function runOverhaulParityTests() {
     const sm = parseSafe('$=smoothmin(1, 2, 0.5)')[1];
     assert.ok(Math.abs(sm - 1) < 1e-9, `smoothmin(1,2,0.5) expected 1, got ${sm}`);
   }
-  console.log('✓ Test 2: Expression parser Lua operators, 1-based table indexing & functions passed.');
+  console.log(
+    '✓ Test 2: Expression parser Lua operators, 1-based table indexing & functions passed.'
+  );
 
   // 3. TableSchema & Variables: FLT_MAX inside arrays, skin meta preservation, range coercion, $ keys
   {
@@ -78,14 +104,22 @@ export async function runOverhaulParityTests() {
     const bundle = decodeWithMetaWithDiagnostics(doc, 'skin.jbeam');
     const [processed] = processAllParts(bundle.data, { deferDisable: true });
     const part = processed.skin_part;
-    assert.strictEqual(part.options?.globalSkin, 'custom', 'globalSkin must be preserved in part.options');
-    assert.strictEqual(part.options?.skinName, 'race_livery', 'skinName must be preserved in part.options');
+    assert.strictEqual(
+      part.options?.globalSkin,
+      'custom',
+      'globalSkin must be preserved in part.options'
+    );
+    assert.strictEqual(
+      part.options?.skinName,
+      'race_livery',
+      'skinName must be preserved in part.options'
+    );
     const vars = extractPartVariables(part);
     assert.strictEqual(vars.$rideHeight.default, 0.25, 'String range default must coerce cleanly');
     resolvePartNodesAndBeams(part, { $rideHeight: 0.3 });
-    const n0 = Object.values(part.nodes).find(n => n.id === 'n0');
-    const n1 = Object.values(part.nodes).find(n => n.id === 'n1');
-    const b0 = Object.values(part.beams).find(b => b['id1:'] === 'n0');
+    const n0 = Object.values(part.nodes).find((n) => n.id === 'n0');
+    const n1 = Object.values(part.nodes).find((n) => n.id === 'n1');
+    const b0 = Object.values(part.beams).find((b) => b['id1:'] === 'n0');
     assert.strictEqual(n0.posZ, 0.3);
     assert.strictEqual(n0.beamStrength, Infinity);
     assert.strictEqual(n1.beamStrength, -Infinity);
@@ -137,20 +171,37 @@ export async function runOverhaulParityTests() {
     assert.strictEqual(index.configurations[0].parts.slot_door, 'door_good');
     assert.strictEqual(index.configurations[0].paints[0].metallic, 0.8);
 
-    const tree = resolveAssemblyTree('test_body', index.partsMap, index.slotTypeMap, index.configurations[0].parts);
-    const doorSlot = tree.slots.find(s => s.slotName === 'slot_door');
+    const tree = resolveAssemblyTree(
+      'test_body',
+      index.partsMap,
+      index.slotTypeMap,
+      index.configurations[0].parts
+    );
+    const doorSlot = tree.slots.find((s) => s.slotName === 'slot_door');
     assert.ok(doorSlot.availableParts.includes('door_good'));
-    assert.ok(!doorSlot.availableParts.includes('door_bad'), 'denyTypes must filter against candidate slotTypes array');
+    assert.ok(
+      !doorSlot.availableParts.includes('door_bad'),
+      'denyTypes must filter against candidate slotTypes array'
+    );
 
     const vis = { door_good: false };
-    assert.strictEqual(getActiveAssembledParts(tree, vis).some(p => p.partName === 'door_good'), false);
+    assert.strictEqual(
+      getActiveAssembledParts(tree, vis).some((p) => p.partName === 'door_good'),
+      false
+    );
     const allWithVis = getAssembledPartsWithVisibility(tree, vis);
-    assert.strictEqual(allWithVis.find(p => p.partName === 'door_good')?.hidden, true);
-    const fileMap = new Map(files.map(f => [f.path, f.content]));
+    assert.strictEqual(allWithVis.find((p) => p.partName === 'door_good')?.hidden, true);
+    const fileMap = new Map(files.map((f) => [f.path, f.content]));
     const composite = await buildCompositeVehicleData(allWithVis, (fp) => fileMap.get(fp));
-    assert.strictEqual(composite.door_good.__hidden, true, 'Hidden part stays assembled for cross-part physics with __hidden: true');
+    assert.strictEqual(
+      composite.door_good.__hidden,
+      true,
+      'Hidden part stays assembled for cross-part physics with __hidden: true'
+    );
   }
-  console.log('✓ Test 4: Assembly array slotType, denyTypes, partsTree, info.json & hidden parts passed.');
+  console.log(
+    '✓ Test 4: Assembly array slotType, denyTypes, partsTree, info.json & hidden parts passed.'
+  );
 
   // 5. DAE Parser: Y_UP conversion, single-quoted attrs, multi-primitive groups, uv1 & vertex color
   {
@@ -211,22 +262,36 @@ export async function runOverhaulParityTests() {
     const parsed = readDae(daeXml);
     assert.ok(parsed.names.includes('test_mesh'));
     const all = buildAllDaeMeshes(daeXml);
-    const m = all.meshes.find(x => x.name === 'test_mesh');
+    const m = all.meshes.find((x) => x.name === 'test_mesh');
     assert.ok(m, 'buildAllDaeMeshes must produce test_mesh');
-    assert.strictEqual(m.groups.length, 2, 'Multi-primitive geometry must keep both material groups');
+    assert.strictEqual(
+      m.groups.length,
+      2,
+      'Multi-primitive geometry must keep both material groups'
+    );
     assert.strictEqual(m.groups[0].material, 'car_paint');
     assert.strictEqual(m.groups[1].material, 'car_glass');
     assert.ok(m.uv && m.uv2 && m.col, 'Both UV sets and vertex colors must be preserved');
     // Y_UP to Z_UP: (1, 2, 3) -> (1, -3, 2)
-    assert.ok(Math.abs(m.pos[0] - 1) < 1e-5 && Math.abs(m.pos[1] + 3) < 1e-5 && Math.abs(m.pos[2] - 2) < 1e-5, 'Y_UP -> Z_UP rotation check');
+    assert.ok(
+      Math.abs(m.pos[0] - 1) < 1e-5 &&
+        Math.abs(m.pos[1] + 3) < 1e-5 &&
+        Math.abs(m.pos[2] - 2) < 1e-5,
+      'Y_UP -> Z_UP rotation check'
+    );
   }
-  console.log('✓ Test 5: DAE Y_UP conversion, single-quote XML, multi-primitive, uv1 & color passed.');
+  console.log(
+    '✓ Test 5: DAE Y_UP conversion, single-quote XML, multi-primitive, uv1 & color passed.'
+  );
 
   // 6. Contracts & Utils: SuspensionParser <-> MechanicalExtractor fields, elementUtils, CoG coordinates
   {
     const part = {
       rails: { steeringrack: { 'links:': ['fh6r', 'fh6l'], capped: true } },
-      torsionbars: [['id1:', 'id2:', 'id3:', 'id4:'], ['a1', 'a2', 'a3', 'a4']]
+      torsionbars: [
+        ['id1:', 'id2:', 'id3:', 'id4:'],
+        ['a1', 'a2', 'a3', 'a4']
+      ]
     };
     const { rails } = extractRailsAndSlideNodes({ susp_part: part });
     assert.deepStrictEqual(rails.steeringrack.nodes, ['fh6r', 'fh6l']);
@@ -240,7 +305,7 @@ export async function runOverhaulParityTests() {
     assert.strictEqual(cog.cogThree.z, 2.0);
     assert.strictEqual(cog.cogBeamng[1], 2.0);
 
-    assert.deepStrictEqual(toJsArray({ '1': 'b', '0': 'a' }), ['a', 'b']);
+    assert.deepStrictEqual(toJsArray({ 1: 'b', 0: 'a' }), ['a', 'b']);
     assert.strictEqual(getRowsList([1, 2]).length, 2);
     assert.deepStrictEqual(stripMetaDeep({ a: 1, __meta: { range: [0] } }), { a: 1 });
   }

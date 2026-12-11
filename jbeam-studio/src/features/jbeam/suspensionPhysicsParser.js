@@ -22,9 +22,8 @@ export function extractTorsionBars(partsDictOrPart) {
   if (!partsDictOrPart || typeof partsDictOrPart !== 'object') return [];
 
   const results = [];
-  const parts = partsDictOrPart.torsionbars !== undefined
-    ? { _single: partsDictOrPart }
-    : partsDictOrPart;
+  const parts =
+    partsDictOrPart.torsionbars !== undefined ? { _single: partsDictOrPart } : partsDictOrPart;
 
   for (const [partKey, part] of Object.entries(parts)) {
     if (partKey === '__meta' || !part || typeof part !== 'object') continue;
@@ -50,7 +49,12 @@ export function extractTorsionBars(partsDictOrPart) {
         if (!row) continue;
 
         // Header detection
-        if (Array.isArray(row) && row.length >= 4 && typeof row[0] === 'string' && row[0].includes('id1')) {
+        if (
+          Array.isArray(row) &&
+          row.length >= 4 &&
+          typeof row[0] === 'string' &&
+          row[0].includes('id1')
+        ) {
           headerIndices = {};
           row.forEach((col, idx) => {
             const cleanCol = String(col).replace(/:/g, '').trim();
@@ -61,8 +65,13 @@ export function extractTorsionBars(partsDictOrPart) {
 
         // Inline property modifier dictionary
         if (typeof row === 'object' && !Array.isArray(row)) {
-          if (row.id1 !== undefined && row.id2 !== undefined && row.id3 !== undefined && row.id4 !== undefined) {
-            const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+          if (
+            row.id1 !== undefined &&
+            row.id2 !== undefined &&
+            row.id3 !== undefined &&
+            row.id4 !== undefined
+          ) {
+            const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
             const id1 = String(row.id1);
             const id2 = String(row.id2);
             const id3 = String(row.id3);
@@ -76,8 +85,18 @@ export function extractTorsionBars(partsDictOrPart) {
               nodes: [id1, id2, id3, id4],
               spring: row.spring !== undefined ? Number(row.spring) : activeOptions.spring,
               damp: row.damp !== undefined ? Number(row.damp) : activeOptions.damp,
-              deform: row.deform !== undefined ? (typeof row.deform === 'string' ? row.deform : Number(row.deform)) : activeOptions.deform,
-              strength: row.strength !== undefined ? (typeof row.strength === 'string' ? row.strength : Number(row.strength)) : activeOptions.strength,
+              deform:
+                row.deform !== undefined
+                  ? typeof row.deform === 'string'
+                    ? row.deform
+                    : Number(row.deform)
+                  : activeOptions.deform,
+              strength:
+                row.strength !== undefined
+                  ? typeof row.strength === 'string'
+                    ? row.strength
+                    : Number(row.strength)
+                  : activeOptions.strength,
               name: row.name || activeOptions.name || `tb_${partKey}_${i}`,
               breakGroup: row.breakGroup || activeOptions.breakGroup || null,
               partName: origin,
@@ -118,19 +137,21 @@ export function extractTorsionBars(partsDictOrPart) {
 
           // Check if last element is an inline options dict
           const lastEl = row[row.length - 1];
-          const inlineOpts = (typeof lastEl === 'object' && !Array.isArray(lastEl)) ? lastEl : {};
+          const inlineOpts = typeof lastEl === 'object' && !Array.isArray(lastEl) ? lastEl : {};
 
-          const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+          const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
           results.push({
             id1,
             id2,
             id3,
             id4,
             nodes: [id1, id2, id3, id4],
-            spring: inlineOpts.spring !== undefined ? Number(inlineOpts.spring) : activeOptions.spring,
+            spring:
+              inlineOpts.spring !== undefined ? Number(inlineOpts.spring) : activeOptions.spring,
             damp: inlineOpts.damp !== undefined ? Number(inlineOpts.damp) : activeOptions.damp,
             deform: inlineOpts.deform !== undefined ? inlineOpts.deform : activeOptions.deform,
-            strength: inlineOpts.strength !== undefined ? inlineOpts.strength : activeOptions.strength,
+            strength:
+              inlineOpts.strength !== undefined ? inlineOpts.strength : activeOptions.strength,
             name: inlineOpts.name || activeOptions.name || `tb_${partKey}_${i}`,
             breakGroup: inlineOpts.breakGroup || activeOptions.breakGroup || null,
             partName: origin,
@@ -150,7 +171,7 @@ export function extractTorsionBars(partsDictOrPart) {
         const id3 = tbObj.id3 || tbObj['id3:'];
         const id4 = tbObj.id4 || tbObj['id4:'];
         if (id1 && id2 && id3 && id4) {
-          const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+          const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
           results.push({
             id1: String(id1),
             id2: String(id2),
@@ -206,9 +227,10 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
 
   const rails = {};
   const slideNodes = [];
-  const parts = (partsDictOrPart.rails !== undefined || partsDictOrPart.slidenodes !== undefined)
-    ? { _single: partsDictOrPart }
-    : partsDictOrPart;
+  const parts =
+    partsDictOrPart.rails !== undefined || partsDictOrPart.slidenodes !== undefined
+      ? { _single: partsDictOrPart }
+      : partsDictOrPart;
 
   for (const [partKey, part] of Object.entries(parts)) {
     if (partKey === '__meta' || !part || typeof part !== 'object') continue;
@@ -221,7 +243,7 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
           if (railName === '__meta' || !railDef || typeof railDef !== 'object') continue;
           const links = railDef['links:'] || railDef.links || [];
           const normalizedLinks = Array.isArray(links) ? links.map(String) : [];
-          const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+          const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
           rails[railName] = {
             name: railName,
             links: normalizedLinks,
@@ -239,7 +261,12 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
         for (let i = 0; i < rawRails.length; i++) {
           const row = rawRails[i];
           if (!row) continue;
-          if (Array.isArray(row) && row.length >= 2 && typeof row[0] === 'string' && row[0].includes('name')) {
+          if (
+            Array.isArray(row) &&
+            row.length >= 2 &&
+            typeof row[0] === 'string' &&
+            row[0].includes('name')
+          ) {
             headerMap = {};
             row.forEach((col, idx) => {
               const clean = String(col).replace(/:/g, '').trim();
@@ -254,7 +281,7 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
             const links = row[linksIdx];
             if (railName && Array.isArray(links)) {
               const normalizedLinks = links.map(String);
-              const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+              const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
               rails[railName] = {
                 name: railName,
                 links: normalizedLinks,
@@ -292,7 +319,12 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
           if (!row) continue;
 
           // Header detection
-          if (Array.isArray(row) && row.length >= 2 && typeof row[0] === 'string' && row[0].includes('id')) {
+          if (
+            Array.isArray(row) &&
+            row.length >= 2 &&
+            typeof row[0] === 'string' &&
+            row[0].includes('id')
+          ) {
             headerIndices = {};
             row.forEach((col, idx) => {
               const clean = String(col).replace(/:/g, '').trim();
@@ -306,16 +338,19 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
             const id = row.id || row['id:'];
             const railName = row.railName || row['railName:'] || row.rail || row['rail:'];
             if (id !== undefined && railName !== undefined) {
-              const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+              const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
               slideNodes.push({
                 id: String(id),
                 railName: String(railName),
-                attached: row.attached !== undefined ? Boolean(row.attached) : activeOptions.attached,
-                fixToRail: row.fixToRail !== undefined ? Boolean(row.fixToRail) : activeOptions.fixToRail,
+                attached:
+                  row.attached !== undefined ? Boolean(row.attached) : activeOptions.attached,
+                fixToRail:
+                  row.fixToRail !== undefined ? Boolean(row.fixToRail) : activeOptions.fixToRail,
                 tolerance: Number(row.tolerance) || 0.0,
                 spring: row.spring !== undefined ? Number(row.spring) : activeOptions.spring,
                 strength: row.strength !== undefined ? row.strength : activeOptions.strength,
-                capStrength: row.capStrength !== undefined ? row.capStrength : activeOptions.capStrength,
+                capStrength:
+                  row.capStrength !== undefined ? row.capStrength : activeOptions.capStrength,
                 partName: origin,
                 partOrigin: origin,
                 __meta: row.__meta || null,
@@ -328,11 +363,14 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
             activeOptions = {
               ...activeOptions,
               attached: row.attached !== undefined ? Boolean(row.attached) : activeOptions.attached,
-              fixToRail: row.fixToRail !== undefined ? Boolean(row.fixToRail) : activeOptions.fixToRail,
-              tolerance: row.tolerance !== undefined ? Number(row.tolerance) : activeOptions.tolerance,
+              fixToRail:
+                row.fixToRail !== undefined ? Boolean(row.fixToRail) : activeOptions.fixToRail,
+              tolerance:
+                row.tolerance !== undefined ? Number(row.tolerance) : activeOptions.tolerance,
               spring: row.spring !== undefined ? Number(row.spring) : activeOptions.spring,
               strength: row.strength !== undefined ? row.strength : activeOptions.strength,
-              capStrength: row.capStrength !== undefined ? row.capStrength : activeOptions.capStrength
+              capStrength:
+                row.capStrength !== undefined ? row.capStrength : activeOptions.capStrength
             };
             continue;
           }
@@ -348,18 +386,48 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
             if (!id || !railName) continue;
 
             const lastEl = row[row.length - 1];
-            const inlineOpts = (typeof lastEl === 'object' && !Array.isArray(lastEl)) ? lastEl : {};
+            const inlineOpts = typeof lastEl === 'object' && !Array.isArray(lastEl) ? lastEl : {};
 
-            const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+            const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
             slideNodes.push({
               id,
               railName,
-              attached: inlineOpts.attached !== undefined ? Boolean(inlineOpts.attached) : (row[2] !== undefined ? Boolean(row[2]) : activeOptions.attached),
-              fixToRail: inlineOpts.fixToRail !== undefined ? Boolean(inlineOpts.fixToRail) : (row[3] !== undefined ? Boolean(row[3]) : activeOptions.fixToRail),
-              tolerance: inlineOpts.tolerance !== undefined ? Number(inlineOpts.tolerance) : (row[4] !== undefined ? Number(row[4]) : activeOptions.tolerance),
-              spring: inlineOpts.spring !== undefined ? Number(inlineOpts.spring) : (row[5] !== undefined ? Number(row[5]) : activeOptions.spring),
-              strength: inlineOpts.strength !== undefined ? inlineOpts.strength : (row[6] !== undefined ? row[6] : activeOptions.strength),
-              capStrength: inlineOpts.capStrength !== undefined ? inlineOpts.capStrength : (row[7] !== undefined ? row[7] : activeOptions.capStrength),
+              attached:
+                inlineOpts.attached !== undefined
+                  ? Boolean(inlineOpts.attached)
+                  : row[2] !== undefined
+                    ? Boolean(row[2])
+                    : activeOptions.attached,
+              fixToRail:
+                inlineOpts.fixToRail !== undefined
+                  ? Boolean(inlineOpts.fixToRail)
+                  : row[3] !== undefined
+                    ? Boolean(row[3])
+                    : activeOptions.fixToRail,
+              tolerance:
+                inlineOpts.tolerance !== undefined
+                  ? Number(inlineOpts.tolerance)
+                  : row[4] !== undefined
+                    ? Number(row[4])
+                    : activeOptions.tolerance,
+              spring:
+                inlineOpts.spring !== undefined
+                  ? Number(inlineOpts.spring)
+                  : row[5] !== undefined
+                    ? Number(row[5])
+                    : activeOptions.spring,
+              strength:
+                inlineOpts.strength !== undefined
+                  ? inlineOpts.strength
+                  : row[6] !== undefined
+                    ? row[6]
+                    : activeOptions.strength,
+              capStrength:
+                inlineOpts.capStrength !== undefined
+                  ? inlineOpts.capStrength
+                  : row[7] !== undefined
+                    ? row[7]
+                    : activeOptions.capStrength,
               partName: origin,
               partOrigin: origin,
               __meta: row.__meta || null,
@@ -374,7 +442,7 @@ export function extractRailsAndSlideNodes(partsDictOrPart) {
           const id = snObj.id || snObj['id:'];
           const railName = snObj.railName || snObj['railName:'] || snObj.rail || snObj['rail:'];
           if (id && railName) {
-            const origin = partKey === '_single' ? (part.name || 'active_part') : partKey;
+            const origin = partKey === '_single' ? part.name || 'active_part' : partKey;
             slideNodes.push({
               id: String(id),
               railName: String(railName),

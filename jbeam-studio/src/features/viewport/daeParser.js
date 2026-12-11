@@ -58,7 +58,7 @@ export function parseXml(src) {
       let m;
       const rest = inner.slice(sp);
       while ((m = ATTR_RE.exec(rest))) {
-        attrs[m[1]] = m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : '');
+        attrs[m[1]] = m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : '';
       }
     }
     const el = { tag, attrs, children: [], text: '' };
@@ -70,11 +70,11 @@ export function parseXml(src) {
 }
 
 function child(el, tag) {
-  return el?.children.find(c => c.tag === tag);
+  return el?.children.find((c) => c.tag === tag);
 }
 
 function childrenOf(el, tag) {
-  return el ? el.children.filter(c => c.tag === tag) : [];
+  return el ? el.children.filter((c) => c.tag === tag) : [];
 }
 
 function parseFloats(text) {
@@ -141,13 +141,23 @@ function scale(x, y, z) {
 
 function rotate(ax, ay, az, deg) {
   const l = Math.hypot(ax, ay, az) || 1;
-  const x = ax / l, y = ay / l, z = az / l;
+  const x = ax / l,
+    y = ay / l,
+    z = az / l;
   const r = (deg * Math.PI) / 180;
-  const c = Math.cos(r), s = Math.sin(r), t = 1 - c;
+  const c = Math.cos(r),
+    s = Math.sin(r),
+    t = 1 - c;
   const m = ident();
-  m[0] = t * x * x + c; m[4] = t * x * y - s * z; m[8] = t * x * z + s * y;
-  m[1] = t * x * y + s * z; m[5] = t * y * y + c; m[9] = t * y * z - s * x;
-  m[2] = t * x * z - s * y; m[6] = t * y * z + s * x; m[10] = t * z * z + c;
+  m[0] = t * x * x + c;
+  m[4] = t * x * y - s * z;
+  m[8] = t * x * z + s * y;
+  m[1] = t * x * y + s * z;
+  m[5] = t * y * y + c;
+  m[9] = t * y * z - s * x;
+  m[2] = t * x * z - s * y;
+  m[6] = t * y * z + s * x;
+  m[10] = t * z * z + c;
   return m;
 }
 
@@ -183,7 +193,10 @@ function readGeometry(geo) {
     const fa = child(s, 'float_array');
     if (!fa) continue;
     const acc = child(child(s, 'technique_common'), 'accessor');
-    sources.set(s.attrs.id, { data: parseFloats(fa.text), stride: acc ? +acc.attrs.stride || 3 : 3 });
+    sources.set(s.attrs.id, {
+      data: parseFloats(fa.text),
+      stride: acc ? +acc.attrs.stride || 3 : 3
+    });
   }
 
   const vertices = child(mesh, 'vertices');
@@ -204,17 +217,21 @@ function readGeometry(geo) {
     let stride = 0;
     let vOff = 0;
     let src = posSrc;
-    let nOff = -1, tOff = -1, t2Off = -1;
+    let nOff = -1,
+      tOff = -1,
+      t2Off = -1;
     let nSrc, tSrc, t2Src;
 
     // Texture coordinate sets sorted by set index: first -> uv0, second -> uv1
     const texInputs = inputs
-      .filter(inp => inp.attrs.semantic === 'TEXCOORD')
+      .filter((inp) => inp.attrs.semantic === 'TEXCOORD')
       .sort((a, b) => (+(a.attrs.set ?? 0) || 0) - (+(b.attrs.set ?? 0) || 0));
 
-    const colInput = inputs.find(inp => inp.attrs.semantic === 'COLOR');
-    const cOff = colInput ? (+colInput.attrs.offset || 0) : -1;
-    const cSrc = colInput ? sources.get((colInput.attrs.source || '').replace(/^#/, '')) : undefined;
+    const colInput = inputs.find((inp) => inp.attrs.semantic === 'COLOR');
+    const cOff = colInput ? +colInput.attrs.offset || 0 : -1;
+    const cSrc = colInput
+      ? sources.get((colInput.attrs.source || '').replace(/^#/, ''))
+      : undefined;
 
     if (texInputs[1]) {
       t2Off = +texInputs[1].attrs.offset || 0;
@@ -247,9 +264,10 @@ function readGeometry(geo) {
     }
     if (!src || stride <= 0) continue;
 
-    const ps = prim.tag === 'polygons'
-      ? childrenOf(prim, 'p').map(p => parseInts(p.text))
-      : [parseInts(child(prim, 'p')?.text ?? '')];
+    const ps =
+      prim.tag === 'polygons'
+        ? childrenOf(prim, 'p').map((p) => parseInts(p.text))
+        : [parseInts(child(prim, 'p')?.text ?? '')];
     const vcount = prim.tag === 'polylist' ? parseInts(child(prim, 'vcount')?.text ?? '') : null;
 
     const verts = [];
@@ -380,7 +398,8 @@ export function readDae(text) {
       collectBindMap(c, targetMap);
     }
   };
-  for (const lib of childrenOf(collada, 'library_visual_scenes')) collectBindMap(lib, globalSymbolTarget);
+  for (const lib of childrenOf(collada, 'library_visual_scenes'))
+    collectBindMap(lib, globalSymbolTarget);
   for (const lib of childrenOf(collada, 'library_nodes')) collectBindMap(lib, globalSymbolTarget);
 
   const resolveMaterial = (symbol, localSymbols) => {
@@ -480,11 +499,11 @@ export function readDae(text) {
 
     const pos = new Float32Array(total);
     const nrm = new Float32Array(total);
-    const hasUv = parts.some(p => p.g.tris.some(t => t.uv));
+    const hasUv = parts.some((p) => p.g.tris.some((t) => t.uv));
     const uv = hasUv ? new Float32Array((total / 3) * 2) : null;
-    const hasUv2 = parts.some(p => p.g.tris.some(t => t.uv2));
+    const hasUv2 = parts.some((p) => p.g.tris.some((t) => t.uv2));
     const uv2 = hasUv2 ? new Float32Array((total / 3) * 2) : null;
-    const hasCol = parts.some(p => p.g.tris.some(t => t.col));
+    const hasCol = parts.some((p) => p.g.tris.some((t) => t.col));
     const col = hasCol ? new Float32Array(total).fill(1) : null;
     const groups = [];
     let o = 0;
@@ -495,7 +514,9 @@ export function readDae(text) {
         const src = t.idx;
         const start = o / 3;
         for (let i = 0; i < src.length; i += 3) {
-          const x = src[i], y = src[i + 1], z = src[i + 2];
+          const x = src[i],
+            y = src[i + 1],
+            z = src[i + 2];
           pos[o + i] = m[0] * x + m[4] * y + m[8] * z + m[12];
           pos[o + i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
           pos[o + i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
@@ -517,12 +538,22 @@ export function readDae(text) {
           }
         } else {
           for (let i = 0; i < src.length; i += 9) {
-            const ax = pos[o + i], ay = pos[o + i + 1], az = pos[o + i + 2];
-            const ux = pos[o + i + 3] - ax, uy = pos[o + i + 4] - ay, uz = pos[o + i + 5] - az;
-            const vx = pos[o + i + 6] - ax, vy = pos[o + i + 7] - ay, vz = pos[o + i + 8] - az;
-            let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+            const ax = pos[o + i],
+              ay = pos[o + i + 1],
+              az = pos[o + i + 2];
+            const ux = pos[o + i + 3] - ax,
+              uy = pos[o + i + 4] - ay,
+              uz = pos[o + i + 5] - az;
+            const vx = pos[o + i + 6] - ax,
+              vy = pos[o + i + 7] - ay,
+              vz = pos[o + i + 8] - az;
+            let nx = uy * vz - uz * vy,
+              ny = uz * vx - ux * vz,
+              nz = ux * vy - uy * vx;
             const l = Math.hypot(nx, ny, nz) || 1;
-            nx /= l; ny /= l; nz /= l;
+            nx /= l;
+            ny /= l;
+            nz /= l;
             for (let k = 0; k < 3; k++) {
               nrm[o + i + k * 3] = nx;
               nrm[o + i + k * 3 + 1] = ny;

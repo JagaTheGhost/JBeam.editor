@@ -49,7 +49,11 @@ export function runSubmeshRaycastingTests() {
 
     const hits = raycaster.intersectObjects(manager.meshGroup.children, true);
     assert.ok(hits.length > 0, 'Raycaster should intersect visual body panel');
-    assert.strictEqual(hits[0].object.name, 'pickup_hood', 'First intersected mesh must be pickup_hood');
+    assert.strictEqual(
+      hits[0].object.name,
+      'pickup_hood',
+      'First intersected mesh must be pickup_hood'
+    );
 
     console.log('✓ Test 1: Submesh raycast intersection verified.');
   }
@@ -65,9 +69,9 @@ export function runSubmeshRaycastingTests() {
         ],
         nodes: {
           h1: { id: 'h1', posX: -0.5, posY: 1.5, posZ: 0.8, group: ['hood_nodes'] },
-          h2: { id: 'h2', posX:  0.5, posY: 1.5, posZ: 0.8, group: ['hood_nodes'] },
+          h2: { id: 'h2', posX: 0.5, posY: 1.5, posZ: 0.8, group: ['hood_nodes'] },
           c1: { id: 'c1', posX: -0.8, posY: 0.0, posZ: 1.0, group: ['cab_nodes'] },
-          c2: { id: 'c2', posX:  0.8, posY: 0.0, posZ: 1.0, group: ['cab_nodes'] }
+          c2: { id: 'c2', posX: 0.8, posY: 0.0, posZ: 1.0, group: ['cab_nodes'] }
         }
       }
     };
@@ -89,23 +93,27 @@ export function runSubmeshRaycastingTests() {
   {
     const nodes = {
       h1: { id: 'h1', posX: -0.5, posY: 1.5, posZ: 0.8 },
-      h2: { id: 'h2', posX:  0.5, posY: 1.5, posZ: 0.8 },
+      h2: { id: 'h2', posX: 0.5, posY: 1.5, posZ: 0.8 },
       c1: { id: 'c1', posX: -0.8, posY: 0.0, posZ: 1.0 }
     };
 
     const highlightedFlexbodyNodeIds = new Set(['h1', 'h2']);
     const nodesGroup = buildNodesGroup(nodes, null, 'type', highlightedFlexbodyNodeIds);
 
-    const h1Mesh = nodesGroup.children.find(c => c.userData.id === 'h1');
-    const h2Mesh = nodesGroup.children.find(c => c.userData.id === 'h2');
-    const c1Mesh = nodesGroup.children.find(c => c.userData.id === 'c1');
+    const h1Mesh = nodesGroup.children.find((c) => c.userData.id === 'h1');
+    const h2Mesh = nodesGroup.children.find((c) => c.userData.id === 'h2');
+    const c1Mesh = nodesGroup.children.find((c) => c.userData.id === 'c1');
 
     assert.ok(h1Mesh && h2Mesh && c1Mesh);
     // Cyan highlight material color is 0x00e5ff (hex 58879)
     assert.strictEqual(h1Mesh.material.color.getHex(), 0x00e5ff, 'h1 must be highlighted in cyan');
     assert.strictEqual(h2Mesh.material.color.getHex(), 0x00e5ff, 'h2 must be highlighted in cyan');
     // c1 is not in highlightedFlexbodyNodeIds
-    assert.notStrictEqual(c1Mesh.material.color.getHex(), 0x00e5ff, 'c1 should remain default color');
+    assert.notStrictEqual(
+      c1Mesh.material.color.getHex(),
+      0x00e5ff,
+      'c1 should remain default color'
+    );
 
     console.log('✓ Test 3: 3D scene graph driver nodes cyan highlighting verified.');
   }
@@ -123,7 +131,11 @@ export function runSubmeshRaycastingTests() {
       selectedType = 'submesh';
     }
 
-    assert.strictEqual(selectedType, 'node', 'Node click must always take precedence over background visual panel');
+    assert.strictEqual(
+      selectedType,
+      'node',
+      'Node click must always take precedence over background visual panel'
+    );
     console.log('✓ Test 4: Node selection precedence verified.');
   }
 
@@ -134,7 +146,10 @@ export function runSubmeshRaycastingTests() {
     // Model 1: Main truck cab and chassis (truck.dae)
     const cabScene = new THREE.Group();
     cabScene.name = 'collada_vehicle_scene_truck_dae';
-    const cabMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshStandardMaterial({ color: 0x8ea2b0 }));
+    const cabMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.MeshStandardMaterial({ color: 0x8ea2b0 })
+    );
     cabMesh.name = 'truck_cab_mesh';
     cabMesh.userData.daeFileName = 'truck.dae';
     cabMesh.position.set(0, 1.0, 0);
@@ -143,7 +158,10 @@ export function runSubmeshRaycastingTests() {
     // Model 2: Modular tanker upfit (truck_tanker.dae)
     const tankerScene = new THREE.Group();
     tankerScene.name = 'collada_vehicle_scene_truck_tanker_dae';
-    const tankerMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 4), new THREE.MeshStandardMaterial({ color: 0x8ea2b0 }));
+    const tankerMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 4),
+      new THREE.MeshStandardMaterial({ color: 0x8ea2b0 })
+    );
     tankerMesh.name = 'truck_tanker_body';
     tankerMesh.userData.daeFileName = 'truck_tanker.dae';
     tankerMesh.position.set(0, -2.0, 0);
@@ -160,12 +178,26 @@ export function runSubmeshRaycastingTests() {
     manager.submeshMap.set('truck_cab_mesh', cabMesh);
     manager.submeshMap.set('truck_tanker_body', tankerMesh);
     manager.submeshNames = ['truck_cab_mesh', 'truck_tanker_body'];
-    manager.submeshDetails.set('truck_cab_mesh', { name: 'truck_cab_mesh', vertices: 4, triangles: 2, daeFile: 'truck.dae' });
-    manager.submeshDetails.set('truck_tanker_body', { name: 'truck_tanker_body', vertices: 4, triangles: 2, daeFile: 'truck_tanker.dae' });
+    manager.submeshDetails.set('truck_cab_mesh', {
+      name: 'truck_cab_mesh',
+      vertices: 4,
+      triangles: 2,
+      daeFile: 'truck.dae'
+    });
+    manager.submeshDetails.set('truck_tanker_body', {
+      name: 'truck_tanker_body',
+      vertices: 4,
+      triangles: 2,
+      daeFile: 'truck_tanker.dae'
+    });
 
     assert.strictEqual(manager.loadedModels.size, 2, 'Must have 2 loaded DAE models');
     assert.strictEqual(manager.allMeshes.length, 2, 'Must have 2 meshes across models');
-    assert.strictEqual(manager.submeshDetails.get('truck_tanker_body').daeFile, 'truck_tanker.dae', 'Tanker mesh must identify truck_tanker.dae as source');
+    assert.strictEqual(
+      manager.submeshDetails.get('truck_tanker_body').daeFile,
+      'truck_tanker.dae',
+      'Tanker mesh must identify truck_tanker.dae as source'
+    );
 
     // Multi-DAE Raycasting: Raycast toward the tanker upfit at (0, -2.0, 5) -> (0, -2.0, 0)
     const raycaster = new THREE.Raycaster();
@@ -174,28 +206,45 @@ export function runSubmeshRaycastingTests() {
 
     assert.ok(hits.length > 0, 'Raycaster must intersect tanker mesh from secondary DAE file');
     assert.strictEqual(hits[0].object.name, 'truck_tanker_body');
-    assert.strictEqual(hits[0].object.userData.daeFileName, 'truck_tanker.dae', 'Raycast hit must identify source DAE file');
+    assert.strictEqual(
+      hits[0].object.userData.daeFileName,
+      'truck_tanker.dae',
+      'Raycast hit must identify source DAE file'
+    );
 
     // Multi-DAE Variant Isolation: Isolate to tanker body only
     const visibleCount = manager.filterSubmeshes(['truck_tanker_body']);
     assert.strictEqual(visibleCount, 1, 'Only 1 submesh should be visible');
     assert.strictEqual(cabMesh.visible, false, 'Cab mesh from truck.dae must be hidden');
-    assert.strictEqual(tankerMesh.visible, true, 'Tanker mesh from truck_tanker.dae must be visible');
+    assert.strictEqual(
+      tankerMesh.visible,
+      true,
+      'Tanker mesh from truck_tanker.dae must be visible'
+    );
 
     // Multi-DAE Highlighting: Highlight tanker mesh in cyan
     manager.highlightSubmesh('truck_tanker_body');
-    assert.strictEqual(tankerMesh.material.color.getHex(), 0x00e5ff, 'Tanker mesh must be highlighted in cyan');
+    assert.strictEqual(
+      tankerMesh.material.color.getHex(),
+      0x00e5ff,
+      'Tanker mesh must be highlighted in cyan'
+    );
     assert.strictEqual(cabMesh.material.color.getHex(), 0x8ea2b0, 'Cab mesh must remain slate');
 
     // Cleanup
     manager.clear();
     assert.strictEqual(manager.loadedModels.size, 0, 'Loaded models must be empty after clear()');
     assert.strictEqual(manager.allMeshes.length, 0, 'Meshes must be empty after clear()');
-    assert.strictEqual(manager.meshGroup.children.length, 0, 'MeshGroup must have 0 children after clear()');
+    assert.strictEqual(
+      manager.meshGroup.children.length,
+      0,
+      'MeshGroup must have 0 children after clear()'
+    );
 
-    console.log('✓ Test 5: Multi-DAE model compositing, raycasting, and submesh isolation verified.');
+    console.log(
+      '✓ Test 5: Multi-DAE model compositing, raycasting, and submesh isolation verified.'
+    );
   }
 
   console.log('All Direct 3D Submesh Raycasting tests passed!\n');
 }
-

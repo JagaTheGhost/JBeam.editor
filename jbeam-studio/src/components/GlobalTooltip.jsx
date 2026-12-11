@@ -21,8 +21,9 @@ function parseTooltipParts(rawText) {
   if (match) {
     const candidate = match[2].trim();
     const looksLikeShortcut =
-      /^(Ctrl|Alt|Shift|Cmd|Meta|Esc|Del|Delete|Enter|Tab|Home|End|Space|\.|[A-Z0-9]|F[1-9]|F1[0-2])([+/]|$|\s+or\s+)/i.test(candidate) &&
-      !/\b(items|active|off|on|unsaved|pinned)\b/i.test(candidate);
+      /^(Ctrl|Alt|Shift|Cmd|Meta|Esc|Del|Delete|Enter|Tab|Home|End|Space|\.|[A-Z0-9]|F[1-9]|F1[0-2])([+/]|$|\s+or\s+)/i.test(
+        candidate
+      ) && !/\b(items|active|off|on|unsaved|pinned)\b/i.test(candidate);
     if (looksLikeShortcut && match[1].trim()) {
       return { label: match[1].trim(), shortcut: candidate };
     }
@@ -32,7 +33,13 @@ function parseTooltipParts(rawText) {
 
 export function GlobalTooltip() {
   const [tooltip, setTooltip] = useState(null); // { text, rect, anchorX, preferredSide }
-  const [coords, setCoords] = useState({ left: -9999, top: -9999, placement: 'bottom', arrowOffset: 14, ready: false });
+  const [coords, setCoords] = useState({
+    left: -9999,
+    top: -9999,
+    placement: 'bottom',
+    arrowOffset: 14,
+    ready: false
+  });
   const tipRef = useRef(null);
   const activeElRef = useRef(null);
   const pointerPosRef = useRef({ x: 0, y: 0 });
@@ -78,7 +85,10 @@ export function GlobalTooltip() {
           const text = node.getAttribute('data-tooltip');
           if (text && text.trim()) {
             // Viewport tool-shelf buttons render their own inline `.tool-tooltip`
-            if (node.classList?.contains('blender-tool-btn') && node.querySelector('.tool-tooltip')) {
+            if (
+              node.classList?.contains('blender-tool-btn') &&
+              node.querySelector('.tool-tooltip')
+            ) {
               return null;
             }
             return { el: node, text: text.trim() };
@@ -117,9 +127,13 @@ export function GlobalTooltip() {
           if (match.el.closest('.left-collapsed-strip')) preferredSide = 'right';
           else if (match.el.closest('.right-collapsed-strip')) preferredSide = 'left';
         }
-        const anchorX = rect.width > 180
-          ? Math.max(rect.left + 16, Math.min(pointerPosRef.current.x || (rect.left + rect.width / 2), rect.right - 16))
-          : rect.left + rect.width / 2;
+        const anchorX =
+          rect.width > 180
+            ? Math.max(
+                rect.left + 16,
+                Math.min(pointerPosRef.current.x || rect.left + rect.width / 2, rect.right - 16)
+              )
+            : rect.left + rect.width / 2;
 
         setCoords({ left: -9999, top: -9999, placement: 'bottom', arrowOffset: 14, ready: false });
         setTooltip({
@@ -180,12 +194,24 @@ export function GlobalTooltip() {
     if (preferredSide === 'right' && rect.right + gap + tipRect.width <= window.innerWidth - pad) {
       placement = 'right';
       left = rect.right + gap;
-      top = Math.max(pad, Math.min(rect.top + rect.height / 2 - tipRect.height / 2, window.innerHeight - tipRect.height - pad));
+      top = Math.max(
+        pad,
+        Math.min(
+          rect.top + rect.height / 2 - tipRect.height / 2,
+          window.innerHeight - tipRect.height - pad
+        )
+      );
       arrowOffset = Math.max(8, Math.min(rect.top + rect.height / 2 - top, tipRect.height - 8));
     } else if (preferredSide === 'left' && rect.left - gap - tipRect.width >= pad) {
       placement = 'left';
       left = rect.left - gap - tipRect.width;
-      top = Math.max(pad, Math.min(rect.top + rect.height / 2 - tipRect.height / 2, window.innerHeight - tipRect.height - pad));
+      top = Math.max(
+        pad,
+        Math.min(
+          rect.top + rect.height / 2 - tipRect.height / 2,
+          window.innerHeight - tipRect.height - pad
+        )
+      );
       arrowOffset = Math.max(8, Math.min(rect.top + rect.height / 2 - top, tipRect.height - 8));
     } else {
       const fitsBottom = rect.bottom + gap + tipRect.height <= window.innerHeight - pad;

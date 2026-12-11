@@ -109,9 +109,9 @@ export function runExpressionParserTests() {
   // Test 4: Variable Resolution & Official BeamNG Formulae
   {
     const vars = {
-      '$toe_FR': 1.0,
-      '$steer_center_F': 0.002,
-      '$springheight_F': 0.04
+      $toe_FR: 1.0,
+      $steer_center_F: 0.002,
+      $springheight_F: 0.04
     };
 
     const [c1, r1] = parseSafe('$=$toe_FR - $steer_center_F', vars);
@@ -124,10 +124,14 @@ export function runExpressionParserTests() {
       vars
     );
     assert.strictEqual(c2, 0);
-    assert.strictEqual(Math.round(r2 * 1000) / 1000, 0.091, 'Missing var should match nil in case()');
+    assert.strictEqual(
+      Math.round(r2 * 1000) / 1000,
+      0.091,
+      'Missing var should match nil in case()'
+    );
 
     // When $rideheight_F is defined:
-    const varsWithRide = { ...vars, '$rideheight_F': 0.1 };
+    const varsWithRide = { ...vars, $rideheight_F: 0.1 };
     const [c3, r3] = parseSafe(
       '$=case($rideheight_F == nil, ($springheight_F + 0.09) * 0.7, 999)',
       varsWithRide
@@ -136,7 +140,7 @@ export function runExpressionParserTests() {
     assert.strictEqual(r3, 999, 'Defined var should select false branch');
 
     // BeamNG brake strength formula with brakebias nil:
-    const brakeVars = { '$brakestrength': 0.7 };
+    const brakeVars = { $brakestrength: 0.7 };
     const [c4, r4] = parseSafe(
       '$=$brakebias == nil and $brakestrength*900 or ($brakestrength*3600*(1-$brakebias) + 1)',
       brakeVars
@@ -145,7 +149,7 @@ export function runExpressionParserTests() {
     assert.strictEqual(r4, 630, 'Brake strength fallback formula should evaluate to 630');
 
     // With brakebias defined:
-    const brakeVarsDefined = { '$brakebias': 0.5, '$brakestrength': 0.7 };
+    const brakeVarsDefined = { $brakebias: 0.5, $brakestrength: 0.7 };
     const [c5, r5] = parseSafe(
       '$=$brakebias == nil and $brakestrength*900 or ($brakestrength*3600*(1-$brakebias) + 1)',
       brakeVarsDefined
@@ -199,12 +203,12 @@ export function runExpressionParserTests() {
 
     // Sanitize with user configuration override (e.g. from .pc)
     const userVars = {
-      '$track_F': 0.90,
-      '$camber_FR': 1.5 // exceeds max 1.1, should clamp
+      $track_F: 0.9,
+      $camber_FR: 1.5 // exceeds max 1.1, should clamp
     };
 
     const sanitized = sanitizeVariables(declared, userVars);
-    assert.strictEqual(sanitized['$track_F'], 0.90, 'User override should be applied');
+    assert.strictEqual(sanitized['$track_F'], 0.9, 'User override should be applied');
     assert.strictEqual(sanitized['$camber_FR'], 1.1, 'Over-limit value must be clamped to max');
     assert.strictEqual(sanitized['$spring_F'], 55000, 'Unset var should keep default value');
 
@@ -213,17 +217,20 @@ export function runExpressionParserTests() {
 
   // Test 6: Resolving Interdependent Slot Variables
   {
-    const baseVars = { '$track_base': 0.80 };
+    const baseVars = { $track_base: 0.8 };
     const slotVars = {
-      '$track_offset': 0.05,
-      '$track_F': '$=$track_base + $track_offset', // depends on base and slot var
-      '$wheel_pos': '$=$track_F / 2'                // depends on $track_F
+      $track_offset: 0.05,
+      $track_F: '$=$track_base + $track_offset', // depends on base and slot var
+      $wheel_pos: '$=$track_F / 2' // depends on $track_F
     };
 
     const resolved = resolveSlotVariables(slotVars, baseVars);
     assert.strictEqual(resolved['$track_offset'], 0.05);
     assert.ok(Math.abs(resolved['$track_F'] - 0.85) < 1e-9, '$track_F should resolve to 0.85');
-    assert.ok(Math.abs(resolved['$wheel_pos'] - 0.425) < 1e-9, '$wheel_pos should resolve to 0.425');
+    assert.ok(
+      Math.abs(resolved['$wheel_pos'] - 0.425) < 1e-9,
+      '$wheel_pos should resolve to 0.425'
+    );
 
     console.log('✓ Test 6: Resolving interdependent slot variables passed.');
   }
@@ -232,17 +239,17 @@ export function runExpressionParserTests() {
   {
     const part = {
       nodes: {
-        'n1r': { id: 'n1r', posX: '$=$track_width / 2', posY: 1.2, posZ: 0.3 },
-        'n1l': { id: 'n1l', posX: '$=-$track_width / 2', posY: 1.2, posZ: 0.3 }
+        n1r: { id: 'n1r', posX: '$=$track_width / 2', posY: 1.2, posZ: 0.3 },
+        n1l: { id: 'n1l', posX: '$=-$track_width / 2', posY: 1.2, posZ: 0.3 }
       },
       beams: {
-        '0': { 'id1:': 'n1r', 'id2:': 'n1l', beamSpring: '$=$k_spring * 10' }
+        0: { 'id1:': 'n1r', 'id2:': 'n1l', beamSpring: '$=$k_spring * 10' }
       }
     };
 
     const activeVars = {
-      '$track_width': 1.6,
-      '$k_spring': 5000
+      $track_width: 1.6,
+      $k_spring: 5000
     };
 
     resolvePartNodesAndBeams(part, activeVars);

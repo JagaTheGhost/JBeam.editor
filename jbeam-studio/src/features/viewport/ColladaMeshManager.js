@@ -92,8 +92,14 @@ export class VisualMeshManager {
       }
 
       const vertCount = dm.pos.length / 3;
-      g.setAttribute('lhas1', new THREE.BufferAttribute(new Float32Array(vertCount).fill(dm.uv2 ? 1 : 0), 1));
-      const colAttr = new THREE.BufferAttribute(dm.col || new Float32Array(dm.pos.length).fill(1), 3);
+      g.setAttribute(
+        'lhas1',
+        new THREE.BufferAttribute(new Float32Array(vertCount).fill(dm.uv2 ? 1 : 0), 1)
+      );
+      const colAttr = new THREE.BufferAttribute(
+        dm.col || new Float32Array(dm.pos.length).fill(1),
+        3
+      );
       g.setAttribute('color', colAttr);
       g.setAttribute('lcol', colAttr);
 
@@ -197,7 +203,11 @@ export class VisualMeshManager {
     const targetOpacity = options.opacity !== undefined ? options.opacity : this.opacity;
     this.opacity = targetOpacity;
     this.isWireframe = Boolean(options.wireframe);
-    const fileName = options.fileName || (typeof basePath === 'string' && basePath.endsWith('.dae') ? basePath.split(/[\\/]/).pop() : 'model.dae');
+    const fileName =
+      options.fileName ||
+      (typeof basePath === 'string' && basePath.endsWith('.dae')
+        ? basePath.split(/[\\/]/).pop()
+        : 'model.dae');
 
     try {
       if (typeof daeContent !== 'string' || !daeContent.trim()) {
@@ -253,38 +263,44 @@ export class VisualMeshManager {
     this.opacity = targetOpacity;
     this.isWireframe = Boolean(options.wireframe);
 
-    const parseInWorker = (text) => new Promise((resolve, reject) => {
-      const id = ++this._workerReqId;
-      const onMsg = (ev) => {
-        if (ev.data?.id !== id) return;
-        cleanup();
-        if (ev.data.error) reject(new Error(ev.data.error));
-        else resolve(ev.data);
-      };
-      const onErr = (err) => {
-        cleanup();
-        reject(err);
-      };
-      const cleanup = () => {
-        worker.removeEventListener('message', onMsg);
-        worker.removeEventListener('error', onErr);
-      };
-      worker.addEventListener('message', onMsg);
-      worker.addEventListener('error', onErr);
-      worker.postMessage({ id, type: 'buildAll', text, local: false });
-    });
+    const parseInWorker = (text) =>
+      new Promise((resolve, reject) => {
+        const id = ++this._workerReqId;
+        const onMsg = (ev) => {
+          if (ev.data?.id !== id) return;
+          cleanup();
+          if (ev.data.error) reject(new Error(ev.data.error));
+          else resolve(ev.data);
+        };
+        const onErr = (err) => {
+          cleanup();
+          reject(err);
+        };
+        const cleanup = () => {
+          worker.removeEventListener('message', onMsg);
+          worker.removeEventListener('error', onErr);
+        };
+        worker.addEventListener('message', onMsg);
+        worker.addEventListener('error', onErr);
+        worker.postMessage({ id, type: 'buildAll', text, local: false });
+      });
 
     let loadedCount = 0;
     const errors = [];
     for (let i = 0; i < fileList.length; i++) {
       const item = fileList[i];
       const content = typeof item === 'string' ? item : item?.content;
-      const fileName = (typeof item === 'object' ? (item.fileName || item.name) : null) || `model_${i + 1}.dae`;
+      const fileName =
+        (typeof item === 'object' ? item.fileName || item.name : null) || `model_${i + 1}.dae`;
       if (!content || typeof content !== 'string') continue;
 
       try {
         const res = await parseInWorker(content);
-        this._ingestParsedDaeMeshes(res.meshes || [], fileName, { ...options, fileName, append: true });
+        this._ingestParsedDaeMeshes(res.meshes || [], fileName, {
+          ...options,
+          fileName,
+          append: true
+        });
         loadedCount++;
       } catch (err) {
         errors.push(`${fileName}: ${err?.message || err}`);
@@ -334,7 +350,8 @@ export class VisualMeshManager {
     for (let i = 0; i < fileList.length; i++) {
       const item = fileList[i];
       const content = typeof item === 'string' ? item : item?.content;
-      const fileName = (typeof item === 'object' ? (item.fileName || item.name) : null) || `model_${i + 1}.dae`;
+      const fileName =
+        (typeof item === 'object' ? item.fileName || item.name : null) || `model_${i + 1}.dae`;
 
       if (!content || typeof content !== 'string') continue;
 
@@ -407,9 +424,12 @@ export class VisualMeshManager {
       if (nextMode === 'shaded' && this.shadingManager) {
         const names = mesh.userData?.originalMaterialNames || [''];
         const normMesh = (mesh.name || '').trim().toLowerCase();
-        const ov = mesh.userData?.instanceMaterialOverride || this.materialOverrides?.get?.(normMesh) || null;
+        const ov =
+          mesh.userData?.instanceMaterialOverride ||
+          this.materialOverrides?.get?.(normMesh) ||
+          null;
         if (names.length > 1) {
-          const mats = names.map(n => {
+          const mats = names.map((n) => {
             const m = this.shadingManager.getMaterial(n, ov);
             if (m && m.wireframe !== undefined) m.wireframe = this.isWireframe;
             return m;
@@ -506,7 +526,11 @@ export class VisualMeshManager {
    */
   filterSubmeshes(allowedNames, forceExplicit = false) {
     const meshes = [...this.allMeshes, ...this.flexInstanceMeshes];
-    if (!allowedNames || (Array.isArray(allowedNames) && allowedNames.length === 0) || (allowedNames instanceof Set && allowedNames.size === 0)) {
+    if (
+      !allowedNames ||
+      (Array.isArray(allowedNames) && allowedNames.length === 0) ||
+      (allowedNames instanceof Set && allowedNames.size === 0)
+    ) {
       if (forceExplicit) {
         for (const mesh of meshes) {
           mesh.visible = false;
@@ -515,7 +539,10 @@ export class VisualMeshManager {
       }
       let count = 0;
       for (const mesh of meshes) {
-        if (!mesh.userData?.isHelperLine && (mesh.userData?.isFlexInstance || !mesh.userData?.replacedByFlexInstances)) {
+        if (
+          !mesh.userData?.isHelperLine &&
+          (mesh.userData?.isFlexInstance || !mesh.userData?.replacedByFlexInstances)
+        ) {
           mesh.visible = true;
           count++;
         } else {
@@ -534,7 +561,10 @@ export class VisualMeshManager {
 
     let matchCount = 0;
     for (const mesh of meshes) {
-      if (mesh.userData?.isHelperLine || (!mesh.userData?.isFlexInstance && mesh.userData?.replacedByFlexInstances)) {
+      if (
+        mesh.userData?.isHelperLine ||
+        (!mesh.userData?.isFlexInstance && mesh.userData?.replacedByFlexInstances)
+      ) {
         mesh.visible = false;
         continue;
       }
@@ -545,7 +575,13 @@ export class VisualMeshManager {
       let p = mesh.parent;
       while (p && p !== this.meshGroup && !p.name?.startsWith('collada_vehicle_scene')) {
         const pName = (p.name || '').trim();
-        if (pName && pName !== 'Scene' && pName !== 'RootNode' && p.children && p.children.length <= 8) {
+        if (
+          pName &&
+          pName !== 'Scene' &&
+          pName !== 'RootNode' &&
+          p.children &&
+          p.children.length <= 8
+        ) {
           candidateNames.push(pName);
         }
         p = p.parent;
@@ -562,7 +598,12 @@ export class VisualMeshManager {
         }
 
         for (const target of normalizedTargets) {
-          if (normName === target || normName.startsWith(target + '_') || normName.startsWith(target + '.') || normName.endsWith('_' + target)) {
+          if (
+            normName === target ||
+            normName.startsWith(target + '_') ||
+            normName.startsWith(target + '.') ||
+            normName.endsWith('_' + target)
+          ) {
             matches = true;
             break;
           }
@@ -576,7 +617,10 @@ export class VisualMeshManager {
 
     if (!forceExplicit && matchCount === 0 && meshes.length > 0) {
       for (const mesh of meshes) {
-        if (!mesh.userData?.isHelperLine && (mesh.userData?.isFlexInstance || !mesh.userData?.replacedByFlexInstances)) {
+        if (
+          !mesh.userData?.isHelperLine &&
+          (mesh.userData?.isFlexInstance || !mesh.userData?.replacedByFlexInstances)
+        ) {
           mesh.visible = true;
           matchCount++;
         }
@@ -608,17 +652,29 @@ export class VisualMeshManager {
     const flexList = [];
     if (jbeamParts && typeof jbeamParts === 'object') {
       for (const [pKey, part] of Object.entries(jbeamParts)) {
-        if (pKey === '__meta' || part?.__hidden || !part?.flexbodies || typeof part.flexbodies !== 'object') continue;
+        if (
+          pKey === '__meta' ||
+          part?.__hidden ||
+          !part?.flexbodies ||
+          typeof part.flexbodies !== 'object'
+        )
+          continue;
         for (const fb of Object.values(part.flexbodies)) {
-          if (!fb || typeof fb !== 'object' || typeof fb.mesh !== 'string' || !fb.mesh.trim()) continue;
+          if (!fb || typeof fb !== 'object' || typeof fb.mesh !== 'string' || !fb.mesh.trim())
+            continue;
           const pos = readVec3(fb.pos, 0);
           const rot = readVec3(fb.rot, 0);
           const scale = readVec3(fb.scale, 1);
           const meshName = fb.mesh.trim();
           let ovMap = null;
           let ovSig = '';
-          if (Array.isArray(fb.materialOverride) || (fb.materialOverride && typeof fb.materialOverride === 'object')) {
-            const pairs = Array.isArray(fb.materialOverride) ? fb.materialOverride : Object.values(fb.materialOverride);
+          if (
+            Array.isArray(fb.materialOverride) ||
+            (fb.materialOverride && typeof fb.materialOverride === 'object')
+          ) {
+            const pairs = Array.isArray(fb.materialOverride)
+              ? fb.materialOverride
+              : Object.values(fb.materialOverride);
             const m = new Map();
             const sigParts = [];
             for (const pair of pairs) {
@@ -648,15 +704,24 @@ export class VisualMeshManager {
     const needsInstance = (f) => {
       if ((counts.get(f.meshName.toLowerCase()) || 0) > 1) return true;
       if (f.ovMap && f.ovMap.size > 0) return true;
-      if (Math.abs(f.pos[0]) > 1e-4 || Math.abs(f.pos[1]) > 1e-4 || Math.abs(f.pos[2]) > 1e-4) return true;
-      if (Math.abs(f.rot[0]) > 1e-3 || Math.abs(f.rot[1]) > 1e-3 || Math.abs(f.rot[2]) > 1e-3) return true;
-      if (Math.abs(f.scale[0] - 1) > 1e-4 || Math.abs(f.scale[1] - 1) > 1e-4 || Math.abs(f.scale[2] - 1) > 1e-4) return true;
+      if (Math.abs(f.pos[0]) > 1e-4 || Math.abs(f.pos[1]) > 1e-4 || Math.abs(f.pos[2]) > 1e-4)
+        return true;
+      if (Math.abs(f.rot[0]) > 1e-3 || Math.abs(f.rot[1]) > 1e-3 || Math.abs(f.rot[2]) > 1e-3)
+        return true;
+      if (
+        Math.abs(f.scale[0] - 1) > 1e-4 ||
+        Math.abs(f.scale[1] - 1) > 1e-4 ||
+        Math.abs(f.scale[2] - 1) > 1e-4
+      )
+        return true;
       return false;
     };
 
     const activeInstSpecs = flexList.filter(needsInstance);
     const sig = activeInstSpecs
-      .map(f => `${f.meshName}:${f.pos.join(',')}:${f.rot.join(',')}:${f.scale.join(',')}:${f.ovSig}`)
+      .map(
+        (f) => `${f.meshName}:${f.pos.join(',')}:${f.rot.join(',')}:${f.scale.join(',')}:${f.ovSig}`
+      )
       .join('|');
 
     if (sig === this.flexInstanceSig && this.flexInstanceMeshes.length > 0) {
@@ -682,7 +747,8 @@ export class VisualMeshManager {
     }
 
     if (activeInstSpecs.length === 0 || this.allMeshes.length === 0) {
-      if (this.flexInstanceGroup.parent) this.flexInstanceGroup.parent.remove(this.flexInstanceGroup);
+      if (this.flexInstanceGroup.parent)
+        this.flexInstanceGroup.parent.remove(this.flexInstanceGroup);
       return;
     }
 
@@ -695,12 +761,17 @@ export class VisualMeshManager {
     const findSourceMeshes = (meshName) => {
       const low = meshName.toLowerCase();
       const exact = this.submeshMap.get(meshName) || this.submeshMap.get(low);
-      const roots = exact ? [exact] : this.allMeshes.filter(m => (m.name || '').trim().toLowerCase() === low);
+      const roots = exact
+        ? [exact]
+        : this.allMeshes.filter((m) => (m.name || '').trim().toLowerCase() === low);
       const out = [];
       for (const r of roots) {
         if (!r) continue;
         if (r.isMesh) out.push(r);
-        else r.traverse(c => { if (c.isMesh && !c.userData?.isHelperLine) out.push(c); });
+        else
+          r.traverse((c) => {
+            if (c.isMesh && !c.userData?.isHelperLine) out.push(c);
+          });
       }
       return out;
     };
@@ -726,8 +797,16 @@ export class VisualMeshManager {
 
         srcMesh.updateWorldMatrix(true, false);
         const relMat = invMeshGroup.clone().multiply(srcMesh.matrixWorld);
-        const ghostMat = (srcMesh.userData?.ghostMaterial || this.materials[0])?.clone()
-          || new THREE.MeshStandardMaterial({ color: 0x8ea2b0, roughness: 0.4, metalness: 0.2, transparent: this.opacity < 0.99, opacity: this.opacity, side: THREE.DoubleSide });
+        const ghostMat =
+          (srcMesh.userData?.ghostMaterial || this.materials[0])?.clone() ||
+          new THREE.MeshStandardMaterial({
+            color: 0x8ea2b0,
+            roughness: 0.4,
+            metalness: 0.2,
+            transparent: this.opacity < 0.99,
+            opacity: this.opacity,
+            side: THREE.DoubleSide
+          });
         this.materials.push(ghostMat);
 
         const clone = new THREE.Mesh(srcMesh.geometry, ghostMat);
@@ -764,7 +843,9 @@ export class VisualMeshManager {
     const rawList = Array.isArray(candidates) ? candidates : Array.from(candidates);
     for (const n of rawList) {
       if (!n) continue;
-      const clean = String(n).trim().toLowerCase()
+      const clean = String(n)
+        .trim()
+        .toLowerCase()
         .replace(/^['"]|['"]$/g, '')
         .replace(/\.\d+$/, '')
         .replace(/_lod\d+$/i, '');
@@ -778,7 +859,11 @@ export class VisualMeshManager {
       let isMatch = normalizedTargets.has(lowerName) || normalizedTargets.has(normName);
       if (!isMatch) {
         for (const target of normalizedTargets) {
-          if (normName === target || normName.startsWith(target + '_') || normName.startsWith(target + '.')) {
+          if (
+            normName === target ||
+            normName.startsWith(target + '_') ||
+            normName.startsWith(target + '.')
+          ) {
             isMatch = true;
             break;
           }
@@ -799,10 +884,17 @@ export class VisualMeshManager {
    * @param {boolean} [options.forceExplicit] - If true, empty allowedMeshNames hides all submeshes without fallback
    * @returns {number} Count of visible submeshes
    */
-  applySubmeshIsolation({ hiddenMeshNames = null, soloMeshName = null, allowedMeshNames = null, forceExplicit = false } = {}) {
+  applySubmeshIsolation({
+    hiddenMeshNames = null,
+    soloMeshName = null,
+    allowedMeshNames = null,
+    forceExplicit = false
+  } = {}) {
     const normalize = (str) => {
       if (!str) return '';
-      return String(str).trim().toLowerCase()
+      return String(str)
+        .trim()
+        .toLowerCase()
         .replace(/^['"]|['"]$/g, '')
         .replace(/\.\d+$/, '')
         .replace(/_lod\d+$/i, '');
@@ -819,7 +911,8 @@ export class VisualMeshManager {
 
     const normAllowed = allowedMeshNames ? new Set() : null;
     if (allowedMeshNames) {
-      const list = allowedMeshNames instanceof Set ? allowedMeshNames : Array.from(allowedMeshNames);
+      const list =
+        allowedMeshNames instanceof Set ? allowedMeshNames : Array.from(allowedMeshNames);
       for (const n of list) {
         const c = normalize(n);
         if (c) normAllowed.add(c);
@@ -844,7 +937,13 @@ export class VisualMeshManager {
       let p = mesh.parent;
       while (p && p !== this.meshGroup && !p.name?.startsWith('collada_vehicle_scene')) {
         const pName = (p.name || '').trim();
-        if (pName && pName !== 'Scene' && pName !== 'RootNode' && p.children && p.children.length <= 8) {
+        if (
+          pName &&
+          pName !== 'Scene' &&
+          pName !== 'RootNode' &&
+          p.children &&
+          p.children.length <= 8
+        ) {
           candidateNames.push(pName);
         }
         p = p.parent;
@@ -856,13 +955,20 @@ export class VisualMeshManager {
           const l = raw.trim().toLowerCase();
           const n = normalize(l);
           if (typeof targetSetOrSingle === 'string') {
-            if (l === targetSetOrSingle || n === targetSetOrSingle || n.startsWith(targetSetOrSingle + '_') || n.startsWith(targetSetOrSingle + '.') || n.endsWith('_' + targetSetOrSingle)) {
+            if (
+              l === targetSetOrSingle ||
+              n === targetSetOrSingle ||
+              n.startsWith(targetSetOrSingle + '_') ||
+              n.startsWith(targetSetOrSingle + '.') ||
+              n.endsWith('_' + targetSetOrSingle)
+            ) {
               return true;
             }
           } else {
             if (targetSetOrSingle.has(l) || targetSetOrSingle.has(n)) return true;
             for (const t of targetSetOrSingle) {
-              if (n === t || n.startsWith(t + '_') || n.startsWith(t + '.') || n.endsWith('_' + t)) return true;
+              if (n === t || n.startsWith(t + '_') || n.startsWith(t + '.') || n.endsWith('_' + t))
+                return true;
             }
           }
         }
@@ -888,7 +994,13 @@ export class VisualMeshManager {
     }
 
     // Safety fallback: if not explicitly scoped and 0 submeshes matched, restore body meshes
-    if (!forceExplicit && visibleCount === 0 && !normSolo && (!normAllowed || normAllowed.size === 0) && (this.allMeshes.length > 0 || this.flexInstanceMeshes.length > 0)) {
+    if (
+      !forceExplicit &&
+      visibleCount === 0 &&
+      !normSolo &&
+      (!normAllowed || normAllowed.size === 0) &&
+      (this.allMeshes.length > 0 || this.flexInstanceMeshes.length > 0)
+    ) {
       for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
         if (!mesh.userData?.isHelperLine && !mesh.userData?.replacedByFlexInstances) {
           mesh.visible = true;
@@ -909,7 +1021,10 @@ export class VisualMeshManager {
       this.customMeshColorMap = meshColorMap || null;
       return;
     }
-    if (!meshColorMap || (typeof meshColorMap === 'object' && Object.keys(meshColorMap).length === 0)) {
+    if (
+      !meshColorMap ||
+      (typeof meshColorMap === 'object' && Object.keys(meshColorMap).length === 0)
+    ) {
       this.resetMeshColors();
       return;
     }
@@ -919,14 +1034,18 @@ export class VisualMeshManager {
 
     // Build normalized lookup map: lowercase clean name -> hex number
     const colorLookup = new Map();
-    const entries = meshColorMap instanceof Map ? meshColorMap.entries() : Object.entries(meshColorMap);
+    const entries =
+      meshColorMap instanceof Map ? meshColorMap.entries() : Object.entries(meshColorMap);
     for (const [key, colorVal] of entries) {
       if (!key) continue;
-      const cleanKey = String(key).trim().toLowerCase()
+      const cleanKey = String(key)
+        .trim()
+        .toLowerCase()
         .replace(/^['"]|['"]$/g, '')
         .replace(/\.\d+$/, '')
         .replace(/_lod\d+$/i, '');
-      const hexNum = typeof colorVal === 'number' ? colorVal : parseInt(String(colorVal).replace('#', ''), 16);
+      const hexNum =
+        typeof colorVal === 'number' ? colorVal : parseInt(String(colorVal).replace('#', ''), 16);
       if (!Number.isNaN(hexNum)) {
         colorLookup.set(cleanKey, hexNum);
       }
@@ -940,7 +1059,11 @@ export class VisualMeshManager {
       let matchedColor = colorLookup.get(rawName) ?? colorLookup.get(normName);
       if (matchedColor === undefined) {
         for (const [target, col] of colorLookup.entries()) {
-          if (normName === target || normName.startsWith(target + '_') || normName.startsWith(target + '.')) {
+          if (
+            normName === target ||
+            normName.startsWith(target + '_') ||
+            normName.startsWith(target + '.')
+          ) {
             matchedColor = col;
             break;
           }
@@ -1017,7 +1140,9 @@ export class VisualMeshManager {
   getSubmeshBoundingBox(meshName) {
     if (!meshName) return null;
     const low = String(meshName).trim().toLowerCase();
-    const target = this.submeshMap.get(meshName) || this.allMeshes.find(m => (m.name || '').trim().toLowerCase() === low);
+    const target =
+      this.submeshMap.get(meshName) ||
+      this.allMeshes.find((m) => (m.name || '').trim().toLowerCase() === low);
     if (!target) return null;
     this.meshGroup.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(target);
@@ -1095,17 +1220,38 @@ export class VisualMeshManager {
    */
   snapRayToMesh(raycaster, magneticRadius = 0.35) {
     if (!raycaster || !this.allMeshes || this.allMeshes.length === 0) {
-      return { found: false, point: null, surfacePoint: null, isVertex: false, submesh: null, distance: Infinity };
+      return {
+        found: false,
+        point: null,
+        surfacePoint: null,
+        isVertex: false,
+        submesh: null,
+        distance: Infinity
+      };
     }
 
-    const visibleMeshes = this.allMeshes.filter(m => m && m.visible && m.geometry);
+    const visibleMeshes = this.allMeshes.filter((m) => m && m.visible && m.geometry);
     if (visibleMeshes.length === 0) {
-      return { found: false, point: null, surfacePoint: null, isVertex: false, submesh: null, distance: Infinity };
+      return {
+        found: false,
+        point: null,
+        surfacePoint: null,
+        isVertex: false,
+        submesh: null,
+        distance: Infinity
+      };
     }
 
     const hits = raycaster.intersectObjects(visibleMeshes, false);
     if (!hits || hits.length === 0) {
-      return { found: false, point: null, surfacePoint: null, isVertex: false, submesh: null, distance: Infinity };
+      return {
+        found: false,
+        point: null,
+        surfacePoint: null,
+        isVertex: false,
+        submesh: null,
+        distance: Infinity
+      };
     }
 
     const firstHit = hits[0];
@@ -1210,4 +1356,3 @@ export class VisualMeshManager {
 }
 
 export default VisualMeshManager;
-

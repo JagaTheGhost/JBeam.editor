@@ -34,9 +34,15 @@ export function useElectronMenu({
       window.jbeamAPI.onMenuAction('menu-unload-dae', () => handleUnloadDae()),
       window.jbeamAPI.onMenuAction('menu-save', () => handleSave()),
       window.jbeamAPI.onMenuAction('menu-save-as', () => handleSaveAs()),
-      window.jbeamAPI.onMenuAction('menu-toggle-left-sidebar', () => setLeftSidebarOpen(prev => !prev)),
-      window.jbeamAPI.onMenuAction('menu-toggle-right-sidebar', () => setRightSidebarOpen(prev => !prev)),
-      window.jbeamAPI.onMenuAction('menu-toggle-bottom-panel', () => setBottomPanelOpen(prev => !prev)),
+      window.jbeamAPI.onMenuAction('menu-toggle-left-sidebar', () =>
+        setLeftSidebarOpen((prev) => !prev)
+      ),
+      window.jbeamAPI.onMenuAction('menu-toggle-right-sidebar', () =>
+        setRightSidebarOpen((prev) => !prev)
+      ),
+      window.jbeamAPI.onMenuAction('menu-toggle-bottom-panel', () =>
+        setBottomPanelOpen((prev) => !prev)
+      ),
       window.jbeamAPI.onMenuAction('menu-set-layout', (layout) => setLayoutMode(layout)),
       window.jbeamAPI.onMenuAction('menu-set-viewport-source', (source) => {
         if (source) setViewportSource(source);
@@ -49,7 +55,7 @@ export function useElectronMenu({
     ];
 
     return () => {
-      unsubs.forEach(unsub => {
+      unsubs.forEach((unsub) => {
         if (typeof unsub === 'function') unsub();
       });
     };

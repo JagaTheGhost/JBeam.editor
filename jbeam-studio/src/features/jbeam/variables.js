@@ -23,7 +23,7 @@ export function extractPartVariables(part) {
     rows.push(...rawVars);
   } else if (typeof rawVars === 'object') {
     const keys = Object.keys(rawVars)
-      .filter(k => k !== '__meta' && !isNaN(Number(k)))
+      .filter((k) => k !== '__meta' && !isNaN(Number(k)))
       .sort((a, b) => Number(a) - Number(b));
     for (const k of keys) {
       rows.push(rawVars[k]);
@@ -38,14 +38,13 @@ export function extractPartVariables(part) {
   let rowModifiers = {};
 
   const isPositionalRow = (r) => Array.isArray(r) || r[0] !== undefined;
-  const toPositionalArray = (r) => (
+  const toPositionalArray = (r) =>
     Array.isArray(r)
       ? r
       : Object.keys(r)
-          .filter(k => k !== '__meta' && !isNaN(Number(k)))
+          .filter((k) => k !== '__meta' && !isNaN(Number(k)))
           .sort((a, b) => Number(a) - Number(b))
-          .map(k => r[k])
-  );
+          .map((k) => r[k]);
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
@@ -122,13 +121,25 @@ export function extractPartVariables(part) {
       const name = varDef.name.startsWith('$') ? varDef.name : '$' + varDef.name;
       varDef.name = name;
       if (varDef.type === 'range' || varDef.type === undefined) {
-        if (typeof varDef.default === 'string' && varDef.default.trim() !== '' && !isNaN(Number(varDef.default))) {
+        if (
+          typeof varDef.default === 'string' &&
+          varDef.default.trim() !== '' &&
+          !isNaN(Number(varDef.default))
+        ) {
           varDef.default = Number(varDef.default);
         }
-        if (typeof varDef.min === 'string' && varDef.min.trim() !== '' && !isNaN(Number(varDef.min))) {
+        if (
+          typeof varDef.min === 'string' &&
+          varDef.min.trim() !== '' &&
+          !isNaN(Number(varDef.min))
+        ) {
           varDef.min = Number(varDef.min);
         }
-        if (typeof varDef.max === 'string' && varDef.max.trim() !== '' && !isNaN(Number(varDef.max))) {
+        if (
+          typeof varDef.max === 'string' &&
+          varDef.max.trim() !== '' &&
+          !isNaN(Number(varDef.max))
+        ) {
           varDef.max = Number(varDef.max);
         }
       }
@@ -258,7 +269,7 @@ export function applyVariablesToData(data, variables = {}) {
   }
 
   if (Array.isArray(data)) {
-    return data.map(item => applyVariablesToData(item, variables));
+    return data.map((item) => applyVariablesToData(item, variables));
   }
 
   if (typeof data === 'object') {
@@ -343,8 +354,17 @@ export function mergeDictSection(target = {}, source = {}, variables = {}) {
 }
 
 const SKIP_EVAL_SECTIONS = new Set([
-  '__meta', 'options', 'variables', 'information', 'slotType',
-  'slots', 'slots2', 'maxIDs', 'validTables', 'variablesMap', 'components'
+  '__meta',
+  'options',
+  'variables',
+  'information',
+  'slotType',
+  'slots',
+  'slots2',
+  'maxIDs',
+  'validTables',
+  'variablesMap',
+  'components'
 ]);
 
 function isEvalStringOrNestedObj(val) {
@@ -353,7 +373,7 @@ function isEvalStringOrNestedObj(val) {
     return Object.entries(val).some(([k, v]) => k !== '__meta' && isEvalStringOrNestedObj(v));
   }
   if (Array.isArray(val)) {
-    return val.some(v => isEvalStringOrNestedObj(v));
+    return val.some((v) => isEvalStringOrNestedObj(v));
   }
   return false;
 }
@@ -373,13 +393,17 @@ export function resolvePartNodesAndBeams(part, variables = {}) {
   for (const [sectionName, section] of Object.entries(part)) {
     if (SKIP_EVAL_SECTIONS.has(sectionName) || !isPlainDict(section)) continue;
     // Skip raw dictionary sections unless they are processed table maps
-    const isTable = Boolean(part.validTables?.[sectionName]) ||
-      sectionName === 'nodes' || sectionName === 'beams' ||
-      sectionName === 'triangles' || sectionName === 'quads' ||
-      sectionName === 'flexbodies' || sectionName === 'props';
+    const isTable =
+      Boolean(part.validTables?.[sectionName]) ||
+      sectionName === 'nodes' ||
+      sectionName === 'beams' ||
+      sectionName === 'triangles' ||
+      sectionName === 'quads' ||
+      sectionName === 'flexbodies' ||
+      sectionName === 'props';
     if (!isTable) continue;
 
-    const rowKeys = Object.keys(section).filter(k => k !== '__meta');
+    const rowKeys = Object.keys(section).filter((k) => k !== '__meta');
     for (const k of rowKeys) {
       const row = section[k];
       if (!row || typeof row !== 'object') continue;
@@ -388,7 +412,15 @@ export function resolvePartNodesAndBeams(part, variables = {}) {
         if (prop === '__meta') continue;
 
         let targetProp = prop;
-        if (prop.startsWith('$=') || (prop.length >= 2 && prop[0] === '$' && prop[1] !== '+' && prop[1] !== '*' && prop[1] !== '<' && prop[1] !== '>')) {
+        if (
+          prop.startsWith('$=') ||
+          (prop.length >= 2 &&
+            prop[0] === '$' &&
+            prop[1] !== '+' &&
+            prop[1] !== '*' &&
+            prop[1] !== '<' &&
+            prop[1] !== '>')
+        ) {
           const evalKey = evaluateJBeamValue(prop, variables);
           if (typeof evalKey === 'string' && evalKey !== '' && evalKey !== prop) {
             targetProp = evalKey;
@@ -399,7 +431,13 @@ export function resolvePartNodesAndBeams(part, variables = {}) {
         if (isEvalStringOrNestedObj(val)) {
           if (sectionName === 'nodes') {
             if (!row.__meta) row.__meta = {};
-            const isCoord = targetProp === 'posX' || targetProp === 'posY' || targetProp === 'posZ' || targetProp === 'rx' || targetProp === 'ry' || targetProp === 'rz';
+            const isCoord =
+              targetProp === 'posX' ||
+              targetProp === 'posY' ||
+              targetProp === 'posZ' ||
+              targetProp === 'rx' ||
+              targetProp === 'ry' ||
+              targetProp === 'rz';
             if (isCoord) {
               if (!row.__meta.rawPositions) row.__meta.rawPositions = {};
               row.__meta.rawPositions[targetProp] = val;
@@ -413,8 +451,21 @@ export function resolvePartNodesAndBeams(part, variables = {}) {
             row.__meta.rawProps[targetProp] = val;
           }
           const evaluated = evaluateJBeamValue(val, variables);
-          if (sectionName === 'nodes' && (targetProp === 'posX' || targetProp === 'posY' || targetProp === 'posZ' || targetProp === 'rx' || targetProp === 'ry' || targetProp === 'rz')) {
-            row[targetProp] = typeof evaluated === 'number' ? evaluated : (!isNaN(Number(evaluated)) ? Number(evaluated) : val);
+          if (
+            sectionName === 'nodes' &&
+            (targetProp === 'posX' ||
+              targetProp === 'posY' ||
+              targetProp === 'posZ' ||
+              targetProp === 'rx' ||
+              targetProp === 'ry' ||
+              targetProp === 'rz')
+          ) {
+            row[targetProp] =
+              typeof evaluated === 'number'
+                ? evaluated
+                : !isNaN(Number(evaluated))
+                  ? Number(evaluated)
+                  : val;
           } else {
             row[targetProp] = evaluated;
           }
@@ -433,7 +484,7 @@ export function resolvePartNodesAndBeams(part, variables = {}) {
 
   // Standardize node coordinates after expression resolution
   if (part.nodes) {
-    const nodeKeys = Object.keys(part.nodes).filter(k => k !== '__meta');
+    const nodeKeys = Object.keys(part.nodes).filter((k) => k !== '__meta');
     for (const k of nodeKeys) {
       const node = part.nodes[k];
       if (!node || typeof node !== 'object') continue;
@@ -443,13 +494,38 @@ export function resolvePartNodesAndBeams(part, variables = {}) {
         const n = Number(v);
         return isNaN(n) ? v : n;
       };
-      const x = node.posX !== undefined ? node.posX : (node.rx !== undefined ? node.rx : (node.pos ? node.pos[0] : 0));
-      const y = node.posY !== undefined ? node.posY : (node.ry !== undefined ? node.ry : (node.pos ? node.pos[1] : 0));
-      const z = node.posZ !== undefined ? node.posZ : (node.rz !== undefined ? node.rz : (node.pos ? node.pos[2] : 0));
+      const x =
+        node.posX !== undefined
+          ? node.posX
+          : node.rx !== undefined
+            ? node.rx
+            : node.pos
+              ? node.pos[0]
+              : 0;
+      const y =
+        node.posY !== undefined
+          ? node.posY
+          : node.ry !== undefined
+            ? node.ry
+            : node.pos
+              ? node.pos[1]
+              : 0;
+      const z =
+        node.posZ !== undefined
+          ? node.posZ
+          : node.rz !== undefined
+            ? node.rz
+            : node.pos
+              ? node.pos[2]
+              : 0;
       node.posX = toNumOrOriginal(x);
       node.posY = toNumOrOriginal(y);
       node.posZ = toNumOrOriginal(z);
-      node.pos = [toNumOrOriginal(node.posX), toNumOrOriginal(node.posY), toNumOrOriginal(node.posZ)];
+      node.pos = [
+        toNumOrOriginal(node.posX),
+        toNumOrOriginal(node.posY),
+        toNumOrOriginal(node.posZ)
+      ];
     }
   }
 }

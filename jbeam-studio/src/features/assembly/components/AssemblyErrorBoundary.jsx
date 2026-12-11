@@ -19,7 +19,9 @@ export class AssemblyErrorBoundary extends React.Component {
       return (
         <div className="assembly-empty">
           <p>Unable to display complete vehicle slot hierarchy.</p>
-          <p className="subtext">A part contains complex metadata. Try selecting another configuration.</p>
+          <p className="subtext">
+            A part contains complex metadata. Try selecting another configuration.
+          </p>
         </div>
       );
     }

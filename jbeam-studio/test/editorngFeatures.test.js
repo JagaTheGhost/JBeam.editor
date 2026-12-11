@@ -18,7 +18,11 @@ import {
 import { ShadingManager } from '../src/features/viewport/shadingManager.js';
 import { VisualMeshManager } from '../src/features/viewport/ColladaMeshManager.js';
 import { analyzeSuspensionKinematics } from '../src/features/suspension/suspensionSolver.js';
-import { triggerFrame, computeTriggerPlacement, flexbodyQuatToThree } from '../src/features/jbeam/triggersMath.js';
+import {
+  triggerFrame,
+  computeTriggerPlacement,
+  flexbodyQuatToThree
+} from '../src/features/jbeam/triggersMath.js';
 import {
   triggerRow,
   triggerLinkRows,
@@ -60,7 +64,10 @@ function makeUncompressedBgraDds(width = 2, height = 2) {
   dv.setUint32(104, 0xff000000, true); // A
   const px = new Uint8Array(buf, 128);
   // First pixel BGRA = (10, 20, 30, 255) -> RGBA = (30, 20, 10, 255)
-  px[0] = 10; px[1] = 20; px[2] = 30; px[3] = 255;
+  px[0] = 10;
+  px[1] = 20;
+  px[2] = 30;
+  px[3] = 255;
   return buf;
 }
 
@@ -98,7 +105,9 @@ function makeBc4Ati1Dds(width = 4, height = 4, a0 = 200, a1 = 60) {
 }
 
 function testPbrAndDdsSupport() {
-  console.log('  - Testing DDS parser, materials.json PBR parser, and ColladaMeshManager render modes...');
+  console.log(
+    '  - Testing DDS parser, materials.json PBR parser, and ColladaMeshManager render modes...'
+  );
 
   // 1. Invalid DDS rejected safely
   assert.equal(parseDds(new ArrayBuffer(16), null), null);
@@ -117,7 +126,8 @@ function testPbrAndDdsSupport() {
   // 3. Compressed DX10 BC3 with mock WebGL extension support
   const mockRenderer = {
     extensions: {
-      has: (ext) => ext === 'WEBGL_compressed_texture_s3tc' || ext === 'WEBGL_compressed_texture_s3tc_srgb'
+      has: (ext) =>
+        ext === 'WEBGL_compressed_texture_s3tc' || ext === 'WEBGL_compressed_texture_s3tc_srgb'
     }
   };
   const dxt5Tex = parseDds(makeDx10Dxt5Dds(4, 4, 78), mockRenderer, false);
@@ -132,10 +142,17 @@ function testPbrAndDdsSupport() {
   );
   assert.equal(dxt5Fallback.colorSpace, THREE.NoColorSpace);
   // Missing base extension returns null gracefully
-  assert.equal(parseDds(makeDx10Dxt5Dds(4, 4, 78), { extensions: { has: () => false } }, false), null);
+  assert.equal(
+    parseDds(makeDx10Dxt5Dds(4, 4, 78), { extensions: { has: () => false } }, false),
+    null
+  );
 
   // 3b. BC4 (ATI1) decodes cleanly to RGBA DataTexture (avoids Three r160 RED_RGTC1_Format 0x0000 bug)
-  const bc4Tex = parseDds(makeBc4Ati1Dds(4, 4, 200, 60), { extensions: { has: () => true } }, false);
+  const bc4Tex = parseDds(
+    makeBc4Ati1Dds(4, 4, 200, 60),
+    { extensions: { has: () => true } },
+    false
+  );
   assert.ok(bc4Tex && bc4Tex.isDataTexture, 'Expected BC4 ATI1 DDS to decode to DataTexture');
   assert.equal(bc4Tex.format, THREE.RGBAFormat);
   assert.equal(bc4Tex.image.data[0], 200);
@@ -177,7 +194,11 @@ function testPbrAndDdsSupport() {
 
   // 5. VisualMeshManager.setRenderMode('ghost' | 'shaded') & ghost opacity slider
   const mgr = new VisualMeshManager();
-  const ghostMat = new THREE.MeshStandardMaterial({ color: 0x8ea2b0, transparent: true, opacity: 0.4 });
+  const ghostMat = new THREE.MeshStandardMaterial({
+    color: 0x8ea2b0,
+    transparent: true,
+    opacity: 0.4
+  });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), ghostMat);
   mesh.name = 'body_panel';
   mesh.userData = {
@@ -232,7 +253,10 @@ function testPbrAndDdsSupport() {
   assert.equal(sm.resolveMaterialName('bastion_main-material'), 'bastion_main.skin.police');
   sm.setContext({ skins: [] });
   const baseMat = sm.getMaterial('bastion_main');
-  assert.ok(baseMat.customProgramCacheKey().includes('-layer'), 'Expected layered PBR shader cache key');
+  assert.ok(
+    baseMat.customProgramCacheKey().includes('-layer'),
+    'Expected layered PBR shader cache key'
+  );
 
   // 7. Flexbody wheel instancing & positioning (syncFlexbodyInstances + flexbodyQuatToThree)
   const wMgr = new VisualMeshManager();
@@ -259,12 +283,16 @@ function testPbrAndDdsSupport() {
   assert.equal(wMgr.flexInstanceMeshes.length, 2, 'Expected FL & FR wheel flexbody instances');
   assert.equal(wMesh.userData.replacedByFlexInstances, true);
   const q180 = flexbodyQuatToThree([0, 0, 180]);
-  const flipped = new THREE.Vector3(-1, 0, 0).applyQuaternion(new THREE.Quaternion(q180.x, q180.y, q180.z, q180.w));
+  const flipped = new THREE.Vector3(-1, 0, 0).applyQuaternion(
+    new THREE.Quaternion(q180.x, q180.y, q180.z, q180.w)
+  );
   assert.ok(Math.abs(flipped.x - 1) < 1e-4, '180° Z rotation flips left wheel to right side');
 }
 
 function testSuspensionKinematicsSolver() {
-  console.log('  - Testing generic suspension kinematics solver (double wishbone + steering + heave)...');
+  console.log(
+    '  - Testing generic suspension kinematics solver (double wishbone + steering + heave)...'
+  );
 
   // Build synthetic chassis (rigid) + FL/FR wheels + wishbones + tie rods through the real SJSON + tableSchema pipeline
   const rawJbeam = JSON.stringify({
@@ -272,52 +300,68 @@ function testSuspensionKinematicsSolver() {
       slotType: 'main',
       nodes: [
         ['id', 'posX', 'posY', 'posZ', { nodeWeight: 40 }],
-        ['ch_fl_l1', 0.30, -1.35, 0.25],
-        ['ch_fl_l2', 0.30, -1.05, 0.25],
+        ['ch_fl_l1', 0.3, -1.35, 0.25],
+        ['ch_fl_l2', 0.3, -1.05, 0.25],
         ['ch_fl_u1', 0.38, -1.32, 0.55],
         ['ch_fl_u2', 0.38, -1.08, 0.55],
-        ['ch_fl_str', 0.32, -1.20, 0.72],
-        ['ch_fl_rk', 0.28, -1.10, 0.30],
-        ['ch_fr_l1', -0.30, -1.35, 0.25],
-        ['ch_fr_l2', -0.30, -1.05, 0.25],
+        ['ch_fl_str', 0.32, -1.2, 0.72],
+        ['ch_fl_rk', 0.28, -1.1, 0.3],
+        ['ch_fr_l1', -0.3, -1.35, 0.25],
+        ['ch_fr_l2', -0.3, -1.05, 0.25],
         ['ch_fr_u1', -0.38, -1.32, 0.55],
         ['ch_fr_u2', -0.38, -1.08, 0.55],
-        ['ch_fr_str', -0.32, -1.20, 0.72],
-        ['ch_fr_rk', -0.28, -1.10, 0.30],
-        ['ch_rl', 0.40, 1.30, 0.35],
-        ['ch_rr', -0.40, 1.30, 0.35]
+        ['ch_fr_str', -0.32, -1.2, 0.72],
+        ['ch_fr_rk', -0.28, -1.1, 0.3],
+        ['ch_rl', 0.4, 1.3, 0.35],
+        ['ch_rr', -0.4, 1.3, 0.35]
       ]
     },
     veh_suspension_F: {
       slotType: 'veh_suspension_F',
       nodes: [
         ['id', 'posX', 'posY', 'posZ', { nodeWeight: 8 }],
-        ['fh1l', 0.72, -1.20, 0.26],
-        ['fh2l', 0.68, -1.20, 0.54],
-        ['fh3l', 0.70, -1.08, 0.30],
-        ['fw1l', 0.80, -1.20, 0.35],
-        ['fw1ll', 0.65, -1.20, 0.35],
-        ['fh1r', -0.72, -1.20, 0.26],
-        ['fh2r', -0.68, -1.20, 0.54],
-        ['fh3r', -0.70, -1.08, 0.30],
-        ['fw1r', -0.80, -1.20, 0.35],
-        ['fw1rr', -0.65, -1.20, 0.35]
+        ['fh1l', 0.72, -1.2, 0.26],
+        ['fh2l', 0.68, -1.2, 0.54],
+        ['fh3l', 0.7, -1.08, 0.3],
+        ['fw1l', 0.8, -1.2, 0.35],
+        ['fw1ll', 0.65, -1.2, 0.35],
+        ['fh1r', -0.72, -1.2, 0.26],
+        ['fh2r', -0.68, -1.2, 0.54],
+        ['fh3r', -0.7, -1.08, 0.3],
+        ['fw1r', -0.8, -1.2, 0.35],
+        ['fw1rr', -0.65, -1.2, 0.35]
       ],
       beams: [
         ['id1:', 'id2:'],
         { beamSpring: 10000000, beamDamp: 100 },
-        ['fh1l', 'fh2l'], ['fh1l', 'fh3l'], ['fh2l', 'fh3l'],
-        ['fh1l', 'fw1l'], ['fh2l', 'fw1l'], ['fh3l', 'fw1l'],
-        ['fh1l', 'fw1ll'], ['fh2l', 'fw1ll'], ['fh3l', 'fw1ll'],
+        ['fh1l', 'fh2l'],
+        ['fh1l', 'fh3l'],
+        ['fh2l', 'fh3l'],
+        ['fh1l', 'fw1l'],
+        ['fh2l', 'fw1l'],
+        ['fh3l', 'fw1l'],
+        ['fh1l', 'fw1ll'],
+        ['fh2l', 'fw1ll'],
+        ['fh3l', 'fw1ll'],
         ['fw1l', 'fw1ll'],
-        ['ch_fl_l1', 'fh1l'], ['ch_fl_l2', 'fh1l'],
-        ['ch_fl_u1', 'fh2l'], ['ch_fl_u2', 'fh2l'],
-        ['fh1r', 'fh2r'], ['fh1r', 'fh3r'], ['fh2r', 'fh3r'],
-        ['fh1r', 'fw1r'], ['fh2r', 'fw1r'], ['fh3r', 'fw1r'],
-        ['fh1r', 'fw1rr'], ['fh2r', 'fw1rr'], ['fh3r', 'fw1rr'],
+        ['ch_fl_l1', 'fh1l'],
+        ['ch_fl_l2', 'fh1l'],
+        ['ch_fl_u1', 'fh2l'],
+        ['ch_fl_u2', 'fh2l'],
+        ['fh1r', 'fh2r'],
+        ['fh1r', 'fh3r'],
+        ['fh2r', 'fh3r'],
+        ['fh1r', 'fw1r'],
+        ['fh2r', 'fw1r'],
+        ['fh3r', 'fw1r'],
+        ['fh1r', 'fw1rr'],
+        ['fh2r', 'fw1rr'],
+        ['fh3r', 'fw1rr'],
         ['fw1r', 'fw1rr'],
-        ['ch_fr_l1', 'fh1r'], ['ch_fr_l2', 'fh1r'],
-        ['ch_fr_u1', 'fh2r'], ['ch_fr_u2', 'fh2r'],
+        ['ch_fr_l1', 'fh1r'],
+        ['ch_fr_l2', 'fh1r'],
+        ['ch_fr_u1', 'fh2r'],
+        ['ch_fr_u2', 'fh2r'],
         { beamType: '|BOUNDED', beamSpring: 35000, beamDamp: 2500 },
         ['ch_fl_str', 'fh1l'],
         ['ch_fr_str', 'fh1r']
@@ -346,7 +390,7 @@ function testSuspensionKinematicsSolver() {
   assert.equal(front.axle, 'front');
   assert.equal(front.corners.length, 2);
 
-  const fl = front.corners.find(c => c.corner.name === 'FL');
+  const fl = front.corners.find((c) => c.corner.name === 'FL');
   assert.ok(fl, 'Expected FL corner metrics');
   assert.ok(Number.isFinite(fl.camber), 'Expected finite static camber');
   assert.ok(Number.isFinite(fl.kpi), 'Expected finite KPI');
@@ -358,7 +402,9 @@ function testSuspensionKinematicsSolver() {
 }
 
 function testSystemPlacersAndTriggers3D() {
-  console.log('  - Testing 0.40 system placers, trigger frame math, mechanism extraction, and 3D meshes...');
+  console.log(
+    '  - Testing 0.40 system placers, trigger frame math, mechanism extraction, and 3D meshes...'
+  );
 
   // 1. Trigger placement & quaternion frame
   const nodesDict = {
@@ -371,7 +417,10 @@ function testSystemPlacersAndTriggers3D() {
   const normZ = Math.hypot(frame.Z[0], frame.Z[1], frame.Z[2]);
   const dotXY = frame.X[0] * frame.Y[0] + frame.X[1] * frame.Y[1] + frame.X[2] * frame.Y[2];
   const dotYZ = frame.Y[0] * frame.Z[0] + frame.Y[1] * frame.Z[1] + frame.Y[2] * frame.Z[2];
-  assert.ok(Math.abs(normZ - 1) < 1e-4 && Math.abs(dotXY) < 1e-4 && Math.abs(dotYZ) < 1e-4, 'Expected orthonormal X/Y/Z basis');
+  assert.ok(
+    Math.abs(normZ - 1) < 1e-4 && Math.abs(dotXY) < 1e-4 && Math.abs(dotYZ) < 1e-4,
+    'Expected orthonormal X/Y/Z basis'
+  );
 
   const boxSpec = {
     id: 'door_FL',
@@ -425,7 +474,12 @@ function testSystemPlacersAndTriggers3D() {
   assert.ok(bulbStr.includes('"$electric"'));
 
   const attach = {
-    FL: 'f_l', FR: 'f_r', RL: 'r_l', RR: 'r_r', TL: 't_l', TR: 't_r'
+    FL: 'f_l',
+    FR: 'f_r',
+    RL: 'r_l',
+    RR: 'r_r',
+    TL: 't_l',
+    TR: 't_r'
   };
   const occStr = occupantSlotRow({
     slotName: 'seat_occupant_FL',
@@ -465,12 +519,14 @@ function testSystemPlacersAndTriggers3D() {
   const mechs = extractMechanisms({ test_part: samplePart });
   assert.equal(mechs.triggers.length, 2);
   const group = buildMechanismsGroup(mechs, nodesDict);
-  const triggerMeshes = group.children.filter(c => c.userData?.type === 'trigger');
+  const triggerMeshes = group.children.filter((c) => c.userData?.type === 'trigger');
   assert.ok(triggerMeshes.length >= 2, 'Expected Three.js meshes/edges built for triggers2');
 }
 
 function testPowertrainDynoAndLosslessWrites() {
-  console.log('  - Testing powertrain Catmull-Rom + boost curves, layer scaling solver, and lossless AST torque writes...');
+  console.log(
+    '  - Testing powertrain Catmull-Rom + boost curves, layer scaling solver, and lossless AST torque writes...'
+  );
 
   const eng = {
     maxRPM: 7000,
@@ -515,8 +571,8 @@ function testPowertrainDynoAndLosslessWrites() {
       ['turboRPM_eng', 'turboEfficiency', 'exhaustFactor'],
       [0, 0.2, 0.2],
       [2500, 0.72, 0.65],
-      [4500, 0.78, 0.90],
-      [7000, 0.74, 1.00]
+      [4500, 0.78, 0.9],
+      [7000, 0.74, 1.0]
     ]
   };
 
@@ -531,7 +587,9 @@ function testPowertrainDynoAndLosslessWrites() {
   assert.ok(peakHp > 250, `Expected peak HP > 250 HP, got ${peakHp}`);
 
   // Solve scale factor on torqueModMult to reach 400 HP target peak
-  const scale = solveTorqueLayerScale(eng, turbo, null, null, 'torqueModMult', 400, (t, r) => HP(kW(t, r)));
+  const scale = solveTorqueLayerScale(eng, turbo, null, null, 'torqueModMult', 400, (t, r) =>
+    HP(kW(t, r))
+  );
   assert.ok(scale !== null && Number.isFinite(scale) && scale > 1.0);
 
   // Verify AST lossless torque point update & layer scaling preserve comments
@@ -554,7 +612,15 @@ function testPowertrainDynoAndLosslessWrites() {
   }
 }`;
 
-  const ptRes = updateTorqueTablePointLossless(jbeamSrc, 'etk_engine', 'mainEngine', 'torque', 2, 4600, 365);
+  const ptRes = updateTorqueTablePointLossless(
+    jbeamSrc,
+    'etk_engine',
+    'mainEngine',
+    'torque',
+    2,
+    4600,
+    365
+  );
   assert.equal(ptRes.error, null);
   assert.ok(ptRes.updatedText.includes('// low-end'), 'Inline comment must be preserved');
   const parsedPt = decodeWithMeta(ptRes.updatedText, 'eng.jbeam', false).data;
@@ -562,7 +628,13 @@ function testPowertrainDynoAndLosslessWrites() {
   assert.equal(tRow[0], 4600);
   assert.equal(tRow[1], 365);
 
-  const scaleRes = scaleTorqueTableLossless(ptRes.updatedText, 'etk_engine', 'mainEngine', 'torqueModMult', 1.25);
+  const scaleRes = scaleTorqueTableLossless(
+    ptRes.updatedText,
+    'etk_engine',
+    'mainEngine',
+    'torqueModMult',
+    1.25
+  );
   assert.equal(scaleRes.error, null);
   const parsedScaled = decodeWithMeta(scaleRes.updatedText, 'eng.jbeam', false).data;
   assert.ok(Math.abs(parsedScaled.etk_engine.mainEngine.torqueModMult[2][1] - 1.25) < 1e-4);
@@ -581,7 +653,9 @@ function testPowertrainDynoAndLosslessWrites() {
 }
 
 export async function runEditorngFeaturesTests() {
-  console.log('Running EditorNG Feature Tests (PBR/DDS, Suspension Solver, 0.40 Placers, Powertrain Dyno)...');
+  console.log(
+    'Running EditorNG Feature Tests (PBR/DDS, Suspension Solver, 0.40 Placers, Powertrain Dyno)...'
+  );
   testPbrAndDdsSupport();
   testSuspensionKinematicsSolver();
   testSystemPlacersAndTriggers3D();

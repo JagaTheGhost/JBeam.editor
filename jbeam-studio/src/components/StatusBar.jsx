@@ -16,9 +16,9 @@ export function StatusBar({
   onToggleSimConnection = null,
   onReloadVehicleInSim = null
 }) {
-  const errorCount = problems.filter(p => p.severity === 'error').length;
-  const warningCount = problems.filter(p => p.severity === 'warning').length;
-  const infoCount = problems.filter(p => p.severity === 'info').length;
+  const errorCount = problems.filter((p) => p.severity === 'error').length;
+  const warningCount = problems.filter((p) => p.severity === 'warning').length;
+  const infoCount = problems.filter((p) => p.severity === 'info').length;
 
   return (
     <footer className="status-bar">
@@ -36,14 +36,17 @@ export function StatusBar({
             <CheckIcon size={14} className="stat-icon check" />
           )}
           <span>
-            {errorCount} Errors, {warningCount} Warnings{infoCount > 0 ? `, ${infoCount} Notices` : ''}
+            {errorCount} Errors, {warningCount} Warnings
+            {infoCount > 0 ? `, ${infoCount} Notices` : ''}
           </span>
         </button>
 
         {activeFile && (
           <span className="status-item file-item">
             <FileIcon size={13} className="file-icon" />
-            <span>{activeFile.title} {activeFile.isDirty ? '(Modified)' : ''}</span>
+            <span>
+              {activeFile.title} {activeFile.isDirty ? '(Modified)' : ''}
+            </span>
           </span>
         )}
       </div>
@@ -69,16 +72,12 @@ export function StatusBar({
         <span className="status-item cursor-item">
           Ln {cursorPos.line}, Col {cursorPos.column}
         </span>
-        <span className="status-item enc-item">
-          UTF-8
-        </span>
-        <span className="status-item lang-item">
-          JBeam
-        </span>
+        <span className="status-item enc-item">UTF-8</span>
+        <span className="status-item lang-item">JBeam</span>
         <button
           className={`status-item status-sim-btn ${simStatus}`}
           onClick={onToggleSimConnection}
-          title={`BeamNG Live Socket: ${simStatus === 'connected' ? 'Connected' : (simStatus === 'connecting' ? 'Connecting to port 7000...' : 'Disconnected. Click to connect')}`}
+          title={`BeamNG Live Socket: ${simStatus === 'connected' ? 'Connected' : simStatus === 'connecting' ? 'Connecting to port 7000...' : 'Disconnected. Click to connect'}`}
         >
           <span className={`sim-dot ${simStatus}`} />
           <GameIcon size={12} />

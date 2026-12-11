@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+jobs:
+  pr-title:
+    name: Validate PR Title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Conventional Commit PR Title
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = (context.payload.pull_request?.title || '').trim();
+            const pattern = /^(feat|fix|perf|ui|refactor|docs|test|chore|ci)(\([a-z0-9._-]+\))?!?: .{3,}/;
+            if (!pattern.test(title)) {
+              core.setFailed(
+                `Invalid PR title: "${title}".\n` +
+                'PR titles must start with one of: feat:, fix:, perf:, ui:, refactor:, docs:, test:, chore:, ci: ' +
+                '(optional scope in parentheses, e.g. "feat(viewport): add beam tension overlay").'
+              );
+            }
+
+  verify:
+    name: Lint, Format, Test & Build
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        working-directory: jbeam-studio
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: jbeam-studio/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Check Formatting (Prettier)
+        run: npm run format:check
+
+      - name: Lint Code (ESLint)
+        run: npm run lint
+
+      - name: Run Automated Test Suite (Vitest)
+        run: npm test
+
+      - name: Build Production Bundle (Vite)
+        run: npm run build

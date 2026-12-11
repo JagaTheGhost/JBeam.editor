@@ -36,10 +36,10 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
           source: 'Syntax',
           severity: diag.severity || 'error',
           message: diag.message,
-          line: (diag.range && diag.range[0] !== undefined) ? diag.range[0] + 1 : 1,
-          column: (diag.range && diag.range[1] !== undefined) ? diag.range[1] + 1 : 1,
-          endLine: (diag.range && diag.range[2] !== undefined) ? diag.range[2] + 1 : 1,
-          endColumn: (diag.range && diag.range[3] !== undefined) ? diag.range[3] + 1 : 1,
+          line: diag.range && diag.range[0] !== undefined ? diag.range[0] + 1 : 1,
+          column: diag.range && diag.range[1] !== undefined ? diag.range[1] + 1 : 1,
+          endLine: diag.range && diag.range[2] !== undefined ? diag.range[2] + 1 : 1,
+          endColumn: diag.range && diag.range[3] !== undefined ? diag.range[3] + 1 : 1,
           range: diag.range || [0, 0, 0, 0]
         });
       }
@@ -101,7 +101,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
     }
 
     // 3. Deep Structural Relationship Checks
-    const partKeys = Object.keys(interpretedData).filter(k => k !== '__meta');
+    const partKeys = Object.keys(interpretedData).filter((k) => k !== '__meta');
     for (const partName of partKeys) {
       const part = interpretedData[partName];
       if (!part || typeof part !== 'object') continue;
@@ -122,15 +122,21 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
       };
 
       const findExternalNodePart = (nid, includeOpenTabs = false) => {
-        const openTabRef = includeOpenTabs && options.openTabsNodes ? options.openTabsNodes[nid] : null;
-        return nodeToPartMap[nid] ||
-          (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null))) ||
-          (openTabRef ? (openTabRef.tabTitle || openTabRef.partName || 'open file') : null);
+        const openTabRef =
+          includeOpenTabs && options.openTabsNodes ? options.openTabsNodes[nid] : null;
+        return (
+          nodeToPartMap[nid] ||
+          (assembledNodes &&
+            typeof assembledNodes === 'object' &&
+            (assembledNodes[nid]?.partOrigin ||
+              (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null))) ||
+          (openTabRef ? openTabRef.tabTitle || openTabRef.partName || 'open file' : null)
+        );
       };
 
       // Check nodes
       if (part.nodes && typeof part.nodes === 'object') {
-        const nodeKeys = Object.keys(part.nodes).filter(k => k !== '__meta');
+        const nodeKeys = Object.keys(part.nodes).filter((k) => k !== '__meta');
         for (const nodeKey of nodeKeys) {
           const node = part.nodes[nodeKey];
           if (!node || typeof node !== 'object') continue;
@@ -155,12 +161,41 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
           }
 
           // Check coordinate validity
-          const px = Number(node.posX !== undefined ? node.posX : (node.pos && node.pos[0] !== undefined ? node.pos[0] : (node.rx !== undefined ? node.rx : NaN)));
-          const py = Number(node.posY !== undefined ? node.posY : (node.pos && node.pos[1] !== undefined ? node.pos[1] : (node.ry !== undefined ? node.ry : NaN)));
-          const pz = Number(node.posZ !== undefined ? node.posZ : (node.pos && node.pos[2] !== undefined ? node.pos[2] : (node.rz !== undefined ? node.rz : NaN)));
+          const px = Number(
+            node.posX !== undefined
+              ? node.posX
+              : node.pos && node.pos[0] !== undefined
+                ? node.pos[0]
+                : node.rx !== undefined
+                  ? node.rx
+                  : NaN
+          );
+          const py = Number(
+            node.posY !== undefined
+              ? node.posY
+              : node.pos && node.pos[1] !== undefined
+                ? node.pos[1]
+                : node.ry !== undefined
+                  ? node.ry
+                  : NaN
+          );
+          const pz = Number(
+            node.posZ !== undefined
+              ? node.posZ
+              : node.pos && node.pos[2] !== undefined
+                ? node.pos[2]
+                : node.rz !== undefined
+                  ? node.rz
+                  : NaN
+          );
 
           if (isNaN(px) || isNaN(py) || isNaN(pz)) {
-            pushRangeProblem('Coordinates', 'error', `Node "${nodeId}" contains invalid non-numeric coordinates: [${node.posX}, ${node.posY}, ${node.posZ}]`, range);
+            pushRangeProblem(
+              'Coordinates',
+              'error',
+              `Node "${nodeId}" contains invalid non-numeric coordinates: [${node.posX}, ${node.posY}, ${node.posZ}]`,
+              range
+            );
           } else {
             node.pos = [px, py, pz];
           }
@@ -169,7 +204,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
       // Check beams for missing node references
       if (part.beams && typeof part.beams === 'object') {
-        const beamKeys = Object.keys(part.beams).filter(k => k !== '__meta');
+        const beamKeys = Object.keys(part.beams).filter((k) => k !== '__meta');
         for (const beamKey of beamKeys) {
           const beam = part.beams[beamKey];
           if (!beam || typeof beam !== 'object') continue;
@@ -196,9 +231,19 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
             if (declaredNodeIds.has(nid)) return;
             const externalPart = findExternalNodePart(nid, true);
             if (externalPart) {
-              pushRangeProblem('Inter-Part', 'info', `${elemType} connects to external node "${nid}" (provided by component "${externalPart}")`, range);
+              pushRangeProblem(
+                'Inter-Part',
+                'info',
+                `${elemType} connects to external node "${nid}" (provided by component "${externalPart}")`,
+                range
+              );
             } else {
-              pushRangeProblem('Reference', options.strictReferences ? 'error' : 'warning', `${elemType} references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`, range);
+              pushRangeProblem(
+                'Reference',
+                options.strictReferences ? 'error' : 'warning',
+                `${elemType} references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`,
+                range
+              );
             }
           };
 
@@ -222,7 +267,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
       // Check triangles for missing node references & degenerate geometry
       if (part.triangles && typeof part.triangles === 'object') {
-        const triKeys = Object.keys(part.triangles).filter(k => k !== '__meta');
+        const triKeys = Object.keys(part.triangles).filter((k) => k !== '__meta');
         for (const triKey of triKeys) {
           const tri = part.triangles[triKey];
           if (!tri || typeof tri !== 'object') continue;
@@ -250,9 +295,19 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
             if (declaredNodeIds.has(nid)) return;
             const externalPart = findExternalNodePart(nid, false);
             if (externalPart) {
-              pushRangeProblem('Inter-Part', 'info', `Triangle connects to external node "${nid}" (provided by part "${externalPart}")`, range);
+              pushRangeProblem(
+                'Inter-Part',
+                'info',
+                `Triangle connects to external node "${nid}" (provided by part "${externalPart}")`,
+                range
+              );
             } else {
-              pushRangeProblem('Reference', options.strictReferences ? 'error' : 'warning', `Triangle references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`, range);
+              pushRangeProblem(
+                'Reference',
+                options.strictReferences ? 'error' : 'warning',
+                `Triangle references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`,
+                range
+              );
             }
           };
 
@@ -265,7 +320,11 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
       // Check flexbodies for empty node groups & .dae submesh existence
       if (part.flexbodies && typeof part.flexbodies === 'object') {
         const partFlexbodies = extractPartFlexbodies(part, partName);
-        const daeNames = options.daeSubmeshNames ? (Array.isArray(options.daeSubmeshNames) ? options.daeSubmeshNames : Array.from(options.daeSubmeshNames)) : [];
+        const daeNames = options.daeSubmeshNames
+          ? Array.isArray(options.daeSubmeshNames)
+            ? options.daeSubmeshNames
+            : Array.from(options.daeSubmeshNames)
+          : [];
 
         for (const fb of partFlexbodies) {
           const range = fb.range || [0, 0, 0, 0];
@@ -276,7 +335,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
             for (const grp of fb.groups) {
               // Check part's own nodes
               if (part.nodes) {
-                for (const nk of Object.keys(part.nodes).filter(k => k !== '__meta')) {
+                for (const nk of Object.keys(part.nodes).filter((k) => k !== '__meta')) {
                   const node = part.nodes[nk];
                   const nGroups = getNodeGroups(node);
                   if (nGroups.includes(grp)) {
@@ -286,7 +345,9 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
               }
               // Check assembled nodes if available
               if (options.assembledNodes && typeof options.assembledNodes === 'object') {
-                for (const ank of Object.keys(options.assembledNodes).filter(k => k !== '__meta')) {
+                for (const ank of Object.keys(options.assembledNodes).filter(
+                  (k) => k !== '__meta'
+                )) {
                   const aNode = options.assembledNodes[ank];
                   const aGroups = getNodeGroups(aNode);
                   if (aGroups.includes(grp)) {
@@ -312,7 +373,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
           // 2. Check if .dae visual mesh is loaded, but this flexbody mesh does not exist in .dae
           if (daeNames.length > 0) {
-            const isMatchedInDae = daeNames.some(dName => matchesSubmeshName(dName, fb.meshName));
+            const isMatchedInDae = daeNames.some((dName) => matchesSubmeshName(dName, fb.meshName));
             if (!isMatchedInDae) {
               problems.push({
                 source: 'Flexbody',
@@ -333,7 +394,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
       const wheelSections = [part.pressureWheels, part.hubWheels].filter(Boolean);
       for (const wheelSection of wheelSections) {
         if (typeof wheelSection !== 'object') continue;
-        const wKeys = Object.keys(wheelSection).filter(k => k !== '__meta');
+        const wKeys = Object.keys(wheelSection).filter((k) => k !== '__meta');
         for (const wKey of wKeys) {
           const w = wheelSection[wKey];
           if (!w || typeof w !== 'object') continue;
@@ -347,9 +408,19 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
               if (!nid || declaredNodeIds.has(nid)) return;
               const externalPart = findExternalNodePart(nid, false);
               if (externalPart) {
-                pushRangeProblem('Inter-Part', 'info', `Wheel "${w.name || wKey}" ${label} connects to external node "${nid}" (provided by part "${externalPart}")`, range);
+                pushRangeProblem(
+                  'Inter-Part',
+                  'info',
+                  `Wheel "${w.name || wKey}" ${label} connects to external node "${nid}" (provided by part "${externalPart}")`,
+                  range
+                );
               } else {
-                pushRangeProblem('PressureWheels', options.strictReferences ? 'error' : 'warning', `Wheel "${w.name || wKey}" ${label} references non-existent spindle node "${nid}" in part "${partName}" (may cause ghost hub in-game)`, range);
+                pushRangeProblem(
+                  'PressureWheels',
+                  options.strictReferences ? 'error' : 'warning',
+                  `Wheel "${w.name || wKey}" ${label} references non-existent spindle node "${nid}" in part "${partName}" (may cause ghost hub in-game)`,
+                  range
+                );
               }
             };
 
@@ -406,154 +477,233 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
       }
 
       // --- 3g. TorsionBars Validation ---
-        if (part.torsionbars) {
-          const torsionBars = extractTorsionBars(part);
-          for (const tb of torsionBars) {
-            const range = tb.lineRange || part.torsionbars?.__meta?.range || [0, 0, 0, 0];
-            const checkTbNode = (nid, label) => {
-              if (declaredNodeIds.has(nid)) return;
-              if (!findExternalNodePart(nid, false)) {
-                pushRangeProblem('TorsionBars', options.strictReferences ? 'error' : 'warning', `Torsionbar "${tb.name}" ${label} references non-existent node "${nid}" in part "${partName}"`, range);
+      if (part.torsionbars) {
+        const torsionBars = extractTorsionBars(part);
+        for (const tb of torsionBars) {
+          const range = tb.lineRange || part.torsionbars?.__meta?.range || [0, 0, 0, 0];
+          const checkTbNode = (nid, label) => {
+            if (declaredNodeIds.has(nid)) return;
+            if (!findExternalNodePart(nid, false)) {
+              pushRangeProblem(
+                'TorsionBars',
+                options.strictReferences ? 'error' : 'warning',
+                `Torsionbar "${tb.name}" ${label} references non-existent node "${nid}" in part "${partName}"`,
+                range
+              );
+            }
+          };
+
+          checkTbNode(tb.id1, 'arm 1 tip (id1:)');
+          checkTbNode(tb.id2, 'pivot 1 (id2:)');
+          checkTbNode(tb.id3, 'pivot 2 (id3:)');
+          checkTbNode(tb.id4, 'arm 2 tip (id4:)');
+
+          // Zero-length torsion axis
+          if (tb.id2 === tb.id3) {
+            problems.push({
+              source: 'TorsionBars',
+              severity: 'error',
+              message: `Torsionbar "${tb.name}" central torsion axis has zero length (id2 == id3 == "${tb.id2}"). In BeamNG, coincident torsionbar pivots cause physics crashes.`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
+          }
+
+          if (tb.id1 === tb.id2 || tb.id3 === tb.id4) {
+            problems.push({
+              source: 'TorsionBars',
+              severity: 'warning',
+              message: `Torsionbar "${tb.name}" has coincident arm nodes (zero lever arm length)`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
+          }
+
+          if (typeof tb.spring === 'number' && tb.spring <= 0) {
+            problems.push({
+              source: 'TorsionBars',
+              severity: 'warning',
+              message: `Torsionbar "${tb.name}" has non-positive spring rate: ${tb.spring}`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
+          }
+        }
+      }
+
+      // --- 3h. Rails & SlideNodes Validation ---
+      if (part.rails || part.slidenodes) {
+        const { rails, slideNodes } = extractRailsAndSlideNodes(part);
+
+        for (const [railName, rail] of Object.entries(rails)) {
+          const range = rail.lineRange || part.rails?.__meta?.range || [0, 0, 0, 0];
+          if (!rail.links || rail.links.length < 2) {
+            problems.push({
+              source: 'Rails',
+              severity: 'error',
+              message: `Rail "${railName}" has fewer than 2 linked nodes (requires at least 2 nodes to form a guide rail)`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
+          } else {
+            for (const linkNode of rail.links) {
+              if (!declaredNodeIds.has(linkNode) && !findExternalNodePart(linkNode, false)) {
+                pushRangeProblem(
+                  'Rails',
+                  options.strictReferences ? 'error' : 'warning',
+                  `Rail "${railName}" references non-existent link node "${linkNode}" in part "${partName}"`,
+                  range
+                );
               }
-            };
-
-            checkTbNode(tb.id1, 'arm 1 tip (id1:)');
-            checkTbNode(tb.id2, 'pivot 1 (id2:)');
-            checkTbNode(tb.id3, 'pivot 2 (id3:)');
-            checkTbNode(tb.id4, 'arm 2 tip (id4:)');
-
-            // Zero-length torsion axis
-            if (tb.id2 === tb.id3) {
-              problems.push({
-                source: 'TorsionBars',
-                severity: 'error',
-                message: `Torsionbar "${tb.name}" central torsion axis has zero length (id2 == id3 == "${tb.id2}"). In BeamNG, coincident torsionbar pivots cause physics crashes.`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
-            }
-
-            if (tb.id1 === tb.id2 || tb.id3 === tb.id4) {
-              problems.push({
-                source: 'TorsionBars',
-                severity: 'warning',
-                message: `Torsionbar "${tb.name}" has coincident arm nodes (zero lever arm length)`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
-            }
-
-            if (typeof tb.spring === 'number' && tb.spring <= 0) {
-              problems.push({
-                source: 'TorsionBars',
-                severity: 'warning',
-                message: `Torsionbar "${tb.name}" has non-positive spring rate: ${tb.spring}`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
             }
           }
         }
 
-        // --- 3h. Rails & SlideNodes Validation ---
-        if (part.rails || part.slidenodes) {
-          const { rails, slideNodes } = extractRailsAndSlideNodes(part);
-
-          for (const [railName, rail] of Object.entries(rails)) {
-            const range = rail.lineRange || part.rails?.__meta?.range || [0, 0, 0, 0];
-            if (!rail.links || rail.links.length < 2) {
-              problems.push({
-                source: 'Rails',
-                severity: 'error',
-                message: `Rail "${railName}" has fewer than 2 linked nodes (requires at least 2 nodes to form a guide rail)`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
-            } else {
-              for (const linkNode of rail.links) {
-                if (!declaredNodeIds.has(linkNode) && !findExternalNodePart(linkNode, false)) {
-                  pushRangeProblem('Rails', options.strictReferences ? 'error' : 'warning', `Rail "${railName}" references non-existent link node "${linkNode}" in part "${partName}"`, range);
-                }
-              }
-            }
+        for (const sn of slideNodes) {
+          const range = sn.lineRange || part.slidenodes?.__meta?.range || [0, 0, 0, 0];
+          if (!declaredNodeIds.has(sn.id) && !findExternalNodePart(sn.id, false)) {
+            pushRangeProblem(
+              'SlideNodes',
+              options.strictReferences ? 'error' : 'warning',
+              `SlideNode references non-existent node "${sn.id}" in part "${partName}"`,
+              range
+            );
           }
 
-          for (const sn of slideNodes) {
-            const range = sn.lineRange || part.slidenodes?.__meta?.range || [0, 0, 0, 0];
-            if (!declaredNodeIds.has(sn.id) && !findExternalNodePart(sn.id, false)) {
-              pushRangeProblem('SlideNodes', options.strictReferences ? 'error' : 'warning', `SlideNode references non-existent node "${sn.id}" in part "${partName}"`, range);
-            }
-
-            if (sn.railName && !rails[sn.railName]) {
-              problems.push({
-                source: 'SlideNodes',
-                severity: 'error',
-                message: `SlideNode "${sn.id}" references undefined rail "${sn.railName}"`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
-            }
+          if (sn.railName && !rails[sn.railName]) {
+            problems.push({
+              source: 'SlideNodes',
+              severity: 'error',
+              message: `SlideNode "${sn.id}" references undefined rail "${sn.railName}"`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
           }
         }
+      }
 
-        // --- 3i. RefNodes Validation ---
-        if (part.refNodes) {
-          const rawRef = part.refNodes;
-          const rawKeys = typeof rawRef === 'object' && rawRef !== null
-            ? (Array.isArray(rawRef) ? rawRef : Object.keys(rawRef).filter(k => k !== '__meta'))
+      // --- 3i. RefNodes Validation ---
+      if (part.refNodes) {
+        const rawRef = part.refNodes;
+        const rawKeys =
+          typeof rawRef === 'object' && rawRef !== null
+            ? Array.isArray(rawRef)
+              ? rawRef
+              : Object.keys(rawRef).filter((k) => k !== '__meta')
             : [];
-          const isPlaceholder = rawKeys.length === 0 || (Array.isArray(rawRef) && rawRef.length === 1 && Array.isArray(rawRef[0]));
-          if (!isPlaceholder) {
-            const range = part.refNodes?.__meta?.range || [0, 0, 0, 0];
-            const refResult = extractRefNodes(part, part.nodes || {});
+        const isPlaceholder =
+          rawKeys.length === 0 ||
+          (Array.isArray(rawRef) && rawRef.length === 1 && Array.isArray(rawRef[0]));
+        if (!isPlaceholder) {
+          const range = part.refNodes?.__meta?.range || [0, 0, 0, 0];
+          const refResult = extractRefNodes(part, part.nodes || {});
 
-            if (!refResult.refNode || !refResult.backNode || !refResult.leftNode || !refResult.upNode) {
+          if (
+            !refResult.refNode ||
+            !refResult.backNode ||
+            !refResult.leftNode ||
+            !refResult.upNode
+          ) {
+            problems.push({
+              source: 'RefNodes',
+              severity: options.strictReferences ? 'error' : 'warning',
+              message: `Incomplete "refNodes" declaration in part "${partName}". Must define ref, back, left, and up reference nodes.`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
+          } else {
+            const nodeRoles = [
+              { id: refResult.refNode, label: 'ref' },
+              { id: refResult.backNode, label: 'back' },
+              { id: refResult.leftNode, label: 'left' },
+              { id: refResult.upNode, label: 'up' }
+            ];
+
+            for (const { id: nid, label } of nodeRoles) {
+              if (!declaredNodeIds.has(nid) && !findExternalNodePart(nid, false)) {
+                pushRangeProblem(
+                  'RefNodes',
+                  options.strictReferences ? 'error' : 'warning',
+                  `Reference node (${label}) references non-existent node "${nid}" in part "${partName}"`,
+                  range
+                );
+              }
+            }
+
+            const ids = [
+              refResult.refNode,
+              refResult.backNode,
+              refResult.leftNode,
+              refResult.upNode
+            ];
+            const uniqueIds = new Set(ids);
+            if (uniqueIds.size < 4) {
               problems.push({
                 source: 'RefNodes',
                 severity: options.strictReferences ? 'error' : 'warning',
-                message: `Incomplete "refNodes" declaration in part "${partName}". Must define ref, back, left, and up reference nodes.`,
+                message: `Duplicate or coincident nodes in "refNodes" [ref: "${refResult.refNode}", back: "${refResult.backNode}", left: "${refResult.leftNode}", up: "${refResult.upNode}"]. Vehicle origin triad requires 4 distinct non-coincident nodes.`,
                 line: range[0] + 1,
                 column: range[1] + 1,
                 endLine: range[2] + 1,
                 endColumn: range[3] + 1,
                 range
               });
-            } else {
-              const nodeRoles = [
-                { id: refResult.refNode, label: 'ref' },
-                { id: refResult.backNode, label: 'back' },
-                { id: refResult.leftNode, label: 'left' },
-                { id: refResult.upNode, label: 'up' }
-              ];
+            }
+          }
+        }
+      }
 
-              for (const { id: nid, label } of nodeRoles) {
-                if (!declaredNodeIds.has(nid) && !findExternalNodePart(nid, false)) {
-                  pushRangeProblem('RefNodes', options.strictReferences ? 'error' : 'warning', `Reference node (${label}) references non-existent node "${nid}" in part "${partName}"`, range);
-                }
-              }
+      // --- 3j. CamerasInternal Validation ---
+      if (part.camerasInternal || part.cameraInternal) {
+        const rawCams = part.camerasInternal || part.cameraInternal;
+        const range = rawCams?.__meta?.range || [0, 0, 0, 0];
+        const cams = extractCamerasInternal(part, part.nodes || {});
 
-              const ids = [refResult.refNode, refResult.backNode, refResult.leftNode, refResult.upNode];
-              const uniqueIds = new Set(ids);
-              if (uniqueIds.size < 4) {
+        for (const cam of cams) {
+          if (cam.fov <= 0 || cam.fov > 175) {
+            problems.push({
+              source: 'CamerasInternal',
+              severity: 'warning',
+              message: `Camera "${cam.type}" has unusual FOV (${cam.fov}°). BeamNG internal cockpit cameras typically use 45° to 90°.`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
+          }
+
+          for (const aid of cam.anchorIds) {
+            if (!declaredNodeIds.has(aid)) {
+              const externalPart =
+                nodeToPartMap[aid] ||
+                (assembledNodes &&
+                  typeof assembledNodes === 'object' &&
+                  (assembledNodes[aid]?.partOrigin ||
+                    (assembledNodes.has && assembledNodes.has(aid) ? 'assembly' : null)));
+              if (!externalPart) {
                 problems.push({
-                  source: 'RefNodes',
+                  source: 'CamerasInternal',
                   severity: options.strictReferences ? 'error' : 'warning',
-                  message: `Duplicate or coincident nodes in "refNodes" [ref: "${refResult.refNode}", back: "${refResult.backNode}", left: "${refResult.leftNode}", up: "${refResult.upNode}"]. Vehicle origin triad requires 4 distinct non-coincident nodes.`,
+                  message: `Camera "${cam.type}" anchor references non-existent node "${aid}" in part "${partName}"`,
                   line: range[0] + 1,
                   column: range[1] + 1,
                   endLine: range[2] + 1,
@@ -564,102 +714,64 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
             }
           }
         }
+      }
 
-        // --- 3j. CamerasInternal Validation ---
-        if (part.camerasInternal || part.cameraInternal) {
-          const rawCams = part.camerasInternal || part.cameraInternal;
-          const range = rawCams?.__meta?.range || [0, 0, 0, 0];
-          const cams = extractCamerasInternal(part, part.nodes || {});
+      // --- 3k. Crash Zones (BreakGroup & DeformGroup) Validation ---
+      if (part.beams) {
+        const crashZones = extractCrashZones({ [partName]: part });
 
-          for (const cam of cams) {
-            if (cam.fov <= 0 || cam.fov > 175) {
-              problems.push({
-                source: 'CamerasInternal',
-                severity: 'warning',
-                message: `Camera "${cam.type}" has unusual FOV (${cam.fov}°). BeamNG internal cockpit cameras typically use 45° to 90°.`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
-            }
-
-            for (const aid of cam.anchorIds) {
-              if (!declaredNodeIds.has(aid)) {
-                const externalPart = nodeToPartMap[aid] ||
-                  (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[aid]?.partOrigin || (assembledNodes.has && assembledNodes.has(aid) ? 'assembly' : null)));
-                if (!externalPart) {
-                  problems.push({
-                    source: 'CamerasInternal',
-                    severity: options.strictReferences ? 'error' : 'warning',
-                    message: `Camera "${cam.type}" anchor references non-existent node "${aid}" in part "${partName}"`,
-                    line: range[0] + 1,
-                    column: range[1] + 1,
-                    endLine: range[2] + 1,
-                    endColumn: range[3] + 1,
-                    range
-                  });
-                }
-              }
-            }
+        for (const [bgName, bgData] of Object.entries(crashZones.breakGroups)) {
+          if (bgData.beams.length === 1) {
+            const b = bgData.beams[0];
+            const range = b.lineRange || part.beams?.__meta?.range || [0, 0, 0, 0];
+            problems.push({
+              source: 'CrashZones',
+              severity: 'info',
+              message: `BreakGroup "${bgName}" contains only 1 beam. Single-beam breakgroups easily detach unintentionally from minor road vibrations.`,
+              line: range[0] + 1,
+              column: range[1] + 1,
+              endLine: range[2] + 1,
+              endColumn: range[3] + 1,
+              range
+            });
           }
         }
 
-        // --- 3k. Crash Zones (BreakGroup & DeformGroup) Validation ---
-        if (part.beams) {
-          const crashZones = extractCrashZones({ [partName]: part });
-
-          for (const [bgName, bgData] of Object.entries(crashZones.breakGroups)) {
-            if (bgData.beams.length === 1) {
-              const b = bgData.beams[0];
-              const range = b.lineRange || part.beams?.__meta?.range || [0, 0, 0, 0];
-              problems.push({
-                source: 'CrashZones',
-                severity: 'info',
-                message: `BreakGroup "${bgName}" contains only 1 beam. Single-beam breakgroups easily detach unintentionally from minor road vibrations.`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
-            }
-          }
-
-          if (part.flexbodies) {
-            const rawFlex = part.flexbodies;
-            const flexList = Array.isArray(rawFlex) ? rawFlex : Object.values(rawFlex);
-            for (const fb of flexList) {
-              if (!fb) continue;
-              const rawDeform = fb.deformGroup || fb['deformGroup:'] || (Array.isArray(fb) ? (fb[6] || fb[4]) : null);
-              const deformList = normalizeGroupList(rawDeform);
-              const fbRange = fb.__meta?.range || part.flexbodies?.__meta?.range || [0, 0, 0, 0];
-              for (const dg of deformList) {
-                if (!crashZones.deformGroups[dg] || crashZones.deformGroups[dg].beams.length === 0) {
-                  problems.push({
-                    source: 'CrashZones',
-                    severity: 'warning',
-                    message: `Flexbody mesh references deformGroup "${dg}", but no beams in part "${partName}" are assigned to this deformGroup.`,
-                    line: fbRange[0] + 1,
-                    column: fbRange[1] + 1,
-                    endLine: fbRange[2] + 1,
-                    endColumn: fbRange[3] + 1,
-                    range: fbRange
-                  });
-                }
+        if (part.flexbodies) {
+          const rawFlex = part.flexbodies;
+          const flexList = Array.isArray(rawFlex) ? rawFlex : Object.values(rawFlex);
+          for (const fb of flexList) {
+            if (!fb) continue;
+            const rawDeform =
+              fb.deformGroup || fb['deformGroup:'] || (Array.isArray(fb) ? fb[6] || fb[4] : null);
+            const deformList = normalizeGroupList(rawDeform);
+            const fbRange = fb.__meta?.range || part.flexbodies?.__meta?.range || [0, 0, 0, 0];
+            for (const dg of deformList) {
+              if (!crashZones.deformGroups[dg] || crashZones.deformGroups[dg].beams.length === 0) {
+                problems.push({
+                  source: 'CrashZones',
+                  severity: 'warning',
+                  message: `Flexbody mesh references deformGroup "${dg}", but no beams in part "${partName}" are assigned to this deformGroup.`,
+                  line: fbRange[0] + 1,
+                  column: fbRange[1] + 1,
+                  endLine: fbRange[2] + 1,
+                  endColumn: fbRange[3] + 1,
+                  range: fbRange
+                });
               }
             }
           }
         }
       }
+    }
 
     // 4. Cross-Part Modifier Leaks (when assembled composite context is available)
     const compositeLeaks = options.compositeVehicleParts?.__modifierLeaks;
     if (Array.isArray(compositeLeaks) && compositeLeaks.length > 0) {
       const partKeySet = new Set(partKeys);
       const relevantLeaks = compositeLeaks.filter(
-        leak => partKeySet.has(leak.origin?.partName) || leak.intoParts?.some(p => partKeySet.has(p))
+        (leak) =>
+          partKeySet.has(leak.origin?.partName) || leak.intoParts?.some((p) => partKeySet.has(p))
       );
       if (relevantLeaks.length > 0) {
         problems.push(...formatModifierLeakDiagnostics(relevantLeaks));
@@ -689,7 +801,7 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
     }
   }
 
-  const hasErrors = uniqueProblems.some(p => p.severity === 'error');
+  const hasErrors = uniqueProblems.some((p) => p.severity === 'error');
 
   return {
     isValid: !hasErrors,
@@ -703,4 +815,3 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 export default {
   validateJBeamDocument
 };
-

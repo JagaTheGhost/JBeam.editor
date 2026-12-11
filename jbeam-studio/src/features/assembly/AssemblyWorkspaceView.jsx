@@ -24,16 +24,17 @@ import {
   CubeIcon,
   LayersIcon
 } from '../../components/Icons.jsx';
-import {
-  safeFormatStr,
-  cleanLocalizationString
-} from './assemblyTreeUtils.js';
+import { safeFormatStr, cleanLocalizationString } from './assemblyTreeUtils.js';
 import { AssemblyErrorBoundary } from './components/AssemblyErrorBoundary.jsx';
 import { SlotTreeNode } from './components/SlotTreeNode.jsx';
 import { AssemblyTuningPanel } from './components/AssemblyTuningPanel.jsx';
 import { AssemblyInfoPanel } from './components/AssemblyInfoPanel.jsx';
 import { computeConfigDiff } from '../workspaces/workspaceRegistry.js';
-import { resolveAssemblyTree, getActiveAssembledParts, buildCompositeVehicleData } from './assemblyResolver.js';
+import {
+  resolveAssemblyTree,
+  getActiveAssembledParts,
+  buildCompositeVehicleData
+} from './assemblyResolver.js';
 import { calculateMassProperties } from '../viewport/cogCalculator.js';
 import {
   resolveMechanicalEngineBundle,
@@ -48,7 +49,9 @@ function summarizeAssemblyVehiclePerf(compositeParts) {
   const bundle = resolveMechanicalEngineBundle(compositeParts);
   const curves = computeEngineCurves(bundle.eng, bundle.turbo, bundle.sc, bundle.n2o);
   const [peakTq, peakTqRpm] = curves ? peakOfCurve(curves.final) : [0, 0];
-  const [peakHp, peakHpRpm] = curves ? peakOfCurve(curves.final, (tq, rpm) => HP(kW(tq, rpm))) : [0, 0];
+  const [peakHp, peakHpRpm] = curves
+    ? peakOfCurve(curves.final, (tq, rpm) => HP(kW(tq, rpm)))
+    : [0, 0];
   const [peakBoost] = curves?.boostPSI ? peakOfCurve(curves.boostPSI) : [0];
 
   const mergedNodes = {};
@@ -56,7 +59,12 @@ function summarizeAssemblyVehiclePerf(compositeParts) {
   for (const [partName, partData] of Object.entries(compositeParts)) {
     if (partName === '__meta' || !partData || typeof partData !== 'object') continue;
     for (const [secKey, secVal] of Object.entries(partData)) {
-      if (secKey.startsWith('differential') && secVal && typeof secVal === 'object' && Number.isFinite(Number(secVal.gearRatio))) {
+      if (
+        secKey.startsWith('differential') &&
+        secVal &&
+        typeof secVal === 'object' &&
+        Number.isFinite(Number(secVal.gearRatio))
+      ) {
         finalDrive = Number(secVal.gearRatio);
       }
     }
@@ -104,7 +112,7 @@ export function AssemblyWorkspaceHeader({
 }) {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const addMenuRef = useRef(null);
-  const dirtyTabCount = useMemo(() => assemblyTabs.filter(t => t.isDirty).length, [assemblyTabs]);
+  const dirtyTabCount = useMemo(() => assemblyTabs.filter((t) => t.isDirty).length, [assemblyTabs]);
 
   useEffect(() => {
     if (!showAddMenu) return;
@@ -160,7 +168,7 @@ export function AssemblyWorkspaceHeader({
           <button
             type="button"
             className={`assembly-ctrl-btn ${showAddMenu ? 'active' : ''}`}
-            onClick={() => setShowAddMenu(prev => !prev)}
+            onClick={() => setShowAddMenu((prev) => !prev)}
             title="Open .pc configuration or create new blank config"
           >
             + Open .pc
@@ -186,14 +194,16 @@ export function AssemblyWorkspaceHeader({
                     setShowAddMenu(false);
                   }}
                 >
-                  <span className="add-item-name">Open All {configurations.length} Workspace .pc Files</span>
+                  <span className="add-item-name">
+                    Open All {configurations.length} Workspace .pc Files
+                  </span>
                 </button>
               )}
               {configurations.length > 0 && <div className="assembly-add-divider" />}
               <div className="assembly-ws-dropdown-list">
                 {configurations.map((cfg) => {
                   const fileName = cfg.fileName || cfg;
-                  const alreadyOpen = assemblyTabs.some(t => t.configFileName === fileName);
+                  const alreadyOpen = assemblyTabs.some((t) => t.configFileName === fileName);
                   return (
                     <button
                       key={fileName}
@@ -205,7 +215,8 @@ export function AssemblyWorkspaceHeader({
                       }}
                     >
                       <span className="add-item-name">
-                        {alreadyOpen ? '✓ ' : ''}{fileName}
+                        {alreadyOpen ? '✓ ' : ''}
+                        {fileName}
                       </span>
                       <span className="add-item-meta">{cfg.configType || '.pc'}</span>
                     </button>
@@ -327,7 +338,7 @@ export function AssemblySlotsPane({
 
   const uniqueRootParts = useMemo(() => {
     const seen = new Set();
-    return (rootParts || []).filter(p => {
+    return (rootParts || []).filter((p) => {
       if (!p?.partName || seen.has(p.partName)) return false;
       seen.add(p.partName);
       return true;
@@ -335,8 +346,8 @@ export function AssemblySlotsPane({
   }, [rootParts]);
 
   const filterQuery = activeAssemblyTab?.filterQuery || '';
-  const partKeys = Object.keys(compositeVehicleParts || {}).filter(k => k !== '__meta');
-  const anyVisible = partKeys.some(k => partVisibility?.[k] !== false);
+  const partKeys = Object.keys(compositeVehicleParts || {}).filter((k) => k !== '__meta');
+  const anyVisible = partKeys.some((k) => partVisibility?.[k] !== false);
 
   const slotMetaMap = useMemo(() => {
     const map = new Map();
@@ -368,7 +379,7 @@ export function AssemblySlotsPane({
   const updateStickySlots = useCallback(() => {
     const scrollEl = slotScrollRef.current;
     if (!scrollEl || scrollEl.scrollTop <= 0) {
-      setStickySlots(prev => (prev.length === 0 ? prev : []));
+      setStickySlots((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     const scrollRect = scrollEl.getBoundingClientRect();
@@ -385,8 +396,11 @@ export function AssemblySlotsPane({
         if (slotKey) next.push({ slotKey, depth });
       }
     }
-    setStickySlots(prev => {
-      if (prev.length === next.length && prev.every((item, i) => item.slotKey === next[i].slotKey && item.depth === next[i].depth)) {
+    setStickySlots((prev) => {
+      if (
+        prev.length === next.length &&
+        prev.every((item, i) => item.slotKey === next[i].slotKey && item.depth === next[i].depth)
+      ) {
         return prev;
       }
       return next;
@@ -414,7 +428,7 @@ export function AssemblySlotsPane({
 
   const handleStickySlotClick = (slotKey, depth) => {
     pendingStickyCollapseRef.current = { slotKey, depth };
-    setCollapseTargetSignal(prev => ({ slotName: slotKey, seq: (prev?.seq || 0) + 1 }));
+    setCollapseTargetSignal((prev) => ({ slotName: slotKey, seq: (prev?.seq || 0) + 1 }));
   };
 
   return (
@@ -482,239 +496,320 @@ export function AssemblySlotsPane({
         </div>
       ) : (
         <>
-
-      {/* BeamNG Common Access Banner if unresolved */}
-      {beamngCommonAccess === 'ask' && (
-        <div className="assembly-common-prompt">
-          <div className="common-prompt-text">
-            Link BeamNG <strong>vehicles/common</strong> for universal wheels, engines & seats?
-          </div>
-          <div className="common-prompt-actions">
-            <button type="button" className="assembly-ctrl-btn primary" onClick={onGrantBeamngCommonAccess}>
-              Enable Common
-            </button>
-            <button type="button" className="assembly-ctrl-btn" onClick={onDenyBeamngCommonAccess}>
-              Skip
-            </button>
-          </div>
-        </div>
-      )}
-
-      {beamngCommonDeclinedNotice && (
-        <div className="assembly-common-prompt">
-          <div className="common-prompt-text">
-            {beamngCommonStatus?.message || 'BeamNG common library not linked.'}
-          </div>
-          <div className="common-prompt-actions">
-            {onOpenSettings && (
-              <button type="button" className="assembly-ctrl-btn" onClick={onOpenSettings}>
-                Settings
-              </button>
-            )}
-            <button type="button" className="assembly-ctrl-btn" onClick={onDismissCommonDeclinedNotice}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div className="assembly-ws-controls">
-        {uniqueRootParts.length > 0 && (
-          <div className="assembly-field" style={{ marginBottom: 6 }}>
-            <label>Root Chassis:</label>
-            <CustomSelect
-              value={activeRootPart || ''}
-              options={uniqueRootParts.map(p => {
-                const cleanName = cleanLocalizationString(p.information?.name);
-                const displaySuffix = cleanName && cleanName !== p.partName ? ` (${cleanName})` : '';
-                return {
-                  value: p.partName,
-                  label: `${p.partName}${displaySuffix}`,
-                  sublabel: cleanName !== p.partName ? cleanName : ''
-                };
-              })}
-              onChange={(val) => onSelectRootPart?.(val)}
-              className="assembly-custom-select"
-              placeholder="-- Select Root Chassis --"
-            />
-          </div>
-        )}
-
-        <div className="assembly-ws-search-row">
-          <input
-            type="text"
-            placeholder="Search slots, slotTypes or part names..."
-            value={filterQuery}
-            onChange={(e) => onUpdateAssemblyTabMeta?.({ filterQuery: e.target.value })}
-            className="assembly-search-input"
-            style={{ flex: 1, minWidth: 0 }}
-          />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => setOnlyPopulated(prev => !prev)}
-              className={`action-pill-btn ${onlyPopulated ? 'active' : ''}`}
-              title={onlyPopulated ? 'Showing filled slots only (click to show all)' : 'Filter to filled slots only'}
-              style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleAllVisibility?.(!anyVisible)}
-              className={`action-pill-btn ${!anyVisible ? 'active' : ''}`}
-              title={anyVisible ? 'Hide all parts in 3D' : 'Show all parts in 3D'}
-              style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              {anyVisible ? (
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              ) : (
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                  <line x1="1" y1="1" x2="23" y2="23" />
-                </svg>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !isAllExpanded;
-                setIsAllExpanded(next);
-                setExpandSignal(prev => ({ mode: next ? 'expand' : 'collapse', seq: (prev?.seq || 0) + 1 }));
-              }}
-              className="action-pill-btn"
-              title={isAllExpanded ? 'Collapse all slot branches' : 'Expand all slot branches'}
-              style={{ padding: '4px 6px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              {isAllExpanded ? (
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="4 14 10 14 10 20" />
-                  <polyline points="20 10 14 10 14 4" />
-                  <line x1="14" y1="10" x2="21" y2="3" />
-                  <line x1="3" y1="21" x2="10" y2="14" />
-                </svg>
-              ) : (
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="15 3 21 3 21 9" />
-                  <polyline points="9 21 3 21 3 15" />
-                  <line x1="21" y1="3" x2="14" y2="10" />
-                  <line x1="3" y1="21" x2="10" y2="14" />
-                </svg>
-              )}
-            </button>
-            {compareAssemblyTab && (
-              <button
-                type="button"
-                className={`action-pill-btn ${onlyChanged ? 'active' : ''}`}
-                onClick={() => setOnlyChanged(prev => !prev)}
-                title={`Filter tree to differences against ${compareAssemblyTab.title}`}
-              >
-                Diffs
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="assembly-scroll-shell" style={{ flex: 1, minHeight: 0 }}>
-        {activeAssemblyTab && stickySlots.length > 0 && (
-          <div className="assembly-sticky-stack">
-            {stickySlots.map(({ slotKey, depth }) => {
-              const meta = slotMetaMap.get(slotKey);
-              if (!meta) return null;
-              return (
-                <div
-                  key={`sticky-slot-${slotKey}`}
-                  className="assembly-sticky-row"
-                  style={{ paddingLeft: `${6 + Math.min(depth * 10, 50)}px` }}
-                  onClick={() => handleStickySlotClick(slotKey, depth)}
-                  title={`${meta.description} [${meta.slotName}] — Click to collapse`}
+          {/* BeamNG Common Access Banner if unresolved */}
+          {beamngCommonAccess === 'ask' && (
+            <div className="assembly-common-prompt">
+              <div className="common-prompt-text">
+                Link BeamNG <strong>vehicles/common</strong> for universal wheels, engines & seats?
+              </div>
+              <div className="common-prompt-actions">
+                <button
+                  type="button"
+                  className="assembly-ctrl-btn primary"
+                  onClick={onGrantBeamngCommonAccess}
                 >
-                  <span className="slot-expand-arrow">
-                    <ChevronDownIcon size={12} />
-                  </span>
-                  {meta.color && (
-                    <span
-                      className="part-color-badge"
-                      style={{ backgroundColor: meta.color, marginTop: 0 }}
-                    />
-                  )}
-                  <span className="assembly-sticky-name">{meta.description}</span>
-                  {meta.chosenPart && (
-                    <span className="assembly-sticky-part-pill">{meta.chosenPart}</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <div className="assembly-tree-scroll" ref={slotScrollRef} onScroll={updateStickySlots}>
-          <AssemblyErrorBoundary>
-            {!activeAssemblyTab ? (
-              <div className="assembly-empty">
-                <p>No configuration loaded.</p>
-                <p className="subtext">Use + Open .pc above to create or load a .pc file.</p>
+                  Enable Common
+                </button>
+                <button
+                  type="button"
+                  className="assembly-ctrl-btn"
+                  onClick={onDenyBeamngCommonAccess}
+                >
+                  Skip
+                </button>
               </div>
-            ) : isAssembling ? (
-              <div className="assembly-loading">
-                <span>Resolving vehicle slot hierarchy...</span>
+            </div>
+          )}
+
+          {beamngCommonDeclinedNotice && (
+            <div className="assembly-common-prompt">
+              <div className="common-prompt-text">
+                {beamngCommonStatus?.message || 'BeamNG common library not linked.'}
               </div>
-            ) : assemblyTree ? (
-              <SlotTreeNode
-                slotItem={{
-                  slotName: 'root',
-                  description: 'Root Chassis Frame',
-                  chosenPart: safeFormatStr(assemblyTree.partName),
-                  availableParts: uniqueRootParts.map(p => safeFormatStr(p.partName || p)),
-                  child: assemblyTree
-                }}
-                depth={0}
-                parentFilePath={assemblyTree.filePath || null}
-                partVisibility={partVisibility}
-                partsMap={partsMap}
-                onToggleVisibility={onTogglePartVisibility}
-                onSelectPartForSlot={(slotName, val) => {
-                  if (slotName === 'root' && onSelectRootPart) {
-                    onSelectRootPart(val);
-                  } else if (onSelectPartForSlot) {
-                    onSelectPartForSlot(slotName, val);
-                  }
-                }}
-                onOpenPartInEditor={(filePath, partName) => {
-                  onOpenPartInEditor?.(filePath, partName);
-                  onSwitchToJBeamWorkspace?.();
-                }}
-                onJumpToSlotDeclaration={(...args) => {
-                  onJumpToSlotDeclaration?.(...args);
-                  onSwitchToJBeamWorkspace?.();
-                }}
-                onHoverAssemblyPart={onHoverAssemblyPart}
-                onSelectAssemblyPartIn3D={onSelectAssemblyPartIn3D}
-                selectedPartIn3D={selectedPartIn3D}
-                includeCommonInDropdowns={includeCommonInDropdowns}
-                commonPartsBySlotType={commonPartsBySlotType}
-                searchFilter={filterQuery}
-                onlyChanged={onlyChanged}
-                onlyPopulated={onlyPopulated}
-                compareSelections={compareAssemblyTab?.slotSelections || null}
-                expandSignal={expandSignal}
-                collapseTargetSignal={collapseTargetSignal}
-              />
-            ) : (
-              <div className="assembly-empty">
-                <p>No active root chassis found.</p>
-                <p className="subtext">Open a vehicle folder with root .jbeam files or select a root chassis above.</p>
+              <div className="common-prompt-actions">
+                {onOpenSettings && (
+                  <button type="button" className="assembly-ctrl-btn" onClick={onOpenSettings}>
+                    Settings
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="assembly-ctrl-btn"
+                  onClick={onDismissCommonDeclinedNotice}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="assembly-ws-controls">
+            {uniqueRootParts.length > 0 && (
+              <div className="assembly-field" style={{ marginBottom: 6 }}>
+                <label>Root Chassis:</label>
+                <CustomSelect
+                  value={activeRootPart || ''}
+                  options={uniqueRootParts.map((p) => {
+                    const cleanName = cleanLocalizationString(p.information?.name);
+                    const displaySuffix =
+                      cleanName && cleanName !== p.partName ? ` (${cleanName})` : '';
+                    return {
+                      value: p.partName,
+                      label: `${p.partName}${displaySuffix}`,
+                      sublabel: cleanName !== p.partName ? cleanName : ''
+                    };
+                  })}
+                  onChange={(val) => onSelectRootPart?.(val)}
+                  className="assembly-custom-select"
+                  placeholder="-- Select Root Chassis --"
+                />
               </div>
             )}
-          </AssemblyErrorBoundary>
-        </div>
-      </div>
+
+            <div className="assembly-ws-search-row">
+              <input
+                type="text"
+                placeholder="Search slots, slotTypes or part names..."
+                value={filterQuery}
+                onChange={(e) => onUpdateAssemblyTabMeta?.({ filterQuery: e.target.value })}
+                className="assembly-search-input"
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => setOnlyPopulated((prev) => !prev)}
+                  className={`action-pill-btn ${onlyPopulated ? 'active' : ''}`}
+                  title={
+                    onlyPopulated
+                      ? 'Showing filled slots only (click to show all)'
+                      : 'Filter to filled slots only'
+                  }
+                  style={{
+                    padding: '4px 6px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleAllVisibility?.(!anyVisible)}
+                  className={`action-pill-btn ${!anyVisible ? 'active' : ''}`}
+                  title={anyVisible ? 'Hide all parts in 3D' : 'Show all parts in 3D'}
+                  style={{
+                    padding: '4px 6px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {anyVisible ? (
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !isAllExpanded;
+                    setIsAllExpanded(next);
+                    setExpandSignal((prev) => ({
+                      mode: next ? 'expand' : 'collapse',
+                      seq: (prev?.seq || 0) + 1
+                    }));
+                  }}
+                  className="action-pill-btn"
+                  title={isAllExpanded ? 'Collapse all slot branches' : 'Expand all slot branches'}
+                  style={{
+                    padding: '4px 6px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {isAllExpanded ? (
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="4 14 10 14 10 20" />
+                      <polyline points="20 10 14 10 14 4" />
+                      <line x1="14" y1="10" x2="21" y2="3" />
+                      <line x1="3" y1="21" x2="10" y2="14" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <polyline points="15 3 21 3 21 9" />
+                      <polyline points="9 21 3 21 3 15" />
+                      <line x1="21" y1="3" x2="14" y2="10" />
+                      <line x1="3" y1="21" x2="10" y2="14" />
+                    </svg>
+                  )}
+                </button>
+                {compareAssemblyTab && (
+                  <button
+                    type="button"
+                    className={`action-pill-btn ${onlyChanged ? 'active' : ''}`}
+                    onClick={() => setOnlyChanged((prev) => !prev)}
+                    title={`Filter tree to differences against ${compareAssemblyTab.title}`}
+                  >
+                    Diffs
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="assembly-scroll-shell" style={{ flex: 1, minHeight: 0 }}>
+            {activeAssemblyTab && stickySlots.length > 0 && (
+              <div className="assembly-sticky-stack">
+                {stickySlots.map(({ slotKey, depth }) => {
+                  const meta = slotMetaMap.get(slotKey);
+                  if (!meta) return null;
+                  return (
+                    <div
+                      key={`sticky-slot-${slotKey}`}
+                      className="assembly-sticky-row"
+                      style={{ paddingLeft: `${6 + Math.min(depth * 10, 50)}px` }}
+                      onClick={() => handleStickySlotClick(slotKey, depth)}
+                      title={`${meta.description} [${meta.slotName}] — Click to collapse`}
+                    >
+                      <span className="slot-expand-arrow">
+                        <ChevronDownIcon size={12} />
+                      </span>
+                      {meta.color && (
+                        <span
+                          className="part-color-badge"
+                          style={{ backgroundColor: meta.color, marginTop: 0 }}
+                        />
+                      )}
+                      <span className="assembly-sticky-name">{meta.description}</span>
+                      {meta.chosenPart && (
+                        <span className="assembly-sticky-part-pill">{meta.chosenPart}</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="assembly-tree-scroll" ref={slotScrollRef} onScroll={updateStickySlots}>
+              <AssemblyErrorBoundary>
+                {!activeAssemblyTab ? (
+                  <div className="assembly-empty">
+                    <p>No configuration loaded.</p>
+                    <p className="subtext">Use + Open .pc above to create or load a .pc file.</p>
+                  </div>
+                ) : isAssembling ? (
+                  <div className="assembly-loading">
+                    <span>Resolving vehicle slot hierarchy...</span>
+                  </div>
+                ) : assemblyTree ? (
+                  <SlotTreeNode
+                    slotItem={{
+                      slotName: 'root',
+                      description: 'Root Chassis Frame',
+                      chosenPart: safeFormatStr(assemblyTree.partName),
+                      availableParts: uniqueRootParts.map((p) => safeFormatStr(p.partName || p)),
+                      child: assemblyTree
+                    }}
+                    depth={0}
+                    parentFilePath={assemblyTree.filePath || null}
+                    partVisibility={partVisibility}
+                    partsMap={partsMap}
+                    onToggleVisibility={onTogglePartVisibility}
+                    onSelectPartForSlot={(slotName, val) => {
+                      if (slotName === 'root' && onSelectRootPart) {
+                        onSelectRootPart(val);
+                      } else if (onSelectPartForSlot) {
+                        onSelectPartForSlot(slotName, val);
+                      }
+                    }}
+                    onOpenPartInEditor={(filePath, partName) => {
+                      onOpenPartInEditor?.(filePath, partName);
+                      onSwitchToJBeamWorkspace?.();
+                    }}
+                    onJumpToSlotDeclaration={(...args) => {
+                      onJumpToSlotDeclaration?.(...args);
+                      onSwitchToJBeamWorkspace?.();
+                    }}
+                    onHoverAssemblyPart={onHoverAssemblyPart}
+                    onSelectAssemblyPartIn3D={onSelectAssemblyPartIn3D}
+                    selectedPartIn3D={selectedPartIn3D}
+                    includeCommonInDropdowns={includeCommonInDropdowns}
+                    commonPartsBySlotType={commonPartsBySlotType}
+                    searchFilter={filterQuery}
+                    onlyChanged={onlyChanged}
+                    onlyPopulated={onlyPopulated}
+                    compareSelections={compareAssemblyTab?.slotSelections || null}
+                    expandSignal={expandSignal}
+                    collapseTargetSignal={collapseTargetSignal}
+                  />
+                ) : (
+                  <div className="assembly-empty">
+                    <p>No active root chassis found.</p>
+                    <p className="subtext">
+                      Open a vehicle folder with root .jbeam files or select a root chassis above.
+                    </p>
+                  </div>
+                )}
+              </AssemblyErrorBoundary>
+            </div>
+          </div>
         </>
       )}
     </div>
@@ -741,12 +836,12 @@ export function AssemblyStudioPane({
   onChangeSubTab
 }) {
   const otherTabs = useMemo(
-    () => assemblyTabs.filter(t => t.id !== activeAssemblyTab?.id),
+    () => assemblyTabs.filter((t) => t.id !== activeAssemblyTab?.id),
     [assemblyTabs, activeAssemblyTab?.id]
   );
 
   const compareTab = useMemo(
-    () => assemblyTabs.find(t => t.id === compareAssemblyTabId) || null,
+    () => assemblyTabs.find((t) => t.id === compareAssemblyTabId) || null,
     [assemblyTabs, compareAssemblyTabId]
   );
 
@@ -768,7 +863,8 @@ export function AssemblyStudioPane({
         const mergedSlotTypeMap = {};
         for (const p of Object.values(mergedCatalog)) {
           if (!p || typeof p !== 'object') continue;
-          const types = p.slotTypes && p.slotTypes.length > 0 ? p.slotTypes : [p.slotType || 'main'];
+          const types =
+            p.slotTypes && p.slotTypes.length > 0 ? p.slotTypes : [p.slotType || 'main'];
           for (const st of types) {
             if (!mergedSlotTypeMap[st]) mergedSlotTypeMap[st] = [];
             mergedSlotTypeMap[st].push(p);
@@ -785,13 +881,19 @@ export function AssemblyStudioPane({
           compareTab.configVars || {}
         );
         const activeParts = getActiveAssembledParts(tree, {});
-        const composite = await buildCompositeVehicleData(activeParts, readPartFileContent, compareTab.configVars || {});
+        const composite = await buildCompositeVehicleData(
+          activeParts,
+          readPartFileContent,
+          compareTab.configVars || {}
+        );
         if (alive) setComparePerfSummary(summarizeAssemblyVehiclePerf(composite));
       } catch {
         if (alive) setComparePerfSummary(null);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [activeSubTab, compareTab, partsMap, commonPartsMap, readPartFileContent]);
 
   const totalTuningVars = useMemo(() => {
@@ -868,14 +970,17 @@ export function AssemblyStudioPane({
               <div className="assembly-tuning-group-title">SIDE-BY-SIDE .PC CONFIG COMPARISON</div>
               {otherTabs.length === 0 ? (
                 <div className="assembly-empty" style={{ padding: '14px 6px' }}>
-                  <p>Open another .pc configuration from <strong>+ Open .pc</strong> above to compare parts & tuning values.</p>
+                  <p>
+                    Open another .pc configuration from <strong>+ Open .pc</strong> above to compare
+                    parts & tuning values.
+                  </p>
                 </div>
               ) : (
                 <CustomSelect
                   value={compareAssemblyTabId || ''}
                   options={[
                     { value: '', label: '-- Choose Config to Compare --' },
-                    ...otherTabs.map(t => ({
+                    ...otherTabs.map((t) => ({
                       value: t.id,
                       label: t.configFileName || t.title,
                       sublabel: t.title !== t.configFileName ? t.title : ''
@@ -891,7 +996,9 @@ export function AssemblyStudioPane({
               <>
                 {activePerfSummary && comparePerfSummary && (
                   <div className="assembly-info-card">
-                    <div className="assembly-tuning-group-title">POWERTRAIN & BALANCE BENCHMARK</div>
+                    <div className="assembly-tuning-group-title">
+                      POWERTRAIN & BALANCE BENCHMARK
+                    </div>
                     <div className="assembly-diff-list">
                       {activePerfSummary.hasEngine && comparePerfSummary.hasEngine && (
                         <>
@@ -900,7 +1007,9 @@ export function AssemblyStudioPane({
                             <div className="assembly-diff-values">
                               <span className="diff-val-active">{activePerfSummary.peakHp} HP</span>
                               <span className="diff-arrow">vs</span>
-                              <span className="diff-val-compare">{comparePerfSummary.peakHp} HP</span>
+                              <span className="diff-val-compare">
+                                {comparePerfSummary.peakHp} HP
+                              </span>
                             </div>
                           </div>
                           <div className="assembly-diff-row">
@@ -908,16 +1017,23 @@ export function AssemblyStudioPane({
                             <div className="assembly-diff-values">
                               <span className="diff-val-active">{activePerfSummary.peakTq} Nm</span>
                               <span className="diff-arrow">vs</span>
-                              <span className="diff-val-compare">{comparePerfSummary.peakTq} Nm</span>
+                              <span className="diff-val-compare">
+                                {comparePerfSummary.peakTq} Nm
+                              </span>
                             </div>
                           </div>
-                          {(activePerfSummary.peakBoost > 0.1 || comparePerfSummary.peakBoost > 0.1) && (
+                          {(activePerfSummary.peakBoost > 0.1 ||
+                            comparePerfSummary.peakBoost > 0.1) && (
                             <div className="assembly-diff-row">
                               <div className="assembly-diff-slot">Peak Boost</div>
                               <div className="assembly-diff-values">
-                                <span className="diff-val-active">+{activePerfSummary.peakBoost} PSI</span>
+                                <span className="diff-val-active">
+                                  +{activePerfSummary.peakBoost} PSI
+                                </span>
                                 <span className="diff-arrow">vs</span>
-                                <span className="diff-val-compare">+{comparePerfSummary.peakBoost} PSI</span>
+                                <span className="diff-val-compare">
+                                  +{comparePerfSummary.peakBoost} PSI
+                                </span>
                               </div>
                             </div>
                           )}
@@ -926,28 +1042,43 @@ export function AssemblyStudioPane({
                       <div className="assembly-diff-row">
                         <div className="assembly-diff-slot">Curb Mass · Weight Split</div>
                         <div className="assembly-diff-values">
-                          <span className="diff-val-active">{activePerfSummary.massKg} kg ({activePerfSummary.frontPct}/{activePerfSummary.rearPct}%)</span>
+                          <span className="diff-val-active">
+                            {activePerfSummary.massKg} kg ({activePerfSummary.frontPct}/
+                            {activePerfSummary.rearPct}%)
+                          </span>
                           <span className="diff-arrow">vs</span>
-                          <span className="diff-val-compare">{comparePerfSummary.massKg} kg ({comparePerfSummary.frontPct}/{comparePerfSummary.rearPct}%)</span>
+                          <span className="diff-val-compare">
+                            {comparePerfSummary.massKg} kg ({comparePerfSummary.frontPct}/
+                            {comparePerfSummary.rearPct}%)
+                          </span>
                         </div>
                       </div>
                       {activePerfSummary.hpPerTon > 0 && comparePerfSummary.hpPerTon > 0 && (
                         <div className="assembly-diff-row">
                           <div className="assembly-diff-slot">Power / Weight</div>
                           <div className="assembly-diff-values">
-                            <span className="diff-val-active">{activePerfSummary.hpPerTon} HP/t</span>
+                            <span className="diff-val-active">
+                              {activePerfSummary.hpPerTon} HP/t
+                            </span>
                             <span className="diff-arrow">vs</span>
-                            <span className="diff-val-compare">{comparePerfSummary.hpPerTon} HP/t</span>
+                            <span className="diff-val-compare">
+                              {comparePerfSummary.hpPerTon} HP/t
+                            </span>
                           </div>
                         </div>
                       )}
-                      {(activePerfSummary.finalDrive !== null || comparePerfSummary.finalDrive !== null) && (
+                      {(activePerfSummary.finalDrive !== null ||
+                        comparePerfSummary.finalDrive !== null) && (
                         <div className="assembly-diff-row">
                           <div className="assembly-diff-slot">Final Drive</div>
                           <div className="assembly-diff-values">
-                            <span className="diff-val-active">{activePerfSummary.finalDrive ?? '—'}:1</span>
+                            <span className="diff-val-active">
+                              {activePerfSummary.finalDrive ?? '—'}:1
+                            </span>
                             <span className="diff-arrow">vs</span>
-                            <span className="diff-val-compare">{comparePerfSummary.finalDrive ?? '—'}:1</span>
+                            <span className="diff-val-compare">
+                              {comparePerfSummary.finalDrive ?? '—'}:1
+                            </span>
                           </div>
                         </div>
                       )}
@@ -961,7 +1092,8 @@ export function AssemblyStudioPane({
                   </div>
                   {diffResult.slotDiffs.length === 0 ? (
                     <div className="assembly-diag-ok">
-                      <CheckIcon size={12} /> Identical slot overrides between {activeAssemblyTab.title} and {compareTab.title}.
+                      <CheckIcon size={12} /> Identical slot overrides between{' '}
+                      {activeAssemblyTab.title} and {compareTab.title}.
                     </div>
                   ) : (
                     <div className="assembly-diff-list">

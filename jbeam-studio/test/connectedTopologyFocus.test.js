@@ -27,7 +27,12 @@ export function runConnectedTopologyFocusTests() {
     b3: { 'id1:': 'fe2l', 'id2:': 'fe3l', beamType: '|NORMAL', __beamKey: 'b3' },
     b4_r: { 'id1:': 'fe1r', 'id2:': 'fe2r', beamType: '|NORMAL', __beamKey: 'b4_r' },
     b5_r: { 'id1:': 'fe1r', 'id2:': 'fe3r', beamType: '|NORMAL', __beamKey: 'b5_r' },
-    b_rear: { 'id1:': 'rear_bumper_1', 'id2:': 'rear_bumper_2', beamType: '|NORMAL', __beamKey: 'b_rear' }
+    b_rear: {
+      'id1:': 'rear_bumper_1',
+      'id2:': 'rear_bumper_2',
+      beamType: '|NORMAL',
+      __beamKey: 'b_rear'
+    }
   };
 
   // Test 1: Single Node Topology Analysis
@@ -36,17 +41,35 @@ export function runConnectedTopologyFocusTests() {
   assert.ok(singleFocus.selectedNodeIds.has('fe1l'), 'selectedNodeIds should include fe1l');
   assert.ok(singleFocus.neighborNodeIds.has('fe2l'), 'fe2l must be identified as neighbor');
   assert.ok(singleFocus.neighborNodeIds.has('fe3l'), 'fe3l must be identified as neighbor');
-  assert.strictEqual(singleFocus.neighborNodeIds.has('rear_bumper_1'), false, 'Unconnected node must not be in neighbors');
-  assert.strictEqual(singleFocus.connectedBeamsCount, 2, 'fe1l connects directly to 2 beams (b1, b2)');
+  assert.strictEqual(
+    singleFocus.neighborNodeIds.has('rear_bumper_1'),
+    false,
+    'Unconnected node must not be in neighbors'
+  );
+  assert.strictEqual(
+    singleFocus.connectedBeamsCount,
+    2,
+    'fe1l connects directly to 2 beams (b1, b2)'
+  );
   console.log('✓ Test 1: Single node connected topology analysis passed.');
 
   // Test 2: Bilateral Symmetry (X-Mirror) Connected Topology
   const mirrorFocus = computeConnectedTopology('fe1l', mockBeams, true);
   assert.strictEqual(mirrorFocus.enabled, true);
   assert.ok(mirrorFocus.selectedNodeIds.has('fe1l'), 'Should include left node fe1l');
-  assert.ok(mirrorFocus.selectedNodeIds.has('fe1r'), 'Should automatically include mirrored right node fe1r');
-  assert.ok(mirrorFocus.neighborNodeIds.has('fe2l') && mirrorFocus.neighborNodeIds.has('fe2r'), 'Neighbors must include left and right counterparts');
-  assert.strictEqual(mirrorFocus.connectedBeamsCount, 4, 'Should include both left (b1, b2) and right (b4_r, b5_r) beams');
+  assert.ok(
+    mirrorFocus.selectedNodeIds.has('fe1r'),
+    'Should automatically include mirrored right node fe1r'
+  );
+  assert.ok(
+    mirrorFocus.neighborNodeIds.has('fe2l') && mirrorFocus.neighborNodeIds.has('fe2r'),
+    'Neighbors must include left and right counterparts'
+  );
+  assert.strictEqual(
+    mirrorFocus.connectedBeamsCount,
+    4,
+    'Should include both left (b1, b2) and right (b4_r, b5_r) beams'
+  );
   console.log('✓ Test 2: Bilateral symmetry (X-Mirror) connected topology passed.');
 
   // Test 3: Multi-node Selection Topology
@@ -54,7 +77,11 @@ export function runConnectedTopologyFocusTests() {
   assert.strictEqual(multiFocus.enabled, true);
   assert.ok(multiFocus.selectedNodeIds.has('fe1l') && multiFocus.selectedNodeIds.has('fe2l'));
   assert.ok(multiFocus.neighborNodeIds.has('fe3l'), 'fe3l must be neighbor to the selection');
-  assert.strictEqual(multiFocus.connectedBeamsCount, 3, 'Selection fe1l + fe2l connects to b1, b2, b3');
+  assert.strictEqual(
+    multiFocus.connectedBeamsCount,
+    3,
+    'Selection fe1l + fe2l connects to b1, b2, b3'
+  );
   console.log('✓ Test 3: Multi-node selection connected topology passed.');
 
   // Test 4: Empty / Null Selection
@@ -64,55 +91,63 @@ export function runConnectedTopologyFocusTests() {
   console.log('✓ Test 4: Empty selection returns disabled focus state.');
 
   // Test 5: 3D Node Group Construction with Focus Neighborhood
-  const nodesGroup = buildNodesGroup(
-    mockNodes,
-    'fe1l',
-    'type',
-    null,
-    null,
-    'ghost',
-    null,
-    { focusConnected: singleFocus }
-  );
+  const nodesGroup = buildNodesGroup(mockNodes, 'fe1l', 'type', null, null, 'ghost', null, {
+    focusConnected: singleFocus
+  });
 
-  const selNodeMesh = nodesGroup.children.find(c => c.userData?.id === 'fe1l');
-  const neighborNodeMesh = nodesGroup.children.find(c => c.userData?.id === 'fe2l');
-  const backgroundNodeMesh = nodesGroup.children.find(c => c.userData?.id === 'rear_bumper_1');
+  const selNodeMesh = nodesGroup.children.find((c) => c.userData?.id === 'fe1l');
+  const neighborNodeMesh = nodesGroup.children.find((c) => c.userData?.id === 'fe2l');
+  const backgroundNodeMesh = nodesGroup.children.find((c) => c.userData?.id === 'rear_bumper_1');
 
   assert.ok(selNodeMesh, 'Selected node mesh must exist');
   assert.ok(neighborNodeMesh, 'Neighbor node mesh must exist');
   assert.ok(backgroundNodeMesh, 'Background node mesh must exist');
 
-  assert.strictEqual(neighborNodeMesh.userData.isNeighborNode, true, 'Neighbor node must have isNeighborNode flag');
-  assert.strictEqual(backgroundNodeMesh.userData.isDimmedByFocus, true, 'Background node must have isDimmedByFocus flag');
-  assert.ok(neighborNodeMesh.scale.x > backgroundNodeMesh.scale.x, 'Neighbor node must be visually larger than dimmed background nodes');
-  console.log('✓ Test 5: 3D node group construction with prominent neighbors and dimmed background passed.');
+  assert.strictEqual(
+    neighborNodeMesh.userData.isNeighborNode,
+    true,
+    'Neighbor node must have isNeighborNode flag'
+  );
+  assert.strictEqual(
+    backgroundNodeMesh.userData.isDimmedByFocus,
+    true,
+    'Background node must have isDimmedByFocus flag'
+  );
+  assert.ok(
+    neighborNodeMesh.scale.x > backgroundNodeMesh.scale.x,
+    'Neighbor node must be visually larger than dimmed background nodes'
+  );
+  console.log(
+    '✓ Test 5: 3D node group construction with prominent neighbors and dimmed background passed.'
+  );
 
   // Test 6: 3D Beams Group Construction with Dimmed Background Beams
-  const beamsGroup = buildBeamsGroup(
-    mockBeams,
-    mockNodes,
-    null,
-    'type',
-    {},
-    'ghost',
-    null,
-    null,
-    { focusConnected: singleFocus }
-  );
+  const beamsGroup = buildBeamsGroup(mockBeams, mockNodes, null, 'type', {}, 'ghost', null, null, {
+    focusConnected: singleFocus
+  });
 
   const segments = beamsGroup.userData.beamSegments;
   assert.ok(segments && segments.length > 0, 'Beam segments must be populated');
 
-  const b1Segment = segments.find(s => s.key === 'b1');
-  const rearSegment = segments.find(s => s.key === 'b_rear');
+  const b1Segment = segments.find((s) => s.key === 'b1');
+  const rearSegment = segments.find((s) => s.key === 'b_rear');
 
   assert.ok(b1Segment, 'Connected beam b1 segment must exist');
   assert.ok(rearSegment, 'Unconnected rear bumper beam segment must exist');
 
-  assert.strictEqual(b1Segment.isConnectedByFocus, true, 'Beam b1 must be marked as isConnectedByFocus');
-  assert.strictEqual(rearSegment.isConnectedByFocus, false, 'Rear bumper beam must not be marked isConnectedByFocus');
-  console.log('✓ Test 6: 3D beams group construction with focused connections and dimmed background beams passed.');
+  assert.strictEqual(
+    b1Segment.isConnectedByFocus,
+    true,
+    'Beam b1 must be marked as isConnectedByFocus'
+  );
+  assert.strictEqual(
+    rearSegment.isConnectedByFocus,
+    false,
+    'Rear bumper beam must not be marked isConnectedByFocus'
+  );
+  console.log(
+    '✓ Test 6: 3D beams group construction with focused connections and dimmed background beams passed.'
+  );
 
   // Test 7: Node Billboard Labels Focus Filter
   const origDoc = global.document;
@@ -135,16 +170,19 @@ export function runConnectedTopologyFocusTests() {
   };
 
   try {
-    const labelsGroup = buildNodeLabelsGroup(
-      mockNodes,
-      'fe1l',
-      null,
-      { focusConnected: singleFocus }
-    );
+    const labelsGroup = buildNodeLabelsGroup(mockNodes, 'fe1l', null, {
+      focusConnected: singleFocus
+    });
     // When focus is active, labels should only be created for fe1l and its neighbors (fe2l, fe3l), NOT the rear bumper!
     assert.ok(labelsGroup.children.length > 0, 'Labels group should contain sprites');
-    assert.strictEqual(labelsGroup.children.length, 3, 'Should only create 3 labels for selected node + 2 neighbors');
-    console.log('✓ Test 7: Node labels decluttering verified (only selected & neighbor nodes labeled).');
+    assert.strictEqual(
+      labelsGroup.children.length,
+      3,
+      'Should only create 3 labels for selected node + 2 neighbors'
+    );
+    console.log(
+      '✓ Test 7: Node labels decluttering verified (only selected & neighbor nodes labeled).'
+    );
   } finally {
     global.document = origDoc;
   }

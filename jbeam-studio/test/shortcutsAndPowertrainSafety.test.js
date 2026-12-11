@@ -22,7 +22,10 @@ export function runShortcutsAndPowertrainSafetyTests() {
   assert.strictEqual(simulateKeyHandler({ ctrlKey: true, key: 'z', shiftKey: false }), 'undo');
   assert.strictEqual(simulateKeyHandler({ ctrlKey: true, key: 'y', shiftKey: false }), 'redo');
   assert.strictEqual(simulateKeyHandler({ ctrlKey: true, key: 'z', shiftKey: true }), 'redo');
-  assert.strictEqual(simulateKeyHandler({ ctrlKey: true, key: 'z', shiftKey: false, targetTag: 'INPUT' }), null);
+  assert.strictEqual(
+    simulateKeyHandler({ ctrlKey: true, key: 'z', shiftKey: false, targetTag: 'INPUT' }),
+    null
+  );
   console.log('✓ Test 1: Global Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z shortcut dispatch verified.');
 
   // Test 2: Safe diffType formatting without [object Object]
@@ -31,9 +34,11 @@ export function runShortcutsAndPowertrainSafetyTests() {
     const ratio = props.gearRatio;
     let dType = props.diffType;
     if (Array.isArray(dType)) {
-      dType = dType.filter(x => typeof x === 'string').join('/');
+      dType = dType.filter((x) => typeof x === 'string').join('/');
     } else if (dType && typeof dType === 'object') {
-      dType = Object.values(dType).filter(x => typeof x === 'string').join('/');
+      dType = Object.values(dType)
+        .filter((x) => typeof x === 'string')
+        .join('/');
     } else if (typeof dType !== 'string') {
       dType = null;
     }
@@ -45,12 +50,12 @@ export function runShortcutsAndPowertrainSafetyTests() {
   }
 
   // SJSON decoded dictionary object
-  const sjsonObjectDiff = { diffType: { '0': 'open', '1': 'lsd' } };
+  const sjsonObjectDiff = { diffType: { 0: 'open', 1: 'lsd' } };
   assert.strictEqual(formatDifferentialBadge(sjsonObjectDiff), 'open/lsd Diff');
   assert(!formatDifferentialBadge(sjsonObjectDiff).includes('[object Object]'));
 
   // Standard array diff
-  const arrayDiff = { diffType: ['locking', 'open'], gearRatio: 4.10 };
+  const arrayDiff = { diffType: ['locking', 'open'], gearRatio: 4.1 };
   assert.strictEqual(formatDifferentialBadge(arrayDiff), '4.1:1 (locking/open)');
 
   // Simple string diff
@@ -59,7 +64,9 @@ export function runShortcutsAndPowertrainSafetyTests() {
 
   // Null/undefined safety
   assert.strictEqual(formatDifferentialBadge({}), null);
-  console.log('✓ Test 2: Safe differential badge formatting (eliminating [object Object]) verified.');
+  console.log(
+    '✓ Test 2: Safe differential badge formatting (eliminating [object Object]) verified.'
+  );
 
   // Test 3: Safe circular AST property serialization
   const circularObj = {
@@ -96,4 +103,3 @@ export function runShortcutsAndPowertrainSafetyTests() {
 
   console.log('All Global Shortcuts & Powertrain Safety tests passed successfully!');
 }
-

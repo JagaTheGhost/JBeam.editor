@@ -1,8 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import {
-  CubeIcon,
-  FolderIcon
-} from '../../components/Icons.jsx';
+import { CubeIcon, FolderIcon } from '../../components/Icons.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import { sanitizeVehicleId } from '../templates/vehicleTemplateGenerator.js';
 import {
@@ -62,14 +59,18 @@ export function DaeMeshPanel({
   // Infer a vehicle prefix from workspace path or folder name
   const vehiclePrefix = useMemo(() => {
     if (!workspacePath) return 'custom';
-    const folder = workspacePath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || 'vehicle';
+    const folder =
+      workspacePath
+        .replace(/[\\/]+$/, '')
+        .split(/[\\/]/)
+        .pop() || 'vehicle';
     return sanitizeVehicleId(folder);
   }, [workspacePath]);
 
   // Derived selected DAE file name
   const selectedDaeName = useMemo(() => {
     if (selectedDaePath) {
-      const match = (discoveredDaeFiles || []).find(d => d.path === selectedDaePath);
+      const match = (discoveredDaeFiles || []).find((d) => d.path === selectedDaePath);
       if (match?.name) return match.name;
       return selectedDaePath.split(/[\\/]/).pop();
     }
@@ -79,7 +80,12 @@ export function DaeMeshPanel({
   // Auto-request loading of workspace DAE file if model is detected in folder but submeshes not loaded yet
   useEffect(() => {
     if (selectedDaePath === '__none__') return;
-    if (discoveredDaeFiles && discoveredDaeFiles.length > 0 && visualMeshSubnames.length === 0 && !selectedDaePath) {
+    if (
+      discoveredDaeFiles &&
+      discoveredDaeFiles.length > 0 &&
+      visualMeshSubnames.length === 0 &&
+      !selectedDaePath
+    ) {
       if (onSelectDaePath) {
         onSelectDaePath(discoveredDaeFiles[0].path);
       }
@@ -90,14 +96,14 @@ export function DaeMeshPanel({
   const filteredSubnames = useMemo(() => {
     let list = visualMeshSubnames;
     if (filterTab === 'spawned') {
-      list = list.filter(name => spawnedMeshNames.has(name));
+      list = list.filter((name) => spawnedMeshNames.has(name));
     } else if (filterTab === 'selected') {
-      list = list.filter(name => selectedMeshes.has(name));
+      list = list.filter((name) => selectedMeshes.has(name));
     }
 
     if (!searchQuery.trim()) return list;
     const q = searchQuery.toLowerCase().trim();
-    return list.filter(name => name.toLowerCase().includes(q));
+    return list.filter((name) => name.toLowerCase().includes(q));
   }, [visualMeshSubnames, filterTab, searchQuery, spawnedMeshNames, selectedMeshes]);
 
   // Hierarchical underscore prefix tree for filtered submeshes
@@ -119,10 +125,11 @@ export function DaeMeshPanel({
     return ids;
   }, [submeshTree]);
 
-  const areAllFoldersExpanded = allFolderIds.length > 0 && allFolderIds.every(id => expandedFolderIds.has(id));
+  const areAllFoldersExpanded =
+    allFolderIds.length > 0 && allFolderIds.every((id) => expandedFolderIds.has(id));
 
   const toggleFolderExpand = (folderId) => {
-    setExpandedFolderIds(prev => {
+    setExpandedFolderIds((prev) => {
       const next = new Set(prev);
       if (next.has(folderId)) next.delete(folderId);
       else next.add(folderId);
@@ -141,13 +148,13 @@ export function DaeMeshPanel({
   // Batch-toggle JBeam selection for all meshes inside a prefix folder
   const handleToggleGroupSelection = (meshNames) => {
     if (!Array.isArray(meshNames) || meshNames.length === 0) return;
-    setSelectedMeshes(prev => {
+    setSelectedMeshes((prev) => {
       const next = new Set(prev);
-      const allSelected = meshNames.every(m => next.has(m));
+      const allSelected = meshNames.every((m) => next.has(m));
       if (allSelected) {
-        meshNames.forEach(m => next.delete(m));
+        meshNames.forEach((m) => next.delete(m));
       } else {
-        meshNames.forEach(m => next.add(m));
+        meshNames.forEach((m) => next.add(m));
       }
       return next;
     });
@@ -175,7 +182,7 @@ export function DaeMeshPanel({
 
   // Toggle inclusion of a mesh in the JBeam creation selection (clean uncheck without side effects)
   const handleToggleMeshSelection = (meshName) => {
-    setSelectedMeshes(prev => {
+    setSelectedMeshes((prev) => {
       const next = new Set(prev);
       if (next.has(meshName)) {
         next.delete(meshName);
@@ -190,7 +197,7 @@ export function DaeMeshPanel({
 
   // Remove a specific mesh from selection (from chips)
   const handleRemoveMeshFromSelection = (meshName) => {
-    setSelectedMeshes(prev => {
+    setSelectedMeshes((prev) => {
       const next = new Set(prev);
       next.delete(meshName);
       return next;
@@ -241,11 +248,11 @@ export function DaeMeshPanel({
     const meshesArray = Array.from(selectedMeshes);
     const partKey = activePartKey;
     const slotKey = activeSlotKey;
-    const partDesc = customDescription.trim() || (
-      meshesArray.length === 1
-        ? meshesArray[0].replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-        : `${partKey.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())} Assembly`
-    );
+    const partDesc =
+      customDescription.trim() ||
+      (meshesArray.length === 1
+        ? meshesArray[0].replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+        : `${partKey.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())} Assembly`);
 
     setIsCreatingJBeam(true);
     setCreationSuccessMsg('');
@@ -272,7 +279,9 @@ export function DaeMeshPanel({
         });
       }
 
-      setCreationSuccessMsg(`Created ${fileName} with ${meshesArray.length} ${meshesArray.length === 1 ? 'mesh' : 'meshes'}!`);
+      setCreationSuccessMsg(
+        `Created ${fileName} with ${meshesArray.length} ${meshesArray.length === 1 ? 'mesh' : 'meshes'}!`
+      );
     } catch (err) {
       console.error('Failed to create JBeam for mesh(es):', err);
       setCreationErrorMsg(err.message || 'Failed to create JBeam file.');
@@ -286,17 +295,37 @@ export function DaeMeshPanel({
   const selectedCount = selectedMeshes.size;
 
   return (
-    <div className="dae-mesh-panel" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+    <div
+      className="dae-mesh-panel"
+      style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}
+    >
       {/* Panel Top Header & DAE Model Selector */}
-      <div className="dae-panel-header" style={{
-        padding: '12px 14px',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-        background: 'rgba(0, 0, 0, 0.2)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+      <div
+        className="dae-panel-header"
+        style={{
+          padding: '12px 14px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          background: 'rgba(0, 0, 0, 0.2)'
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '8px'
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <CubeIcon size={17} style={{ color: '#38bdf8' }} />
-            <span style={{ fontWeight: 600, fontSize: '13px', color: '#f1f5f9', letterSpacing: '0.02em' }}>
+            <span
+              style={{
+                fontWeight: 600,
+                fontSize: '13px',
+                color: '#f1f5f9',
+                letterSpacing: '0.02em'
+              }}
+            >
               3D Models (.DAE)
             </span>
           </div>
@@ -356,14 +385,16 @@ export function DaeMeshPanel({
         {/* Project DAE Dropdown Selector if workspace has files */}
         {discoveredDaeFiles && discoveredDaeFiles.length > 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <label style={{ fontSize: '11px', color: '#94a3b8', whiteSpace: 'nowrap' }}>Model:</label>
+            <label style={{ fontSize: '11px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
+              Model:
+            </label>
             <CustomSelect
               value={selectedDaePath || ''}
               onChange={(val) => onSelectDaePath && onSelectDaePath(val)}
               style={{ flex: 1 }}
             >
               <option value="__none__">-- No Visual Mesh --</option>
-              {discoveredDaeFiles.map(d => (
+              {discoveredDaeFiles.map((d) => (
                 <option key={d.path || d.name} value={d.path}>
                   {d.name}
                 </option>
@@ -375,33 +406,47 @@ export function DaeMeshPanel({
           </div>
         ) : (
           <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>
-            {visualMeshName ? `Active: ${visualMeshName}` : 'No .dae in folder — click Open DAE or Upload'}
+            {visualMeshName
+              ? `Active: ${visualMeshName}`
+              : 'No .dae in folder — click Open DAE or Upload'}
           </div>
         )}
       </div>
 
       {/* Main Body - Scrollable content with Part 1 and Part 2 */}
-      <div className="dae-panel-scroll" style={{ flex: 1, overflowY: 'auto', padding: '12px 14px' }}>
+      <div
+        className="dae-panel-scroll"
+        style={{ flex: 1, overflowY: 'auto', padding: '12px 14px' }}
+      >
         {!hasLoadedDae ? (
           discoveredDaeFiles && discoveredDaeFiles.length > 0 ? (
-            <div className="dae-empty-state" style={{
-              textAlign: 'center',
-              padding: '30px 16px',
-              background: 'rgba(255, 255, 255, 0.02)',
-              borderRadius: '8px',
-              border: '1px dashed rgba(56, 189, 248, 0.3)',
-              marginTop: '10px'
-            }}>
+            <div
+              className="dae-empty-state"
+              style={{
+                textAlign: 'center',
+                padding: '30px 16px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                borderRadius: '8px',
+                border: '1px dashed rgba(56, 189, 248, 0.3)',
+                marginTop: '10px'
+              }}
+            >
               <CubeIcon size={36} style={{ color: '#38bdf8', marginBottom: '12px' }} />
-              <h4 style={{ margin: '0 0 6px', fontSize: '13px', color: '#e2e8f0', fontWeight: 600 }}>
+              <h4
+                style={{ margin: '0 0 6px', fontSize: '13px', color: '#e2e8f0', fontWeight: 600 }}
+              >
                 Loading 3D Model ({selectedDaeName || discoveredDaeFiles[0]?.name})...
               </h4>
-              <p style={{ margin: '0 0 16px', fontSize: '11px', color: '#94a3b8', lineHeight: 1.5 }}>
+              <p
+                style={{ margin: '0 0 16px', fontSize: '11px', color: '#94a3b8', lineHeight: 1.5 }}
+              >
                 Reading submeshes and geometric data from project file.
               </p>
               <button
                 type="button"
-                onClick={() => onSelectDaePath && onSelectDaePath(selectedDaePath || discoveredDaeFiles[0].path)}
+                onClick={() =>
+                  onSelectDaePath && onSelectDaePath(selectedDaePath || discoveredDaeFiles[0].path)
+                }
                 className="btn-primary"
                 style={{
                   background: '#0284c7',
@@ -418,20 +463,28 @@ export function DaeMeshPanel({
               </button>
             </div>
           ) : (
-            <div className="dae-empty-state" style={{
-              textAlign: 'center',
-              padding: '30px 16px',
-              background: 'rgba(255, 255, 255, 0.02)',
-              borderRadius: '8px',
-              border: '1px dashed rgba(255, 255, 255, 0.12)',
-              marginTop: '10px'
-            }}>
+            <div
+              className="dae-empty-state"
+              style={{
+                textAlign: 'center',
+                padding: '30px 16px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                borderRadius: '8px',
+                border: '1px dashed rgba(255, 255, 255, 0.12)',
+                marginTop: '10px'
+              }}
+            >
               <CubeIcon size={36} style={{ color: '#475569', marginBottom: '12px' }} />
-              <h4 style={{ margin: '0 0 6px', fontSize: '13px', color: '#e2e8f0', fontWeight: 600 }}>
+              <h4
+                style={{ margin: '0 0 6px', fontSize: '13px', color: '#e2e8f0', fontWeight: 600 }}
+              >
                 No 3D Model Loaded
               </h4>
-              <p style={{ margin: '0 0 16px', fontSize: '11px', color: '#94a3b8', lineHeight: 1.5 }}>
-                Open a .DAE Collada vehicle mesh from your project folder or upload one to spawn submeshes and generate matching JBeam files.
+              <p
+                style={{ margin: '0 0 16px', fontSize: '11px', color: '#94a3b8', lineHeight: 1.5 }}
+              >
+                Open a .DAE Collada vehicle mesh from your project folder or upload one to spawn
+                submeshes and generate matching JBeam files.
               </p>
               <input
                 ref={emptyFileInputRef}
@@ -471,24 +524,36 @@ export function DaeMeshPanel({
             {/* PART 1: Submesh Explorer & Multi-Mesh 3D Spawner         */}
             {/* ======================================================== */}
             <div className="dae-section-part1" style={{ marginBottom: '20px' }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '8px'
-              }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '8px'
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#f1f5f9', letterSpacing: '0.02em' }}>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: '#f1f5f9',
+                      letterSpacing: '0.02em'
+                    }}
+                  >
                     1. 3D Submesh Explorer
                   </span>
-                  <span style={{
-                    fontSize: '10px',
-                    padding: '1px 6px',
-                    borderRadius: '10px',
-                    background: spawnedCount > 0 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                    color: spawnedCount > 0 ? '#38bdf8' : '#94a3b8',
-                    fontWeight: 600
-                  }}>
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      padding: '1px 6px',
+                      borderRadius: '10px',
+                      background:
+                        spawnedCount > 0 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+                      color: spawnedCount > 0 ? '#38bdf8' : '#94a3b8',
+                      fontWeight: 600
+                    }}
+                  >
                     {spawnedCount} / {visualMeshSubnames.length} in 3D
                   </span>
                 </div>
@@ -576,8 +641,10 @@ export function DaeMeshPanel({
                       fontSize: '10px',
                       borderRadius: '3px',
                       border: '1px solid',
-                      borderColor: filterTab === 'spawned' ? '#4ade80' : 'rgba(255, 255, 255, 0.08)',
-                      background: filterTab === 'spawned' ? 'rgba(74, 222, 128, 0.15)' : 'transparent',
+                      borderColor:
+                        filterTab === 'spawned' ? '#4ade80' : 'rgba(255, 255, 255, 0.08)',
+                      background:
+                        filterTab === 'spawned' ? 'rgba(74, 222, 128, 0.15)' : 'transparent',
                       color: filterTab === 'spawned' ? '#4ade80' : '#94a3b8',
                       cursor: 'pointer',
                       fontWeight: filterTab === 'spawned' ? 600 : 400
@@ -594,8 +661,10 @@ export function DaeMeshPanel({
                       fontSize: '10px',
                       borderRadius: '3px',
                       border: '1px solid',
-                      borderColor: filterTab === 'selected' ? '#f59e0b' : 'rgba(255, 255, 255, 0.08)',
-                      background: filterTab === 'selected' ? 'rgba(245, 158, 11, 0.15)' : 'transparent',
+                      borderColor:
+                        filterTab === 'selected' ? '#f59e0b' : 'rgba(255, 255, 255, 0.08)',
+                      background:
+                        filterTab === 'selected' ? 'rgba(245, 158, 11, 0.15)' : 'transparent',
                       color: filterTab === 'selected' ? '#f59e0b' : '#94a3b8',
                       cursor: 'pointer',
                       fontWeight: filterTab === 'selected' ? 600 : 400
@@ -606,14 +675,16 @@ export function DaeMeshPanel({
                 </div>
 
                 {/* Hierarchy View Mode & Root Prefix Bar */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '6px',
-                  fontSize: '10px',
-                  color: '#94a3b8'
-                }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                    fontSize: '10px',
+                    color: '#94a3b8'
+                  }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', minWidth: 0 }}>
                     {explorerViewMode === 'tree' && submeshTree.rootPrefix && (
                       <span
@@ -634,39 +705,44 @@ export function DaeMeshPanel({
                         {submeshTree.rootPrefix}_*
                       </span>
                     )}
-                    {explorerViewMode === 'tree' && allFolderIds.length > 0 && !searchQuery.trim() && (
-                      <button
-                        type="button"
-                        onClick={handleToggleExpandAll}
-                        style={{
-                          background: 'rgba(255, 255, 255, 0.05)',
-                          border: '1px solid rgba(255, 255, 255, 0.1)',
-                          borderRadius: '3px',
-                          color: '#cbd5e1',
-                          fontSize: '10px',
-                          padding: '1px 6px',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {areAllFoldersExpanded ? 'Collapse All' : 'Expand All'}
-                      </button>
-                    )}
+                    {explorerViewMode === 'tree' &&
+                      allFolderIds.length > 0 &&
+                      !searchQuery.trim() && (
+                        <button
+                          type="button"
+                          onClick={handleToggleExpandAll}
+                          style={{
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: '1px solid rgba(255, 255, 255, 0.1)',
+                            borderRadius: '3px',
+                            color: '#cbd5e1',
+                            fontSize: '10px',
+                            padding: '1px 6px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {areAllFoldersExpanded ? 'Collapse All' : 'Expand All'}
+                        </button>
+                      )}
                   </div>
 
-                  <div style={{
-                    display: 'inline-flex',
-                    background: 'rgba(0, 0, 0, 0.3)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '3px',
-                    overflow: 'hidden',
-                    flexShrink: 0
-                  }}>
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      background: 'rgba(0, 0, 0, 0.3)',
+                      border: '1px solid rgba(255, 255, 255, 0.1)',
+                      borderRadius: '3px',
+                      overflow: 'hidden',
+                      flexShrink: 0
+                    }}
+                  >
                     <button
                       type="button"
                       onClick={() => setExplorerViewMode('tree')}
                       title="Group submeshes into multi-level underscore prefix folders"
                       style={{
-                        background: explorerViewMode === 'tree' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
+                        background:
+                          explorerViewMode === 'tree' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
                         color: explorerViewMode === 'tree' ? '#38bdf8' : '#94a3b8',
                         border: 'none',
                         padding: '2px 7px',
@@ -682,7 +758,8 @@ export function DaeMeshPanel({
                       onClick={() => setExplorerViewMode('flat')}
                       title="Show flat list of all submeshes"
                       style={{
-                        background: explorerViewMode === 'flat' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
+                        background:
+                          explorerViewMode === 'flat' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
                         color: explorerViewMode === 'flat' ? '#38bdf8' : '#94a3b8',
                         border: 'none',
                         borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
@@ -699,17 +776,29 @@ export function DaeMeshPanel({
               </div>
 
               {/* Submeshes List (Hierarchical Underscore Tree or Flat Explorer) */}
-              <div className="submeshes-scroll-box" style={{
-                maxHeight: '260px',
-                overflowY: 'auto',
-                background: 'rgba(0, 0, 0, 0.25)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                borderRadius: '6px',
-                padding: '4px'
-              }}>
+              <div
+                className="submeshes-scroll-box"
+                style={{
+                  maxHeight: '260px',
+                  overflowY: 'auto',
+                  background: 'rgba(0, 0, 0, 0.25)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: '6px',
+                  padding: '4px'
+                }}
+              >
                 {filteredSubnames.length === 0 ? (
-                  <div style={{ padding: '14px', textAlign: 'center', fontSize: '11px', color: '#64748b' }}>
-                    {searchQuery ? `No meshes match "${searchQuery}"` : 'No meshes in this view filter'}
+                  <div
+                    style={{
+                      padding: '14px',
+                      textAlign: 'center',
+                      fontSize: '11px',
+                      color: '#64748b'
+                    }}
+                  >
+                    {searchQuery
+                      ? `No meshes match "${searchQuery}"`
+                      : 'No meshes in this view filter'}
                   </div>
                 ) : (
                   <SubmeshTreeList
@@ -733,26 +822,32 @@ export function DaeMeshPanel({
               </div>
 
               {/* Viewport Render Controls */}
-              <div style={{
-                marginTop: '10px',
-                padding: '8px 10px',
-                background: 'rgba(0, 0, 0, 0.15)',
-                borderRadius: '6px',
-                border: '1px solid rgba(255, 255, 255, 0.05)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px'
-              }}>
+              <div
+                style={{
+                  marginTop: '10px',
+                  padding: '8px 10px',
+                  background: 'rgba(0, 0, 0, 0.15)',
+                  borderRadius: '6px',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px'
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                  <label style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap' }}>Opacity:</label>
+                  <label style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                    Opacity:
+                  </label>
                   <input
                     type="range"
                     min="0.1"
                     max="1.0"
                     step="0.05"
                     value={meshOpacity}
-                    onChange={(e) => onMeshOpacityChange && onMeshOpacityChange(parseFloat(e.target.value))}
+                    onChange={(e) =>
+                      onMeshOpacityChange && onMeshOpacityChange(parseFloat(e.target.value))
+                    }
                     style={{ flex: 1, accentColor: '#38bdf8', height: '4px' }}
                   />
                   <span style={{ fontSize: '10px', color: '#cbd5e1', minWidth: '28px' }}>
@@ -760,18 +855,22 @@ export function DaeMeshPanel({
                   </span>
                 </div>
 
-                <label style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '10px',
-                  color: '#94a3b8',
-                  cursor: 'pointer'
-                }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '10px',
+                    color: '#94a3b8',
+                    cursor: 'pointer'
+                  }}
+                >
                   <input
                     type="checkbox"
                     checked={meshWireframe}
-                    onChange={(e) => onMeshWireframeChange && onMeshWireframeChange(e.target.checked)}
+                    onChange={(e) =>
+                      onMeshWireframeChange && onMeshWireframeChange(e.target.checked)
+                    }
                     style={{ accentColor: '#38bdf8' }}
                   />
                   <span>Wireframe</span>
@@ -810,4 +909,3 @@ export function DaeMeshPanel({
 }
 
 export default DaeMeshPanel;
-

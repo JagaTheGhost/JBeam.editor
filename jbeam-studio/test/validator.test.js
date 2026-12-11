@@ -40,7 +40,7 @@ export function runValidatorTests() {
   const validResult = validateJBeamDocument(validContent, 'vehicle_frame.jbeam');
 
   assert.strictEqual(validResult.isValid, true, 'vehicle_frame.jbeam should be valid');
-  const errorProblems = validResult.problems.filter(p => p.severity === 'error');
+  const errorProblems = validResult.problems.filter((p) => p.severity === 'error');
   assert.strictEqual(errorProblems.length, 0, 'vehicle_frame.jbeam should have zero errors');
   assert.ok(validResult.parts.vehicle_frame, 'vehicle_frame part must be parsed');
   assert.ok(validResult.parts.vehicle_frame.nodes, 'nodes must exist');
@@ -74,29 +74,29 @@ export function runValidatorTests() {
   assert.strictEqual(malformedResult.isValid, false, 'malformed_test.jbeam should fail validation');
   assert.ok(malformedResult.problems.length >= 4, 'Should identify multiple problems');
 
-  const messages = malformedResult.problems.map(p => p.message);
+  const messages = malformedResult.problems.map((p) => p.message);
 
   // Check duplicate node ID warning
   assert.ok(
-    messages.some(m => m.includes('Duplicate node ID "node_a"')),
+    messages.some((m) => m.includes('Duplicate node ID "node_a"')),
     'Must identify duplicate node ID'
   );
 
   // Check invalid non-numeric coordinate
   assert.ok(
-    messages.some(m => m.includes('invalid non-numeric coordinates')),
+    messages.some((m) => m.includes('invalid non-numeric coordinates')),
     'Must identify non-numeric coordinate'
   );
 
   // Check missing beam node reference
   assert.ok(
-    messages.some(m => m.includes('references non-existent node "ghost_node_1"')),
+    messages.some((m) => m.includes('references non-existent node "ghost_node_1"')),
     'Must identify beam reference to missing node'
   );
 
   // Check degenerate triangle
   assert.ok(
-    messages.some(m => m.includes('Degenerate triangle')),
+    messages.some((m) => m.includes('Degenerate triangle')),
     'Must identify degenerate triangle'
   );
 
@@ -116,8 +116,10 @@ export function runValidatorTests() {
 
   // 1. Without workspace index: flags as reference warning (inter-part candidate)
   const unindexedRes = validateJBeamDocument(testPartJBeam, 'sub_part.jbeam');
-  assert.strictEqual(unindexedRes.problems.filter(p => p.severity === 'error').length, 0);
-  assert.ok(unindexedRes.problems.some(p => p.message.includes('chassis_n1') && p.severity === 'warning'));
+  assert.strictEqual(unindexedRes.problems.filter((p) => p.severity === 'error').length, 0);
+  assert.ok(
+    unindexedRes.problems.some((p) => p.message.includes('chassis_n1') && p.severity === 'warning')
+  );
 
   // 2. With workspace index: resolves chassis_n1 to its owner part as an info notice
   const indexedRes = validateJBeamDocument(testPartJBeam, 'sub_part.jbeam', {
@@ -125,10 +127,11 @@ export function runValidatorTests() {
       nodeToPartMap: { chassis_n1: 'main_chassis' }
     }
   });
-  assert.strictEqual(indexedRes.problems.filter(p => p.severity === 'error').length, 0);
-  assert.strictEqual(indexedRes.problems.filter(p => p.severity === 'warning').length, 0);
-  assert.ok(indexedRes.problems.some(p => p.source === 'Inter-Part' && p.message.includes('main_chassis')));
+  assert.strictEqual(indexedRes.problems.filter((p) => p.severity === 'error').length, 0);
+  assert.strictEqual(indexedRes.problems.filter((p) => p.severity === 'warning').length, 0);
+  assert.ok(
+    indexedRes.problems.some((p) => p.source === 'Inter-Part' && p.message.includes('main_chassis'))
+  );
 
   console.log('✓ Validation diagnostics tests passed!');
 }
-

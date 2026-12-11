@@ -44,7 +44,8 @@ export function addOffsetToExpr(expr, delta) {
   };
 
   const deltaStr = delta >= 0 ? ` + ${formatDelta(delta)}` : ` - ${formatDelta(delta)}`;
-  const isQuoted = (expr.startsWith('"') && expr.endsWith('"')) || (expr.startsWith("'") && expr.endsWith("'"));
+  const isQuoted =
+    (expr.startsWith('"') && expr.endsWith('"')) || (expr.startsWith("'") && expr.endsWith("'"));
   const inner = isQuoted ? expr.slice(1, -1) : expr;
 
   if (inner.startsWith('$=')) {
@@ -81,7 +82,11 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
   try {
     dataBundle = decodeWithMeta(sourceText, 'document.jbeam', true);
   } catch (err) {
-    return { updatedText: sourceText, modifiedCount: 0, error: `Cannot parse AST for update: ${err.message}` };
+    return {
+      updatedText: sourceText,
+      modifiedCount: 0,
+      error: `Cannot parse AST for update: ${err.message}`
+    };
   }
 
   // Collect individual replacement operations: { range: [startLine, startCol, endLine, endCol], value: string }
@@ -95,7 +100,7 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
 
     const documentId = node.__meta?.unresolved
       ? (node.__meta.unresolved['0'] ?? node.id)
-      : (node.id || node.name);
+      : node.id || node.name;
 
     if (!documentId) continue;
 
@@ -108,7 +113,12 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
       if (metaDataStack && metaDataStack.length > 0) {
         const candidate = metaDataStack[0];
         if (candidate && candidate.id !== undefined && dataBundle.metaData[candidate.id]) {
-          if (!candidate.obj || candidate.obj[0] === undefined || candidate.obj[0] === documentId || candidate.obj['0'] === documentId) {
+          if (
+            !candidate.obj ||
+            candidate.obj[0] === undefined ||
+            candidate.obj[0] === documentId ||
+            candidate.obj['0'] === documentId
+          ) {
             matchedStartIndices.push(candidate.id);
           }
         }
@@ -119,9 +129,10 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
     // If not found via meta range or if node has no specific meta range, find occurrences across parts
     if (matchedStartIndices.length === 0) {
       const parts = dataBundle.data || {};
-      const targetParts = node.partName && parts[node.partName]
-        ? [node.partName]
-        : Object.keys(parts).filter(k => k !== '__meta');
+      const targetParts =
+        node.partName && parts[node.partName]
+          ? [node.partName]
+          : Object.keys(parts).filter((k) => k !== '__meta');
 
       for (const pKey of targetParts) {
         const p = parts[pKey];
@@ -172,9 +183,9 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
         targetY = rawLocal.y;
         targetZ = rawLocal.z;
       } else if (Array.isArray(node.totalOffset)) {
-        targetX -= (Number(node.totalOffset[0]) || 0);
-        targetY -= (Number(node.totalOffset[1]) || 0);
-        targetZ -= (Number(node.totalOffset[2]) || 0);
+        targetX -= Number(node.totalOffset[0]) || 0;
+        targetY -= Number(node.totalOffset[1]) || 0;
+        targetZ -= Number(node.totalOffset[2]) || 0;
       }
 
       const metas = [posXMeta, posYMeta, posZMeta];
@@ -240,7 +251,13 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
  * If the section exists, appends rows before the closing bracket.
  * If the section does not exist, creates the section before the closing brace of the part.
  */
-export function insertRowsIntoSectionLossless(sourceText, partName, sectionName, rowStrings, defaultHeader = null) {
+export function insertRowsIntoSectionLossless(
+  sourceText,
+  partName,
+  sectionName,
+  rowStrings,
+  defaultHeader = null
+) {
   if (!sourceText || !rowStrings || rowStrings.length === 0) {
     return { updatedText: sourceText, error: null };
   }
@@ -255,7 +272,7 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
   const parts = dataBundle.data;
   let targetPartName = partName;
   if (!parts[targetPartName]) {
-    const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+    const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
     if (validKeys.length > 0) targetPartName = validKeys[0];
     else return { updatedText: sourceText, error: `Part '${partName}' not found` };
   }
@@ -273,7 +290,10 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
 
     // Ensure previous non-empty, non-comment line has trailing comma BEFORE any inline comment
     let prevLineIdx = endLine - 1;
-    while (prevLineIdx >= 0 && (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))) {
+    while (
+      prevLineIdx >= 0 &&
+      (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))
+    ) {
       prevLineIdx--;
     }
     if (prevLineIdx >= 0) {
@@ -286,7 +306,7 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
       }
     }
 
-    const formattedRows = rowStrings.map(r => `${rowIndent}${r.trim()},`);
+    const formattedRows = rowStrings.map((r) => `${rowIndent}${r.trim()},`);
     lines.splice(endLine, 0, ...formattedRows);
 
     return { updatedText: lines.join('\n'), error: null };
@@ -302,7 +322,10 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
 
     // Ensure preceding non-comment line has trailing comma BEFORE any inline comment
     let prevLineIdx = endLine - 1;
-    while (prevLineIdx >= 0 && (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))) {
+    while (
+      prevLineIdx >= 0 &&
+      (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))
+    ) {
       prevLineIdx--;
     }
     if (prevLineIdx >= 0) {
@@ -318,7 +341,7 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
     const newSectionLines = [
       `${secIndent}"${sectionName}": [`,
       ...(defaultHeader ? [`${rowIndent}${defaultHeader},`] : []),
-      ...rowStrings.map(r => `${rowIndent}${r.trim()},`),
+      ...rowStrings.map((r) => `${rowIndent}${r.trim()},`),
       `${secIndent}],`
     ];
 
@@ -345,17 +368,22 @@ export function deleteRowFromSectionLossless(sourceText, partName, sectionName, 
   const parts = dataBundle.data;
   let targetPartName = partName;
   if (!parts[targetPartName]) {
-    const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+    const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
     if (validKeys.length > 0) targetPartName = validKeys[0];
     else return { updatedText: sourceText, deletedCount: 0, error: `Part '${partName}' not found` };
   }
 
   const part = parts[targetPartName];
-  if (!part[sectionName]) return { updatedText: sourceText, deletedCount: 0, error: `Section '${sectionName}' not found` };
+  if (!part[sectionName])
+    return {
+      updatedText: sourceText,
+      deletedCount: 0,
+      error: `Section '${sectionName}' not found`
+    };
 
   const section = part[sectionName];
   const rows = [];
-  const keys = Object.keys(section).filter(k => k !== '__meta');
+  const keys = Object.keys(section).filter((k) => k !== '__meta');
   for (const k of keys) {
     rows.push(section[k]);
   }
@@ -392,8 +420,14 @@ const formatNum = (num) => {
 /**
  * Adds a node (and optionally its mirrored counterpart) to the active part losslessly.
  */
-export function addNodeLossless(sourceText, partName, { id, pos, properties = {} }, symmetry = false) {
-  if (!id || !Array.isArray(pos)) return { updatedText: sourceText, error: 'Invalid node parameters' };
+export function addNodeLossless(
+  sourceText,
+  partName,
+  { id, pos, properties = {} },
+  symmetry = false
+) {
+  if (!id || !Array.isArray(pos))
+    return { updatedText: sourceText, error: 'Invalid node parameters' };
 
   const rowStrings = [];
   const x = Number(pos[0]) || 0;
@@ -413,7 +447,9 @@ export function addNodeLossless(sourceText, partName, { id, pos, properties = {}
     }
     if (symId && symId !== id) {
       const symCoords = getSymmetricCoordinates([x, y, z]);
-      rowStrings.push(`["${symId}", ${formatNum(symCoords[0])}, ${formatNum(symCoords[1])}, ${formatNum(symCoords[2])}${propsStr}]`);
+      rowStrings.push(
+        `["${symId}", ${formatNum(symCoords[0])}, ${formatNum(symCoords[1])}, ${formatNum(symCoords[2])}${propsStr}]`
+      );
     }
   }
 
@@ -430,8 +466,14 @@ export function addNodeLossless(sourceText, partName, { id, pos, properties = {}
  * Adds a beam (and optionally its mirrored counterpart) to the active part losslessly.
  * Supports cross-part mounting links (with BeamNG {"optional": true} and breakGroup).
  */
-export function addBeamLossless(sourceText, partName, { id1, id2, properties = {}, isCrossPart = false, breakGroup = null }, symmetry = false) {
-  if (!id1 || !id2 || id1 === id2) return { updatedText: sourceText, error: 'Invalid beam endpoints' };
+export function addBeamLossless(
+  sourceText,
+  partName,
+  { id1, id2, properties = {}, isCrossPart = false, breakGroup = null },
+  symmetry = false
+) {
+  if (!id1 || !id2 || id1 === id2)
+    return { updatedText: sourceText, error: 'Invalid beam endpoints' };
 
   const rowStrings = [];
   const beamProps = { ...properties };
@@ -462,7 +504,7 @@ export function addBeamLossless(sourceText, partName, { id1, id2, properties = {
 
   // If cross-part options were set at header level, reset optional & breakGroup to prevent leaking to subsequent beams
   if (isCrossPart) {
-    rowStrings.push(JSON.stringify({ optional: false, breakGroup: "" }));
+    rowStrings.push(JSON.stringify({ optional: false, breakGroup: '' }));
   }
 
   return insertRowsIntoSectionLossless(
@@ -477,7 +519,12 @@ export function addBeamLossless(sourceText, partName, { id1, id2, properties = {
 /**
  * Adds a triangle (and optionally its mirrored counterpart with inverted winding) losslessly.
  */
-export function addTriangleLossless(sourceText, partName, { id1, id2, id3, properties = {} }, symmetry = false) {
+export function addTriangleLossless(
+  sourceText,
+  partName,
+  { id1, id2, id3, properties = {} },
+  symmetry = false
+) {
   if (!id1 || !id2 || !id3) return { updatedText: sourceText, error: 'Invalid triangle vertices' };
 
   const rowStrings = [];
@@ -516,19 +563,39 @@ export function deleteNodeLossless(sourceText, partName, nodeId, cascade = true)
   let currentText = sourceText;
 
   // 1. Delete node row
-  const nodeRes = deleteRowFromSectionLossless(currentText, partName, 'nodes', (row) => row[0] === nodeId);
+  const nodeRes = deleteRowFromSectionLossless(
+    currentText,
+    partName,
+    'nodes',
+    (row) => row[0] === nodeId
+  );
   if (nodeRes.error) return nodeRes;
   currentText = nodeRes.updatedText;
 
   // 2. Cascade delete attached beams, triangles, and quads if requested
   if (cascade) {
-    const beamRes = deleteRowFromSectionLossless(currentText, partName, 'beams', (row) => row[0] === nodeId || row[1] === nodeId);
+    const beamRes = deleteRowFromSectionLossless(
+      currentText,
+      partName,
+      'beams',
+      (row) => row[0] === nodeId || row[1] === nodeId
+    );
     if (!beamRes.error) currentText = beamRes.updatedText;
 
-    const triRes = deleteRowFromSectionLossless(currentText, partName, 'triangles', (row) => row[0] === nodeId || row[1] === nodeId || row[2] === nodeId);
+    const triRes = deleteRowFromSectionLossless(
+      currentText,
+      partName,
+      'triangles',
+      (row) => row[0] === nodeId || row[1] === nodeId || row[2] === nodeId
+    );
     if (!triRes.error) currentText = triRes.updatedText;
 
-    const quadRes = deleteRowFromSectionLossless(currentText, partName, 'quads', (row) => row[0] === nodeId || row[1] === nodeId || row[2] === nodeId || row[3] === nodeId);
+    const quadRes = deleteRowFromSectionLossless(
+      currentText,
+      partName,
+      'quads',
+      (row) => row[0] === nodeId || row[1] === nodeId || row[2] === nodeId || row[3] === nodeId
+    );
     if (!quadRes.error) currentText = quadRes.updatedText;
   }
 
@@ -539,8 +606,11 @@ export function deleteNodeLossless(sourceText, partName, nodeId, cascade = true)
  * Deletes a beam by endpoint nodes losslessly.
  */
 export function deleteBeamLossless(sourceText, partName, id1, id2) {
-  return deleteRowFromSectionLossless(sourceText, partName, 'beams', (row) =>
-    (row[0] === id1 && row[1] === id2) || (row[0] === id2 && row[1] === id1)
+  return deleteRowFromSectionLossless(
+    sourceText,
+    partName,
+    'beams',
+    (row) => (row[0] === id1 && row[1] === id2) || (row[0] === id2 && row[1] === id1)
   );
 }
 
@@ -549,7 +619,14 @@ export function deleteBeamLossless(sourceText, partName, id1, id2) {
  * Supports updating existing inline option objects or adding a new inline object.
  * Optionally mirrors to the symmetric counterpart beam.
  */
-export function updateBeamTypeLossless(sourceText, partName, id1, id2, newBeamType, symmetry = false) {
+export function updateBeamTypeLossless(
+  sourceText,
+  partName,
+  id1,
+  id2,
+  newBeamType,
+  symmetry = false
+) {
   if (!sourceText || !id1 || !id2) return { updatedText: sourceText, error: 'Invalid parameters' };
 
   let currentText = sourceText;
@@ -566,24 +643,28 @@ export function updateBeamTypeLossless(sourceText, partName, id1, id2, newBeamTy
     const parts = dataBundle.data;
     let targetPartName = partName;
     if (!parts[targetPartName]) {
-      const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+      const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
       if (validKeys.length > 0) targetPartName = validKeys[0];
       else return { updatedText: txt, error: `Part '${partName}' not found` };
     }
 
     const part = parts[targetPartName];
-    const sectionName = (part.beams ? 'beams' : (part.hydros ? 'hydros' : null));
+    const sectionName = part.beams ? 'beams' : part.hydros ? 'hydros' : null;
     if (!sectionName || !part[sectionName]) {
       return { updatedText: txt, error: `Section 'beams' not found in part '${targetPartName}'` };
     }
 
     const section = part[sectionName];
-    const keys = Object.keys(section).filter(k => k !== '__meta');
+    const keys = Object.keys(section).filter((k) => k !== '__meta');
     let matchedRow = null;
 
     for (const k of keys) {
       const row = section[k];
-      if (row && (Array.isArray(row) || row.__meta?.type === 'array' || row['0'] !== undefined) && row.__meta?.range) {
+      if (
+        row &&
+        (Array.isArray(row) || row.__meta?.type === 'array' || row['0'] !== undefined) &&
+        row.__meta?.range
+      ) {
         const r0 = row[0] ?? row['0'];
         const r1 = row[1] ?? row['1'];
         if ((r0 === targetId1 && r1 === targetId2) || (r0 === targetId2 && r1 === targetId1)) {
@@ -655,7 +736,14 @@ export function updateBeamTypeLossless(sourceText, partName, id1, id2, newBeamTy
  * Updates arbitrary physical properties (e.g. beamSpring, beamDamp, beamDeform, beamStrength, beamPrecompression)
  * of a beam losslessly in the source JBeam. Supports bilateral symmetry.
  */
-export function updateBeamPropertiesLossless(sourceText, partName, id1, id2, newProperties = {}, symmetry = false) {
+export function updateBeamPropertiesLossless(
+  sourceText,
+  partName,
+  id1,
+  id2,
+  newProperties = {},
+  symmetry = false
+) {
   if (!sourceText || !id1 || !id2 || !newProperties || typeof newProperties !== 'object') {
     return { updatedText: sourceText, error: 'Invalid parameters' };
   }
@@ -673,24 +761,28 @@ export function updateBeamPropertiesLossless(sourceText, partName, id1, id2, new
     const parts = dataBundle.data;
     let targetPartName = partName;
     if (!parts[targetPartName]) {
-      const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+      const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
       if (validKeys.length > 0) targetPartName = validKeys[0];
       else return { updatedText: txt, error: `Part '${partName}' not found` };
     }
 
     const part = parts[targetPartName];
-    const sectionName = (part.beams ? 'beams' : (part.hydros ? 'hydros' : null));
+    const sectionName = part.beams ? 'beams' : part.hydros ? 'hydros' : null;
     if (!sectionName || !part[sectionName]) {
       return { updatedText: txt, error: `Section 'beams' not found in part '${targetPartName}'` };
     }
 
     const section = part[sectionName];
-    const keys = Object.keys(section).filter(k => k !== '__meta');
+    const keys = Object.keys(section).filter((k) => k !== '__meta');
     let matchedRow = null;
 
     for (const k of keys) {
       const row = section[k];
-      if (row && (Array.isArray(row) || row.__meta?.type === 'array' || row['0'] !== undefined) && row.__meta?.range) {
+      if (
+        row &&
+        (Array.isArray(row) || row.__meta?.type === 'array' || row['0'] !== undefined) &&
+        row.__meta?.range
+      ) {
         const r0 = row[0] ?? row['0'];
         const r1 = row[1] ?? row['1'];
         if ((r0 === targetId1 && r1 === targetId2) || (r0 === targetId2 && r1 === targetId1)) {
@@ -769,7 +861,13 @@ export function updateBeamPropertiesLossless(sourceText, partName, id1, id2, new
  * Updates physical properties (nodeWeight, nodeMaterial, frictionCoef, group) of a node losslessly
  * in the source JBeam. Supports bilateral symmetry.
  */
-export function updateNodePropertiesLossless(sourceText, partName, nodeId, newProperties = {}, symmetry = false) {
+export function updateNodePropertiesLossless(
+  sourceText,
+  partName,
+  nodeId,
+  newProperties = {},
+  symmetry = false
+) {
   if (!sourceText || !nodeId || !newProperties || typeof newProperties !== 'object') {
     return { updatedText: sourceText, error: 'Invalid parameters' };
   }
@@ -787,7 +885,7 @@ export function updateNodePropertiesLossless(sourceText, partName, nodeId, newPr
     const parts = dataBundle.data;
     let targetPartName = partName;
     if (!parts[targetPartName]) {
-      const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+      const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
       if (validKeys.length > 0) targetPartName = validKeys[0];
       else return { updatedText: txt, error: `Part '${partName}' not found` };
     }
@@ -798,12 +896,16 @@ export function updateNodePropertiesLossless(sourceText, partName, nodeId, newPr
     }
 
     const section = part.nodes;
-    const keys = Object.keys(section).filter(k => k !== '__meta');
+    const keys = Object.keys(section).filter((k) => k !== '__meta');
     let matchedRow = null;
 
     for (const k of keys) {
       const row = section[k];
-      if (row && (Array.isArray(row) || row.__meta?.type === 'array' || row['0'] !== undefined) && row.__meta?.range) {
+      if (
+        row &&
+        (Array.isArray(row) || row.__meta?.type === 'array' || row['0'] !== undefined) &&
+        row.__meta?.range
+      ) {
         const r0 = row[0] ?? row['0'];
         if (r0 === targetId) {
           matchedRow = row;
@@ -813,7 +915,10 @@ export function updateNodePropertiesLossless(sourceText, partName, nodeId, newPr
     }
 
     if (!matchedRow) {
-      return { updatedText: txt, error: `Node '${targetId}' not found in part '${targetPartName}'` };
+      return {
+        updatedText: txt,
+        error: `Node '${targetId}' not found in part '${targetPartName}'`
+      };
     }
 
     const [startLine, startCol, endLine, endCol] = matchedRow.__meta.range;
@@ -878,23 +983,30 @@ export function updateNodePropertiesLossless(sourceText, partName, nodeId, newPr
   return { updatedText: currentText, error: null };
 }
 
-
-
 /**
  * Deletes a triangle by its 3 vertex nodes losslessly.
  */
 export function deleteTriangleLossless(sourceText, partName, id1, id2, id3) {
   const set = new Set([id1, id2, id3]);
-  return deleteRowFromSectionLossless(sourceText, partName, 'triangles', (row) =>
-    row[0] && row[1] && row[2] && set.has(row[0]) && set.has(row[1]) && set.has(row[2])
+  return deleteRowFromSectionLossless(
+    sourceText,
+    partName,
+    'triangles',
+    (row) => row[0] && row[1] && row[2] && set.has(row[0]) && set.has(row[1]) && set.has(row[2])
   );
 }
 
 /**
  * Adds a quad (and optionally its mirrored counterpart with inverted winding) losslessly.
  */
-export function addQuadLossless(sourceText, partName, { id1, id2, id3, id4, properties = {} }, symmetry = false) {
-  if (!id1 || !id2 || !id3 || !id4) return { updatedText: sourceText, error: 'Invalid quad vertices' };
+export function addQuadLossless(
+  sourceText,
+  partName,
+  { id1, id2, id3, id4, properties = {} },
+  symmetry = false
+) {
+  if (!id1 || !id2 || !id3 || !id4)
+    return { updatedText: sourceText, error: 'Invalid quad vertices' };
 
   const rowStrings = [];
   if (properties && Object.keys(properties).length > 0) {
@@ -929,8 +1041,19 @@ export function addQuadLossless(sourceText, partName, { id1, id2, id3, id4, prop
  */
 export function deleteQuadLossless(sourceText, partName, id1, id2, id3, id4) {
   const set = new Set([id1, id2, id3, id4]);
-  return deleteRowFromSectionLossless(sourceText, partName, 'quads', (row) =>
-    row[0] && row[1] && row[2] && row[3] && set.has(row[0]) && set.has(row[1]) && set.has(row[2]) && set.has(row[3])
+  return deleteRowFromSectionLossless(
+    sourceText,
+    partName,
+    'quads',
+    (row) =>
+      row[0] &&
+      row[1] &&
+      row[2] &&
+      row[3] &&
+      set.has(row[0]) &&
+      set.has(row[1]) &&
+      set.has(row[2]) &&
+      set.has(row[3])
   );
 }
 
@@ -947,7 +1070,11 @@ export function deleteQuadLossless(sourceText, partName, id1, id2, id3, id4) {
  */
 export function quickConnectNodesLossless(sourceText, partName, nodeIds, options = {}) {
   if (!Array.isArray(nodeIds) || nodeIds.length < 2) {
-    return { updatedText: sourceText, createdType: null, error: 'Select at least 2 nodes to connect' };
+    return {
+      updatedText: sourceText,
+      createdType: null,
+      error: 'Select at least 2 nodes to connect'
+    };
   }
 
   const symmetry = Boolean(options.symmetry);
@@ -983,7 +1110,11 @@ export function quickConnectNodesLossless(sourceText, partName, nodeIds, options
     return { ...res, createdType: 'quad' };
   }
 
-  return { updatedText: sourceText, createdType: null, error: 'Select 2, 3, or 4 nodes to connect (got ' + nodeIds.length + ')' };
+  return {
+    updatedText: sourceText,
+    createdType: null,
+    error: 'Select 2, 3, or 4 nodes to connect (got ' + nodeIds.length + ')'
+  };
 }
 
 /**
@@ -1012,7 +1143,12 @@ export function extrudeNodesLossless(
   symmetry = false
 ) {
   if (!sourceText || !Array.isArray(nodeIds) || nodeIds.length === 0) {
-    return { updatedText: sourceText, newNodes: [], createdBeams: 0, error: 'No nodes selected for extrusion' };
+    return {
+      updatedText: sourceText,
+      newNodes: [],
+      createdBeams: 0,
+      error: 'No nodes selected for extrusion'
+    };
   }
 
   let currentText = sourceText;
@@ -1055,7 +1191,7 @@ export function extrudeNodesLossless(
 
   // 1. Create each extruded node
   for (const id of nodeIds) {
-    const srcNode = nodesData.find(n => n.id === id);
+    const srcNode = nodesData.find((n) => n.id === id);
     if (!srcNode || !Array.isArray(srcNode.pos)) continue;
 
     const newPos = [
@@ -1069,12 +1205,7 @@ export function extrudeNodesLossless(
     newNodes.push({ id: newId, pos: newPos, sourceId: id });
 
     // Add node losslessly
-    const nodeRes = addNodeLossless(
-      currentText,
-      partName,
-      { id: newId, pos: newPos },
-      symmetry
-    );
+    const nodeRes = addNodeLossless(currentText, partName, { id: newId, pos: newPos }, symmetry);
     if (!nodeRes.error) {
       currentText = nodeRes.updatedText;
     }
@@ -1166,9 +1297,12 @@ export function subdivideBeamLossless(
   { id1, id2, newNodeId, newPos, newNodes = [], properties = {} },
   symmetry = false
 ) {
-  const nodesToInsert = (Array.isArray(newNodes) && newNodes.length > 0)
-    ? newNodes
-    : (newNodeId && Array.isArray(newPos) ? [{ id: newNodeId, pos: newPos }] : []);
+  const nodesToInsert =
+    Array.isArray(newNodes) && newNodes.length > 0
+      ? newNodes
+      : newNodeId && Array.isArray(newPos)
+        ? [{ id: newNodeId, pos: newPos }]
+        : [];
 
   if (!sourceText || !id1 || !id2 || nodesToInsert.length === 0) {
     return { updatedText: sourceText, error: 'Invalid parameters for beam subdivision' };
@@ -1196,20 +1330,18 @@ export function subdivideBeamLossless(
 
   // 2. Add each intermediate node (with symmetry)
   for (const n of nodesToInsert) {
-    const nodeRes = addNodeLossless(
-      currentText,
-      partName,
-      { id: n.id, pos: n.pos },
-      symmetry
-    );
+    const nodeRes = addNodeLossless(currentText, partName, { id: n.id, pos: n.pos }, symmetry);
     if (nodeRes.error) {
-      return { updatedText: sourceText, error: `Failed to insert intermediate node: ${nodeRes.error}` };
+      return {
+        updatedText: sourceText,
+        error: `Failed to insert intermediate node: ${nodeRes.error}`
+      };
     }
     currentText = nodeRes.updatedText;
   }
 
   // 3. Chain the beam segments [id1 -> node1 -> node2 -> ... -> id2]
-  const chain = [id1, ...nodesToInsert.map(n => n.id), id2];
+  const chain = [id1, ...nodesToInsert.map((n) => n.id), id2];
   for (let k = 0; k < chain.length - 1; k++) {
     const segRes = addBeamLossless(
       currentText,
@@ -1218,7 +1350,10 @@ export function subdivideBeamLossless(
       symmetry
     );
     if (segRes.error) {
-      return { updatedText: sourceText, error: `Failed to insert split beam segment: ${segRes.error}` };
+      return {
+        updatedText: sourceText,
+        error: `Failed to insert split beam segment: ${segRes.error}`
+      };
     }
     currentText = segRes.updatedText;
   }
@@ -1250,7 +1385,11 @@ export function subdivideBeamLossless(
  */
 export function renameNodeLossless(sourceText, partName, oldNodeId, newNodeId, options = {}) {
   if (!sourceText || !oldNodeId || !newNodeId) {
-    return { updatedText: sourceText, renamedCount: 0, error: 'Invalid parameters for node rename' };
+    return {
+      updatedText: sourceText,
+      renamedCount: 0,
+      error: 'Invalid parameters for node rename'
+    };
   }
 
   const trimmedOld = String(oldNodeId).trim();
@@ -1263,25 +1402,34 @@ export function renameNodeLossless(sourceText, partName, oldNodeId, newNodeId, o
   try {
     dataBundle = decodeWithMeta(sourceText, 'document.jbeam', true);
   } catch (err) {
-    return { updatedText: sourceText, renamedCount: 0, replacements: [], error: `Parse error: ${err.message}` };
+    return {
+      updatedText: sourceText,
+      renamedCount: 0,
+      replacements: [],
+      error: `Parse error: ${err.message}`
+    };
   }
 
   const parts = dataBundle.data;
   let targetParts = [];
   if (options.allParts) {
-    targetParts = Object.keys(parts).filter(k => k !== '__meta');
+    targetParts = Object.keys(parts).filter((k) => k !== '__meta');
   } else if (parts[partName]) {
     targetParts = [partName];
   } else {
-    const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+    const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
     if (validKeys.length > 0) targetParts = [validKeys[0]];
-    else return { updatedText: sourceText, renamedCount: 0, replacements: [], error: `Part '${partName}' not found` };
+    else
+      return {
+        updatedText: sourceText,
+        renamedCount: 0,
+        replacements: [],
+        error: `Part '${partName}' not found`
+      };
   }
 
   // Build rename mappings: oldId -> newId, and if symmetry enabled, oldSym -> newSym
-  const renamePairs = [
-    { from: trimmedOld, to: trimmedNew }
-  ];
+  const renamePairs = [{ from: trimmedOld, to: trimmedNew }];
 
   if (options.symmetry) {
     const symOld = getSymmetricNodeId(trimmedOld);
@@ -1294,7 +1442,14 @@ export function renameNodeLossless(sourceText, partName, oldNodeId, newNodeId, o
   const lines = sourceText.split('\n');
   const replacements = [];
   const seenRanges = new Set();
-  const EXCLUDED_SECTIONS = new Set(['information', 'slotType', 'slots', 'slots2', 'variables', '__meta']);
+  const EXCLUDED_SECTIONS = new Set([
+    'information',
+    'slotType',
+    'slots',
+    'slots2',
+    'variables',
+    '__meta'
+  ]);
 
   for (const pKey of targetParts) {
     const part = parts[pKey];
@@ -1416,7 +1571,7 @@ export function flipSurfaceLossless(sourceText, partName, sectionName, nodeIds, 
   const parts = dataBundle.data;
   let targetPartName = partName;
   if (!parts[targetPartName]) {
-    const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+    const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
     if (validKeys.length > 0) targetPartName = validKeys[0];
     else return { updatedText: sourceText, flippedCount: 0, error: `Part '${partName}' not found` };
   }
@@ -1424,16 +1579,20 @@ export function flipSurfaceLossless(sourceText, partName, sectionName, nodeIds, 
   const part = parts[targetPartName];
   const secName = sectionName === 'quads' ? 'quads' : 'triangles';
   if (!part[secName]) {
-    return { updatedText: sourceText, flippedCount: 0, error: `Section '${secName}' not found in part '${targetPartName}'` };
+    return {
+      updatedText: sourceText,
+      flippedCount: 0,
+      error: `Section '${secName}' not found in part '${targetPartName}'`
+    };
   }
 
   const expectedCount = secName === 'quads' ? 4 : 3;
-  const targetNodeSet = new Set(nodeIds.map(n => String(n).trim()));
+  const targetNodeSet = new Set(nodeIds.map((n) => String(n).trim()));
 
   // If symmetry is enabled, also calculate the mirrored target node set
   let symNodeSet = null;
   if (options.symmetry) {
-    const symNodes = nodeIds.map(n => getSymmetricNodeId(n) || n);
+    const symNodes = nodeIds.map((n) => getSymmetricNodeId(n) || n);
     const isDistinct = symNodes.some((s, idx) => s !== nodeIds[idx]);
     if (isDistinct) {
       symNodeSet = new Set(symNodes);
@@ -1441,7 +1600,7 @@ export function flipSurfaceLossless(sourceText, partName, sectionName, nodeIds, 
   }
 
   const section = part[secName];
-  const rowKeys = Object.keys(section).filter(k => k !== '__meta');
+  const rowKeys = Object.keys(section).filter((k) => k !== '__meta');
   const replacements = [];
 
   for (const rk of rowKeys) {
@@ -1458,13 +1617,13 @@ export function flipSurfaceLossless(sourceText, partName, sectionName, nodeIds, 
 
     if (rowNodes.length !== expectedCount) continue;
 
-    const isDirectMatch = rowNodes.every(n => targetNodeSet.has(n));
-    const isSymMatch = symNodeSet && rowNodes.every(n => symNodeSet.has(n));
+    const isDirectMatch = rowNodes.every((n) => targetNodeSet.has(n));
+    const isSymMatch = symNodeSet && rowNodes.every((n) => symNodeSet.has(n));
 
     if (isDirectMatch || isSymMatch) {
       // Collect extra items (e.g. inline options dict, nonFlexMaterials)
       const extraItems = [];
-      const allRowKeys = Object.keys(row).filter(k => k !== '__meta');
+      const allRowKeys = Object.keys(row).filter((k) => k !== '__meta');
       for (const k of allRowKeys) {
         const idx = Number(k);
         if (!isNaN(idx) && idx >= expectedCount) {
@@ -1479,7 +1638,7 @@ export function flipSurfaceLossless(sourceText, partName, sectionName, nodeIds, 
 
       // Reverse nodes to flip winding order
       const reversedNodes = [...rowNodes].reverse();
-      const nodeStrings = reversedNodes.map(n => JSON.stringify(n));
+      const nodeStrings = reversedNodes.map((n) => JSON.stringify(n));
       const newRowText = `[${[...nodeStrings, ...extraItems].join(', ')}]`;
 
       replacements.push({
@@ -1519,9 +1678,7 @@ export function flipSurfaceLossless(sourceText, partName, sectionName, nodeIds, 
  * @returns {string}
  */
 export function getPartPrefix(partName, tabTitle = '') {
-  let base = (tabTitle || partName || 'p')
-    .replace(/\.jbeam$/i, '')
-    .trim();
+  let base = (tabTitle || partName || 'p').replace(/\.jbeam$/i, '').trim();
 
   // If there are underscores or dashes (e.g. pickup_hood -> ph_, test_2 -> t2_)
   const segments = base.split(/[_-]+/).filter(Boolean);
@@ -1558,7 +1715,8 @@ export function getPartPrefix(partName, tabTitle = '') {
  * @returns {{ updatedText: string, renamedCount: number, error: string | null }}
  */
 export function prefixAllNodesInPart(sourceText, partName, prefix) {
-  if (!sourceText || !prefix) return { updatedText: sourceText, renamedCount: 0, error: 'Invalid parameters' };
+  if (!sourceText || !prefix)
+    return { updatedText: sourceText, renamedCount: 0, error: 'Invalid parameters' };
 
   let dataBundle;
   try {
@@ -1570,7 +1728,7 @@ export function prefixAllNodesInPart(sourceText, partName, prefix) {
   const parts = dataBundle.data;
   let targetPartName = partName;
   if (!parts[targetPartName]) {
-    const validKeys = Object.keys(parts).filter(k => k !== '__meta');
+    const validKeys = Object.keys(parts).filter((k) => k !== '__meta');
     if (validKeys.length > 0) targetPartName = validKeys[0];
     else return { updatedText: sourceText, renamedCount: 0, error: `Part '${partName}' not found` };
   }
@@ -1614,8 +1772,17 @@ export function prefixAllNodesInPart(sourceText, partName, prefix) {
  * Losslessly updates a single [rpm, torque] point inside an engine/modifier LUT table
  * (e.g. mainEngine.torque) while preserving all comments and formatting.
  */
-export function updateTorqueTablePointLossless(sourceText, partName, sectionName, tableKey, pointIndex, newRpm, newTorque) {
-  if (!sourceText || pointIndex < 0) return { updatedText: sourceText, modified: false, error: 'Invalid parameters' };
+export function updateTorqueTablePointLossless(
+  sourceText,
+  partName,
+  sectionName,
+  tableKey,
+  pointIndex,
+  newRpm,
+  newTorque
+) {
+  if (!sourceText || pointIndex < 0)
+    return { updatedText: sourceText, modified: false, error: 'Invalid parameters' };
   let dataBundle;
   try {
     dataBundle = decodeWithMeta(sourceText, 'document.jbeam', true);
@@ -1624,17 +1791,21 @@ export function updateTorqueTablePointLossless(sourceText, partName, sectionName
   }
 
   const parts = dataBundle.data || {};
-  const partKeys = partName && parts[partName] ? [partName] : Object.keys(parts).filter(k => k !== '__meta');
+  const partKeys =
+    partName && parts[partName] ? [partName] : Object.keys(parts).filter((k) => k !== '__meta');
   const replacements = [];
 
   for (const pKey of partKeys) {
     const tbl = parts[pKey]?.[sectionName]?.[tableKey];
     if (!tbl || typeof tbl !== 'object') continue;
-    const rowKeys = Object.keys(tbl).filter(k => k !== '__meta' && !isNaN(Number(k))).sort((a, b) => Number(a) - Number(b));
+    const rowKeys = Object.keys(tbl)
+      .filter((k) => k !== '__meta' && !isNaN(Number(k)))
+      .sort((a, b) => Number(a) - Number(b));
     if (!rowKeys.length) continue;
 
     const firstRow = tbl[rowKeys[0]];
-    const hasHeader = firstRow && (typeof firstRow[0] === 'string' || typeof firstRow['0'] === 'string');
+    const hasHeader =
+      firstRow && (typeof firstRow[0] === 'string' || typeof firstRow['0'] === 'string');
     const dataKeys = hasHeader ? rowKeys.slice(1) : rowKeys;
     const targetRowKey = dataKeys[pointIndex];
     if (targetRowKey === undefined) continue;
@@ -1656,10 +1827,14 @@ export function updateTorqueTablePointLossless(sourceText, partName, sectionName
   }
 
   if (!replacements.length) {
-    return { updatedText: sourceText, modified: false, error: 'Target torque point not found in file' };
+    return {
+      updatedText: sourceText,
+      modified: false,
+      error: 'Target torque point not found in file'
+    };
   }
 
-  replacements.sort((a, b) => (b.range[2] - a.range[2]) || (b.range[3] - a.range[3]));
+  replacements.sort((a, b) => b.range[2] - a.range[2] || b.range[3] - a.range[3]);
   let updatedText = sourceText;
   for (const rep of replacements) {
     updatedText = replaceRangeInText(updatedText, rep.range, rep.value);
@@ -1682,17 +1857,21 @@ export function scaleTorqueTableLossless(sourceText, partName, sectionName, tabl
   }
 
   const parts = dataBundle.data || {};
-  const partKeys = partName && parts[partName] ? [partName] : Object.keys(parts).filter(k => k !== '__meta');
+  const partKeys =
+    partName && parts[partName] ? [partName] : Object.keys(parts).filter((k) => k !== '__meta');
   const replacements = [];
 
   for (const pKey of partKeys) {
     const tbl = parts[pKey]?.[sectionName]?.[tableKey];
     if (!tbl || typeof tbl !== 'object') continue;
-    const rowKeys = Object.keys(tbl).filter(k => k !== '__meta' && !isNaN(Number(k))).sort((a, b) => Number(a) - Number(b));
+    const rowKeys = Object.keys(tbl)
+      .filter((k) => k !== '__meta' && !isNaN(Number(k)))
+      .sort((a, b) => Number(a) - Number(b));
     if (!rowKeys.length) continue;
 
     const firstRow = tbl[rowKeys[0]];
-    const hasHeader = firstRow && (typeof firstRow[0] === 'string' || typeof firstRow['0'] === 'string');
+    const hasHeader =
+      firstRow && (typeof firstRow[0] === 'string' || typeof firstRow['0'] === 'string');
     const dataKeys = hasHeader ? rowKeys.slice(1) : rowKeys;
 
     for (const rk of dataKeys) {
@@ -1712,7 +1891,7 @@ export function scaleTorqueTableLossless(sourceText, partName, sectionName, tabl
     return { updatedText: sourceText, modifiedCount: 0, error: 'Target table not found in file' };
   }
 
-  replacements.sort((a, b) => (b.range[2] - a.range[2]) || (b.range[3] - a.range[3]));
+  replacements.sort((a, b) => b.range[2] - a.range[2] || b.range[3] - a.range[3]);
   let updatedText = sourceText;
   for (const rep of replacements) {
     updatedText = replaceRangeInText(updatedText, rep.range, rep.value);
@@ -1724,7 +1903,13 @@ export function scaleTorqueTableLossless(sourceText, partName, sectionName, tabl
  * Losslessly updates a scalar numeric/boolean/string property inside a named section
  * (e.g. mainEngine.revLimiterRPM or differential_R.gearRatio) while preserving comments & formatting.
  */
-export function updateSectionPropertyLossless(sourceText, partName, sectionName, propKey, newValue) {
+export function updateSectionPropertyLossless(
+  sourceText,
+  partName,
+  sectionName,
+  propKey,
+  newValue
+) {
   if (!sourceText || !sectionName || !propKey) {
     return { updatedText: sourceText, modified: false, error: 'Invalid parameters' };
   }
@@ -1736,18 +1921,27 @@ export function updateSectionPropertyLossless(sourceText, partName, sectionName,
   }
 
   const parts = dataBundle.data || {};
-  const partKeys = partName && parts[partName] ? [partName] : Object.keys(parts).filter(k => k !== '__meta');
+  const partKeys =
+    partName && parts[partName] ? [partName] : Object.keys(parts).filter((k) => k !== '__meta');
   let targetRange = null;
 
   for (const pKey of partKeys) {
     const sec = parts[pKey]?.[sectionName];
     if (!sec || typeof sec !== 'object' || !sec.__meta) continue;
 
-    const isArrayLike = Array.isArray(sec) || sec.__meta?.type === 'array' || Object.prototype.hasOwnProperty.call(sec, '0');
+    const isArrayLike =
+      Array.isArray(sec) ||
+      sec.__meta?.type === 'array' ||
+      Object.prototype.hasOwnProperty.call(sec, '0');
     for (let i = 0; i < dataBundle.metaData.length; i++) {
       const m = dataBundle.metaData[i];
       if (!m || m.type !== 'value' || m.key?.value !== propKey || !m.range) continue;
-      if (typeof m.value !== 'number' && typeof m.value !== 'boolean' && typeof m.value !== 'string') continue;
+      if (
+        typeof m.value !== 'number' &&
+        typeof m.value !== 'boolean' &&
+        typeof m.value !== 'string'
+      )
+        continue;
       let isMatch = m.parent === sec.__meta;
       if (!isMatch && isArrayLike) {
         let p = m.parent;
@@ -1767,7 +1961,11 @@ export function updateSectionPropertyLossless(sourceText, partName, sectionName,
   }
 
   if (!targetRange) {
-    return { updatedText: sourceText, modified: false, error: `Property "${propKey}" not found in "${sectionName}"` };
+    return {
+      updatedText: sourceText,
+      modified: false,
+      error: `Property "${propKey}" not found in "${sectionName}"`
+    };
   }
 
   let formatted;
@@ -1781,9 +1979,10 @@ export function updateSectionPropertyLossless(sourceText, partName, sectionName,
 
   // Preserve leading whitespace after ":" because sjsonParser starts valueMeta.range before skipWhiteSpace()
   const lines = sourceText.split('\n');
-  const firstSlice = targetRange[0] === targetRange[2]
-    ? lines[targetRange[0]].slice(targetRange[1], targetRange[3])
-    : lines[targetRange[0]].slice(targetRange[1]);
+  const firstSlice =
+    targetRange[0] === targetRange[2]
+      ? lines[targetRange[0]].slice(targetRange[1], targetRange[3])
+      : lines[targetRange[0]].slice(targetRange[1]);
   const leadingWs = (firstSlice.match(/^\s*/) || [''])[0];
 
   const updatedText = replaceRangeInText(sourceText, targetRange, `${leadingWs}${formatted}`);
@@ -1818,4 +2017,3 @@ export default {
   flipSurfaceLossless,
   addOffsetToExpr
 };
-

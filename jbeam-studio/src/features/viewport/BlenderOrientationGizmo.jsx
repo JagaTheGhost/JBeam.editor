@@ -141,7 +141,7 @@ export function BlenderOrientationGizmo({
 
     projected.sort((a, b) => a.depth - b.depth);
 
-    const orderKey = projected.map(p => p.axis.id).join(',');
+    const orderKey = projected.map((p) => p.axis.id).join(',');
     if (lastOrderRef.current !== orderKey) {
       lastOrderRef.current = orderKey;
       for (const item of projected) {
@@ -162,7 +162,10 @@ export function BlenderOrientationGizmo({
 
       const isHovered = curHover === axis.id;
       const isActive = curPreset === axis.preset;
-      const depthAlpha = Math.max(0.42, Math.min(1, 0.72 + (Number.isFinite(depth) ? depth : 0) * 0.28));
+      const depthAlpha = Math.max(
+        0.42,
+        Math.min(1, 0.72 + (Number.isFinite(depth) ? depth : 0) * 0.28)
+      );
       const xStr = x.toFixed(2);
       const yStr = y.toFixed(2);
 
@@ -326,7 +329,10 @@ export function BlenderOrientationGizmo({
       const right = new THREE.Vector3().crossVectors(cam.up, dir).negate().normalize();
       const up = new THREE.Vector3().copy(cam.up).normalize();
 
-      const pan = right.clone().multiplyScalar(-dx * 0.005).add(up.clone().multiplyScalar(dy * 0.005));
+      const pan = right
+        .clone()
+        .multiplyScalar(-dx * 0.005)
+        .add(up.clone().multiplyScalar(dy * 0.005));
       cam.position.add(pan);
       target.add(pan);
       controls.target.copy(target);
@@ -428,124 +434,124 @@ export function BlenderOrientationGizmo({
 
           {/* Render axes sorted by depth (mutated directly via refs for zero-lag 60fps sync) */}
           <g ref={axesContainerRef}>
-          {axesDef.map((axis) => {
-            const isHovered = hoveredAxis === axis.id;
-            const isActive = viewPreset === axis.preset;
-            const bubbleRadius = axis.isPositive ? 9 : (isHovered ? 7.5 : 5.5);
+            {axesDef.map((axis) => {
+              const isHovered = hoveredAxis === axis.id;
+              const isActive = viewPreset === axis.preset;
+              const bubbleRadius = axis.isPositive ? 9 : isHovered ? 7.5 : 5.5;
 
-            const getFill = () => {
-              if (axis.isPositive) {
-                if (axis.id === 'x-pos') return `url(#${gradXId})`;
-                if (axis.id === 'y-front') return `url(#${gradYId})`;
-                return `url(#${gradZId})`;
-              }
-              return isHovered ? axis.color : 'rgba(24, 30, 39, 0.92)';
-            };
+              const getFill = () => {
+                if (axis.isPositive) {
+                  if (axis.id === 'x-pos') return `url(#${gradXId})`;
+                  if (axis.id === 'y-front') return `url(#${gradYId})`;
+                  return `url(#${gradZId})`;
+                }
+                return isHovered ? axis.color : 'rgba(24, 30, 39, 0.92)';
+              };
 
-            const ensureRef = (key, el) => {
-              if (!axisDomRefs.current[axis.id]) axisDomRefs.current[axis.id] = {};
-              axisDomRefs.current[axis.id][key] = el;
-            };
+              const ensureRef = (key, el) => {
+                if (!axisDomRefs.current[axis.id]) axisDomRefs.current[axis.id] = {};
+                axisDomRefs.current[axis.id][key] = el;
+              };
 
-            return (
-              <g
-                key={axis.id}
-                ref={(el) => ensureRef('group', el)}
-                className={`gizmo-axis-group ${isHovered ? 'hovered' : ''} ${isActive ? 'active-axis' : ''}`}
-                style={{ cursor: 'pointer' }}
-                onPointerEnter={() => setHoveredAxis(axis.id)}
-                onPointerLeave={() => setHoveredAxis(null)}
-                onPointerDown={(e) => {
-                  dragRef.current.targetPreset = axis.preset;
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (onSetPreset) onSetPreset(axis.preset);
-                }}
-              >
-                {/* Connecting stem line */}
-                <line
-                  ref={(el) => ensureRef('line', el)}
-                  x1={center}
-                  y1={center}
-                  x2={center}
-                  y2={center}
-                  stroke={axis.color}
-                  strokeWidth={axis.isPositive ? 2 : 1.2}
-                  strokeDasharray={axis.isPositive ? 'none' : '2 2'}
-                  opacity={axis.isPositive ? 0.9 : 0.45}
-                  strokeLinecap="round"
-                />
-
-                {/* Active Axis Snapped Ring */}
-                {isActive && (
-                  <circle
-                    ref={(el) => ensureRef('activeRing', el)}
-                    cx={center}
-                    cy={center}
-                    r={bubbleRadius + 3}
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="1.75"
-                    opacity="0.95"
-                  />
-                )}
-
-                {/* Hover Halo */}
-                {isHovered && !isActive && (
-                  <circle
-                    ref={(el) => ensureRef('hoverRing', el)}
-                    cx={center}
-                    cy={center}
-                    r={bubbleRadius + 3}
-                    fill="none"
-                    stroke={axis.color}
-                    strokeWidth="1.5"
-                    opacity="0.85"
-                  />
-                )}
-
-                {/* Axis Bubble / Dot */}
-                <circle
-                  ref={(el) => ensureRef('bubble', el)}
-                  cx={center}
-                  cy={center}
-                  r={bubbleRadius}
-                  fill={getFill()}
-                  stroke={axis.isPositive ? 'rgba(255,255,255,0.22)' : axis.color}
-                  strokeWidth={axis.isPositive ? 0.8 : 1.6}
-                  style={{ transition: 'r 0.12s ease' }}
-                />
-
-                {/* Axis Letter Label */}
-                {(axis.isPositive || isHovered) && (
-                  <text
-                    ref={(el) => ensureRef('label', el)}
-                    x={center}
-                    y={center + 3.2}
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    fontSize={axis.isPositive ? '9' : '7.5'}
-                    fontWeight="700"
-                    fontFamily="system-ui, -apple-system, sans-serif"
-                    pointerEvents="none"
-                  >
-                    {axis.label}
-                  </text>
-                )}
-
-                {/* Generous Hit Area for easy clicking on small dots */}
-                <circle
-                  ref={(el) => ensureRef('hit', el)}
-                  cx={center}
-                  cy={center}
-                  r={bubbleRadius + 5}
-                  fill="transparent"
+              return (
+                <g
+                  key={axis.id}
+                  ref={(el) => ensureRef('group', el)}
+                  className={`gizmo-axis-group ${isHovered ? 'hovered' : ''} ${isActive ? 'active-axis' : ''}`}
                   style={{ cursor: 'pointer' }}
-                />
-              </g>
-            );
-          })}
+                  onPointerEnter={() => setHoveredAxis(axis.id)}
+                  onPointerLeave={() => setHoveredAxis(null)}
+                  onPointerDown={(e) => {
+                    dragRef.current.targetPreset = axis.preset;
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onSetPreset) onSetPreset(axis.preset);
+                  }}
+                >
+                  {/* Connecting stem line */}
+                  <line
+                    ref={(el) => ensureRef('line', el)}
+                    x1={center}
+                    y1={center}
+                    x2={center}
+                    y2={center}
+                    stroke={axis.color}
+                    strokeWidth={axis.isPositive ? 2 : 1.2}
+                    strokeDasharray={axis.isPositive ? 'none' : '2 2'}
+                    opacity={axis.isPositive ? 0.9 : 0.45}
+                    strokeLinecap="round"
+                  />
+
+                  {/* Active Axis Snapped Ring */}
+                  {isActive && (
+                    <circle
+                      ref={(el) => ensureRef('activeRing', el)}
+                      cx={center}
+                      cy={center}
+                      r={bubbleRadius + 3}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="1.75"
+                      opacity="0.95"
+                    />
+                  )}
+
+                  {/* Hover Halo */}
+                  {isHovered && !isActive && (
+                    <circle
+                      ref={(el) => ensureRef('hoverRing', el)}
+                      cx={center}
+                      cy={center}
+                      r={bubbleRadius + 3}
+                      fill="none"
+                      stroke={axis.color}
+                      strokeWidth="1.5"
+                      opacity="0.85"
+                    />
+                  )}
+
+                  {/* Axis Bubble / Dot */}
+                  <circle
+                    ref={(el) => ensureRef('bubble', el)}
+                    cx={center}
+                    cy={center}
+                    r={bubbleRadius}
+                    fill={getFill()}
+                    stroke={axis.isPositive ? 'rgba(255,255,255,0.22)' : axis.color}
+                    strokeWidth={axis.isPositive ? 0.8 : 1.6}
+                    style={{ transition: 'r 0.12s ease' }}
+                  />
+
+                  {/* Axis Letter Label */}
+                  {(axis.isPositive || isHovered) && (
+                    <text
+                      ref={(el) => ensureRef('label', el)}
+                      x={center}
+                      y={center + 3.2}
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize={axis.isPositive ? '9' : '7.5'}
+                      fontWeight="700"
+                      fontFamily="system-ui, -apple-system, sans-serif"
+                      pointerEvents="none"
+                    >
+                      {axis.label}
+                    </text>
+                  )}
+
+                  {/* Generous Hit Area for easy clicking on small dots */}
+                  <circle
+                    ref={(el) => ensureRef('hit', el)}
+                    cx={center}
+                    cy={center}
+                    r={bubbleRadius + 5}
+                    fill="transparent"
+                    style={{ cursor: 'pointer' }}
+                  />
+                </g>
+              );
+            })}
           </g>
 
           {/* Central Pivot Hub */}
@@ -570,7 +576,7 @@ export function BlenderOrientationGizmo({
         {/* Hover Tooltip (Styled, Dark Theme, Left Positioned) */}
         {hoveredAxis && (
           <div className="blender-gizmo-tooltip">
-            {axesDef.find(a => a.id === hoveredAxis)?.title}
+            {axesDef.find((a) => a.id === hoveredAxis)?.title}
           </div>
         )}
       </div>
@@ -588,7 +594,16 @@ export function BlenderOrientationGizmo({
           onPointerUp={handlePointerUpGizmo}
           onPointerCancel={handlePointerUpGizmo}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <circle cx="11" cy="11" r="7.5" />
             <line x1="20.5" y1="20.5" x2="16.3" y2="16.3" />
             <line x1="11" y1="8" x2="11" y2="14" />
@@ -600,7 +615,11 @@ export function BlenderOrientationGizmo({
         <button
           type="button"
           className={`gizmo-nav-btn ${isPanMode ? 'active' : ''}`}
-          title={isPanMode ? 'Pan Mode: ACTIVE (Click to return to Orbit, or press Esc)' : 'Toggle Pan Mode (Left-click & drag anywhere to pan view)'}
+          title={
+            isPanMode
+              ? 'Pan Mode: ACTIVE (Click to return to Orbit, or press Esc)'
+              : 'Toggle Pan Mode (Left-click & drag anywhere to pan view)'
+          }
           onClick={(e) => {
             e.stopPropagation();
             if (onTogglePan) onTogglePan();
@@ -610,7 +629,16 @@ export function BlenderOrientationGizmo({
           onPointerUp={handlePointerUpGizmo}
           onPointerCancel={handlePointerUpGizmo}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <polyline points="5 9 2 12 5 15" />
             <polyline points="9 5 12 2 15 5" />
             <polyline points="15 19 12 22 9 19" />
@@ -629,7 +657,16 @@ export function BlenderOrientationGizmo({
           title="Isometric 3D Perspective View (Iso)"
           onClick={() => onSetPreset && onSetPreset('iso')}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
             <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
             <line x1="12" y1="22.08" x2="12" y2="12" />
@@ -643,7 +680,16 @@ export function BlenderOrientationGizmo({
           title="Frame / Fit Entire Vehicle into View (. or Home)"
           onClick={() => onFit && onFit()}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <circle cx="12" cy="12" r="2.75" />
             <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8" />
             <path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8" />
@@ -657,4 +703,3 @@ export function BlenderOrientationGizmo({
 }
 
 export default BlenderOrientationGizmo;
-

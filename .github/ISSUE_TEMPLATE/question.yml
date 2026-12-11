@@ -1,0 +1,23 @@
+name: Question / Support
+description: Ask how to use a feature or get help with a modding workflow (Microsoft Store or GitHub users)
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a question about using JBeam.editor? Please check the [Wiki](https://github.com/JagaTheGhost/JBeam.editor/blob/main/wiki/Home.md) first, then ask below.
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your Question
+      description: Describe what you are trying to do in JBeam.editor.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: JBeam.editor Version (Optional)
+      placeholder: e.g. v0.5 (Microsoft Store)

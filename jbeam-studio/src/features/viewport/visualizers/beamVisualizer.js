@@ -7,16 +7,16 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { beamngToThree } from '../coordinateUtils.js';
 import { getCrashGroupColor, normalizeGroupList } from '../../jbeam/crashZonesParser.js';
-import {
-  BEAM_TYPE_COLORS,
-  SELECTION_COLOR
-} from '../../../domain/jbeam/constants.js';
-import {
-  extractNodeCoords,
-  normalizeBeamType
-} from '../../../domain/jbeam/elementUtils.js';
+import { BEAM_TYPE_COLORS, SELECTION_COLOR } from '../../../domain/jbeam/constants.js';
+import { extractNodeCoords, normalizeBeamType } from '../../../domain/jbeam/elementUtils.js';
 
-export function generateDashDotPositions(pos1, pos2, dashLen = 0.045, gapLen = 0.016, dotLen = 0.010) {
+export function generateDashDotPositions(
+  pos1,
+  pos2,
+  dashLen = 0.045,
+  gapLen = 0.016,
+  dotLen = 0.01
+) {
   const dir = new THREE.Vector3().subVectors(pos2, pos1);
   const totalLen = dir.length();
   if (totalLen <= 0.001) {
@@ -82,9 +82,11 @@ export function buildBeamsGroup(
 
   const focusConnected = options?.focusConnected;
   const isFocusActive = Boolean(focusConnected?.enabled);
-  const multiPartFocusNodeIds = options?.multiPartFocusNodeIds instanceof Set ? options.multiPartFocusNodeIds : null;
+  const multiPartFocusNodeIds =
+    options?.multiPartFocusNodeIds instanceof Set ? options.multiPartFocusNodeIds : null;
   const clashNodeIds = options?.clashNodeIds instanceof Set ? options.clashNodeIds : null;
-  const isMultiPartSubduedMode = (nonActiveStyle === 'mountPoints' || nonActiveStyle === 'crossBeams');
+  const isMultiPartSubduedMode =
+    nonActiveStyle === 'mountPoints' || nonActiveStyle === 'crossBeams';
 
   // Solid line segments (Normal, Hydro, Bounded, Anisotropic, etc.)
   const positions = [];
@@ -122,7 +124,7 @@ export function buildBeamsGroup(
   let maxStrength = -Infinity;
 
   if (isStiffnessMode || isDeformMode || isStrengthMode) {
-    const bKeys = Object.keys(beamsDict).filter(k => k !== '__meta');
+    const bKeys = Object.keys(beamsDict).filter((k) => k !== '__meta');
     for (const bk of bKeys) {
       const b = beamsDict[bk];
       if (!b || typeof b !== 'object') continue;
@@ -190,7 +192,11 @@ export function buildBeamsGroup(
 
   const getDeformHeatmapColor = (deform, strength) => {
     // Unbreakable or very high strength (FLT_MAX)
-    const isUnbreakable = deform === 'FLT_MAX' || strength === 'FLT_MAX' || Number(deform) >= 1e9 || Number(strength) >= 1e9;
+    const isUnbreakable =
+      deform === 'FLT_MAX' ||
+      strength === 'FLT_MAX' ||
+      Number(deform) >= 1e9 ||
+      Number(strength) >= 1e9;
     if (isUnbreakable) {
       return new THREE.Color(0x00e5ff); // Electric Cyan for unbreakable safety cell
     }
@@ -268,7 +274,7 @@ export function buildBeamsGroup(
     return null;
   };
 
-  const beamKeys = Object.keys(beamsDict).filter(k => k !== '__meta');
+  const beamKeys = Object.keys(beamsDict).filter((k) => k !== '__meta');
   for (const key of beamKeys) {
     const beam = beamsDict[key];
     if (!beam || typeof beam !== 'object') continue;
@@ -283,66 +289,72 @@ export function buildBeamsGroup(
 
     const node1 = res1.node;
     const node2 = res2.node;
-    const isCrossPart = !res1.isLocal || !res2.isLocal || (Boolean(node1.__isNonActive) !== Boolean(node2.__isNonActive));
+    const isCrossPart =
+      !res1.isLocal ||
+      !res2.isLocal ||
+      Boolean(node1.__isNonActive) !== Boolean(node2.__isNonActive);
 
     const [x1, y1, z1] = extractNodeCoords(node1);
     const [x2, y2, z2] = extractNodeCoords(node2);
     const pos1 = beamngToThree(x1, y1, z1);
     const pos2 = beamngToThree(x2, y2, z2);
 
-    const isSelected = (selectedBeamKey && (
-      selectedBeamKey === key ||
-      selectedBeamKey === beam.__beamKey ||
-      String(selectedBeamKey) === String(beam.__beamKey) ||
-      (beam.__partName && selectedBeamKey === `${beam.__partName}_${beam.__beamKey}`) ||
-      (beam.__partName && key === `${beam.__partName}_${selectedBeamKey}`) ||
-      selectedBeamKey === `${id1}_${id2}` ||
-      selectedBeamKey === `${id2}_${id1}`
-    )) || (selectedBeamInfo && (
-      (selectedBeamInfo.beamKey && (
-        selectedBeamInfo.beamKey === key ||
-        selectedBeamInfo.beamKey === beam.__beamKey ||
-        String(selectedBeamInfo.beamKey) === String(beam.__beamKey) ||
-        (beam.__partName && selectedBeamInfo.beamKey === `${beam.__partName}_${beam.__beamKey}`) ||
-        (beam.__partName && key === `${beam.__partName}_${selectedBeamInfo.beamKey}`) ||
-        selectedBeamInfo.beamKey === `${id1}_${id2}` ||
-        selectedBeamInfo.beamKey === `${id2}_${id1}`
-      )) ||
-      (selectedBeamInfo.partName && beam.__partName && selectedBeamInfo.partName === beam.__partName && (
-        selectedBeamInfo.beamKey === key ||
-        selectedBeamInfo.beamKey === beam.__beamKey ||
-        String(selectedBeamInfo.beamKey) === String(beam.__beamKey)
-      )) ||
-      (selectedBeamInfo.id1 && selectedBeamInfo.id2 && (
-        (selectedBeamInfo.id1 === id1 && selectedBeamInfo.id2 === id2) ||
-        (selectedBeamInfo.id1 === id2 && selectedBeamInfo.id2 === id1)
-      )) ||
-      (selectedBeamInfo.beam && (
-        (selectedBeamInfo.beam['id1:'] === id1 && selectedBeamInfo.beam['id2:'] === id2) ||
-        (selectedBeamInfo.beam['id1:'] === id2 && selectedBeamInfo.beam['id2:'] === id1)
-      ))
-    ));
+    const isSelected =
+      (selectedBeamKey &&
+        (selectedBeamKey === key ||
+          selectedBeamKey === beam.__beamKey ||
+          String(selectedBeamKey) === String(beam.__beamKey) ||
+          (beam.__partName && selectedBeamKey === `${beam.__partName}_${beam.__beamKey}`) ||
+          (beam.__partName && key === `${beam.__partName}_${selectedBeamKey}`) ||
+          selectedBeamKey === `${id1}_${id2}` ||
+          selectedBeamKey === `${id2}_${id1}`)) ||
+      (selectedBeamInfo &&
+        ((selectedBeamInfo.beamKey &&
+          (selectedBeamInfo.beamKey === key ||
+            selectedBeamInfo.beamKey === beam.__beamKey ||
+            String(selectedBeamInfo.beamKey) === String(beam.__beamKey) ||
+            (beam.__partName &&
+              selectedBeamInfo.beamKey === `${beam.__partName}_${beam.__beamKey}`) ||
+            (beam.__partName && key === `${beam.__partName}_${selectedBeamInfo.beamKey}`) ||
+            selectedBeamInfo.beamKey === `${id1}_${id2}` ||
+            selectedBeamInfo.beamKey === `${id2}_${id1}`)) ||
+          (selectedBeamInfo.partName &&
+            beam.__partName &&
+            selectedBeamInfo.partName === beam.__partName &&
+            (selectedBeamInfo.beamKey === key ||
+              selectedBeamInfo.beamKey === beam.__beamKey ||
+              String(selectedBeamInfo.beamKey) === String(beam.__beamKey))) ||
+          (selectedBeamInfo.id1 &&
+            selectedBeamInfo.id2 &&
+            ((selectedBeamInfo.id1 === id1 && selectedBeamInfo.id2 === id2) ||
+              (selectedBeamInfo.id1 === id2 && selectedBeamInfo.id2 === id1))) ||
+          (selectedBeamInfo.beam &&
+            ((selectedBeamInfo.beam['id1:'] === id1 && selectedBeamInfo.beam['id2:'] === id2) ||
+              (selectedBeamInfo.beam['id1:'] === id2 && selectedBeamInfo.beam['id2:'] === id1)))));
 
     if (isSelected) {
       selectedEndpoints = { pos1, pos2 };
     }
 
-    const isConnectedBeam = isFocusActive && (
-      focusConnected.connectedBeamKeys.has(key) ||
-      (beam.__beamKey && focusConnected.connectedBeamKeys.has(beam.__beamKey)) ||
-      (beam.__partName && beam.__beamKey && focusConnected.connectedBeamKeys.has(`${beam.__partName}_${beam.__beamKey}`)) ||
-      focusConnected.connectedBeamKeys.has(`${id1}_${id2}`) ||
-      focusConnected.connectedBeamKeys.has(`${id2}_${id1}`) ||
-      focusConnected.selectedNodeIds.has(id1) ||
-      focusConnected.selectedNodeIds.has(id2)
-    );
+    const isConnectedBeam =
+      isFocusActive &&
+      (focusConnected.connectedBeamKeys.has(key) ||
+        (beam.__beamKey && focusConnected.connectedBeamKeys.has(beam.__beamKey)) ||
+        (beam.__partName &&
+          beam.__beamKey &&
+          focusConnected.connectedBeamKeys.has(`${beam.__partName}_${beam.__beamKey}`)) ||
+        focusConnected.connectedBeamKeys.has(`${id1}_${id2}`) ||
+        focusConnected.connectedBeamKeys.has(`${id2}_${id1}`) ||
+        focusConnected.selectedNodeIds.has(id1) ||
+        focusConnected.selectedNodeIds.has(id2));
 
     const actualBeamType = normalizeBeamType(beam.beamType);
     const normType = isCrossPart ? '|VIRTUAL' : actualBeamType;
-    if (typeFilters?.beams && (
-      typeFilters.beams[normType] === false ||
-      (isCrossPart && typeFilters.beams[actualBeamType] === false)
-    )) {
+    if (
+      typeFilters?.beams &&
+      (typeFilters.beams[normType] === false ||
+        (isCrossPart && typeFilters.beams[actualBeamType] === false))
+    ) {
       continue;
     }
 
@@ -352,7 +364,10 @@ export function buildBeamsGroup(
 
     // Cross-part beams connecting to external parts ALWAYS render with technical Dash-Dot chain lines (— · — · —)!
     if (isCrossPart) {
-      const dashDotCoords = nonActiveStyle === 'crossBeams' ? [pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z] : generateDashDotPositions(pos1, pos2);
+      const dashDotCoords =
+        nonActiveStyle === 'crossBeams'
+          ? [pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z]
+          : generateDashDotPositions(pos1, pos2);
       let crossColor;
       if (isSelected) {
         crossColor = new THREE.Color(SELECTION_COLOR);
@@ -362,7 +377,9 @@ export function buildBeamsGroup(
         crossColor = new THREE.Color(0x00e676); // Neon Green for active links in Mount Points mode
       } else if (colorMode === 'type') {
         // Keep dash-dot (-·-·-) pattern to denote external linkage, while coloring by actual BeamNG physics type!
-        crossColor = new THREE.Color(BEAM_TYPE_COLORS[actualBeamType] || BEAM_TYPE_COLORS['|NORMAL']);
+        crossColor = new THREE.Color(
+          BEAM_TYPE_COLORS[actualBeamType] || BEAM_TYPE_COLORS['|NORMAL']
+        );
       } else if (colorMode === 'default') {
         // Distinct Electric Orchid Purple in Normal View so external linkages NEVER clash with Cyan normal or Amber support beams
         crossColor = new THREE.Color(0xc084fc);
@@ -416,7 +433,11 @@ export function buildBeamsGroup(
     }
 
     if (isNonActive) {
-      if (nonActiveStyle === 'cadWire' || nonActiveStyle === 'mountPoints' || nonActiveStyle === 'crossBeams') {
+      if (
+        nonActiveStyle === 'cadWire' ||
+        nonActiveStyle === 'mountPoints' ||
+        nonActiveStyle === 'crossBeams'
+      ) {
         if (isSelected) {
           colorHelper.setHex(SELECTION_COLOR);
         } else {
@@ -494,7 +515,12 @@ export function buildBeamsGroup(
       const rawDeform = beam.deformGroup || beam['deformGroup:'];
       const bList = normalizeGroupList(rawBreak);
       const dList = normalizeGroupList(rawDeform);
-      const allGroups = crashGroupType === 'break' ? bList : (crashGroupType === 'deform' ? dList : [...bList, ...dList]);
+      const allGroups =
+        crashGroupType === 'break'
+          ? bList
+          : crashGroupType === 'deform'
+            ? dList
+            : [...bList, ...dList];
 
       if (allGroups.length > 0) {
         if (activeCrashGroup) {
@@ -526,7 +552,7 @@ export function buildBeamsGroup(
     if (isFocusActive && !isConnectedBeam && !isSelected) {
       colorHelper.multiplyScalar(0.14);
     } else if (isMultiPartSubduedMode && !isSelected && !isCrossPart) {
-      colorHelper.multiplyScalar(0.20);
+      colorHelper.multiplyScalar(0.2);
     }
 
     if (isCrossPart) {
@@ -544,7 +570,7 @@ export function buildBeamsGroup(
         beamType: '|VIRTUAL',
         isSupport: false,
         isVirtual: true,
-        externalNodeId: !isLocal1 ? id1 : id2,
+        externalNodeId: !res1.isLocal ? id1 : id2,
         beamData: beam,
         pos1,
         pos2,
@@ -634,12 +660,17 @@ export function buildBeamsGroup(
 
     if (beamShapeMode === '3d') {
       const segCount = positions.length / 6;
-      const rodGeom = new THREE.CylinderGeometry(0.0048 * beamThickness, 0.0048 * beamThickness, 1, 8);
+      const rodGeom = new THREE.CylinderGeometry(
+        0.0048 * beamThickness,
+        0.0048 * beamThickness,
+        1,
+        8
+      );
       const rodMat = new THREE.MeshStandardMaterial({
         roughness: 0.45,
         metalness: 0.12,
         transparent: true,
-        opacity: isMultiPartSubduedMode ? 0.28 : (isTypeMode ? 0.95 : 0.84)
+        opacity: isMultiPartSubduedMode ? 0.28 : isTypeMode ? 0.95 : 0.84
       });
       const instanced = new THREE.InstancedMesh(rodGeom, rodMat, segCount);
       instanced.name = '3d_beams_instanced';
@@ -682,7 +713,13 @@ export function buildBeamsGroup(
         linewidth: 1.5 * beamThickness,
         worldUnits: false,
         transparent: true,
-        opacity: isMultiPartSubduedMode ? 0.22 : (nonActiveStyle === 'cadWire' ? 0.88 : (isTypeMode ? 0.95 : 0.62)),
+        opacity: isMultiPartSubduedMode
+          ? 0.22
+          : nonActiveStyle === 'cadWire'
+            ? 0.88
+            : isTypeMode
+              ? 0.95
+              : 0.62,
         resolution: resVec
       });
       const wideLines = new LineSegments2(wideGeom, wideMat);
@@ -695,7 +732,13 @@ export function buildBeamsGroup(
         vertexColors: true,
         linewidth: 1.5,
         transparent: true,
-        opacity: isMultiPartSubduedMode ? 0.18 : (nonActiveStyle === 'cadWire' ? 0.85 : (isTypeMode ? 0.92 : 0.52))
+        opacity: isMultiPartSubduedMode
+          ? 0.18
+          : nonActiveStyle === 'cadWire'
+            ? 0.85
+            : isTypeMode
+              ? 0.92
+              : 0.52
       });
 
       const lines = new THREE.LineSegments(geometry, material);
@@ -720,7 +763,7 @@ export function buildBeamsGroup(
         roughness: 0.45,
         metalness: 0.12,
         transparent: true,
-        opacity: isMultiPartSubduedMode ? 0.28 : (isTypeMode ? 0.95 : 0.84)
+        opacity: isMultiPartSubduedMode ? 0.28 : isTypeMode ? 0.95 : 0.84
       });
       const instancedDashes = new THREE.InstancedMesh(dashGeom, dashMat, segCount * dashesPerSeg);
       instancedDashes.name = '3d_support_dashes_instanced';
@@ -740,7 +783,7 @@ export function buildBeamsGroup(
         pB.set(supportPositions[pi + 3], supportPositions[pi + 4], supportPositions[pi + 5]);
         dir.subVectors(pB, pA);
         const len = dir.length();
-        const dashLen = len > 0.001 ? (len / (dashesPerSeg * 2)) : 0;
+        const dashLen = len > 0.001 ? len / (dashesPerSeg * 2) : 0;
         if (len > 0.001) {
           dummy.quaternion.setFromUnitVectors(up, dir.clone().divideScalar(len));
         }
@@ -771,7 +814,7 @@ export function buildBeamsGroup(
         linewidth: 1.5 * beamThickness,
         worldUnits: false,
         transparent: true,
-        opacity: isMultiPartSubduedMode ? 0.22 : (isTypeMode ? 0.94 : 0.58),
+        opacity: isMultiPartSubduedMode ? 0.22 : isTypeMode ? 0.94 : 0.58,
         resolution: resVec
       });
       const wideSupLines = new LineSegments2(wideSupGeom, wideSupMat);
@@ -787,7 +830,7 @@ export function buildBeamsGroup(
         gapSize: 0.025,
         linewidth: 1.5,
         transparent: true,
-        opacity: isMultiPartSubduedMode ? 0.18 : (isTypeMode ? 0.92 : 0.50)
+        opacity: isMultiPartSubduedMode ? 0.18 : isTypeMode ? 0.92 : 0.5
       });
 
       const supportLines = new THREE.LineSegments(supportGeometry, dashedMat);
@@ -814,7 +857,7 @@ export function buildBeamsGroup(
         linewidth: (isMultiPartSubduedMode ? 2.5 : 2) * beamThickness,
         worldUnits: false,
         transparent: true,
-        opacity: (isMultiPartSubduedMode || isTypeMode) ? 1.0 : 0.82,
+        opacity: isMultiPartSubduedMode || isTypeMode ? 1.0 : 0.82,
         resolution: resVec
       });
       const wideVirtLines = new LineSegments2(wideVirtGeom, wideVirtMat);
@@ -827,7 +870,7 @@ export function buildBeamsGroup(
         vertexColors: true,
         linewidth: isMultiPartSubduedMode ? 2.5 : 2,
         transparent: true,
-        opacity: (isMultiPartSubduedMode || isTypeMode) ? 1.0 : 0.78
+        opacity: isMultiPartSubduedMode || isTypeMode ? 1.0 : 0.78
       });
 
       const virtualLines = new THREE.LineSegments(virtualGeometry, virtualMat);
@@ -853,12 +896,17 @@ export function buildBeamsGroup(
       }
     }
 
-    const torusGeom = new THREE.TorusGeometry(nonActiveStyle === 'crossBeams' ? 0.026 : 0.018, nonActiveStyle === 'crossBeams' ? 0.0045 : 0.003, 8, 16);
+    const torusGeom = new THREE.TorusGeometry(
+      nonActiveStyle === 'crossBeams' ? 0.026 : 0.018,
+      nonActiveStyle === 'crossBeams' ? 0.0045 : 0.003,
+      8,
+      16
+    );
     for (const [, item] of uniqueAnchors) {
       const ringMat = new THREE.MeshBasicMaterial({
         color: item.color.getHex(),
         transparent: true,
-        opacity: isTypeMode ? 0.95 : 0.80
+        opacity: isTypeMode ? 0.95 : 0.8
       });
       const ringMesh = new THREE.Mesh(torusGeom, ringMat);
       ringMesh.position.copy(item.pos);
@@ -924,7 +972,10 @@ export function buildBeamsGroup(
       const cylMesh = new THREE.Mesh(cylGeom, cylMat);
       const mid = new THREE.Vector3().addVectors(h.pos1, h.pos2).multiplyScalar(0.5);
       cylMesh.position.copy(mid);
-      cylMesh.quaternion.setFromUnitVectors(upVec, new THREE.Vector3().subVectors(h.pos2, h.pos1).normalize());
+      cylMesh.quaternion.setFromUnitVectors(
+        upVec,
+        new THREE.Vector3().subVectors(h.pos2, h.pos1).normalize()
+      );
       hydroGroup.add(cylMesh);
     }
     group.add(hydroGroup);
@@ -954,13 +1005,13 @@ export function buildBeamsGroup(
         opacity: dimmed ? 0.25 : 1.0
       });
 
-      const bodyLen = Math.min(0.10, Math.max(0.03, dist * 0.26));
+      const bodyLen = Math.min(0.1, Math.max(0.03, dist * 0.26));
       const bodyMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, bodyLen, 8), mat);
       bodyMesh.position.copy(mid);
       bodyMesh.quaternion.copy(quat);
       boundedGroup.add(bodyMesh);
 
-      const collarGeom = new THREE.CylinderGeometry(0.019, 0.019, 0.010, 8);
+      const collarGeom = new THREE.CylinderGeometry(0.019, 0.019, 0.01, 8);
       for (const sign of [-1, 1]) {
         const collar = new THREE.Mesh(collarGeom, mat);
         collar.position.copy(mid).addScaledVector(dir, sign * (bodyLen * 0.55));

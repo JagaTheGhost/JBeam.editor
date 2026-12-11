@@ -81,12 +81,7 @@ const SC_PRIMARY_KEYS = [
   'pressureRatePSI'
 ];
 
-const N2O_PRIMARY_KEYS = [
-  'addedPower',
-  'cutInRPM',
-  'cutInRange',
-  'minimumGear'
-];
+const N2O_PRIMARY_KEYS = ['addedPower', 'cutInRPM', 'cutInRange', 'minimumGear'];
 
 export function useMechanicalMetrics(overview, targetParts = null) {
   const engineBundle = useMemo(() => resolveMechanicalEngineBundle(targetParts), [targetParts]);
@@ -120,8 +115,8 @@ export function useMechanicalMetrics(overview, targetParts = null) {
 
   const gearboxInfo = useMemo(() => {
     const realRatios = overview?.gearboxSpecs?.ratios;
-    const realDiff = (overview?.diffSpecs || []).find(d => d.gearRatio > 0)?.gearRatio;
-    const realTireR = (overview?.brakesList || []).find(b => b.radius > 0)?.radius;
+    const realDiff = (overview?.diffSpecs || []).find((d) => d.gearRatio > 0)?.gearRatio;
+    const realTireR = (overview?.brakesList || []).find((b) => b.radius > 0)?.radius;
 
     const hasRealRatios = Array.isArray(realRatios) && realRatios.length > 0;
     const ratios = hasRealRatios ? realRatios : [];
@@ -155,7 +150,15 @@ export function useMechanicalMetrics(overview, targetParts = null) {
 
   const flowStages = useMemo(() => {
     const devs = overview?.devicesList || [];
-    const order = ['engine', 'coupling', 'gearbox', 'transfercase', 'shaft', 'differential', 'accessory'];
+    const order = [
+      'engine',
+      'coupling',
+      'gearbox',
+      'transfercase',
+      'shaft',
+      'differential',
+      'accessory'
+    ];
     const labels = {
       engine: 'Power Source',
       coupling: 'Clutch / TC',
@@ -166,21 +169,26 @@ export function useMechanicalMetrics(overview, targetParts = null) {
       accessory: 'Accessories'
     };
     return order
-      .map(cat => ({
+      .map((cat) => ({
         category: cat,
         title: labels[cat],
-        devices: devs.filter(d => d.category === cat)
+        devices: devs.filter((d) => d.category === cat)
       }))
-      .filter(s => s.devices.length > 0);
+      .filter((s) => s.devices.length > 0);
   }, [overview]);
 
   const massKg = overview?.vehicleBalance?.totalMassKg || 0;
-  const hpPerTon = massKg > 0 && peakMetrics.maxHp > 0 ? Math.round((peakMetrics.maxHp / (massKg / 1000)) * 10) / 10 : 0;
-  const kgPerHp = massKg > 0 && peakMetrics.maxHp > 0 ? Math.round((massKg / peakMetrics.maxHp) * 100) / 100 : 0;
+  const hpPerTon =
+    massKg > 0 && peakMetrics.maxHp > 0
+      ? Math.round((peakMetrics.maxHp / (massKg / 1000)) * 10) / 10
+      : 0;
+  const kgPerHp =
+    massKg > 0 && peakMetrics.maxHp > 0 ? Math.round((massKg / peakMetrics.maxHp) * 100) / 100 : 0;
   const firstGearRatio = gearboxInfo.ratios[0] || 0;
-  const peakWheelTorqueNm = firstGearRatio > 0 && peakMetrics.maxTorque > 0
-    ? Math.round(peakMetrics.maxTorque * firstGearRatio * gearboxInfo.finalDrive)
-    : 0;
+  const peakWheelTorqueNm =
+    firstGearRatio > 0 && peakMetrics.maxTorque > 0
+      ? Math.round(peakMetrics.maxTorque * firstGearRatio * gearboxInfo.finalDrive)
+      : 0;
 
   return {
     engineBundle,
@@ -203,7 +211,9 @@ export function MechanicalWorkspaceHeader({
   onChangeCenterView
 }) {
   const { engineBundle, peakMetrics, gearboxInfo } = useMechanicalMetrics(overview, targetParts);
-  const issueCount = (overview?.powertrainIssues || []).filter(i => i.severity === 'error').length;
+  const issueCount = (overview?.powertrainIssues || []).filter(
+    (i) => i.severity === 'error'
+  ).length;
   const activeView = centerView === 'suspension' ? 'suspension' : 'powertrain';
 
   return (
@@ -235,7 +245,10 @@ export function MechanicalWorkspaceHeader({
         </span>
         <span className={`ws-metric-chip ${!engineBundle.isFallback ? 'highlight' : ''}`}>
           {!engineBundle.isFallback ? (
-            <><strong>{peakMetrics.maxHp} HP</strong> @ {peakMetrics.peakHpRpm} · <strong>{peakMetrics.maxTorque} Nm</strong></>
+            <>
+              <strong>{peakMetrics.maxHp} HP</strong> @ {peakMetrics.peakHpRpm} ·{' '}
+              <strong>{peakMetrics.maxTorque} Nm</strong>
+            </>
           ) : (
             <span>No Engine Detected</span>
           )}
@@ -247,14 +260,18 @@ export function MechanicalWorkspaceHeader({
         )}
         <span className="ws-metric-chip">
           {!gearboxInfo.isFallback ? (
-            <>{gearboxInfo.ratios.length}G · Final <strong>{gearboxInfo.finalDrive ? `${gearboxInfo.finalDrive}:1` : '—'}</strong></>
+            <>
+              {gearboxInfo.ratios.length}G · Final{' '}
+              <strong>{gearboxInfo.finalDrive ? `${gearboxInfo.finalDrive}:1` : '—'}</strong>
+            </>
           ) : (
             <span>No Gearbox</span>
           )}
         </span>
         {issueCount > 0 && (
           <span className="ws-metric-chip warn" title="Broken powertrain connections">
-            <WarningIcon size={11} /> <strong>{issueCount}</strong> Link{issueCount === 1 ? '' : 's'}
+            <WarningIcon size={11} /> <strong>{issueCount}</strong> Link
+            {issueCount === 1 ? '' : 's'}
           </span>
         )}
       </div>
@@ -312,20 +329,28 @@ function MechanicalSectionBox({
 
   if (!sectionObj || typeof sectionObj !== 'object') return null;
 
-  const availableKeys = Object.keys(sectionObj).filter(k =>
-    k !== '__meta' &&
-    sectionObj[k] !== undefined &&
-    (typeof sectionObj[k] === 'number' || typeof sectionObj[k] === 'boolean' || typeof sectionObj[k] === 'string')
+  const availableKeys = Object.keys(sectionObj).filter(
+    (k) =>
+      k !== '__meta' &&
+      sectionObj[k] !== undefined &&
+      (typeof sectionObj[k] === 'number' ||
+        typeof sectionObj[k] === 'boolean' ||
+        typeof sectionObj[k] === 'string')
   );
 
   if (availableKeys.length === 0) return null;
 
-  const orderedPrimary = primaryKeys.filter(k => availableKeys.includes(k));
-  const extraKeys = availableKeys.filter(k => !orderedPrimary.includes(k)).sort();
-  const visibleKeys = showAll ? [...orderedPrimary, ...extraKeys] : (orderedPrimary.length > 0 ? orderedPrimary : extraKeys.slice(0, 8));
+  const orderedPrimary = primaryKeys.filter((k) => availableKeys.includes(k));
+  const extraKeys = availableKeys.filter((k) => !orderedPrimary.includes(k)).sort();
+  const visibleKeys = showAll
+    ? [...orderedPrimary, ...extraKeys]
+    : orderedPrimary.length > 0
+      ? orderedPrimary
+      : extraKeys.slice(0, 8);
 
   const formatVal = (v) => {
-    if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4)));
+    if (typeof v === 'number')
+      return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4)));
     return String(v);
   };
 
@@ -360,7 +385,9 @@ function MechanicalSectionBox({
 
           return (
             <div key={key} className="mech-prop-row">
-              <span className="mech-prop-key mono" title={key}>{key}</span>
+              <span className="mech-prop-key mono" title={key}>
+                {key}
+              </span>
               <div className="mech-prop-control">
                 {isBool ? (
                   <button
@@ -375,11 +402,11 @@ function MechanicalSectionBox({
                     type="text"
                     className="mech-prop-input mono"
                     value={displayVal}
-                    onChange={(e) => setDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                    onChange={(e) => setDrafts((prev) => ({ ...prev, [key]: e.target.value }))}
                     onBlur={() => {
                       if (draft === undefined) return;
                       const num = Number(draft);
-                      setDrafts(prev => {
+                      setDrafts((prev) => {
                         const n = { ...prev };
                         delete n[key];
                         return n;
@@ -391,7 +418,7 @@ function MechanicalSectionBox({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') e.currentTarget.blur();
                       if (e.key === 'Escape') {
-                        setDrafts(prev => {
+                        setDrafts((prev) => {
                           const n = { ...prev };
                           delete n[key];
                           return n;
@@ -423,7 +450,7 @@ function MechanicalSectionBox({
         <button
           type="button"
           className="mech-section-more-btn"
-          onClick={() => setShowAll(prev => !prev)}
+          onClick={() => setShowAll((prev) => !prev)}
         >
           {showAll ? 'Show less' : `+ ${extraKeys.length} more properties`}
         </button>
@@ -524,7 +551,7 @@ export function MechanicalCenterCanvas({
   const compressionVal = kinematicsPreview?.compression || 0;
   const rollVal = kinematicsPreview?.roll || 0;
   const balance = overview?.vehicleBalance || {};
-  const issues = (overview?.powertrainIssues || []).filter(i => i.severity === 'error');
+  const issues = (overview?.powertrainIssues || []).filter((i) => i.severity === 'error');
 
   const handleKinematicsChange = (patch) => {
     const next = {
@@ -571,16 +598,23 @@ export function MechanicalCenterCanvas({
               type="button"
               className={`structure-chip-btn ${showCreatePart ? 'active' : ''}`}
               onClick={() => {
-                const defaultSlot = variantSlots.find(v =>
-                  newKind === 'engine' ? /engine/i.test(v.slotType) :
-                  newKind === 'gearbox' ? /transmission|gearbox/i.test(v.slotType) :
-                  newKind === 'transfercase' ? /transfer/i.test(v.slotType) :
-                  newKind === 'differential' ? /diff/i.test(v.slotType) :
-                  newKind === 'suspension' ? /suspension/i.test(v.slotType) :
-                  newKind === 'brakes' ? /brake/i.test(v.slotType) : /turbo|intake/i.test(v.slotType)
+                const defaultSlot = variantSlots.find((v) =>
+                  newKind === 'engine'
+                    ? /engine/i.test(v.slotType)
+                    : newKind === 'gearbox'
+                      ? /transmission|gearbox/i.test(v.slotType)
+                      : newKind === 'transfercase'
+                        ? /transfer/i.test(v.slotType)
+                        : newKind === 'differential'
+                          ? /diff/i.test(v.slotType)
+                          : newKind === 'suspension'
+                            ? /suspension/i.test(v.slotType)
+                            : newKind === 'brakes'
+                              ? /brake/i.test(v.slotType)
+                              : /turbo|intake/i.test(v.slotType)
                 );
                 if (!newSlotType && defaultSlot) setNewSlotType(defaultSlot.slotType);
-                setShowCreatePart(prev => !prev);
+                setShowCreatePart((prev) => !prev);
               }}
               title="Create a new mechanical .jbeam part in this workspace"
             >
@@ -592,19 +626,24 @@ export function MechanicalCenterCanvas({
           </span>
           <span className={`ws-metric-chip ${!engineBundle.isFallback ? 'highlight' : ''}`}>
             {!engineBundle.isFallback ? (
-              <><strong>{peakMetrics.maxHp} HP</strong> · <strong>{peakMetrics.maxTorque} Nm</strong></>
+              <>
+                <strong>{peakMetrics.maxHp} HP</strong> ·{' '}
+                <strong>{peakMetrics.maxTorque} Nm</strong>
+              </>
             ) : (
               <span>No Engine</span>
             )}
           </span>
           {!gearboxInfo.isFallback && (
             <span className="ws-metric-chip">
-              {gearboxInfo.ratios.length}G · {gearboxInfo.finalDrive ? `${gearboxInfo.finalDrive}:1` : '—'}
+              {gearboxInfo.ratios.length}G ·{' '}
+              {gearboxInfo.finalDrive ? `${gearboxInfo.finalDrive}:1` : '—'}
             </span>
           )}
           {issueCount > 0 && (
             <span className="ws-metric-chip warn" title="Broken powertrain connections">
-              <WarningIcon size={11} /> <strong>{issueCount}</strong> Link{issueCount === 1 ? '' : 's'}
+              <WarningIcon size={11} /> <strong>{issueCount}</strong> Link
+              {issueCount === 1 ? '' : 's'}
             </span>
           )}
           {showCreatePart && onCreateMechPart && (
@@ -632,13 +671,20 @@ export function MechanicalCenterCanvas({
                     setNewKind(k);
                     setNewPartId(`custom_${k}`);
                     setNewPartLabel(`Custom ${k.charAt(0).toUpperCase() + k.slice(1)}`);
-                    const match = variantSlots.find(v =>
-                      k === 'engine' ? /engine/i.test(v.slotType) :
-                      k === 'gearbox' ? /transmission|gearbox/i.test(v.slotType) :
-                      k === 'transfercase' ? /transfer/i.test(v.slotType) :
-                      k === 'differential' ? /diff/i.test(v.slotType) :
-                      k === 'suspension' ? /suspension/i.test(v.slotType) :
-                      k === 'brakes' ? /brake/i.test(v.slotType) : /turbo|intake/i.test(v.slotType)
+                    const match = variantSlots.find((v) =>
+                      k === 'engine'
+                        ? /engine/i.test(v.slotType)
+                        : k === 'gearbox'
+                          ? /transmission|gearbox/i.test(v.slotType)
+                          : k === 'transfercase'
+                            ? /transfer/i.test(v.slotType)
+                            : k === 'differential'
+                              ? /diff/i.test(v.slotType)
+                              : k === 'suspension'
+                                ? /suspension/i.test(v.slotType)
+                                : k === 'brakes'
+                                  ? /brake/i.test(v.slotType)
+                                  : /turbo|intake/i.test(v.slotType)
                     );
                     if (match) setNewSlotType(match.slotType);
                   }}
@@ -680,7 +726,7 @@ export function MechanicalCenterCanvas({
                   list="mech-slot-type-list"
                 />
                 <datalist id="mech-slot-type-list">
-                  {variantSlots.map(v => (
+                  {variantSlots.map((v) => (
                     <option key={v.slotName} value={v.slotType} />
                   ))}
                 </datalist>
@@ -753,11 +799,19 @@ export function MechanicalCenterCanvas({
                     type="button"
                     className={`mech-cta-btn mech-cta-device ${showAddDeviceForm ? 'active' : ''}`}
                     onClick={() => {
-                      setShowAddDeviceForm(prev => !prev);
+                      setShowAddDeviceForm((prev) => !prev);
                       setShowPackModal(false);
                     }}
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    >
                       <circle cx="12" cy="12" r="9" />
                       <line x1="12" y1="8" x2="12" y2="16" />
                       <line x1="8" y1="12" x2="16" y2="12" />
@@ -770,11 +824,20 @@ export function MechanicalCenterCanvas({
                     type="button"
                     className={`mech-cta-btn mech-cta-pack ${showPackModal ? 'active' : ''}`}
                     onClick={() => {
-                      setShowPackModal(prev => !prev);
+                      setShowPackModal((prev) => !prev);
                       setShowAddDeviceForm(false);
                     }}
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
                       <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                     </svg>
                     <span>Generate Pack</span>
@@ -790,12 +853,42 @@ export function MechanicalCenterCanvas({
                   <span className="mech-drawer-title">Insert Powertrain Device</span>
                   <div className="mech-preset-pills">
                     {[
-                      { label: 'Front Diff', type: 'differential', name: 'differential_F', input: 'transfercase', port: '2' },
-                      { label: 'Rear Diff', type: 'differential', name: 'differential_R', input: 'driveshaft', port: '1' },
-                      { label: 'Transfer Case', type: 'transfercase', name: 'transfercase', input: 'gearbox', port: '1' },
-                      { label: 'Clutch', type: 'clutch', name: 'clutch', input: 'mainEngine', port: '1' },
-                      { label: 'Axle Shaft', type: 'shaft', name: 'wheelaxleFL', input: 'differential_F', port: '1' }
-                    ].map(pre => (
+                      {
+                        label: 'Front Diff',
+                        type: 'differential',
+                        name: 'differential_F',
+                        input: 'transfercase',
+                        port: '2'
+                      },
+                      {
+                        label: 'Rear Diff',
+                        type: 'differential',
+                        name: 'differential_R',
+                        input: 'driveshaft',
+                        port: '1'
+                      },
+                      {
+                        label: 'Transfer Case',
+                        type: 'transfercase',
+                        name: 'transfercase',
+                        input: 'gearbox',
+                        port: '1'
+                      },
+                      {
+                        label: 'Clutch',
+                        type: 'clutch',
+                        name: 'clutch',
+                        input: 'mainEngine',
+                        port: '1'
+                      },
+                      {
+                        label: 'Axle Shaft',
+                        type: 'shaft',
+                        name: 'wheelaxleFL',
+                        input: 'differential_F',
+                        port: '1'
+                      }
+                    ].map((pre) => (
                       <button
                         key={pre.label}
                         type="button"
@@ -815,10 +908,7 @@ export function MechanicalCenterCanvas({
                 <div className="mech-author-grid">
                   <label className="mech-author-field">
                     <span>Device Type</span>
-                    <CustomSelect
-                      value={newDevType}
-                      onChange={(val) => setNewDevType(val)}
-                    >
+                    <CustomSelect value={newDevType} onChange={(val) => setNewDevType(val)}>
                       <option value="combustionEngine">combustionEngine</option>
                       <option value="electricMotor">electricMotor</option>
                       <option value="clutch">clutch</option>
@@ -843,13 +933,12 @@ export function MechanicalCenterCanvas({
                   </label>
                   <label className="mech-author-field">
                     <span>Input Source</span>
-                    <CustomSelect
-                      value={newDevInput}
-                      onChange={(val) => setNewDevInput(val)}
-                    >
+                    <CustomSelect value={newDevInput} onChange={(val) => setNewDevInput(val)}>
                       <option value="dummy">dummy (root)</option>
-                      {(overview?.devicesList || []).map(d => (
-                        <option key={d.name} value={d.name}>{d.name} ({d.type})</option>
+                      {(overview?.devicesList || []).map((d) => (
+                        <option key={d.name} value={d.name}>
+                          {d.name} ({d.type})
+                        </option>
                       ))}
                     </CustomSelect>
                   </label>
@@ -869,9 +958,13 @@ export function MechanicalCenterCanvas({
                       value={newDevTargetPart || engineBundle.ownerPart || ''}
                       onChange={(val) => setNewDevTargetPart(val)}
                     >
-                      {Object.keys(targetParts || {}).filter(k => k !== '__meta' && k !== '__mergedDicts').map(pk => (
-                        <option key={pk} value={pk}>{pk}</option>
-                      ))}
+                      {Object.keys(targetParts || {})
+                        .filter((k) => k !== '__meta' && k !== '__mergedDicts')
+                        .map((pk) => (
+                          <option key={pk} value={pk}>
+                            {pk}
+                          </option>
+                        ))}
                     </CustomSelect>
                   </label>
                 </div>
@@ -892,7 +985,11 @@ export function MechanicalCenterCanvas({
                   >
                     Insert Into JBeam
                   </button>
-                  <button type="button" className="ws-action-btn" onClick={() => setShowAddDeviceForm(false)}>
+                  <button
+                    type="button"
+                    className="ws-action-btn"
+                    onClick={() => setShowAddDeviceForm(false)}
+                  >
                     Cancel
                   </button>
                 </div>
@@ -906,11 +1003,43 @@ export function MechanicalCenterCanvas({
                   <span className="mech-drawer-title">Generate Modular Powertrain Pack</span>
                   <div className="mech-preset-pills">
                     {[
-                      { label: 'RWD V8', dt: 'RWD', pt: 'combustion', hp: '460', rpm: '7200', boost: 'none', gears: '6' },
-                      { label: 'FWD I4 Turbo', dt: 'FWD', pt: 'combustion', hp: '240', rpm: '6800', boost: 'turbo', gears: '6' },
-                      { label: 'AWD Rally', dt: 'AWD', pt: 'combustion', hp: '380', rpm: '7800', boost: 'turbo', gears: '6' },
-                      { label: 'AWD Electric', dt: 'AWD', pt: 'electric', hp: '520', rpm: '12000', boost: 'none', gears: '1' }
-                    ].map(tp => (
+                      {
+                        label: 'RWD V8',
+                        dt: 'RWD',
+                        pt: 'combustion',
+                        hp: '460',
+                        rpm: '7200',
+                        boost: 'none',
+                        gears: '6'
+                      },
+                      {
+                        label: 'FWD I4 Turbo',
+                        dt: 'FWD',
+                        pt: 'combustion',
+                        hp: '240',
+                        rpm: '6800',
+                        boost: 'turbo',
+                        gears: '6'
+                      },
+                      {
+                        label: 'AWD Rally',
+                        dt: 'AWD',
+                        pt: 'combustion',
+                        hp: '380',
+                        rpm: '7800',
+                        boost: 'turbo',
+                        gears: '6'
+                      },
+                      {
+                        label: 'AWD Electric',
+                        dt: 'AWD',
+                        pt: 'electric',
+                        hp: '520',
+                        rpm: '12000',
+                        boost: 'none',
+                        gears: '1'
+                      }
+                    ].map((tp) => (
                       <button
                         key={tp.label}
                         type="button"
@@ -957,11 +1086,21 @@ export function MechanicalCenterCanvas({
                   </label>
                   <label className="mech-author-field">
                     <span>Peak HP</span>
-                    <input type="number" className="mech-prop-input" value={packPeakHp} onChange={(e) => setPackPeakHp(e.target.value)} />
+                    <input
+                      type="number"
+                      className="mech-prop-input"
+                      value={packPeakHp}
+                      onChange={(e) => setPackPeakHp(e.target.value)}
+                    />
                   </label>
                   <label className="mech-author-field">
                     <span>Redline RPM</span>
-                    <input type="number" className="mech-prop-input" value={packRedline} onChange={(e) => setPackRedline(e.target.value)} />
+                    <input
+                      type="number"
+                      className="mech-prop-input"
+                      value={packRedline}
+                      onChange={(e) => setPackRedline(e.target.value)}
+                    />
                   </label>
                   <label className="mech-author-field">
                     <span>Forced Induction</span>
@@ -973,7 +1112,14 @@ export function MechanicalCenterCanvas({
                   </label>
                   <label className="mech-author-field">
                     <span>Gears</span>
-                    <input type="number" className="mech-prop-input" min="3" max="10" value={packGears} onChange={(e) => setPackGears(e.target.value)} />
+                    <input
+                      type="number"
+                      className="mech-prop-input"
+                      min="3"
+                      max="10"
+                      value={packGears}
+                      onChange={(e) => setPackGears(e.target.value)}
+                    />
                   </label>
                 </div>
                 <div className="mech-author-actions">
@@ -995,7 +1141,11 @@ export function MechanicalCenterCanvas({
                   >
                     Create Powertrain .jbeam Files
                   </button>
-                  <button type="button" className="ws-action-btn" onClick={() => setShowPackModal(false)}>
+                  <button
+                    type="button"
+                    className="ws-action-btn"
+                    onClick={() => setShowPackModal(false)}
+                  >
                     Cancel
                   </button>
                 </div>
@@ -1015,7 +1165,8 @@ export function MechanicalCenterCanvas({
 
             {flowStages.length === 0 ? (
               <div className="dock-empty">
-                No powertrain chain found in current scope. Switch scope to <strong>Assembled</strong> or open an engine/drivetrain JBeam file.
+                No powertrain chain found in current scope. Switch scope to{' '}
+                <strong>Assembled</strong> or open an engine/drivetrain JBeam file.
               </div>
             ) : (
               <div className="mech-flow-pipeline">
@@ -1036,7 +1187,8 @@ export function MechanicalCenterCanvas({
                             >
                               <span className="flow-dev-name">{dev.name}</span>
                               <span className="flow-dev-meta">
-                                {dev.type}{dev.inputName ? ` ← ${dev.inputName}` : ''}
+                                {dev.type}
+                                {dev.inputName ? ` ← ${dev.inputName}` : ''}
                               </span>
                             </button>
                           );
@@ -1044,7 +1196,9 @@ export function MechanicalCenterCanvas({
                       </div>
                     </div>
                     {sIdx < flowStages.length - 1 && (
-                      <div className="mech-flow-connector" aria-hidden="true">→</div>
+                      <div className="mech-flow-connector" aria-hidden="true">
+                        →
+                      </div>
                     )}
                   </React.Fragment>
                 ))}
@@ -1083,7 +1237,8 @@ export function MechanicalCenterCanvas({
               />
             ) : (
               <div className="mech-flow-empty">
-                No combustion engine or torque curve found in loaded parts (props, standalone chassis, or unlinked <code>vehicles/common</code> engine slot).
+                No combustion engine or torque curve found in loaded parts (props, standalone
+                chassis, or unlinked <code>vehicles/common</code> engine slot).
               </div>
             )}
           </section>
@@ -1092,11 +1247,17 @@ export function MechanicalCenterCanvas({
           <section className="mechanical-ws-card">
             <div className="mechanical-ws-card-header">
               <div className="mechanical-ws-card-title">
-                <span>Drivetrain KPIs & Shift-Drop Sawtooth ({gearboxInfo.isFallback ? 'No Gearbox' : gearboxInfo.name})</span>
+                <span>
+                  Drivetrain KPIs & Shift-Drop Sawtooth (
+                  {gearboxInfo.isFallback ? 'No Gearbox' : gearboxInfo.name})
+                </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="mechanical-ws-card-sub">
-                  {gearboxInfo.finalDrive > 0 ? `Final ${gearboxInfo.finalDrive}:1` : 'Final —'} · {gearboxInfo.tireRadius > 0 ? `Tire r=${gearboxInfo.tireRadius.toFixed(2)}m` : 'Tire r=—'}
+                  {gearboxInfo.finalDrive > 0 ? `Final ${gearboxInfo.finalDrive}:1` : 'Final —'} ·{' '}
+                  {gearboxInfo.tireRadius > 0
+                    ? `Tire r=${gearboxInfo.tireRadius.toFixed(2)}m`
+                    : 'Tire r=—'}
                 </span>
                 {onUpdateGearboxRatios && !gearboxInfo.isFallback && (
                   <button
@@ -1105,7 +1266,7 @@ export function MechanicalCenterCanvas({
                     onClick={() => {
                       setDraftRatiosText(gearboxInfo.ratios.join(', '));
                       setDraftFinalDrive(String(gearboxInfo.finalDrive));
-                      setShowRatioEditor(prev => !prev);
+                      setShowRatioEditor((prev) => !prev);
                     }}
                   >
                     Edit Ratios
@@ -1145,8 +1306,8 @@ export function MechanicalCenterCanvas({
                     onClick={async () => {
                       const ratios = draftRatiosText
                         .split(',')
-                        .map(s => Number(s.trim()))
-                        .filter(n => Number.isFinite(n) && n > 0);
+                        .map((s) => Number(s.trim()))
+                        .filter((n) => Number.isFinite(n) && n > 0);
                       const fd = Number(draftFinalDrive);
                       if (ratios.length > 0) {
                         const ok = await onUpdateGearboxRatios({
@@ -1161,7 +1322,11 @@ export function MechanicalCenterCanvas({
                   >
                     Apply Gearing
                   </button>
-                  <button type="button" className="ws-action-btn" onClick={() => setShowRatioEditor(false)}>
+                  <button
+                    type="button"
+                    className="ws-action-btn"
+                    onClick={() => setShowRatioEditor(false)}
+                  >
                     Cancel
                   </button>
                 </div>
@@ -1172,36 +1337,55 @@ export function MechanicalCenterCanvas({
               <div className="mech-kpi-card">
                 <span className="mech-kpi-label">Power / Weight</span>
                 <span className="mech-kpi-val">{hpPerTon > 0 ? `${hpPerTon} HP/t` : '—'}</span>
-                <span className="mech-kpi-sub">{kgPerHp > 0 ? `${kgPerHp} kg/HP` : `${massKg} kg`}</span>
+                <span className="mech-kpi-sub">
+                  {kgPerHp > 0 ? `${kgPerHp} kg/HP` : `${massKg} kg`}
+                </span>
               </div>
               <div className="mech-kpi-card">
                 <span className="mech-kpi-label">1st Gear Wheel Torque</span>
-                <span className="mech-kpi-val">{peakWheelTorqueNm > 0 ? `${peakWheelTorqueNm.toLocaleString()} Nm` : '—'}</span>
+                <span className="mech-kpi-val">
+                  {peakWheelTorqueNm > 0 ? `${peakWheelTorqueNm.toLocaleString()} Nm` : '—'}
+                </span>
                 <span className="mech-kpi-sub">Before tire slip</span>
               </div>
               <div className="mech-kpi-card">
                 <span className="mech-kpi-label">Peak Boost Pressure</span>
-                <span className="mech-kpi-val">{peakMetrics.peakBoostPsi > 0.1 ? `+${peakMetrics.peakBoostPsi} PSI` : 'NA'}</span>
+                <span className="mech-kpi-val">
+                  {peakMetrics.peakBoostPsi > 0.1 ? `+${peakMetrics.peakBoostPsi} PSI` : 'NA'}
+                </span>
                 <span className="mech-kpi-sub">
-                  {curves?.hasTurbo ? 'Turbocharged' : curves?.hasSupercharger ? 'Supercharged' : 'Naturally Aspirated'}
+                  {curves?.hasTurbo
+                    ? 'Turbocharged'
+                    : curves?.hasSupercharger
+                      ? 'Supercharged'
+                      : 'Naturally Aspirated'}
                 </span>
               </div>
               <div className="mech-kpi-card">
                 <span className="mech-kpi-label">Top Calculated Speed</span>
                 <span className="mech-kpi-val">
-                  {gearMetrics.length > 0 ? `${Math.round(gearMetrics[gearMetrics.length - 1].maxSpeedKmh)} km/h` : '—'}
+                  {gearMetrics.length > 0
+                    ? `${Math.round(gearMetrics[gearMetrics.length - 1].maxSpeedKmh)} km/h`
+                    : '—'}
                 </span>
                 <span className="mech-kpi-sub">
-                  {gearMetrics.length > 0 ? `${Math.round(gearMetrics[gearMetrics.length - 1].maxSpeedMph)} mph @ redline` : ''}
+                  {gearMetrics.length > 0
+                    ? `${Math.round(gearMetrics[gearMetrics.length - 1].maxSpeedMph)} mph @ redline`
+                    : ''}
                 </span>
               </div>
             </div>
 
             {gearMetrics.length > 0 && (
-              <svg viewBox="0 0 800 112" className="sawtooth-svg-canvas" style={{ height: 112, marginTop: 10 }} preserveAspectRatio="none">
+              <svg
+                viewBox="0 0 800 112"
+                className="sawtooth-svg-canvas"
+                style={{ height: 112, marginTop: 10 }}
+                preserveAspectRatio="none"
+              >
                 <line x1="30" y1="88" x2="780" y2="88" stroke="#303846" />
                 {(() => {
-                  const maxSpeed = Math.max(120, ...gearMetrics.map(g => g.maxSpeedKmh));
+                  const maxSpeed = Math.max(120, ...gearMetrics.map((g) => g.maxSpeedKmh));
                   const maxRpm = gearboxInfo.maxRpm || 6500;
                   const toX = (spd) => (30 + (Math.max(0, spd) / maxSpeed) * 750).toFixed(1);
                   const toY = (rpm) => (88 - (Math.max(0, rpm) / maxRpm) * 72).toFixed(1);
@@ -1227,7 +1411,13 @@ export function MechanicalCenterCanvas({
                           stroke="#38bdf8"
                           strokeWidth="2.2"
                         />
-                        <text x={toX(g.maxSpeedKmh)} y="103" fill="#94a3b8" fontSize="9.5" textAnchor="middle">
+                        <text
+                          x={toX(g.maxSpeedKmh)}
+                          y="103"
+                          fill="#94a3b8"
+                          fontSize="9.5"
+                          textAnchor="middle"
+                        >
                           {g.label} ({Math.round(g.maxSpeedKmh)})
                         </text>
                       </g>
@@ -1305,7 +1495,9 @@ export function MechanicalCenterCanvas({
                 <div className="balance-card-value">
                   {balance.frontWeightPct ?? 50}% F / {balance.rearWeightPct ?? 50}% R
                 </div>
-                <div className="balance-card-sub">Total Node Mass: {balance.totalMassKg || 0} kg</div>
+                <div className="balance-card-sub">
+                  Total Node Mass: {balance.totalMassKg || 0} kg
+                </div>
               </div>
               <div className="balance-card">
                 <div className="balance-card-title">Brake Bias</div>
@@ -1319,19 +1511,27 @@ export function MechanicalCenterCanvas({
               <div className="balance-card">
                 <div className="balance-card-title">Front Ride Freq / Damping</div>
                 <div className="balance-card-value">
-                  {balance.frontDynamics ? `${balance.frontDynamics.freqHz} Hz · ζ ${balance.frontDynamics.dampingRatio}` : '—'}
+                  {balance.frontDynamics
+                    ? `${balance.frontDynamics.freqHz} Hz · ζ ${balance.frontDynamics.dampingRatio}`
+                    : '—'}
                 </div>
                 <div className="balance-card-sub">
-                  {balance.frontDynamics ? `Avg K: ${balance.frontDynamics.springRate.toLocaleString()} N/m` : 'No front |BOUNDED springs'}
+                  {balance.frontDynamics
+                    ? `Avg K: ${balance.frontDynamics.springRate.toLocaleString()} N/m`
+                    : 'No front |BOUNDED springs'}
                 </div>
               </div>
               <div className="balance-card">
                 <div className="balance-card-title">Rear Ride Freq / Damping</div>
                 <div className="balance-card-value">
-                  {balance.rearDynamics ? `${balance.rearDynamics.freqHz} Hz · ζ ${balance.rearDynamics.dampingRatio}` : '—'}
+                  {balance.rearDynamics
+                    ? `${balance.rearDynamics.freqHz} Hz · ζ ${balance.rearDynamics.dampingRatio}`
+                    : '—'}
                 </div>
                 <div className="balance-card-sub">
-                  {balance.rearDynamics ? `Avg K: ${balance.rearDynamics.springRate.toLocaleString()} N/m` : 'No rear |BOUNDED springs'}
+                  {balance.rearDynamics
+                    ? `Avg K: ${balance.rearDynamics.springRate.toLocaleString()} N/m`
+                    : 'No rear |BOUNDED springs'}
                 </div>
               </div>
             </div>
@@ -1364,7 +1564,10 @@ export function MechanicalCenterCanvas({
               </div>
             </div>
 
-            <div className="hydro-slider-panel" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div
+              className="hydro-slider-panel"
+              style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+            >
               <div className="hydro-control-group">
                 <div className="hydro-control-head">
                   <span className="slider-label">Steering Lock</span>
@@ -1380,17 +1583,23 @@ export function MechanicalCenterCanvas({
                   </div>
                 </div>
                 <div className="hydro-slider-track">
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>Left (-100%)</span>
+                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
+                    Left (-100%)
+                  </span>
                   <input
                     type="range"
                     min="-1.0"
                     max="1.0"
                     step="0.02"
                     value={steeringVal}
-                    onChange={(e) => handleKinematicsChange({ steering: parseFloat(e.target.value) })}
+                    onChange={(e) =>
+                      handleKinematicsChange({ steering: parseFloat(e.target.value) })
+                    }
                     className="hydro-range-input"
                   />
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>Right (+100%)</span>
+                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
+                    Right (+100%)
+                  </span>
                 </div>
               </div>
 
@@ -1400,17 +1609,23 @@ export function MechanicalCenterCanvas({
                   <span className="limit-tag">{(compressionVal * 100).toFixed(1)} cm</span>
                 </div>
                 <div className="hydro-slider-track">
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>Droop (-12cm)</span>
+                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
+                    Droop (-12cm)
+                  </span>
                   <input
                     type="range"
                     min="-0.12"
                     max="0.12"
                     step="0.005"
                     value={compressionVal}
-                    onChange={(e) => handleKinematicsChange({ compression: parseFloat(e.target.value) })}
+                    onChange={(e) =>
+                      handleKinematicsChange({ compression: parseFloat(e.target.value) })
+                    }
                     className="hydro-range-input"
                   />
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>Bump (+12cm)</span>
+                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
+                    Bump (+12cm)
+                  </span>
                 </div>
               </div>
 
@@ -1420,7 +1635,9 @@ export function MechanicalCenterCanvas({
                   <span className="limit-tag">{(rollVal * 100).toFixed(1)} cm</span>
                 </div>
                 <div className="hydro-slider-track">
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>Left Roll (-8cm)</span>
+                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
+                    Left Roll (-8cm)
+                  </span>
                   <input
                     type="range"
                     min="-0.08"
@@ -1430,7 +1647,9 @@ export function MechanicalCenterCanvas({
                     onChange={(e) => handleKinematicsChange({ roll: parseFloat(e.target.value) })}
                     className="hydro-range-input"
                   />
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>Right Roll (+8cm)</span>
+                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
+                    Right Roll (+8cm)
+                  </span>
                 </div>
               </div>
             </div>
@@ -1447,9 +1666,17 @@ export function MechanicalCenterCanvas({
                 <button
                   type="button"
                   className={`mech-cta-btn mech-cta-device ${showAnchorCreator ? 'active' : ''}`}
-                  onClick={() => setShowAnchorCreator(prev => !prev)}
+                  onClick={() => setShowAnchorCreator((prev) => !prev)}
                 >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                  >
                     <circle cx="12" cy="12" r="9" />
                     <line x1="12" y1="8" x2="12" y2="16" />
                     <line x1="8" y1="12" x2="16" y2="12" />
@@ -1458,8 +1685,21 @@ export function MechanicalCenterCanvas({
                 </button>
               </div>
               {!showAnchorCreator ? (
-                <div className="mech-flow-empty" style={{ padding: '6px 2px', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <span>Anchor new <code>|HYDRO</code> steering cylinders, <code>|BOUNDED</code> coilovers/shocks, or engine mounts directly between two 3D nodes.</span>
+                <div
+                  className="mech-flow-empty"
+                  style={{
+                    padding: '6px 2px',
+                    textAlign: 'left',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10
+                  }}
+                >
+                  <span>
+                    Anchor new <code>|HYDRO</code> steering cylinders, <code>|BOUNDED</code>{' '}
+                    coilovers/shocks, or engine mounts directly between two 3D nodes.
+                  </span>
                 </div>
               ) : (
                 <div className="mech-author-drawer" style={{ marginBottom: 0 }}>
@@ -1468,9 +1708,14 @@ export function MechanicalCenterCanvas({
                     <div className="mech-preset-pills">
                       {[
                         { label: 'Steering Hydro', kind: 'hydro', factor: '0.14' },
-                        { label: 'Coilover / Shock', kind: 'bounded', spring: '150000', damp: '1200' },
+                        {
+                          label: 'Coilover / Shock',
+                          kind: 'bounded',
+                          spring: '150000',
+                          damp: '1200'
+                        },
                         { label: 'Engine Mount', kind: 'mount', spring: '850000', damp: '1800' }
-                      ].map(pre => (
+                      ].map((pre) => (
                         <button
                           key={pre.label}
                           type="button"
@@ -1498,26 +1743,54 @@ export function MechanicalCenterCanvas({
                     </label>
                     <label className="mech-author-field">
                       <span>Node 1</span>
-                      <input type="text" className="mech-prop-input" value={anchorId1} onChange={(e) => setAnchorId1(e.target.value)} placeholder="e.g. fh6l" />
+                      <input
+                        type="text"
+                        className="mech-prop-input"
+                        value={anchorId1}
+                        onChange={(e) => setAnchorId1(e.target.value)}
+                        placeholder="e.g. fh6l"
+                      />
                     </label>
                     <label className="mech-author-field">
                       <span>Node 2</span>
-                      <input type="text" className="mech-prop-input" value={anchorId2} onChange={(e) => setAnchorId2(e.target.value)} placeholder="e.g. fx5l" />
+                      <input
+                        type="text"
+                        className="mech-prop-input"
+                        value={anchorId2}
+                        onChange={(e) => setAnchorId2(e.target.value)}
+                        placeholder="e.g. fx5l"
+                      />
                     </label>
                     {anchorKind === 'hydro' ? (
                       <label className="mech-author-field">
                         <span>Factor</span>
-                        <input type="number" step="0.01" className="mech-prop-input" value={anchorFactor} onChange={(e) => setAnchorFactor(e.target.value)} />
+                        <input
+                          type="number"
+                          step="0.01"
+                          className="mech-prop-input"
+                          value={anchorFactor}
+                          onChange={(e) => setAnchorFactor(e.target.value)}
+                        />
                       </label>
                     ) : (
                       <>
                         <label className="mech-author-field">
                           <span>Spring (N/m)</span>
-                          <input type="number" className="mech-prop-input" value={anchorSpring} onChange={(e) => setAnchorSpring(e.target.value)} />
+                          <input
+                            type="number"
+                            className="mech-prop-input"
+                            value={anchorSpring}
+                            onChange={(e) => setAnchorSpring(e.target.value)}
+                          />
                         </label>
                         <label className="mech-author-field">
                           <span>Damp</span>
-                          <input type="number" className="mech-prop-input" value={anchorDamp} onChange={(e) => setAnchorDamp(e.target.value)} />
+                          <input
+                            type="number"
+                            className="mech-prop-input"
+                            value={anchorDamp}
+                            onChange={(e) => setAnchorDamp(e.target.value)}
+                          />
                         </label>
                       </>
                     )}
@@ -1573,10 +1846,7 @@ export function MechanicalCenterCanvas({
   );
 }
 
-export function MechanicalCompanionHeader({
-  companionTab = 'split',
-  onChangeCompanionTab
-}) {
+export function MechanicalCompanionHeader({ companionTab = 'split', onChangeCompanionTab }) {
   return (
     <div className="mech-companion-header">
       <div className="mech-companion-tabs">

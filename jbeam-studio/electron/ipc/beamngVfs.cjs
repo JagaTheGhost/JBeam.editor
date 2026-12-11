@@ -15,7 +15,7 @@ const daeMeshIndexCache = new Map();
 
 function decodeUtf8Clean(buf) {
   if (!buf || buf.length === 0) return '';
-  if (buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
     return buf.toString('utf8', 3);
   }
   return buf.toString('utf8');
@@ -145,7 +145,11 @@ async function getZipIndexAsync(zipPath) {
 
       const entryName = cdBuf.toString('utf8', p + 46, p + 46 + fileNameLen);
 
-      if (compressedSize === 0xFFFFFFFF || uncompressedSize === 0xFFFFFFFF || localHeaderOffset === 0xFFFFFFFF) {
+      if (
+        compressedSize === 0xffffffff ||
+        uncompressedSize === 0xffffffff ||
+        localHeaderOffset === 0xffffffff
+      ) {
         let ex = p + 46 + fileNameLen;
         const exEnd = Math.min(cdBuf.length, ex + extraLen);
         while (ex + 4 <= exEnd) {
@@ -153,15 +157,15 @@ async function getZipIndexAsync(zipPath) {
           const dataSize = cdBuf.readUInt16LE(ex + 2);
           if (headerId === 0x0001) {
             let zOff = ex + 4;
-            if (uncompressedSize === 0xFFFFFFFF && zOff + 8 <= exEnd) {
+            if (uncompressedSize === 0xffffffff && zOff + 8 <= exEnd) {
               uncompressedSize = Number(cdBuf.readBigUInt64LE(zOff));
               zOff += 8;
             }
-            if (compressedSize === 0xFFFFFFFF && zOff + 8 <= exEnd) {
+            if (compressedSize === 0xffffffff && zOff + 8 <= exEnd) {
               compressedSize = Number(cdBuf.readBigUInt64LE(zOff));
               zOff += 8;
             }
-            if (localHeaderOffset === 0xFFFFFFFF && zOff + 8 <= exEnd) {
+            if (localHeaderOffset === 0xffffffff && zOff + 8 <= exEnd) {
               localHeaderOffset = Number(cdBuf.readBigUInt64LE(zOff));
             }
             break;
@@ -173,7 +177,13 @@ async function getZipIndexAsync(zipPath) {
       p += 46 + fileNameLen + extraLen + commentLen;
       const norm = entryName.replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
       if (!norm.endsWith('/')) {
-        entries.set(norm, { entryName, norm, compressionMethod, compressedSize, localHeaderOffset });
+        entries.set(norm, {
+          entryName,
+          norm,
+          compressionMethod,
+          compressedSize,
+          localHeaderOffset
+        });
         const mm = /^vehicles\/([^/]+)\//i.exec(norm);
         if (mm) models.add(mm[1]);
       }
@@ -309,8 +319,8 @@ async function detectBeamngInstallAsync() {
         const old = path.join(local, 'BeamNG.drive');
         try {
           const dirs = (await fsp.readdir(old, { withFileTypes: true }))
-            .filter(d => d.isDirectory() && /^\d+\.\d+/.test(d.name))
-            .map(d => d.name)
+            .filter((d) => d.isDirectory() && /^\d+\.\d+/.test(d.name))
+            .map((d) => d.name)
             .sort((a, b) => parseFloat(b) - parseFloat(a));
           if (dirs.length > 0) {
             out.userDir = path.join(old, dirs[0]);
@@ -445,7 +455,8 @@ async function collectVfsMountsAsync(workspacePath, beamngFolder) {
       for (const ent of await fsp.readdir(unpackedDir, { withFileTypes: true })) {
         const full = path.join(unpackedDir, ent.name);
         if (ent.isDirectory()) addMount('unpacked', full, false);
-        else if (ent.isFile() && ent.name.toLowerCase().endsWith('.zip')) addMount('modzip', full, true);
+        else if (ent.isFile() && ent.name.toLowerCase().endsWith('.zip'))
+          addMount('modzip', full, true);
       }
     } catch {
       /* no unpacked mods */
@@ -539,7 +550,9 @@ async function getDaeMeshIndexAsync(resolved) {
   };
 
   if (resolved.kind === 'zip') {
-    const daes = await readZipEntriesByPredicateAsync(resolved.sourcePath, (_e, low) => low.endsWith('.dae'));
+    const daes = await readZipEntriesByPredicateAsync(resolved.sourcePath, (_e, low) =>
+      low.endsWith('.dae')
+    );
     for (const f of daes) {
       addEntry(f.path, f.content);
     }
@@ -552,18 +565,20 @@ async function getDaeMeshIndexAsync(resolved) {
       } catch {
         return;
       }
-      await Promise.all(ents.map(async (entry) => {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          await walkDaes(full, depth + 1);
-        } else if (entry.name.toLowerCase().endsWith('.dae')) {
-          try {
-            addEntry(full, decodeUtf8Clean(await fsp.readFile(full)));
-          } catch {
-            /* ignore */
+      await Promise.all(
+        ents.map(async (entry) => {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            await walkDaes(full, depth + 1);
+          } else if (entry.name.toLowerCase().endsWith('.dae')) {
+            try {
+              addEntry(full, decodeUtf8Clean(await fsp.readFile(full)));
+            } catch {
+              /* ignore */
+            }
           }
-        }
-      }));
+        })
+      );
     };
     await walkDaes(resolved.sourcePath, 0);
   }
@@ -585,7 +600,13 @@ async function walkFilesAsync(dir, filterFn, depth = 0, maxDepth = 12, out = [])
     return out;
   }
   for (const entry of ents) {
-    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'docs' || entry.name === 'jbeam-studio') {
+    if (
+      entry.name.startsWith('.') ||
+      entry.name === 'node_modules' ||
+      entry.name === 'dist' ||
+      entry.name === 'docs' ||
+      entry.name === 'jbeam-studio'
+    ) {
       continue;
     }
     const full = path.join(dir, entry.name);

@@ -29,7 +29,7 @@ export const PART_PALETTE = [
   '#b388ff', // Soft Violet
   '#1de9b6', // Bright Teal
   '#ff6d00', // Deep Amber
-  '#00b0ff'  // Sky Blue
+  '#00b0ff' // Sky Blue
 ];
 
 /**
@@ -100,11 +100,16 @@ export function resolveAssemblyTree(
     for (const allowedType of slot.allowTypes || []) {
       const candidates = slotTypeMap[allowedType] || [];
       for (const cand of candidates) {
-        const candTypes = cand.slotTypes && cand.slotTypes.length > 0
-          ? cand.slotTypes
-          : (cand.slotType ? [cand.slotType] : []);
-        const isDenied = Array.isArray(slot.denyTypes) && slot.denyTypes.length > 0 &&
-          candTypes.some(t => slot.denyTypes.includes(t));
+        const candTypes =
+          cand.slotTypes && cand.slotTypes.length > 0
+            ? cand.slotTypes
+            : cand.slotType
+              ? [cand.slotType]
+              : [];
+        const isDenied =
+          Array.isArray(slot.denyTypes) &&
+          slot.denyTypes.length > 0 &&
+          candTypes.some((t) => slot.denyTypes.includes(t));
         if (!isDenied && !compatibleParts.includes(cand.partName)) {
           compatibleParts.push(cand.partName);
         }
@@ -122,9 +127,14 @@ export function resolveAssemblyTree(
     }
     if (typeof chosenPartName === 'string' && chosenPartName.startsWith('$=')) {
       if (configVars) {
-        const evalVars = { ...(accumulatedOptions?.variables || {}), ...configVars, ...(slot.slotOptions?.variables || {}) };
+        const evalVars = {
+          ...(accumulatedOptions?.variables || {}),
+          ...configVars,
+          ...(slot.slotOptions?.variables || {})
+        };
         const evaluated = evaluateJBeamValue(chosenPartName, evalVars);
-        chosenPartName = (typeof evaluated === 'string' && !evaluated.startsWith('$=')) ? evaluated : '';
+        chosenPartName =
+          typeof evaluated === 'string' && !evaluated.startsWith('$=') ? evaluated : '';
       } else {
         chosenPartName = '';
       }
@@ -142,7 +152,10 @@ export function resolveAssemblyTree(
       };
 
       if (accumulatedOptions?.variables && slot.slotOptions?.variables) {
-        childAccumulated.variables = { ...accumulatedOptions.variables, ...slot.slotOptions.variables };
+        childAccumulated.variables = {
+          ...accumulatedOptions.variables,
+          ...slot.slotOptions.variables
+        };
       }
 
       const nextSlotRecursion = new Map(slotRecursion);
@@ -251,9 +264,36 @@ export function getActiveAssembledParts(treeNode, partVisibility = {}) {
  */
 export function applyNodeOffsets(node, slotOptions = null, variables = {}) {
   if (!node) return;
-  const px = Number(node.posX !== undefined ? node.posX : (node.pos && node.pos[0] !== undefined ? node.pos[0] : (node.rx !== undefined ? node.rx : 0))) || 0;
-  const py = Number(node.posY !== undefined ? node.posY : (node.pos && node.pos[1] !== undefined ? node.pos[1] : (node.ry !== undefined ? node.ry : 0))) || 0;
-  const pz = Number(node.posZ !== undefined ? node.posZ : (node.pos && node.pos[2] !== undefined ? node.pos[2] : (node.rz !== undefined ? node.rz : 0))) || 0;
+  const px =
+    Number(
+      node.posX !== undefined
+        ? node.posX
+        : node.pos && node.pos[0] !== undefined
+          ? node.pos[0]
+          : node.rx !== undefined
+            ? node.rx
+            : 0
+    ) || 0;
+  const py =
+    Number(
+      node.posY !== undefined
+        ? node.posY
+        : node.pos && node.pos[1] !== undefined
+          ? node.pos[1]
+          : node.ry !== undefined
+            ? node.ry
+            : 0
+    ) || 0;
+  const pz =
+    Number(
+      node.posZ !== undefined
+        ? node.posZ
+        : node.pos && node.pos[2] !== undefined
+          ? node.pos[2]
+          : node.rz !== undefined
+            ? node.rz
+            : 0
+    ) || 0;
 
   const transformSource = {};
   const collectXformKeys = (src) => {
@@ -314,8 +354,17 @@ function cloneRawWithMeta(val) {
 }
 
 const SKIP_DICT_SECTIONS = new Set([
-  '__meta', 'options', 'variables', 'information', 'slotType',
-  'slots', 'slots2', 'maxIDs', 'validTables', 'variablesMap', 'components'
+  '__meta',
+  'options',
+  'variables',
+  'information',
+  'slotType',
+  'slots',
+  'slots2',
+  'maxIDs',
+  'validTables',
+  'variablesMap',
+  'components'
 ]);
 
 /**
@@ -385,11 +434,14 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
   };
   for (const { item } of loadedEntries) {
     if (item.slotOptions?.variables && typeof item.slotOptions.variables === 'object') {
-      Object.assign(preComponentVars, resolveSlotVariables(item.slotOptions.variables, preComponentVars));
+      Object.assign(
+        preComponentVars,
+        resolveSlotVariables(item.slotOptions.variables, preComponentVars)
+      );
     }
   }
   const mergedComponents = mergePartComponents(
-    loadedEntries.map(e => e.partData),
+    loadedEntries.map((e) => e.partData),
     preComponentVars
   );
   const mergedDicts = {};
@@ -437,7 +489,11 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
       // If the slot itself has disable === true, suppress emitted table rows of this part
       if (resolvedSlotOptions?.disable === true) {
         for (const secName of Object.keys(partData)) {
-          if (partData.validTables?.[secName] && partData[secName] && typeof partData[secName] === 'object') {
+          if (
+            partData.validTables?.[secName] &&
+            partData[secName] &&
+            typeof partData[secName] === 'object'
+          ) {
             for (const rk of Object.keys(partData[secName])) {
               if (rk !== '__meta') delete partData[secName][rk];
             }
@@ -475,8 +531,12 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
             const r = fb.rot || {};
             const res = flexbodyXform(
               fbXf,
-              Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0,
-              Number(r.x) || 0, Number(r.y) || 0, Number(r.z) || 0
+              Number(p.x) || 0,
+              Number(p.y) || 0,
+              Number(p.z) || 0,
+              Number(r.x) || 0,
+              Number(r.y) || 0,
+              Number(r.z) || 0
             );
             if (res) {
               fb.pos = res.pos;
@@ -500,7 +560,11 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
           const pSource = { ...(resolvedSlotOptions || {}), ...pr };
           const pXf = getNodeXform(pSource, evalNum);
           if (!pXf.identity) {
-            for (const gk of ['baseTranslationGlobal', 'baseTranslationGlobalElastic', 'baseTranslationGlobalRigid']) {
+            for (const gk of [
+              'baseTranslationGlobal',
+              'baseTranslationGlobalElastic',
+              'baseTranslationGlobalRigid'
+            ]) {
               if (pr[gk] && typeof pr[gk] === 'object') {
                 const g = pr[gk];
                 const q = applyNodeXform(pXf, Number(g.x) || 0, Number(g.y) || 0, Number(g.z) || 0);
@@ -570,4 +634,3 @@ export default {
   buildCompositeVehicleData,
   applyNodeOffsets
 };
-

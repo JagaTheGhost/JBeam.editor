@@ -13,7 +13,9 @@ class SJSONException extends Error {
 
 // range is [lineStart, colStart, lineEnd, colEnd]
 function rangeInRange(range1, range2) {
-  return (range1 && range2 &&
+  return (
+    range1 &&
+    range2 &&
     range1[0] >= range2[0] &&
     range1[2] <= range2[2] &&
     range1[1] >= range2[1] &&
@@ -44,7 +46,7 @@ function getMetaForCurBundle(dataBundle, line, position) {
   if (line >= lineData.length || !lineData[line] || line < 0) {
     return [];
   }
-  const metaDataForLine = lineData[line].filter(item =>
+  const metaDataForLine = lineData[line].filter((item) =>
     cursorInRange(line, position, item.range)
   );
   metaDataForLine.sort((a, b) => b.depth - a.depth);
@@ -52,7 +54,8 @@ function getMetaForCurBundle(dataBundle, line, position) {
 }
 
 function getPreviousMeta(dataBundle, meta) {
-  if (!dataBundle.metaData || !meta || meta.id <= 0 || !dataBundle.metaData[meta.id - 1]) return null;
+  if (!dataBundle.metaData || !meta || meta.id <= 0 || !dataBundle.metaData[meta.id - 1])
+    return null;
   return dataBundle.metaData[meta.id - 1];
 }
 
@@ -60,7 +63,7 @@ const helperFunctions = {
   rangeInRange,
   cursorInRange,
   getMetaForCurBundle,
-  getPreviousMeta,
+  getPreviousMeta
 };
 
 function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
@@ -72,31 +75,49 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
   let metaData = [];
 
   const escapes = {
-    't': '\t',
-    'n': '\n',
-    'f': '\f',
-    'r': '\r',
-    'b': '\b',
+    t: '\t',
+    n: '\n',
+    f: '\f',
+    r: '\r',
+    b: '\b',
     '"': '"',
     '\\': '\\',
     '/': '/',
     '\n': '\n',
-    '9': '\t',
-    '0': '\r'
+    9: '\t',
+    0: '\r'
   };
 
   let i = 0;
   // Strip UTF-8 BOM if present so BOM-prefixed BeamNG files parse cleanly
-  if (s.length > 0 && s.charCodeAt(0) === 0xFEFF) {
+  if (s.length > 0 && s.charCodeAt(0) === 0xfeff) {
     i = 1;
   }
 
-  function jsonError(msg, startLineNumber = lineNumber, startColumnNumber = columnNumber, endLineNumber = lineNumber, endColumnNumber = columnNumber) {
-    errors.push({ message: msg, range: [startLineNumber, startColumnNumber, endLineNumber, endColumnNumber] });
+  function jsonError(
+    msg,
+    startLineNumber = lineNumber,
+    startColumnNumber = columnNumber,
+    endLineNumber = lineNumber,
+    endColumnNumber = columnNumber
+  ) {
+    errors.push({
+      message: msg,
+      range: [startLineNumber, startColumnNumber, endLineNumber, endColumnNumber]
+    });
   }
 
-  function jsonWarning(msg, startLineNumber = lineNumber, startColumnNumber = columnNumber, endLineNumber = lineNumber, endColumnNumber = columnNumber) {
-    warnings.push({ message: msg, range: [startLineNumber, startColumnNumber, endLineNumber, endColumnNumber] });
+  function jsonWarning(
+    msg,
+    startLineNumber = lineNumber,
+    startColumnNumber = columnNumber,
+    endLineNumber = lineNumber,
+    endColumnNumber = columnNumber
+  ) {
+    warnings.push({
+      message: msg,
+      range: [startLineNumber, startColumnNumber, endLineNumber, endColumnNumber]
+    });
   }
 
   function addMetadata(data) {
@@ -132,7 +153,11 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
           // Single-line comment
           i += 2;
           columnNumber += 2;
-          let commentMeta = { type: 'comment', range: [lineNumber, columnNumber, 0, 0], depth: depth };
+          let commentMeta = {
+            type: 'comment',
+            range: [lineNumber, columnNumber, 0, 0],
+            depth: depth
+          };
           addMetadata(commentMeta);
           let commentStart = i;
           while (i < s.length && s[i] !== '\n') {
@@ -149,7 +174,11 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
           const startC = columnNumber;
           i += 2;
           columnNumber += 2;
-          let commentMeta = { type: 'comment', range: [lineNumber, columnNumber, 0, 0], depth: depth };
+          let commentMeta = {
+            type: 'comment',
+            range: [lineNumber, columnNumber, 0, 0],
+            depth: depth
+          };
           addMetadata(commentMeta);
           let commentStart = i;
           while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) {
@@ -200,7 +229,13 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
       if (ch === '\n') {
         // Recover at end of line without consuming the newline
         result += s.slice(chunkStart, i).replace(/\r$/, '');
-        jsonError('Unterminated string (missing closing quote)', startLine, startCol, lineNumber, columnNumber);
+        jsonError(
+          'Unterminated string (missing closing quote)',
+          startLine,
+          startCol,
+          lineNumber,
+          columnNumber
+        );
         return result;
       }
       if (ch === '\\') {
@@ -248,12 +283,20 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
     if (idx >= s.length) return true;
     const c = s.charCodeAt(idx);
     if (
-      c <= 32 || c === 44 || c === 93 || c === 125 ||
-      c === 91 || c === 123 || c === 58 || c === 61 || c === 34
+      c <= 32 ||
+      c === 44 ||
+      c === 93 ||
+      c === 125 ||
+      c === 91 ||
+      c === 123 ||
+      c === 58 ||
+      c === 61 ||
+      c === 34
     ) {
       return true;
     }
-    if (c === 47) { // '/'
+    if (c === 47) {
+      // '/'
       const n = s.charCodeAt(idx + 1);
       if (n === 47 || n === 42) return true;
     }
@@ -285,7 +328,13 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
     if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(word)) {
       return Number(word);
     }
-    jsonError(`Unexpected token '${word}' (strings need double quotes)`, startLine, startCol, lineNumber, columnNumber);
+    jsonError(
+      `Unexpected token '${word}' (strings need double quotes)`,
+      startLine,
+      startCol,
+      lineNumber,
+      columnNumber
+    );
     return word;
   }
 
@@ -317,7 +366,13 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
     skipWhiteSpace(depth);
     while (i < s.length && s[i] !== ']') {
       if (s[i] === '}') {
-        jsonError("Mismatched '}' — expected ']'", lineNumber, columnNumber, lineNumber, columnNumber + 1);
+        jsonError(
+          "Mismatched '}' — expected ']'",
+          lineNumber,
+          columnNumber,
+          lineNumber,
+          columnNumber + 1
+        );
         break;
       }
       let valueMeta = { type: 'value', range: [lineNumber, columnNumber, 0, 0], depth: depth };
@@ -370,7 +425,13 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
     skipWhiteSpace(depth);
     while (i < s.length && (isOuterMostObject || s[i] !== '}')) {
       if (!isOuterMostObject && s[i] === ']') {
-        jsonError("Mismatched ']' — expected '}'", lineNumber, columnNumber, lineNumber, columnNumber + 1);
+        jsonError(
+          "Mismatched ']' — expected '}'",
+          lineNumber,
+          columnNumber,
+          lineNumber,
+          columnNumber + 1
+        );
         break;
       }
 
@@ -378,14 +439,21 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
       if (cyclicDependencies) {
         keyMeta.parent = meta;
       }
-      const startLineNumber = lineNumber, startColumnNumber = columnNumber;
+      const startLineNumber = lineNumber,
+        startColumnNumber = columnNumber;
       let key;
       if (s[i] === '"') {
         key = readString();
       } else {
         const bare = readBare();
         key = bare === null || bare === undefined ? '' : String(bare);
-        jsonError(`Object key '${key}' must be a quoted string`, startLineNumber, startColumnNumber, lineNumber, columnNumber);
+        jsonError(
+          `Object key '${key}' must be a quoted string`,
+          startLineNumber,
+          startColumnNumber,
+          lineNumber,
+          columnNumber
+        );
       }
       if (key !== '__proto__' && Object.prototype.hasOwnProperty.call(obj, key)) {
         jsonWarning('Duplicate key', startLineNumber, startColumnNumber);
@@ -408,7 +476,13 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
         i++;
         columnNumber++;
       } else {
-        jsonError('Expected ":" or "="', startLineNumber, startColumnNumber, lineNumber, columnNumber);
+        jsonError(
+          'Expected ":" or "="',
+          startLineNumber,
+          startColumnNumber,
+          lineNumber,
+          columnNumber
+        );
       }
 
       metaSep.range[2] = lineNumber;
@@ -425,7 +499,13 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
 
       let val;
       if (i >= s.length || s[i] === '}' || s[i] === ']') {
-        jsonError(`Key "${key}" has no value`, startLineNumber, startColumnNumber, lineNumber, columnNumber);
+        jsonError(
+          `Key "${key}" has no value`,
+          startLineNumber,
+          startColumnNumber,
+          lineNumber,
+          columnNumber
+        );
         val = null;
       } else {
         val = parseValue(meta, depth + 1);
@@ -464,14 +544,21 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
   }
 
   skipWhiteSpace(0);
-  const values = i >= s.length
-    ? null
-    : (s[i] === '{' || s[i] === '[')
-      ? parseValue(null, 0)
-      : parseObject(null, 0, true);
+  const values =
+    i >= s.length
+      ? null
+      : s[i] === '{' || s[i] === '['
+        ? parseValue(null, 0)
+        : parseObject(null, 0, true);
   skipWhiteSpace(0);
   if (i < s.length) {
-    jsonError('Unexpected content after end of document (unbalanced brackets?)', lineNumber, columnNumber, lineNumber, columnNumber + 1);
+    jsonError(
+      'Unexpected content after end of document (unbalanced brackets?)',
+      lineNumber,
+      columnNumber,
+      lineNumber,
+      columnNumber + 1
+    );
   }
 
   // create line cache
@@ -499,7 +586,11 @@ function decodeWithMeta(s, origin = 'source.jbeam', cyclicDependencies = true) {
   };
 }
 
-function decodeWithMetaWithDiagnostics(contentTextUtf8, filename = 'source.jbeam', cyclicDependencies = true) {
+function decodeWithMetaWithDiagnostics(
+  contentTextUtf8,
+  filename = 'source.jbeam',
+  cyclicDependencies = true
+) {
   let dataBundle;
   let diagnosticsList = [];
   let errorsExist = false;
@@ -562,4 +653,3 @@ export default {
   getMetaForCurBundle,
   getPreviousMeta
 };
-

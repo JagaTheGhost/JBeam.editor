@@ -25,11 +25,11 @@ export function runInspectorEnhancementsTests() {
 
   // 2. Test BEAM_PRESETS definitions
   assert.strictEqual(BEAM_PRESETS.length >= 5, true);
-  const rigid = BEAM_PRESETS.find(p => p.name.includes('Rigid'));
+  const rigid = BEAM_PRESETS.find((p) => p.name.includes('Rigid'));
   assert.strictEqual(rigid.properties.beamSpring, 8001000);
   assert.strictEqual(rigid.properties.beamStrength, 'FLT_MAX');
 
-  const support = BEAM_PRESETS.find(p => p.name.includes('Support'));
+  const support = BEAM_PRESETS.find((p) => p.name.includes('Support'));
   assert.strictEqual(support.beamType, '|SUPPORT');
   assert.strictEqual(support.properties.beamPrecompression, 0.95);
   console.log('✓ Test 2: BEAM_PRESETS definitions verified.');
@@ -55,11 +55,28 @@ export function runInspectorEnhancementsTests() {
       }
     }`;
 
-  const typeUpdate = updateBeamTypeLossless(originalText, 'vehicle_frame', 'fr2l', 'cb1l', '|SUPPORT', true);
+  const typeUpdate = updateBeamTypeLossless(
+    originalText,
+    'vehicle_frame',
+    'fr2l',
+    'cb1l',
+    '|SUPPORT',
+    true
+  );
   assert.strictEqual(Boolean(typeUpdate.error), false);
-  assert.strictEqual(typeUpdate.updatedText.includes('["fr2l", "cb1l"') && typeUpdate.updatedText.includes('"beamType":"|SUPPORT"'), true);
-  assert.strictEqual(typeUpdate.updatedText.includes('["fr2r", "cb1r"') && typeUpdate.updatedText.includes('"beamType":"|SUPPORT"'), true);
-  console.log('✓ Test 3: updateBeamTypeLossless updates both target and mirrored beam in JBeam source.');
+  assert.strictEqual(
+    typeUpdate.updatedText.includes('["fr2l", "cb1l"') &&
+      typeUpdate.updatedText.includes('"beamType":"|SUPPORT"'),
+    true
+  );
+  assert.strictEqual(
+    typeUpdate.updatedText.includes('["fr2r", "cb1r"') &&
+      typeUpdate.updatedText.includes('"beamType":"|SUPPORT"'),
+    true
+  );
+  console.log(
+    '✓ Test 3: updateBeamTypeLossless updates both target and mirrored beam in JBeam source.'
+  );
 
   // 4. Test updateBeamPropertiesLossless on vehicle_frame.jbeam
   const propsUpdate = updateBeamPropertiesLossless(
@@ -76,9 +93,13 @@ export function runInspectorEnhancementsTests() {
   assert.strictEqual(propsUpdate.updatedText.includes('"FLT_MAX"'), true);
   assert.strictEqual(propsUpdate.updatedText.includes('1.02'), true);
   // Mirrored counterpart fr2r <-> cb1r also updated
-  const fr2rMatch = propsUpdate.updatedText.split('\n').find(l => l.includes('fr2r') && l.includes('cb1r'));
+  const fr2rMatch = propsUpdate.updatedText
+    .split('\n')
+    .find((l) => l.includes('fr2r') && l.includes('cb1r'));
   assert.strictEqual(fr2rMatch.includes('2500000'), true);
-  console.log('✓ Test 4: updateBeamPropertiesLossless updates arbitrary physical properties with symmetry.');
+  console.log(
+    '✓ Test 4: updateBeamPropertiesLossless updates arbitrary physical properties with symmetry.'
+  );
 
   // 5. Test updateNodePropertiesLossless on vehicle_frame.jbeam
   const nodeUpdate = updateNodePropertiesLossless(
@@ -93,11 +114,13 @@ export function runInspectorEnhancementsTests() {
   assert.strictEqual(nodeUpdate.updatedText.includes('|NM_ALUMINUM'), true);
   assert.strictEqual(nodeUpdate.updatedText.includes('0.75'), true);
   // Mirrored counterpart fr2r also updated
-  const fr2rNodeMatch = nodeUpdate.updatedText.split('\n').find(l => l.includes('"fr2r"'));
+  const fr2rNodeMatch = nodeUpdate.updatedText.split('\n').find((l) => l.includes('"fr2r"'));
   assert.strictEqual(Boolean(fr2rNodeMatch), true);
   assert.strictEqual(fr2rNodeMatch.includes('6.2'), true);
   assert.strictEqual(fr2rNodeMatch.includes('|NM_ALUMINUM'), true);
-  console.log('✓ Test 5: updateNodePropertiesLossless updates nodeWeight, nodeMaterial, frictionCoef with symmetry.');
+  console.log(
+    '✓ Test 5: updateNodePropertiesLossless updates nodeWeight, nodeMaterial, frictionCoef with symmetry.'
+  );
 
   console.log('All Inspector Enhancements tests passed successfully!');
 }
@@ -105,4 +128,3 @@ export function runInspectorEnhancementsTests() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   runInspectorEnhancementsTests();
 }
-

@@ -34,7 +34,7 @@ export function StructureTree({
 
   const partKeys = useMemo(() => {
     if (!jbeamParts || typeof jbeamParts !== 'object') return [];
-    return Object.keys(jbeamParts).filter(k => k !== '__meta');
+    return Object.keys(jbeamParts).filter((k) => k !== '__meta');
   }, [jbeamParts]);
 
   if (!jbeamParts || typeof jbeamParts !== 'object') {
@@ -51,7 +51,7 @@ export function StructureTree({
   };
 
   const toggleSection = (key, currentOpen) => {
-    setExpandedSections(prev => ({ ...prev, [key]: !currentOpen }));
+    setExpandedSections((prev) => ({ ...prev, [key]: !currentOpen }));
   };
 
   const handleCollapseAll = () => {
@@ -83,7 +83,7 @@ export function StructureTree({
   };
 
   const toggleMultiItem = (itemKey, elementPayload) => {
-    setMultiSelectedMap(prev => {
+    setMultiSelectedMap((prev) => {
       const next = new Map(prev);
       if (next.has(itemKey)) {
         next.delete(itemKey);
@@ -117,10 +117,7 @@ export function StructureTree({
   const qGlobal = globalFilter.trim().toLowerCase();
 
   return (
-    <div
-      className="structure-tree"
-      onMouseLeave={() => emitHover(null)}
-    >
+    <div className="structure-tree" onMouseLeave={() => emitHover(null)}>
       {/* Top Structure Toolbar: Search + Focus Dim Toggle + Expand/Collapse */}
       <div className="structure-toolbar">
         <div className="structure-search-row">
@@ -186,22 +183,22 @@ export function StructureTree({
         )}
       </div>
 
-      {partKeys.map(partKey => {
+      {partKeys.map((partKey) => {
         const part = jbeamParts[partKey];
         if (!part || typeof part !== 'object') return null;
 
-        const nodes = part.nodes ? Object.keys(part.nodes).filter(k => k !== '__meta') : [];
-        const beams = part.beams ? Object.keys(part.beams).filter(k => k !== '__meta') : [];
-        const triangles = part.triangles ? Object.keys(part.triangles).filter(k => k !== '__meta') : [];
-        const quads = part.quads ? Object.keys(part.quads).filter(k => k !== '__meta') : [];
+        const nodes = part.nodes ? Object.keys(part.nodes).filter((k) => k !== '__meta') : [];
+        const beams = part.beams ? Object.keys(part.beams).filter((k) => k !== '__meta') : [];
+        const triangles = part.triangles
+          ? Object.keys(part.triangles).filter((k) => k !== '__meta')
+          : [];
+        const quads = part.quads ? Object.keys(part.quads).filter((k) => k !== '__meta') : [];
 
         const qNode = (nodeFilter || qGlobal).trim().toLowerCase();
-        const filteredNodes = qNode
-          ? nodes.filter(n => n.toLowerCase().includes(qNode))
-          : nodes;
+        const filteredNodes = qNode ? nodes.filter((n) => n.toLowerCase().includes(qNode)) : nodes;
 
         const qBeam = (beamFilter || qGlobal).trim().toLowerCase();
-        const filteredBeams = beams.filter(bKey => {
+        const filteredBeams = beams.filter((bKey) => {
           const b = part.beams[bKey];
           if (!b || typeof b !== 'object') return false;
           if (beamTypeFilter !== 'ALL') {
@@ -218,28 +215,38 @@ export function StructureTree({
 
         const qSurf = (surfaceFilter || qGlobal).trim().toLowerCase();
         const filteredTriangles = qSurf
-          ? triangles.filter(tKey => {
+          ? triangles.filter((tKey) => {
               const t = part.triangles[tKey];
               if (!t || typeof t !== 'object') return false;
-              const s = `${t['id1:'] || ''} ${t['id2:'] || ''} ${t['id3:'] || ''} ${t.triangleType || ''}`.toLowerCase();
+              const s =
+                `${t['id1:'] || ''} ${t['id2:'] || ''} ${t['id3:'] || ''} ${t.triangleType || ''}`.toLowerCase();
               return s.includes(qSurf);
             })
           : triangles;
 
         const filteredQuads = qSurf
-          ? quads.filter(qKey => {
+          ? quads.filter((qKey) => {
               const q = part.quads[qKey];
               if (!q || typeof q !== 'object') return false;
-              const s = `${q['id1:'] || ''} ${q['id2:'] || ''} ${q['id3:'] || ''} ${q['id4:'] || ''} ${q.quadType || ''}`.toLowerCase();
+              const s =
+                `${q['id1:'] || ''} ${q['id2:'] || ''} ${q['id3:'] || ''} ${q['id4:'] || ''} ${q.quadType || ''}`.toLowerCase();
               return s.includes(qSurf);
             })
           : quads;
 
         const partOpen = qGlobal ? true : isSectionOpen(`${partKey}_part`, true);
-        const nodesOpen = qGlobal ? filteredNodes.length > 0 : isSectionOpen(`${partKey}_nodes`, true);
-        const beamsOpen = qGlobal ? filteredBeams.length > 0 : isSectionOpen(`${partKey}_beams`, true);
-        const trianglesOpen = qGlobal ? filteredTriangles.length > 0 : isSectionOpen(`${partKey}_triangles`, false);
-        const quadsOpen = qGlobal ? filteredQuads.length > 0 : isSectionOpen(`${partKey}_quads`, false);
+        const nodesOpen = qGlobal
+          ? filteredNodes.length > 0
+          : isSectionOpen(`${partKey}_nodes`, true);
+        const beamsOpen = qGlobal
+          ? filteredBeams.length > 0
+          : isSectionOpen(`${partKey}_beams`, true);
+        const trianglesOpen = qGlobal
+          ? filteredTriangles.length > 0
+          : isSectionOpen(`${partKey}_triangles`, false);
+        const quadsOpen = qGlobal
+          ? filteredQuads.length > 0
+          : isSectionOpen(`${partKey}_quads`, false);
 
         return (
           <div key={partKey} className="tree-part">
@@ -254,7 +261,10 @@ export function StructureTree({
               <CubeIcon size={13} className="part-icon" />
               <span className="part-title">{partKey}</span>
               <span className="part-summary-counts">
-                {nodes.length}n · {beams.length}b{triangles.length + quads.length > 0 ? ` · ${triangles.length + quads.length}s` : ''}
+                {nodes.length}n · {beams.length}b
+                {triangles.length + quads.length > 0
+                  ? ` · ${triangles.length + quads.length}s`
+                  : ''}
               </span>
             </div>
 
@@ -288,12 +298,17 @@ export function StructureTree({
                         />
                       )}
                       <div className="tree-item-list">
-                        {filteredNodes.slice(0, 150).map(nodeId => {
+                        {filteredNodes.slice(0, 150).map((nodeId) => {
                           const node = part.nodes[nodeId];
                           const isSelected = selectedNodeId === nodeId;
                           const multiKey = `node:${partKey}:${nodeId}`;
                           const isMulti = multiSelectedMap.has(multiKey);
-                          const nodePayload = { type: 'node', id: nodeId, partName: partKey, range: node?.__meta?.range };
+                          const nodePayload = {
+                            type: 'node',
+                            id: nodeId,
+                            partName: partKey,
+                            range: node?.__meta?.range
+                          };
 
                           return (
                             <div
@@ -313,7 +328,9 @@ export function StructureTree({
                               <span className="item-bullet" />
                               <span className="item-name">{nodeId}</span>
                               {node?.nodeWeight !== undefined && (
-                                <span className="tree-item-meta">{Number(node.nodeWeight).toFixed(1)}kg</span>
+                                <span className="tree-item-meta">
+                                  {Number(node.nodeWeight).toFixed(1)}kg
+                                </span>
                               )}
                             </div>
                           );
@@ -338,7 +355,11 @@ export function StructureTree({
                     <BeamIcon size={13} className="sec-icon" />
                     <span className="section-name">Beams</span>
                     <span className="section-count">
-                      ({(qBeam || beamTypeFilter !== 'ALL') ? `${filteredBeams.length}/${beams.length}` : beams.length})
+                      (
+                      {qBeam || beamTypeFilter !== 'ALL'
+                        ? `${filteredBeams.length}/${beams.length}`
+                        : beams.length}
+                      )
                     </span>
                   </div>
 
@@ -360,7 +381,7 @@ export function StructureTree({
                               { id: 'SUPPORT', label: 'Support' },
                               { id: 'HYDRO', label: 'Hydro' },
                               { id: 'BOUNDED', label: 'Bounded' }
-                            ].map(chip => (
+                            ].map((chip) => (
                               <button
                                 key={chip.id}
                                 type="button"
@@ -374,9 +395,10 @@ export function StructureTree({
                         </>
                       )}
                       <div className="tree-item-list">
-                        {filteredBeams.slice(0, 150).map(bKey => {
+                        {filteredBeams.slice(0, 150).map((bKey) => {
                           const beam = part.beams[bKey];
-                          const isSelected = selectedBeamKey === `${partKey}_${bKey}` || selectedBeamKey === bKey;
+                          const isSelected =
+                            selectedBeamKey === `${partKey}_${bKey}` || selectedBeamKey === bKey;
                           const id1 = beam['id1:'];
                           const id2 = beam['id2:'];
                           const label = `${id1 || '?'} ↔ ${id2 || '?'}`;
@@ -408,7 +430,9 @@ export function StructureTree({
                             >
                               <span className="item-bullet beam-bullet" />
                               <span className="item-name">{label}</span>
-                              {beam.beamType && <span className="beam-type-badge">{beam.beamType}</span>}
+                              {beam.beamType && (
+                                <span className="beam-type-badge">{beam.beamType}</span>
+                              )}
                             </div>
                           );
                         })}
@@ -428,12 +452,20 @@ export function StructureTree({
                       onClick={() => toggleSection(`${partKey}_triangles`, trianglesOpen)}
                     >
                       <span className="arrow">
-                        {trianglesOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+                        {trianglesOpen ? (
+                          <ChevronDownIcon size={12} />
+                        ) : (
+                          <ChevronRightIcon size={12} />
+                        )}
                       </span>
                       <TriangleIcon size={13} className="sec-icon" />
                       <span className="section-name">Triangles</span>
                       <span className="section-count">
-                        ({qSurf ? `${filteredTriangles.length}/${triangles.length}` : triangles.length})
+                        (
+                        {qSurf
+                          ? `${filteredTriangles.length}/${triangles.length}`
+                          : triangles.length}
+                        )
                       </span>
                     </div>
 
@@ -449,13 +481,15 @@ export function StructureTree({
                           />
                         )}
                         <div className="tree-item-list">
-                          {filteredTriangles.slice(0, 150).map(tKey => {
+                          {filteredTriangles.slice(0, 150).map((tKey) => {
                             const tri = part.triangles[tKey];
                             const n1 = tri['id1:'];
                             const n2 = tri['id2:'];
                             const n3 = tri['id3:'];
                             const label = `${n1 || '?'} - ${n2 || '?'} - ${n3 || '?'}`;
-                            const isSelected = selectedSurfaceInfo?.partName === partKey && selectedSurfaceInfo?.surfaceKey === tKey;
+                            const isSelected =
+                              selectedSurfaceInfo?.partName === partKey &&
+                              selectedSurfaceInfo?.surfaceKey === tKey;
                             const multiKey = `tri:${partKey}:${tKey}`;
                             const isMulti = multiSelectedMap.has(multiKey);
                             const triPayload = {
@@ -492,12 +526,16 @@ export function StructureTree({
                               >
                                 <span className="item-bullet tri-bullet" />
                                 <span className="item-name">{label}</span>
-                                {tri.triangleType && <span className="beam-type-badge">{tri.triangleType}</span>}
+                                {tri.triangleType && (
+                                  <span className="beam-type-badge">{tri.triangleType}</span>
+                                )}
                               </div>
                             );
                           })}
                           {filteredTriangles.length > 150 && (
-                            <div className="tree-more">... and {filteredTriangles.length - 150} more</div>
+                            <div className="tree-more">
+                              ... and {filteredTriangles.length - 150} more
+                            </div>
                           )}
                         </div>
                       </div>
@@ -525,14 +563,16 @@ export function StructureTree({
                     {quadsOpen && (
                       <div className="tree-section-body">
                         <div className="tree-item-list">
-                          {filteredQuads.slice(0, 150).map(qKey => {
+                          {filteredQuads.slice(0, 150).map((qKey) => {
                             const quad = part.quads[qKey];
                             const n1 = quad['id1:'];
                             const n2 = quad['id2:'];
                             const n3 = quad['id3:'];
                             const n4 = quad['id4:'];
                             const label = `${n1 || '?'} - ${n2 || '?'} - ${n3 || '?'} - ${n4 || '?'}`;
-                            const isSelected = selectedSurfaceInfo?.partName === partKey && selectedSurfaceInfo?.surfaceKey === qKey;
+                            const isSelected =
+                              selectedSurfaceInfo?.partName === partKey &&
+                              selectedSurfaceInfo?.surfaceKey === qKey;
                             const multiKey = `quad:${partKey}:${qKey}`;
                             const isMulti = multiSelectedMap.has(multiKey);
                             const quadPayload = {
@@ -569,12 +609,16 @@ export function StructureTree({
                               >
                                 <span className="item-bullet tri-bullet" />
                                 <span className="item-name">{label}</span>
-                                {quad.quadType && <span className="beam-type-badge">{quad.quadType}</span>}
+                                {quad.quadType && (
+                                  <span className="beam-type-badge">{quad.quadType}</span>
+                                )}
                               </div>
                             );
                           })}
                           {filteredQuads.length > 150 && (
-                            <div className="tree-more">... and {filteredQuads.length - 150} more</div>
+                            <div className="tree-more">
+                              ... and {filteredQuads.length - 150} more
+                            </div>
                           )}
                         </div>
                       </div>

@@ -24,7 +24,7 @@ const cross = (a, b) => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0]
 ];
-const len = a => Math.hypot(a[0], a[1], a[2]);
+const len = (a) => Math.hypot(a[0], a[1], a[2]);
 const norm = (a) => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -50,7 +50,7 @@ function hydroRatio(r, L) {
 }
 
 function solve3(A, b) {
-  const det = m =>
+  const det = (m) =>
     m[0] * (m[4] * m[8] - m[5] * m[7]) -
     m[1] * (m[3] * m[8] - m[5] * m[6]) +
     m[2] * (m[3] * m[7] - m[4] * m[6]);
@@ -103,7 +103,10 @@ function velAt(m, p) {
 }
 
 function ic2d(p1, v1, p2, v2) {
-  const a11 = v1[0], a12 = v1[1], a21 = v2[0], a22 = v2[1];
+  const a11 = v1[0],
+    a12 = v1[1],
+    a21 = v2[0],
+    a22 = v2[1];
   const b1 = p1[0] * v1[0] + p1[1] * v1[1];
   const b2 = p2[0] * v2[0] + p2[1] * v2[1];
   const D = a11 * a22 - a12 * a21;
@@ -149,7 +152,9 @@ function normalizePartsForSolver(jbeamParts) {
     const slotTypes = Array.isArray(rawSlotType)
       ? rawSlotType.map(String)
       : rawSlotType && typeof rawSlotType === 'object'
-        ? Object.keys(rawSlotType).filter(k => k !== '__meta').map(k => String(rawSlotType[k]))
+        ? Object.keys(rawSlotType)
+            .filter((k) => k !== '__meta')
+            .map((k) => String(rawSlotType[k]))
         : rawSlotType
           ? [String(rawSlotType)]
           : [];
@@ -244,7 +249,8 @@ export class SuspModel {
     try {
       re = new RegExp(opts.partPattern || DEFAULT_SUSP_OPTIONS.partPattern, 'i');
     } catch {
-      re = /suspension|axle|strut|wishbone|subframe|hub|spindle|steering|knuckle|arm|spring|airsp|shock|swaybar|leaf|bogie|tandem|pusher|tag/i;
+      re =
+        /suspension|axle|strut|wishbone|subframe|hub|spindle|steering|knuckle|arm|spring|airsp|shock|swaybar|leaf|bogie|tandem|pusher|tag/i;
     }
 
     const freeParts = new Set();
@@ -281,7 +287,7 @@ export class SuspModel {
         }
         return;
       }
-      const num = x => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
+      const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : NaN);
       const k = num(r.beamSpring);
       const precomp = num(r.beamPrecompression);
       const isCompliant =
@@ -324,8 +330,15 @@ export class SuspModel {
       if (axleClusters.length === 1) return cl.meanY <= 0 ? 'front' : 'rear';
       if (axleClusters.length === 2) return idx === 0 ? 'front' : 'rear';
       if (idx === 0) return 'front';
-      if (idx === axleClusters.length - 1 && cl.meanY > 0 && axleClusters.filter(c => c.meanY > 0).length === 1) return 'rear';
-      return cl.meanY <= 0 ? `front_${idx + 1}` : `rear_${idx + 1 - axleClusters.filter(c => c.meanY <= 0).length}`;
+      if (
+        idx === axleClusters.length - 1 &&
+        cl.meanY > 0 &&
+        axleClusters.filter((c) => c.meanY > 0).length === 1
+      )
+        return 'rear';
+      return cl.meanY <= 0
+        ? `front_${idx + 1}`
+        : `rear_${idx + 1 - axleClusters.filter((c) => c.meanY <= 0).length}`;
     });
     const labelByWheelIdx = new Map();
     axleClusters.forEach((cl, idx) => {
@@ -336,7 +349,7 @@ export class SuspModel {
     vehicle.wheels.forEach((w, i) => {
       const c = this.wheelCenter(w);
       // Treat single-wheel centered axles (|x| < 0.05m, e.g. Pigeon 3-wheeler front wheel) as side=0
-      const side = Math.abs(c[0]) < 0.05 ? 0 : (c[0] > 0 ? 1 : -1);
+      const side = Math.abs(c[0]) < 0.05 ? 0 : c[0] > 0 ? 1 : -1;
       this.corners.push({
         wheel: i,
         name: w.name || `wheel${i}`,
@@ -349,13 +362,19 @@ export class SuspModel {
     });
 
     if (!this.cons.length) {
-      this.warnings.push('No rigid suspension beams found — check moving part pattern or rigid spring threshold.');
+      this.warnings.push(
+        'No rigid suspension beams found — check moving part pattern or rigid spring threshold.'
+      );
     }
   }
 
   dist(a, b) {
     const p = this.pos;
-    return Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
+    return Math.hypot(
+      p[a * 3] - p[b * 3],
+      p[a * 3 + 1] - p[b * 3 + 1],
+      p[a * 3 + 2] - p[b * 3 + 2]
+    );
   }
 
   P(i) {
@@ -363,13 +382,15 @@ export class SuspModel {
   }
 
   wheelCenter(w) {
-    const a = this.P(w.n1), b = this.P(w.n2);
+    const a = this.P(w.n1),
+      b = this.P(w.n2);
     const axis = norm(sub(b, a));
     return add(mul(add(a, b), 0.5), mul(axis, w.wheelOffset || 0));
   }
 
   wheelAxis(w) {
-    const a = this.P(w.n1), b = this.P(w.n2);
+    const a = this.P(w.n1),
+      b = this.P(w.n2);
     let ax = norm(sub(b, a));
     const c = mul(add(a, b), 0.5);
     const sideRef = Math.abs(c[0]) >= 0.05 ? c[0] : 1;
@@ -390,12 +411,16 @@ export class SuspModel {
       resid = 0;
       for (const c of this.cons) {
         const rest = c.hydro ? c.rest * c.hydro.ratio(steer) : c.rest;
-        const a = c.a * 3, b = c.b * 3;
-        const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
+        const a = c.a * 3,
+          b = c.b * 3;
+        const dx = p[b] - p[a],
+          dy = p[b + 1] - p[a + 1],
+          dz = p[b + 2] - p[a + 2];
         const d = Math.hypot(dx, dy, dz) || 1e-9;
         const err = d - rest;
         if (Math.abs(err) > resid) resid = Math.abs(err);
-        const fa = free[c.a], fb = free[c.b];
+        const fa = free[c.a],
+          fb = free[c.b];
         if (!fa && !fb) continue;
         const wa = fa ? (fb ? 0.5 : 1) : 0;
         const wb = fb ? (fa ? 0.5 : 1) : 0;
@@ -449,7 +474,8 @@ export class SuspModel {
 
 export const DEFAULT_SUSP_OPTIONS = {
   rigidThreshold: 100000,
-  partPattern: 'suspension|axle|strut|wishbone|subframe|hub|spindle|steering|knuckle|arm|spring|airsp|shock|swaybar|leaf|bogie|tandem|pusher|tag',
+  partPattern:
+    'suspension|axle|strut|wishbone|subframe|hub|spindle|steering|knuckle|arm|spring|airsp|shock|swaybar|leaf|bogie|tandem|pusher|tag',
   travel: 0.08,
   steps: 17,
   frontBrakeFraction: 0.65,
@@ -467,7 +493,8 @@ export const DEFAULT_SUSP_OPTIONS = {
 export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverride = null) {
   const o = { ...DEFAULT_SUSP_OPTIONS, ...userOpts };
   const vehicle = normalizePartsForSolver(jbeamParts);
-  const cogZ = typeof cogZOverride === 'number' && Number.isFinite(cogZOverride) ? cogZOverride : vehicle.cogZ;
+  const cogZ =
+    typeof cogZOverride === 'number' && Number.isFinite(cogZOverride) ? cogZOverride : vehicle.cogZ;
   const m = new SuspModel(vehicle, o);
 
   const out = {
@@ -476,7 +503,7 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
     rigidBeams: m.cons.length,
     compliantBeams: m.compliant.length,
     freeParts: m.freeParts,
-    allParts: vehicle.allPartsMeta.map(p => p.name),
+    allParts: vehicle.allPartsMeta.map((p) => p.name),
     axles: [],
     steering: null,
     wheelbase: 0,
@@ -499,12 +526,19 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
 
   m.solve(new Map(), 0, 120);
   m.init.set(m.pos);
-  const groundZ = Math.min(...m.corners.map(c => c.contact[2]));
+  const groundZ = Math.min(...m.corners.map((c) => c.contact[2]));
   const axleOrder = m.axleOrder?.length ? m.axleOrder : ['front', 'rear'];
-  const firstAxleCorners = m.corners.filter(c => c.axle === axleOrder[0]);
-  const lastAxleCorners = axleOrder.length >= 2 ? m.corners.filter(c => c.axle === axleOrder[axleOrder.length - 1]) : [];
-  const yF = firstAxleCorners.length ? firstAxleCorners.reduce((s, c) => s + c.center[1], 0) / firstAxleCorners.length : 0;
-  const yR = lastAxleCorners.length ? lastAxleCorners.reduce((s, c) => s + c.center[1], 0) / lastAxleCorners.length : 0;
+  const firstAxleCorners = m.corners.filter((c) => c.axle === axleOrder[0]);
+  const lastAxleCorners =
+    axleOrder.length >= 2
+      ? m.corners.filter((c) => c.axle === axleOrder[axleOrder.length - 1])
+      : [];
+  const yF = firstAxleCorners.length
+    ? firstAxleCorners.reduce((s, c) => s + c.center[1], 0) / firstAxleCorners.length
+    : 0;
+  const yR = lastAxleCorners.length
+    ? lastAxleCorners.reduce((s, c) => s + c.center[1], 0) / lastAxleCorners.length
+    : 0;
   out.wheelbase = axleOrder.length >= 2 ? Math.abs(yR - yF) : 0;
   out.cogHeight = cogZ - groundZ;
 
@@ -526,39 +560,51 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
   const icsFor = (c) => {
     const w = vehicle.wheels[c.wheel];
     const cl = m.hubCluster(w);
-    const p0 = cl.map(i => m.P(i));
+    const p0 = cl.map((i) => m.P(i));
     const base = measure(c);
     const save = m.pos.slice();
     m.solve(new Map([[c.wheel, base.center[2] + DT]]), 0, 200);
-    const p1 = cl.map(i => m.P(i));
+    const p1 = cl.map((i) => m.P(i));
     m.pos.set(save);
     const mo = bodyMotion(p0, p1);
     const vc = velAt(mo, base.contact);
     const vw = velAt(mo, base.center);
     return {
-      fv: ic2d([base.contact[0], base.contact[2]], [vc[0], vc[2]], [base.center[0], base.center[2]], [vw[0], vw[2]]),
-      sv: ic2d([base.contact[1], base.contact[2]], [vc[1], vc[2]], [base.center[1], base.center[2]], [vw[1], vw[2]])
+      fv: ic2d(
+        [base.contact[0], base.contact[2]],
+        [vc[0], vc[2]],
+        [base.center[0], base.center[2]],
+        [vw[0], vw[2]]
+      ),
+      sv: ic2d(
+        [base.contact[1], base.contact[2]],
+        [vc[1], vc[2]],
+        [base.center[1], base.center[2]],
+        [vw[1], vw[2]]
+      )
     };
   };
 
-  const steerHydros = m.cons.filter(x => x.hydro).length;
+  const steerHydros = m.cons.filter((x) => x.hydro).length;
   const steerAxisFor = (c) => {
     const w = vehicle.wheels[c.wheel];
     const iu = typeof w.steerAxisUp === 'string' ? vehicle.nodeIndex.get(w.steerAxisUp) : undefined;
-    const id = typeof w.steerAxisDown === 'string' ? vehicle.nodeIndex.get(w.steerAxisDown) : undefined;
+    const id =
+      typeof w.steerAxisDown === 'string' ? vehicle.nodeIndex.get(w.steerAxisDown) : undefined;
     if (iu !== undefined && id !== undefined) {
       const pUp = m.P(iu);
       const pDown = m.P(id);
       // Guard against buggy content files referencing opposite-side nodes (e.g. pigeon_suspension_F_4w FR using fh2l/fh1l)
-      const sameSide = c.side === 0 || Math.abs(pUp[0]) < 0.08 || (pUp[0] * c.side > 0 && pDown[0] * c.side > 0);
+      const sameSide =
+        c.side === 0 || Math.abs(pUp[0]) < 0.08 || (pUp[0] * c.side > 0 && pDown[0] * c.side > 0);
       if (sameSide) return { up: pUp, down: pDown, src: 'jbeam' };
     }
     if (!steerHydros) return null;
     const cl = m.hubCluster(w);
-    const p0 = cl.map(i => m.P(i));
+    const p0 = cl.map((i) => m.P(i));
     const save = m.pos.slice();
     m.solve(new Map(), 0.02, 200);
-    const p1 = cl.map(i => m.P(i));
+    const p1 = cl.map((i) => m.P(i));
     m.pos.set(save);
     const mo = bodyMotion(p0, p1);
     const wl = len(mo.w);
@@ -569,28 +615,38 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
   };
 
   for (const axleName of axleOrder) {
-    const list = m.corners.filter(c => c.axle === axleName);
+    const list = m.corners.filter((c) => c.axle === axleName);
     if (!list.length) continue;
-    const axle = { axle: axleName, corners: [], rollCenter: null, track: 0, curves: {}, rcCurve: { travel: [], height: [] } };
+    const axle = {
+      axle: axleName,
+      corners: [],
+      rollCenter: null,
+      track: 0,
+      curves: {},
+      rcCurve: { travel: [], height: [] }
+    };
     for (const c of list) {
       m.reset();
       const s = measure(c);
       const ics = icsFor(c);
       const sa = steerAxisFor(c);
-      let caster = null, kpi = null, scrub = null, trail = null;
+      let caster = null,
+        kpi = null,
+        scrub = null,
+        trail = null;
       if (sa) {
         const d = sub(sa.up, sa.down);
         caster = Math.atan2(d[1], d[2]) * DEG;
         kpi = c.side !== 0 ? Math.atan2(-d[0] * c.side, d[2]) * DEG : Math.atan2(-d[0], d[2]) * DEG;
         const t = (s.contact[2] - sa.down[2]) / (d[2] || 1e-9);
         const g = add(sa.down, mul(d, t));
-        scrub = c.side !== 0 ? (s.contact[0] - g[0]) * c.side : (s.contact[0] - g[0]);
+        scrub = c.side !== 0 ? (s.contact[0] - g[0]) * c.side : s.contact[0] - g[0];
         trail = s.contact[1] - g[1];
       }
 
       const springs = [];
       const base = m.pos.slice();
-      const lens0 = m.compliant.map(bi => m.dist(vehicle.beams[bi].a, vehicle.beams[bi].b));
+      const lens0 = m.compliant.map((bi) => m.dist(vehicle.beams[bi].a, vehicle.beams[bi].b));
       m.solve(new Map([[c.wheel, s.center[2] + 0.01]]), 0, 220);
       m.compliant.forEach((bi, k) => {
         const b = vehicle.beams[bi];
@@ -600,7 +656,16 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
         const r = b.row || {};
         const kk = typeof r.beamSpring === 'number' ? r.beamSpring : 0;
         const damp = typeof r.beamDamp === 'number' ? r.beamDamp : 0;
-        const kind = b.type === 'BOUNDED' ? (kk > 0 && kk < 1e5 ? 'spring' : 'bound') : kk > 1000 ? 'spring' : damp > 0 ? 'damper' : 'other';
+        const kind =
+          b.type === 'BOUNDED'
+            ? kk > 0 && kk < 1e5
+              ? 'spring'
+              : 'bound'
+            : kk > 1000
+              ? 'spring'
+              : damp > 0
+                ? 'damper'
+                : 'other';
         springs.push({
           beam: bi,
           name: `${vehicle.nodes[b.a].name} — ${vehicle.nodes[b.b].name}`,
@@ -630,11 +695,15 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
       });
     }
 
-    const lefts = axle.corners.filter(x => x.corner.side === 1);
-    const rights = axle.corners.filter(x => x.corner.side === -1);
+    const lefts = axle.corners.filter((x) => x.corner.side === 1);
+    const rights = axle.corners.filter((x) => x.corner.side === -1);
     // For dually axles pick outermost L/R tire pair cleanly; undefined when single-wheel centerline axle
-    const L = lefts.length ? lefts.reduce((a, b) => (b.corner.contact[0] > a.corner.contact[0] ? b : a)) : undefined;
-    const R = rights.length ? rights.reduce((a, b) => (b.corner.contact[0] < a.corner.contact[0] ? b : a)) : undefined;
+    const L = lefts.length
+      ? lefts.reduce((a, b) => (b.corner.contact[0] > a.corner.contact[0] ? b : a))
+      : undefined;
+    const R = rights.length
+      ? rights.reduce((a, b) => (b.corner.contact[0] < a.corner.contact[0] ? b : a))
+      : undefined;
     const rcOf = (l, r, cl, cr) => {
       if (!l || !r) return null;
       const lc = cl ?? l.corner.contact;
@@ -685,15 +754,23 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
           const icForCorner = (cornerObj) => {
             const wObj = vehicle.wheels[cornerObj.corner.wheel];
             const cl = m.hubCluster(wObj);
-            const p0 = cl.map(k => m.P(k));
+            const p0 = cl.map((k) => m.P(k));
             const sC = measure(cornerObj.corner);
             m.solve(new Map([...targets, [cornerObj.corner.wheel, sC.center[2] + DT]]), 0, 150);
-            const mo = bodyMotion(p0, cl.map(k => m.P(k)));
+            const mo = bodyMotion(
+              p0,
+              cl.map((k) => m.P(k))
+            );
             m.pos.set(save);
             const vc = velAt(mo, sC.contact);
             const vw = velAt(mo, sC.center);
             return {
-              ic: ic2d([sC.contact[0], sC.contact[2]], [vc[0], vc[2]], [sC.center[0], sC.center[2]], [vw[0], vw[2]]),
+              ic: ic2d(
+                [sC.contact[0], sC.contact[2]],
+                [vc[0], vc[2]],
+                [sC.center[0], sC.center[2]],
+                [vw[0], vw[2]]
+              ),
               contact: sC.contact
             };
           };
@@ -717,22 +794,25 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
     m.reset();
     const input = [];
     for (let i = 0; i <= 40; i++) input.push(-1 + i / 20);
-    const left = [], right = [], ideal = [];
-    const L = fronts.find(c => c.side === 1);
-    const R = fronts.find(c => c.side === -1);
-    const C = (!L && !R) ? fronts[0] : null;
-    const yaw0L = (L || C) ? measure(L || C).yaw : 0;
-    const yaw0R = (R || C) ? measure(R || C).yaw : 0;
+    const left = [],
+      right = [],
+      ideal = [];
+    const L = fronts.find((c) => c.side === 1);
+    const R = fronts.find((c) => c.side === -1);
+    const C = !L && !R ? fronts[0] : null;
+    const yaw0L = L || C ? measure(L || C).yaw : 0;
+    const yaw0R = R || C ? measure(R || C).yaw : 0;
     const track = L && R ? Math.abs(L.contact[0] - R.contact[0]) : 1.5;
     const order = input.map((t, i) => ({ t, i })).sort((a, b) => Math.abs(a.t) - Math.abs(b.t));
-    const resL = new Array(input.length), resR = new Array(input.length);
+    const resL = new Array(input.length),
+      resR = new Array(input.length);
     for (const dirSign of [1, -1]) {
       m.reset();
       for (const { t, i } of order) {
         if (t * dirSign < 0 || (t === 0 && dirSign < 0)) continue;
         m.solve(new Map(), t, 300);
-        resL[i] = (L || C) ? measure(L || C).yaw - yaw0L : 0;
-        resR[i] = (R || C) ? measure(R || C).yaw - yaw0R : 0;
+        resL[i] = L || C ? measure(L || C).yaw - yaw0L : 0;
+        resR[i] = R || C ? measure(R || C).yaw - yaw0R : 0;
       }
     }
     for (let i = 0; i < input.length; i++) {
@@ -755,7 +835,8 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
       left,
       right,
       ideal,
-      ackermannPct: idealInner - outer > 0.05 ? ((inner - outer) / (idealInner - outer)) * 100 : null,
+      ackermannPct:
+        idealInner - outer > 0.05 ? ((inner - outer) / (idealInner - outer)) * 100 : null,
       maxLeft: Math.max(...left.map(Math.abs)),
       maxRight: Math.max(...right.map(Math.abs)),
       hydros: steerHydros
@@ -781,7 +862,9 @@ export function analyzeSuspensionKinematics(jbeamParts, userOpts = {}, cogZOverr
 
   out.residual = m.residual;
   if (m.residual > 0.002) {
-    out.warnings.push(`Solver residual ${(m.residual * 1000).toFixed(1)} mm — rigid beam set may over-constrain the mechanism.`);
+    out.warnings.push(
+      `Solver residual ${(m.residual * 1000).toFixed(1)} mm — rigid beam set may over-constrain the mechanism.`
+    );
   }
   return out;
 }

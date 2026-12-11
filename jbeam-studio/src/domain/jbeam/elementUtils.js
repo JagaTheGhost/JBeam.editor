@@ -20,9 +20,9 @@ export function toJsArray(obj) {
   if (obj.__meta?.type === 'array' && Object.keys(obj).length === 1) {
     return [];
   }
-  const numKeys = Object.keys(obj).filter(k => k !== '__meta' && /^\d+$/.test(k));
+  const numKeys = Object.keys(obj).filter((k) => k !== '__meta' && /^\d+$/.test(k));
   if (numKeys.length > 0) {
-    return numKeys.sort((a, b) => Number(a) - Number(b)).map(k => obj[k]);
+    return numKeys.sort((a, b) => Number(a) - Number(b)).map((k) => obj[k]);
   }
   return null;
 }
@@ -54,9 +54,9 @@ export function stripMetaDeep(val) {
   if (val.__meta?.type === 'array' || Array.isArray(val)) {
     if (Array.isArray(val)) return val.map(stripMetaDeep);
     const keys = Object.keys(val)
-      .filter(k => k !== '__meta' && !isNaN(Number(k)))
+      .filter((k) => k !== '__meta' && !isNaN(Number(k)))
       .sort((a, b) => Number(a) - Number(b));
-    return keys.map(k => stripMetaDeep(val[k]));
+    return keys.map((k) => stripMetaDeep(val[k]));
   }
   const out = {};
   for (const k of Object.keys(val)) {
@@ -72,9 +72,30 @@ export function stripMetaDeep(val) {
  */
 export function extractNodeCoords(node) {
   if (!node || typeof node !== 'object') return [0, 0, 0];
-  const x = node.posX !== undefined ? node.posX : (node.pos && node.pos[0] !== undefined ? node.pos[0] : (node.rx !== undefined ? node.rx : 0));
-  const y = node.posY !== undefined ? node.posY : (node.pos && node.pos[1] !== undefined ? node.pos[1] : (node.ry !== undefined ? node.ry : 0));
-  const z = node.posZ !== undefined ? node.posZ : (node.pos && node.pos[2] !== undefined ? node.pos[2] : (node.rz !== undefined ? node.rz : 0));
+  const x =
+    node.posX !== undefined
+      ? node.posX
+      : node.pos && node.pos[0] !== undefined
+        ? node.pos[0]
+        : node.rx !== undefined
+          ? node.rx
+          : 0;
+  const y =
+    node.posY !== undefined
+      ? node.posY
+      : node.pos && node.pos[1] !== undefined
+        ? node.pos[1]
+        : node.ry !== undefined
+          ? node.ry
+          : 0;
+  const z =
+    node.posZ !== undefined
+      ? node.posZ
+      : node.pos && node.pos[2] !== undefined
+        ? node.pos[2]
+        : node.rz !== undefined
+          ? node.rz
+          : 0;
   return [Number(x) || 0, Number(y) || 0, Number(z) || 0];
 }
 
@@ -85,7 +106,13 @@ export function resolveBaseNodeType(node, nodeId = '') {
   if (node?.fixed === true) return 'fixed';
   const idStr = String(nodeId || node?.id || node?.name || '');
   if (/^(fw1|hub_f|fh1|rw1|hub_r|rh1|wheel_|wh_).*$/i.test(idStr)) return 'wheelHub';
-  if (/^(em1|tra1|e1|e2|e3|e4|rdiff|fdiff).*$/i.test(idStr) || (node?.group && Array.isArray(node.group) && node.group.some(g => typeof g === 'string' && /engine|mount|trans/i.test(g)))) return 'mount';
+  if (
+    /^(em1|tra1|e1|e2|e3|e4|rdiff|fdiff).*$/i.test(idStr) ||
+    (node?.group &&
+      Array.isArray(node.group) &&
+      node.group.some((g) => typeof g === 'string' && /engine|mount|trans/i.test(g)))
+  )
+    return 'mount';
   if (node?.collision === false) return 'nonCollidable';
   if (node?.selfCollision === true) return 'selfCollision';
   return 'collisionOnly';
@@ -103,7 +130,9 @@ export function resolveNodeType(node, nodeId = '') {
  * Resolves surface physics type (NORMALTYPE, NONCOLLIDABLE, PRESSURE).
  */
 export function resolveSurfaceType(surface) {
-  const t = String(surface?.triangleType || surface?.quadType || surface?.type || 'NORMALTYPE').toUpperCase();
+  const t = String(
+    surface?.triangleType || surface?.quadType || surface?.type || 'NORMALTYPE'
+  ).toUpperCase();
   if (t === 'NONCOLLIDABLE') return 'NONCOLLIDABLE';
   if (t === 'PRESSURE') return 'PRESSURE';
   return 'NORMALTYPE';
@@ -116,14 +145,22 @@ export function normalizeBeamType(type) {
   if (type === undefined || type === null || type === '') return '|NORMAL';
   if (typeof type === 'number') {
     switch (type) {
-      case 0: return '|NORMAL';
-      case 1: return '|ANISOTROPIC';
-      case 2: return '|BOUNDED';
-      case 3: return '|PRESSURED';
-      case 4: return '|LBEAM';
-      case 6: return '|HYDRO';
-      case 7: return '|SUPPORT';
-      default: return '|NORMAL';
+      case 0:
+        return '|NORMAL';
+      case 1:
+        return '|ANISOTROPIC';
+      case 2:
+        return '|BOUNDED';
+      case 3:
+        return '|PRESSURED';
+      case 4:
+        return '|LBEAM';
+      case 6:
+        return '|HYDRO';
+      case 7:
+        return '|SUPPORT';
+      default:
+        return '|NORMAL';
     }
   }
   const s = String(type).trim().toUpperCase();
@@ -142,7 +179,13 @@ export function normalizeBeamType(type) {
  * Computes dynamic element counts by physics type for filtering and HUD display.
  * Accurately detects external connection beams (|VIRTUAL) and foreign reference nodes.
  */
-export function countVehicleElementTypes(beamsDict = {}, nodesDict = {}, trianglesDict = {}, quadsDict = {}, externalNodesDict = {}) {
+export function countVehicleElementTypes(
+  beamsDict = {},
+  nodesDict = {},
+  trianglesDict = {},
+  quadsDict = {},
+  externalNodesDict = {}
+) {
   const beamCounts = {
     '|NORMAL': 0,
     '|SUPPORT': 0,
@@ -181,16 +224,23 @@ export function countVehicleElementTypes(beamsDict = {}, nodesDict = {}, triangl
 
   const referencedExternalNodes = new Set();
 
-  for (const k of Object.keys(beamsDict || {}).filter(k => k !== '__meta')) {
+  for (const k of Object.keys(beamsDict || {}).filter((k) => k !== '__meta')) {
     const b = beamsDict[k];
     if (!b || typeof b !== 'object') continue;
     const id1 = b['id1:'];
     const id2 = b['id2:'];
     const norm = normalizeBeamType(b.beamType);
 
-    const isExternal1 = id1 ? (!isLocalNode(id1, b.__partName) || (externalNodesDict && !!externalNodesDict[id1])) : false;
-    const isExternal2 = id2 ? (!isLocalNode(id2, b.__partName) || (externalNodesDict && !!externalNodesDict[id2])) : false;
-    const isCrossPart = b.__isCrossPart === true || b.isVirtual === true || (id1 && id2 && (isExternal1 || isExternal2));
+    const isExternal1 = id1
+      ? !isLocalNode(id1, b.__partName) || (externalNodesDict && !!externalNodesDict[id1])
+      : false;
+    const isExternal2 = id2
+      ? !isLocalNode(id2, b.__partName) || (externalNodesDict && !!externalNodesDict[id2])
+      : false;
+    const isCrossPart =
+      b.__isCrossPart === true ||
+      b.isVirtual === true ||
+      (id1 && id2 && (isExternal1 || isExternal2));
 
     if (id1 && isExternal1) referencedExternalNodes.add(id1);
     if (id2 && isExternal2) referencedExternalNodes.add(id2);
@@ -206,7 +256,7 @@ export function countVehicleElementTypes(beamsDict = {}, nodesDict = {}, triangl
 
   nodeCounts.external = referencedExternalNodes.size;
 
-  for (const k of Object.keys(nodesDict || {}).filter(k => k !== '__meta')) {
+  for (const k of Object.keys(nodesDict || {}).filter((k) => k !== '__meta')) {
     const n = nodesDict[k];
     if (!n || typeof n !== 'object') continue;
     if (n.__isExternal === true || n.__isNonActive === true) {
@@ -219,7 +269,7 @@ export function countVehicleElementTypes(beamsDict = {}, nodesDict = {}, triangl
   }
 
   const countSurfs = (dict) => {
-    for (const k of Object.keys(dict || {}).filter(k => k !== '__meta')) {
+    for (const k of Object.keys(dict || {}).filter((k) => k !== '__meta')) {
       const s = dict[k];
       if (!s || typeof s !== 'object') continue;
       const type = resolveSurfaceType(s);

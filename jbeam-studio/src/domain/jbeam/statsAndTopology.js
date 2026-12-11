@@ -13,7 +13,7 @@ export function calculateNodeMassStats(nodesDict) {
   let maxWeight = -Infinity;
   let totalWeight = 0;
   let count = 0;
-  const nodeKeys = Object.keys(nodesDict || {}).filter(k => k !== '__meta');
+  const nodeKeys = Object.keys(nodesDict || {}).filter((k) => k !== '__meta');
   for (const key of nodeKeys) {
     const node = nodesDict[key];
     const w = Number(node?.nodeWeight) || 5.0;
@@ -35,7 +35,7 @@ export function calculateBeamStiffnessStats(beamsDict) {
   let minSpring = Infinity;
   let maxSpring = -Infinity;
   let count = 0;
-  const beamKeys = Object.keys(beamsDict || {}).filter(k => k !== '__meta');
+  const beamKeys = Object.keys(beamsDict || {}).filter((k) => k !== '__meta');
   for (const key of beamKeys) {
     const beam = beamsDict[key];
     if (!beam || typeof beam !== 'object') continue;
@@ -58,7 +58,7 @@ export function calculateBeamDeformStats(beamsDict) {
   let minDeform = Infinity;
   let maxDeform = -Infinity;
   let count = 0;
-  const beamKeys = Object.keys(beamsDict || {}).filter(k => k !== '__meta');
+  const beamKeys = Object.keys(beamsDict || {}).filter((k) => k !== '__meta');
   for (const key of beamKeys) {
     const beam = beamsDict[key];
     if (!beam || typeof beam !== 'object') continue;
@@ -82,7 +82,7 @@ export function calculateBeamStrengthStats(beamsDict) {
   let minStrength = Infinity;
   let maxStrength = -Infinity;
   let count = 0;
-  const beamKeys = Object.keys(beamsDict || {}).filter(k => k !== '__meta');
+  const beamKeys = Object.keys(beamsDict || {}).filter((k) => k !== '__meta');
   for (const key of beamKeys) {
     const beam = beamsDict[key];
     if (!beam || typeof beam !== 'object') continue;
@@ -121,11 +121,14 @@ export function computeConnectedTopology(selectedNodeIds, beamsDict, symmetryEna
     };
   }
 
-  const rawList = selectedNodeIds instanceof Set
-    ? Array.from(selectedNodeIds)
-    : (Array.isArray(selectedNodeIds) ? selectedNodeIds : [selectedNodeIds]);
+  const rawList =
+    selectedNodeIds instanceof Set
+      ? Array.from(selectedNodeIds)
+      : Array.isArray(selectedNodeIds)
+        ? selectedNodeIds
+        : [selectedNodeIds];
 
-  const validRawList = rawList.filter(id => id && typeof id === 'string' && id.trim().length > 0);
+  const validRawList = rawList.filter((id) => id && typeof id === 'string' && id.trim().length > 0);
   if (validRawList.length === 0) {
     return {
       enabled: false,
@@ -170,7 +173,7 @@ export function computeConnectedTopology(selectedNodeIds, beamsDict, symmetryEna
     return false;
   };
 
-  const beamKeys = Object.keys(beamsDict).filter(k => k !== '__meta');
+  const beamKeys = Object.keys(beamsDict).filter((k) => k !== '__meta');
   for (const bKey of beamKeys) {
     const beam = beamsDict[bKey];
     if (!beam || typeof beam !== 'object') continue;

@@ -1,41 +1,70 @@
-# Physics Diagnostics & Wheels
+﻿# Physics Diagnostics & Wheels
 
-Open the **Physics** dropdown in the top-right viewport bar to toggle real-time BeamNG physics visualizations.
-
-![Physics Diagnostics Menu](images/10-physics-menu.png)
+Open the **Physics** dropdown in the top-right viewport bar to toggle real-time BeamNG physics visualizations and validate how your JBeam will behave before launching the game.
 
 ---
 
-## 1. PressureWheels Skeleton & Ghost Wheels
+## 1. `pressureWheels` & `Ghost Wheels`
 
-### `PressureWheels Skeleton`
-Decodes official BeamNG `pressureWheels` and legacy `hubWheels` tables across single parts, multi-part assemblies, and external/common wheel files:
+In BeamNG.drive, wheels and tires are procedurally generated from `"pressureWheels"` (and legacy `"hubWheels"`) tables rather than hand-authored node-by-node:
+
+```jsonc
+"pressureWheels": [
+  ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
+  // Tire & Rim geometry + pressure
+  {"radius": 0.34, "tireWidth": 0.225, "hubRadius": 0.20, "hubWidth": 0.19, "numRays": 16},
+  {"pressurePSI": 32, "maxPressurePSI": 50, "tireSpring": 180000, "tireDamp": 220},
+  ["FL", "wheel_FL", "tire_FL", "fh1l", "fh5l", 9999, "fh3l", 1]
+]
+```
+
+### How JBeam.editor Visualizes `pressureWheels`
 - **Multi-Part & Multi-Axle Inheritance**: Resolves `variables`, `$components`, and `$=...` Lua expressions (e.g., `simplifiedDuallies`, `$tirepressure_F`, `$trackoffset_F`), sequential `rowState` (`wheelOffset` per row for inner/outer dualies), `disable` conditions, and `slots`/`slots2` `nodeOffset` coordinates.
 - **Soft-Body Skeleton**: Generates inner/outer hub nodes (`hin`/`hout`), tire carcass nodes (`tin`/`tout`), spoke beams, rim rings, sidewall beams (`|TIRESIDE`), tread rings (`|PRESSURED`), and pneumatic `PRESSURE` collision quads.
-- **Interactive Picking**: Click any wheel in 3D to inspect its radius, hubRadius, tireWidth, hubWidth, numRays, PSI, and jump straight to its definition in code.
-
-### `Ghost Wheels & Tires` *(Nested under PressureWheels Skeleton)*
-Only available and spawned when **PressureWheels Skeleton** is enabled:
-- **Lathed Tire & Stepped Rim**: Smooth `LatheGeometry` tire carcass with rounded shoulders, sidewall bulge, circumferential tread guide rings, and a stepped rim barrel.
-- **Auto-Adapting Car vs. Truck Look**: Automatically renders a **deep-dish 10-lug hub & planetary dome** for heavy-duty truck wheels, or a **6-spoke face + inner brake rotor** for passenger/sport cars.
-
-![Car and Truck Ghost Wheels](images/11-pressure-and-ghost-wheels.png)
+- **Interactive Picking**: Click any wheel in 3D to inspect its `radius`, `hubRadius`, `tireWidth`, `hubWidth`, `numRays`, `pressurePSI`, and jump straight to its definition in code.
+- **Ghost Wheels & Tires** *(nested under PressureWheels Skeleton)*: Renders a smooth `LatheGeometry` tire carcass + stepped rim barrel (auto-adapting between 10-lug heavy truck hubs and 6-spoke passenger/sport hubs with inner brake rotors).
 
 ---
 
-## 2. Suspension & Chassis Physics
+## 2. Suspension & Chassis Physics (`torsionbars`, `rails`, `slidenodes`)
 
-- **Torsion Bars / Swaybars**: Parses 4-node `torsionbars` (`[id1, id2, id3, id4]`), rendering central torsion axis cylinders, torque reaction spirals, and lever arms with stiffness (`N/m`), plus diagnostics for coincident axes or missing nodes.
-- **Rails & SlideNodes**: Renders `rails` guide polylines with end caps and `slidenodes` sliding collars (`|ATTACHED`) with tolerance spheres.
-- **Center of Gravity (CoG)**: Computes total vehicle mass (`kg`) from `nodeWeight` across active parts and places a 3D CoG marker at the exact mass centroid.
+### Torsion Bars / Swaybars (`"torsionbars"`)
+4-node torsional springs (`[id1, id2, id3, id4]`) used for anti-roll bars and torsion-bar suspension:
+
+```jsonc
+"torsionbars": [
+  ["id1:", "id2:", "id3:", "id4:"],
+  {"spring": 1800, "damp": 15, "deform": 25000, "strength": 100000},
+  ["arb_FL", "arb_L", "arb_R", "arb_FR"]
+]
+```
+JBeam.editor renders central torsion axis cylinders, torque reaction spirals, and lever arms, plus flags coincident axes or missing nodes in the **Problems Panel**.
+
+### Rails & SlideNodes (`"rails"`, `"slidenodes"`)
+Used for MacPherson strut sliders, panhard/Watts linkages, and sliding doors:
+- `"rails"` defines a guide line between two or more nodes.
+- `"slidenodes"` binds a node (`|ATTACHED`) to slide along that rail.
+- JBeam.editor renders guide polylines with end caps and sliding collar spheres.
+
+### Center of Gravity (CoG)
+Computes total vehicle mass (`kg`) from `nodeWeight` across active parts and places a **3D CoG marker** at the exact mass centroid so you can verify front/rear weight distribution and CoG height.
 
 ---
 
-## 3. Aerodynamics, Reference Frame & Cameras
+## 3. Aerodynamics, Reference Frame (`refNodes`), & Cameras
 
-- **Aerodynamics & CoP**: Computes frontal projected area ($A_{frontal}$ in $m^2$ along BeamNG $-Y$), lateral area, 3D **Center of Pressure (CoP)** marker, stability margin relative to CoG, and front/rear downforce balance.
-  - **Surface Flow Vectors** *(Nested under Aerodynamics & CoP)*: Displays 3D airflow normal vectors on aerodynamic surfaces.
-- **Frame Triad (`refNodes`)** *(Off by default)*: Visualizes the vehicle coordinate frame (`ref`, `back`, `left`, `up`) as 3D triad arrows and validates orthogonality / duplicate node references.
-- **Cockpit Cameras (`camerasInternal`)** *(Off by default)*: Renders driver POV camera frustum pyramids, eye markers, anchor node tethers (`id1`..`id6`), and checks for unusual FOV or missing anchors.
+### Aerodynamics & Center of Pressure (CoP)
+In BeamNG, `"triangles"` and `"quads"` with `dragCoef` and `liftCoef` generate aerodynamic drag and downforce. JBeam.editor computes:
+- Frontal projected area ($A_{\text{frontal}}$ in $\text{m}^2$ along BeamNG $-Y$) and lateral area
+- 3D **Center of Pressure (CoP)** marker and stability margin relative to CoG
+- **Surface Flow Vectors** *(nested toggle)* showing airflow normals on aerodynamic panels
 
-![Aero, CoG, and Suspension Overlays](images/12-physics-overlays.png)
+### Frame Triad (`refNodes`) & Cockpit Cameras (`camerasInternal`)
+- **`refNodes`**: Defines the vehicle's official orientation (`ref:`, `back:`, `left:`, `up:`) used by BeamNG for speed, pitch/roll, camera orientation, and AI driving. JBeam.editor renders the triad arrows and validates orthogonality.
+- **`camerasInternal`**: Renders driver POV camera frustum pyramids, eye markers, and anchor node tethers (`id1`..`id6`), checking for invalid FOV or missing anchors.
+
+---
+
+## Related Guides
+- [JBeam Language & Physics Guide](JBeam-Language-and-Physics-Guide) â€” `nodeWeight`, `beamSpring`, `beamType`, and expressions
+- [Mechanical Workspace & Powertrain](Mechanical-Workspace-and-Powertrain) â€” suspension kinematics solver & 2-node hydro/mount placement

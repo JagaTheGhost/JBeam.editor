@@ -25,7 +25,11 @@ export function runVirtualBeamsAndOffsetTests() {
   // Test 1: Expression Offset Translation (addOffsetToExpr)
   {
     const e1 = addOffsetToExpr('$=$track_width / 2', 0.05);
-    assert.strictEqual(e1, '$=($track_width / 2) + 0.05', 'Should wrap body in parens and append positive delta');
+    assert.strictEqual(
+      e1,
+      '$=($track_width / 2) + 0.05',
+      'Should wrap body in parens and append positive delta'
+    );
 
     const e2 = addOffsetToExpr('$=$toe_FR', -0.002);
     assert.strictEqual(e2, '$=($toe_FR) - 0.002', 'Should append negative delta');
@@ -34,7 +38,11 @@ export function runVirtualBeamsAndOffsetTests() {
     assert.strictEqual(e3, '$=($a + $b) + 0.1', 'Should preserve existing outer parens');
 
     const e4 = addOffsetToExpr('"$=$rideheight"', 0.02);
-    assert.strictEqual(e4, '"$=($rideheight) + 0.02"', 'Should preserve quotes if original was quoted');
+    assert.strictEqual(
+      e4,
+      '"$=($rideheight) + 0.02"',
+      'Should preserve quotes if original was quoted'
+    );
 
     console.log('✓ Test 1: Expression offset translation (addOffsetToExpr) passed.');
   }
@@ -61,8 +69,8 @@ export function runVirtualBeamsAndOffsetTests() {
     const updatedNodes = [
       {
         ...bmp1r,
-        pos: [-0.85, 2.15, 0.50], // World coordinates from 3D gizmo
-        totalOffset: [0.0, 0.05, 0.10] // Inherited assembly offset
+        pos: [-0.85, 2.15, 0.5], // World coordinates from 3D gizmo
+        totalOffset: [0.0, 0.05, 0.1] // Inherited assembly offset
       }
     ];
 
@@ -75,7 +83,7 @@ export function runVirtualBeamsAndOffsetTests() {
     // Z: 0.50 - 0.10 = 0.40
     assert.ok(
       res.updatedText.includes('["bmp1r", -0.85, 2.1, 0.4]') ||
-      res.updatedText.includes('["bmp1r", -0.85, 2.10, 0.4]'),
+        res.updatedText.includes('["bmp1r", -0.85, 2.10, 0.4]'),
       `File text must save un-offset local coordinate (0.40m), got:\n${res.updatedText}`
     );
 
@@ -89,40 +97,52 @@ export function runVirtualBeamsAndOffsetTests() {
   {
     // Part has local nodes b1 and b2, but beam 'mount_1' connects local b1 to external chassis node 'frame_f1r'
     const localNodes = {
-      'b1': { id: 'b1', posX: -0.8, posY: 2.0, posZ: 0.3 },
-      'b2': { id: 'b2', posX:  0.8, posY: 2.0, posZ: 0.3 }
+      b1: { id: 'b1', posX: -0.8, posY: 2.0, posZ: 0.3 },
+      b2: { id: 'b2', posX: 0.8, posY: 2.0, posZ: 0.3 }
     };
 
     const externalNodes = {
-      'frame_f1r': { id: 'frame_f1r', posX: -0.8, posY: 1.8, posZ: 0.4 }
+      frame_f1r: { id: 'frame_f1r', posX: -0.8, posY: 1.8, posZ: 0.4 }
     };
 
     const beams = {
-      'internal_b': { 'id1:': 'b1', 'id2:': 'b2', beamType: '|NORMAL' },
-      'mount_chassis': { 'id1:': 'b1', 'id2:': 'frame_f1r', beamType: '|NORMAL' }
+      internal_b: { 'id1:': 'b1', 'id2:': 'b2', beamType: '|NORMAL' },
+      mount_chassis: { 'id1:': 'b1', 'id2:': 'frame_f1r', beamType: '|NORMAL' }
     };
 
     const group = buildBeamsGroup(beams, localNodes, null, 'type', externalNodes);
     assert.ok(group, 'Group should be created');
 
     // Should create virtual lines mesh for mount_chassis with distinct technical Dash-Dot chain line
-    const virtualLine = group.children.find(c => c.name === 'virtual_beams_lines');
+    const virtualLine = group.children.find((c) => c.name === 'virtual_beams_lines');
     assert.ok(virtualLine, 'virtual_beams_lines should be generated for cross-part connection');
-    assert.strictEqual(virtualLine.material.type, 'LineBasicMaterial', 'External connection must use Dash-Dot segments (LineBasicMaterial), distinct from LineDashedMaterial used by support beams');
+    assert.strictEqual(
+      virtualLine.material.type,
+      'LineBasicMaterial',
+      'External connection must use Dash-Dot segments (LineBasicMaterial), distinct from LineDashedMaterial used by support beams'
+    );
 
     // Should create external mount anchor rings for foreign attachment nodes
-    const anchorGroup = group.children.find(c => c.name === 'virtual_mount_anchors');
-    assert.ok(anchorGroup, 'virtual_mount_anchors should exist to visually mark foreign node attachment points');
-    assert.ok(anchorGroup.children.length > 0, 'Anchor group should contain torus ring for foreign attachment node');
+    const anchorGroup = group.children.find((c) => c.name === 'virtual_mount_anchors');
+    assert.ok(
+      anchorGroup,
+      'virtual_mount_anchors should exist to visually mark foreign node attachment points'
+    );
+    assert.ok(
+      anchorGroup.children.length > 0,
+      'Anchor group should contain torus ring for foreign attachment node'
+    );
 
     // Segments metadata
-    const virtualSeg = group.userData.beamSegments.find(s => s.isVirtual);
+    const virtualSeg = group.userData.beamSegments.find((s) => s.isVirtual);
     assert.ok(virtualSeg, 'Virtual segment metadata present');
     assert.strictEqual(virtualSeg.id1, 'b1');
     assert.strictEqual(virtualSeg.id2, 'frame_f1r');
     assert.strictEqual(virtualSeg.externalNodeId, 'frame_f1r');
     assert.strictEqual(virtualSeg.beamType, '|VIRTUAL');
 
-    console.log('✓ Test 3: Cross-part virtual beams with Dash-Dot lines and external mount anchors passed.');
+    console.log(
+      '✓ Test 3: Cross-part virtual beams with Dash-Dot lines and external mount anchors passed.'
+    );
   }
 }

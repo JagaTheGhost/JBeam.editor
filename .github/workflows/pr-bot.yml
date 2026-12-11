@@ -1,0 +1,119 @@
+name: PR Bot (Auto-Label & Welcome)
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  pr-triage:
+    name: Label & Greet PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: Auto-label PR by files, title, and size
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100
+            });
+
+            const labels = new Set();
+
+            // 1. Area labels from changed file paths
+            for (const f of files) {
+              const p = f.filename;
+              if (p.startsWith('jbeam-studio/src/features/viewport/')) labels.add('area: viewport');
+              else if (
+                p.startsWith('jbeam-studio/src/features/jbeam/') ||
+                p.startsWith('jbeam-studio/src/domain/jbeam/')
+              ) {
+                labels.add('area: parser');
+              } else if (p.startsWith('jbeam-studio/src/features/assembly/')) {
+                labels.add('area: assembly');
+              } else if (p.startsWith('jbeam-studio/src/features/mechanical/')) {
+                labels.add('area: mechanical');
+              } else if (p.startsWith('jbeam-studio/src/features/systems/')) {
+                labels.add('area: systems');
+              } else if (
+                p.startsWith('jbeam-studio/src/styles/') ||
+                p.startsWith('jbeam-studio/src/components/')
+              ) {
+                labels.add('area: ui');
+              } else if (p.startsWith('jbeam-studio/electron/')) {
+                labels.add('area: electron');
+              } else if (p.startsWith('jbeam-studio/test/')) {
+                labels.add('tests');
+              } else if (p.startsWith('docs/') || p.startsWith('wiki/') || p.endsWith('.md')) {
+                labels.add('documentation');
+              } else if (p.startsWith('.github/')) {
+                labels.add('ci/automation');
+              }
+            }
+
+            // 2. Type label from PR title prefix
+            const title = (pr.title || '').trim().toLowerCase();
+            if (title.startsWith('feat')) labels.add('enhancement');
+            else if (title.startsWith('fix')) labels.add('bug');
+            else if (title.startsWith('perf')) labels.add('performance');
+            else if (title.startsWith('refactor')) labels.add('refactor');
+
+            // 3. Size label
+            const totalLines = (pr.additions || 0) + (pr.deletions || 0);
+            const sizeLabels = ['size/S', 'size/M', 'size/L', 'size/XL'];
+            let targetSize = 'size/S';
+            if (totalLines > 800) targetSize = 'size/XL';
+            else if (totalLines > 300) targetSize = 'size/L';
+            else if (totalLines > 80) targetSize = 'size/M';
+
+            const existing = (pr.labels || []).map((l) => l.name);
+            for (const sl of sizeLabels) {
+              if (sl !== targetSize && existing.includes(sl)) {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: pr.number,
+                  name: sl
+                }).catch(() => {});
+              }
+            }
+            labels.add(targetSize);
+
+            if (labels.size > 0) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: pr.number,
+                labels: Array.from(labels)
+              });
+            }
+
+            // 4. Greet first-time contributors once on PR open
+            if (
+              context.payload.action === 'opened' &&
+              pr.author_association === 'FIRST_TIME_CONTRIBUTOR'
+            ) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pr.number,
+                body: [
+                  `Welcome @${pr.user.login}, and thank you for your first pull request to **JBeam.editor**!`,
+                  '',
+                  'Automated checks (**Validate PR Title** and **Lint, Format, Test & Build**) are running now. While you wait:',
+                  '- Make sure your PR title follows `feat:`, `fix:`, `perf:`, `ui:`, or `refactor:`',
+                  '- Check [CONTRIBUTING.md](https://github.com/' + owner + '/' + repo + '/blob/main/CONTRIBUTING.md) if you need local test/lint commands',
+                  '',
+                  'A maintainer will review your changes shortly.'
+                ].join('\n')
+              });
+            }

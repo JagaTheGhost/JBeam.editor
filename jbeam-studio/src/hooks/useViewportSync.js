@@ -323,7 +323,9 @@ export function useViewportSync({
           }
         }, 350);
       } else {
-        alert('Could not open secondary window. Please check if popups are blocked by your browser.');
+        alert(
+          'Could not open secondary window. Please check if popups are blocked by your browser.'
+        );
       }
     } catch (err) {
       console.error('[App] Failed to open detached viewport window:', err);

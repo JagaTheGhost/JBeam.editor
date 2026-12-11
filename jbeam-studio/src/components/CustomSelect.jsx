@@ -11,7 +11,10 @@ function extractOptionsFromChildren(children) {
       React.Children.forEach(child.props.children, (sub) => {
         if (React.isValidElement(sub) && sub.type === 'option') {
           flat.push({
-            value: sub.props.value !== undefined ? String(sub.props.value) : String(sub.props.children ?? ''),
+            value:
+              sub.props.value !== undefined
+                ? String(sub.props.value)
+                : String(sub.props.children ?? ''),
             label: sub.props.children ?? sub.props.value ?? '',
             sublabel: '',
             group: grpLabel,
@@ -21,7 +24,10 @@ function extractOptionsFromChildren(children) {
       });
     } else if (child.type === 'option') {
       flat.push({
-        value: child.props.value !== undefined ? String(child.props.value) : String(child.props.children ?? ''),
+        value:
+          child.props.value !== undefined
+            ? String(child.props.value)
+            : String(child.props.children ?? ''),
         label: child.props.children ?? child.props.value ?? '',
         sublabel: '',
         group: '',
@@ -65,7 +71,7 @@ export function CustomSelect({
 
   const items = useMemo(() => {
     if (Array.isArray(options)) {
-      return options.map(o =>
+      return options.map((o) =>
         typeof o === 'string'
           ? { value: o, label: o, sublabel: '', group: '', disabled: false }
           : {
@@ -82,15 +88,18 @@ export function CustomSelect({
 
   const rawCur = isControlled ? value : internalVal;
   const strValue = rawCur !== undefined && rawCur !== null ? String(rawCur) : '';
-  const selectedOption = items.find(it => it.value === strValue) || null;
+  const selectedOption = items.find((it) => it.value === strValue) || null;
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return items;
-    return items.filter(it =>
-      String(it.label).toLowerCase().includes(q) ||
-      String(it.value).toLowerCase().includes(q) ||
-      String(it.sublabel || '').toLowerCase().includes(q)
+    return items.filter(
+      (it) =>
+        String(it.label).toLowerCase().includes(q) ||
+        String(it.value).toLowerCase().includes(q) ||
+        String(it.sublabel || '')
+          .toLowerCase()
+          .includes(q)
     );
   }, [items, searchQuery]);
 
@@ -168,7 +177,7 @@ export function CustomSelect({
         title={title}
         className="bng-custom-select-trigger"
         onClick={() => {
-          if (!disabled) setOpen(prev => !prev);
+          if (!disabled) setOpen((prev) => !prev);
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -177,76 +186,81 @@ export function CustomSelect({
         <span className={`bng-custom-select-label ${!selectedOption ? 'placeholder' : ''}`}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
-        <ChevronDownIcon size={11} className={`bng-custom-select-chevron ${open ? 'rotate-180' : ''}`} />
+        <ChevronDownIcon
+          size={11}
+          className={`bng-custom-select-chevron ${open ? 'rotate-180' : ''}`}
+        />
       </button>
 
-      {open && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={menuRef}
-          role="listbox"
-          className={`bng-custom-select-dropdown bng-custom-select-portal ${menuPos.flipUp ? 'drop-up' : ''}`}
-          style={{
-            position: 'fixed',
-            left: `${menuPos.left}px`,
-            top: `${menuPos.top}px`,
-            width: 'max-content',
-            minWidth: `${menuPos.width}px`,
-            maxWidth: `${menuPos.maxWidth}px`,
-            bottom: 'auto',
-            transform: menuPos.flipUp ? 'translateY(-100%)' : 'none'
-          }}
-        >
-          {showSearch && (
-            <div className="bng-custom-select-search-box">
-              <input
-                ref={searchInputRef}
-                type="text"
-                className="bng-custom-select-search-input"
-                placeholder="Search options..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </div>
-          )}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="listbox"
+            className={`bng-custom-select-dropdown bng-custom-select-portal ${menuPos.flipUp ? 'drop-up' : ''}`}
+            style={{
+              position: 'fixed',
+              left: `${menuPos.left}px`,
+              top: `${menuPos.top}px`,
+              width: 'max-content',
+              minWidth: `${menuPos.width}px`,
+              maxWidth: `${menuPos.maxWidth}px`,
+              bottom: 'auto',
+              transform: menuPos.flipUp ? 'translateY(-100%)' : 'none'
+            }}
+          >
+            {showSearch && (
+              <div className="bng-custom-select-search-box">
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  className="bng-custom-select-search-input"
+                  placeholder="Search options..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                />
+              </div>
+            )}
 
-          <div className="bng-custom-select-items-list">
-            {filteredItems.length === 0 ? (
-              <div className="bng-custom-select-empty">No options found</div>
-            ) : (
-              filteredItems.map((opt, idx) => {
-                const showGroupHeader = opt.group && opt.group !== lastGroup;
-                lastGroup = opt.group;
-                const isSelected = opt.value === strValue;
-                return (
-                  <React.Fragment key={`${opt.value}:${idx}`}>
-                    {showGroupHeader && (
-                      <div className="bng-custom-select-group">{opt.group}</div>
-                    )}
-                    <div
-                      role="option"
-                      aria-selected={isSelected}
-                      className={`bng-custom-select-item ${isSelected ? 'active' : ''} ${opt.disabled ? 'is-disabled' : ''}`}
-                      onClick={() => handleSelect(opt)}
-                    >
-                      <div className="bng-custom-select-item-text">
-                        <span className="bng-custom-select-item-title">{opt.label}</span>
-                        {opt.sublabel && opt.sublabel !== opt.label && (
-                          <span className="bng-custom-select-item-sub">{opt.sublabel}</span>
+            <div className="bng-custom-select-items-list">
+              {filteredItems.length === 0 ? (
+                <div className="bng-custom-select-empty">No options found</div>
+              ) : (
+                filteredItems.map((opt, idx) => {
+                  const showGroupHeader = opt.group && opt.group !== lastGroup;
+                  lastGroup = opt.group;
+                  const isSelected = opt.value === strValue;
+                  return (
+                    <React.Fragment key={`${opt.value}:${idx}`}>
+                      {showGroupHeader && (
+                        <div className="bng-custom-select-group">{opt.group}</div>
+                      )}
+                      <div
+                        role="option"
+                        aria-selected={isSelected}
+                        className={`bng-custom-select-item ${isSelected ? 'active' : ''} ${opt.disabled ? 'is-disabled' : ''}`}
+                        onClick={() => handleSelect(opt)}
+                      >
+                        <div className="bng-custom-select-item-text">
+                          <span className="bng-custom-select-item-title">{opt.label}</span>
+                          {opt.sublabel && opt.sublabel !== opt.label && (
+                            <span className="bng-custom-select-item-sub">{opt.sublabel}</span>
+                          )}
+                        </div>
+                        {isSelected && (
+                          <CheckIcon size={11} className="bng-custom-select-item-check" />
                         )}
                       </div>
-                      {isSelected && (
-                        <CheckIcon size={11} className="bng-custom-select-item-check" />
-                      )}
-                    </div>
-                  </React.Fragment>
-                );
-              })
-            )}
-          </div>
-        </div>,
-        document.body
-      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

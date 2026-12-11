@@ -14,7 +14,10 @@ import {
   CodeIcon,
   ChevronDownIcon
 } from './Icons.jsx';
-import { WORKSPACES, FUTURE_WORKSPACE_TEMPLATES } from '../features/workspaces/workspaceRegistry.js';
+import {
+  WORKSPACES,
+  FUTURE_WORKSPACE_TEMPLATES
+} from '../features/workspaces/workspaceRegistry.js';
 
 export function Toolbar({
   leftSidebarOpen = true,
@@ -67,7 +70,10 @@ export function Toolbar({
   // Sync window maximized state from Electron preload
   useEffect(() => {
     if (typeof window !== 'undefined' && window.jbeamAPI?.isWindowMaximized) {
-      window.jbeamAPI.isWindowMaximized().then(setIsMaximized).catch(() => {});
+      window.jbeamAPI
+        .isWindowMaximized()
+        .then(setIsMaximized)
+        .catch(() => {});
     }
     if (typeof window !== 'undefined' && window.jbeamAPI?.onWindowMaximizedChange) {
       return window.jbeamAPI.onWindowMaximizedChange(setIsMaximized);
@@ -88,7 +94,7 @@ export function Toolbar({
   }, [openMenu]);
 
   const handleMenuClick = (menuName) => {
-    setOpenMenu(prev => (prev === menuName ? null : menuName));
+    setOpenMenu((prev) => (prev === menuName ? null : menuName));
   };
 
   const handleMenuHover = (menuName) => {
@@ -129,11 +135,7 @@ export function Toolbar({
       {/* Left Section: Logo & Top Menu Bar (Image 2 Alignment) */}
       <div className="titlebar-left" ref={menuBarRef}>
         <div className="titlebar-brand" title="JBeam.editor">
-          <img
-            src="./icons/logo.png"
-            alt="JBeam.editor"
-            className="titlebar-logo-img"
-          />
+          <img src="./icons/logo.png" alt="JBeam.editor" className="titlebar-logo-img" />
         </div>
 
         <nav className="titlebar-menu-bar">
@@ -295,7 +297,10 @@ export function Toolbar({
                         className="menu-dropdown-item"
                         onClick={() => executeMenuAction(() => onSelectWorkspace(ws.id))}
                       >
-                        <span>{activeWorkspace === ws.id ? '✓ ' : ''}{ws.label} Workspace</span>
+                        <span>
+                          {activeWorkspace === ws.id ? '✓ ' : ''}
+                          {ws.label} Workspace
+                        </span>
                         <span className="item-shortcut">{ws.shortcut}</span>
                       </button>
                     ))}
@@ -305,21 +310,35 @@ export function Toolbar({
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(() => onChangeViewportSource && onChangeViewportSource('activeDocument'))}
+                  onClick={() =>
+                    executeMenuAction(
+                      () => onChangeViewportSource && onChangeViewportSource('activeDocument')
+                    )
+                  }
                 >
                   <span>Part View (Single Component)</span>
                 </button>
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(() => (onSelectWorkspace ? onSelectWorkspace('assembly') : onSelectLeftTab && onSelectLeftTab('assembly')))}
+                  onClick={() =>
+                    executeMenuAction(() =>
+                      onSelectWorkspace
+                        ? onSelectWorkspace('assembly')
+                        : onSelectLeftTab && onSelectLeftTab('assembly')
+                    )
+                  }
                 >
                   <span>Vehicle Assembly Workspace</span>
                 </button>
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(() => onChangeViewportSource && onChangeViewportSource('openTabs'))}
+                  onClick={() =>
+                    executeMenuAction(
+                      () => onChangeViewportSource && onChangeViewportSource('openTabs')
+                    )
+                  }
                 >
                   <span>Multi-Part Linkage (Open Tabs)</span>
                 </button>
@@ -386,7 +405,11 @@ export function Toolbar({
                       alt=""
                       style={{ width: '13px', height: '13px', objectFit: 'contain' }}
                     />
-                    <span>{isViewportDetached ? 'Reattach 3D Viewport to Main Window' : 'Detach 3D Viewport to Window'}</span>
+                    <span>
+                      {isViewportDetached
+                        ? 'Reattach 3D Viewport to Main Window'
+                        : 'Detach 3D Viewport to Window'}
+                    </span>
                   </span>
                 </button>
               </div>
@@ -418,7 +441,11 @@ export function Toolbar({
                   className="menu-dropdown-item"
                   onClick={() => executeMenuAction(onToggleSimConnection)}
                 >
-                  <span>{simStatus === 'connected' ? 'Disconnect from BeamNG' : 'Connect to BeamNG Live Bridge'}</span>
+                  <span>
+                    {simStatus === 'connected'
+                      ? 'Disconnect from BeamNG'
+                      : 'Connect to BeamNG Live Bridge'}
+                  </span>
                 </button>
                 <div className="menu-dropdown-separator" />
                 <button
@@ -477,7 +504,10 @@ export function Toolbar({
                   className="menu-dropdown-item"
                   onClick={() => {
                     setOpenMenu(null);
-                    window.open('https://documentation.beamng.com/modding/vehicle/sections/', '_blank');
+                    window.open(
+                      'https://documentation.beamng.com/modding/vehicle/sections/',
+                      '_blank'
+                    );
                   }}
                 >
                   <span>BeamNG Modding Wiki</span>
@@ -524,7 +554,9 @@ export function Toolbar({
               <button
                 type="button"
                 className={`titlebar-workspace-add-btn ${openMenu === 'workspaces-more' ? 'active' : ''}`}
-                onClick={() => setOpenMenu(prev => (prev === 'workspaces-more' ? null : 'workspaces-more'))}
+                onClick={() =>
+                  setOpenMenu((prev) => (prev === 'workspaces-more' ? null : 'workspaces-more'))
+                }
                 title="Planned & extensible workspaces"
                 aria-label="More workspaces"
               >
@@ -540,7 +572,10 @@ export function Toolbar({
                       className="menu-dropdown-item"
                       onClick={() => executeMenuAction(() => onSelectWorkspace(ws.id))}
                     >
-                      <span>{activeWorkspace === ws.id ? '✓ ' : ''}{ws.label}</span>
+                      <span>
+                        {activeWorkspace === ws.id ? '✓ ' : ''}
+                        {ws.label}
+                      </span>
                       <span className="item-shortcut">{ws.shortcut}</span>
                     </button>
                   ))}
@@ -572,7 +607,9 @@ export function Toolbar({
           {!activeTabTitle && workspacePath && (
             <>
               <span className="titlebar-sep"> — </span>
-              <span className="titlebar-workspace-name">{workspacePath.split(/[\\/]/).filter(Boolean).pop()}</span>
+              <span className="titlebar-workspace-name">
+                {workspacePath.split(/[\\/]/).filter(Boolean).pop()}
+              </span>
             </>
           )}
         </span>

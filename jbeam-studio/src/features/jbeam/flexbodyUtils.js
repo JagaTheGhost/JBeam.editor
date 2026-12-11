@@ -16,8 +16,8 @@ export function normalizeGroups(groupVal) {
   if (!groupVal) return [];
   if (Array.isArray(groupVal)) {
     return groupVal
-      .map(g => (g !== null && g !== undefined ? String(g).trim() : ''))
-      .filter(g => g.length > 0 && g !== '""');
+      .map((g) => (g !== null && g !== undefined ? String(g).trim() : ''))
+      .filter((g) => g.length > 0 && g !== '""');
   }
   if (typeof groupVal === 'string') {
     const trimmed = groupVal.trim();
@@ -26,9 +26,11 @@ export function normalizeGroups(groupVal) {
   }
   if (typeof groupVal === 'object') {
     return Object.keys(groupVal)
-      .filter(k => k !== '__meta')
-      .map(k => (groupVal[k] !== null && groupVal[k] !== undefined ? String(groupVal[k]).trim() : ''))
-      .filter(g => g.length > 0 && g !== '""');
+      .filter((k) => k !== '__meta')
+      .map((k) =>
+        groupVal[k] !== null && groupVal[k] !== undefined ? String(groupVal[k]).trim() : ''
+      )
+      .filter((g) => g.length > 0 && g !== '""');
   }
   return [];
 }
@@ -81,7 +83,7 @@ export function extractPartFlexbodies(part, partName = '') {
 
   const list = [];
   const fb = part.flexbodies;
-  const rowKeys = Object.keys(fb).filter(k => k !== '__meta');
+  const rowKeys = Object.keys(fb).filter((k) => k !== '__meta');
 
   for (const rk of rowKeys) {
     const row = fb[rk];
@@ -127,7 +129,7 @@ export function extractPartFlexbodies(part, partName = '') {
 export function extractAllFlexbodies(jbeamParts) {
   if (!jbeamParts || typeof jbeamParts !== 'object') return [];
   const list = [];
-  const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+  const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
   for (const pKey of partKeys) {
     const part = jbeamParts[pKey];
     const partFlexbodies = extractPartFlexbodies(part, pKey);
@@ -155,7 +157,7 @@ export function buildNodeGroupIndex(nodesDict) {
     return { nodeToGroups, groupToNodes, allGroups: [], ungroupedNodes };
   }
 
-  const nodeKeys = Object.keys(nodesDict).filter(k => k !== '__meta');
+  const nodeKeys = Object.keys(nodesDict).filter((k) => k !== '__meta');
   for (const nKey of nodeKeys) {
     const node = nodesDict[nKey];
     if (!node || typeof node !== 'object') continue;
@@ -227,11 +229,11 @@ export function resolveFlexbodyAssociations(partOrParts, options = {}) {
     Object.assign(combinedNodes, assembledNodes);
   }
 
-  const partKeys = Object.keys(partsMap).filter(k => k !== '__meta');
+  const partKeys = Object.keys(partsMap).filter((k) => k !== '__meta');
   for (const pKey of partKeys) {
     const part = partsMap[pKey];
     if (part?.nodes) {
-      const nKeys = Object.keys(part.nodes).filter(k => k !== '__meta');
+      const nKeys = Object.keys(part.nodes).filter((k) => k !== '__meta');
       for (const nk of nKeys) {
         combinedNodes[nk] = part.nodes[nk];
       }
@@ -245,7 +247,11 @@ export function resolveFlexbodyAssociations(partOrParts, options = {}) {
   const rawFlexbodies = extractAllFlexbodies(partsMap);
 
   // Normalize dae submesh names
-  const daeList = daeSubmeshNames ? (Array.isArray(daeSubmeshNames) ? daeSubmeshNames : Array.from(daeSubmeshNames)) : [];
+  const daeList = daeSubmeshNames
+    ? Array.isArray(daeSubmeshNames)
+      ? daeSubmeshNames
+      : Array.from(daeSubmeshNames)
+    : [];
 
   // 4. Resolve each flexbody
   const flexbodies = [];
@@ -272,7 +278,7 @@ export function resolveFlexbodyAssociations(partOrParts, options = {}) {
     let stats = null;
 
     if (daeList.length > 0) {
-      const match = daeList.find(dName => matchesSubmeshName(dName, fb.meshName));
+      const match = daeList.find((dName) => matchesSubmeshName(dName, fb.meshName));
       if (match) {
         isMatchedInDae = true;
         matchedDaeName = match;

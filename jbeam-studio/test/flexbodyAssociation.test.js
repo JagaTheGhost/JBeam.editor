@@ -33,8 +33,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 function extractFromZip(zipRelPath) {
   const zipPath = path.resolve(process.cwd(), '../Blender-JBeam-Editor-main.zip');
   if (!fs.existsSync(zipPath)) return null;
-  const script = 'import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); sys.stdout.buffer.write(z.read(sys.argv[2]))';
-  const out = execFileSync('python', ['-c', script, zipPath, zipRelPath], { maxBuffer: 10 * 1024 * 1024 });
+  const script =
+    'import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); sys.stdout.buffer.write(z.read(sys.argv[2]))';
+  const out = execFileSync('python', ['-c', script, zipPath, zipRelPath], {
+    maxBuffer: 10 * 1024 * 1024
+  });
   return out.toString('utf-8');
 }
 
@@ -55,10 +58,22 @@ export function runFlexbodyAssociationTests() {
   // Test 2: Submesh Name Matching
   {
     assert.strictEqual(matchesSubmeshName('percheron_cab', 'percheron_cab'), true, 'Exact match');
-    assert.strictEqual(matchesSubmeshName('percheron_cab_lod0', 'percheron_cab'), true, 'LOD prefix match');
-    assert.strictEqual(matchesSubmeshName('percheron_cab.001', 'percheron_cab'), true, 'Blender duplicate suffix match');
+    assert.strictEqual(
+      matchesSubmeshName('percheron_cab_lod0', 'percheron_cab'),
+      true,
+      'LOD prefix match'
+    );
+    assert.strictEqual(
+      matchesSubmeshName('percheron_cab.001', 'percheron_cab'),
+      true,
+      'Blender duplicate suffix match'
+    );
     assert.strictEqual(matchesSubmeshName('square_donut', '"square_donut"'), true, 'Quoted match');
-    assert.strictEqual(matchesSubmeshName('other_mesh', 'percheron_cab'), false, 'Non-matching mesh');
+    assert.strictEqual(
+      matchesSubmeshName('other_mesh', 'percheron_cab'),
+      false,
+      'Non-matching mesh'
+    );
     console.log('✓ Test 2: Submesh name matching passed.');
   }
 
@@ -108,7 +123,7 @@ export function runFlexbodyAssociationTests() {
     assert.strictEqual(resolved.flexbodies.length, 4);
 
     // Body mesh should be bound to b1, b2, and r1 (3 nodes)
-    const bodyFb = resolved.flexbodies.find(f => f.meshName === 'body_mesh');
+    const bodyFb = resolved.flexbodies.find((f) => f.meshName === 'body_mesh');
     assert.ok(bodyFb);
     assert.strictEqual(bodyFb.nodeCount, 3);
     assert.ok(bodyFb.boundNodeIds.includes('b1'));
@@ -117,18 +132,18 @@ export function runFlexbodyAssociationTests() {
     assert.strictEqual(bodyFb.isMatchedInDae, true, 'Matches body_mesh_lod0');
 
     // Roof mesh should be bound to r1 (1 node)
-    const roofFb = resolved.flexbodies.find(f => f.meshName === 'roof_mesh');
+    const roofFb = resolved.flexbodies.find((f) => f.meshName === 'roof_mesh');
     assert.ok(roofFb);
     assert.strictEqual(roofFb.nodeCount, 1);
     assert.deepStrictEqual(roofFb.boundNodeIds, ['r1']);
 
     // Chassis mesh should be bound to c1, c2 (2 nodes)
-    const chassisFb = resolved.flexbodies.find(f => f.meshName === 'chassis_mesh');
+    const chassisFb = resolved.flexbodies.find((f) => f.meshName === 'chassis_mesh');
     assert.ok(chassisFb);
     assert.strictEqual(chassisFb.nodeCount, 2);
 
     // Ghost mesh has 0 nodes
-    const ghostFb = resolved.flexbodies.find(f => f.meshName === 'ghost_mesh');
+    const ghostFb = resolved.flexbodies.find((f) => f.meshName === 'ghost_mesh');
     assert.ok(ghostFb);
     assert.strictEqual(ghostFb.nodeCount, 0);
     assert.strictEqual(ghostFb.hasZeroNodes, true);
@@ -137,7 +152,7 @@ export function runFlexbodyAssociationTests() {
     // Reverse lookup: r1 should drive both body_mesh and roof_mesh
     const r1Flexbodies = resolved.getFlexbodiesForNode('r1');
     assert.strictEqual(r1Flexbodies.length, 2);
-    const r1MeshNames = r1Flexbodies.map(f => f.meshName).sort();
+    const r1MeshNames = r1Flexbodies.map((f) => f.meshName).sort();
     assert.deepStrictEqual(r1MeshNames, ['body_mesh', 'roof_mesh']);
 
     // Helper getBoundNodesForMesh
@@ -159,9 +174,9 @@ export function runFlexbodyAssociationTests() {
     const highlightedSet = new Set(['n2']);
     const group = buildNodesGroup(nodes, null, 'type', highlightedSet);
 
-    const meshN1 = group.children.find(c => c.userData.id === 'n1');
-    const meshN2 = group.children.find(c => c.userData.id === 'n2');
-    const meshN3 = group.children.find(c => c.userData.id === 'n3');
+    const meshN1 = group.children.find((c) => c.userData.id === 'n1');
+    const meshN2 = group.children.find((c) => c.userData.id === 'n2');
+    const meshN3 = group.children.find((c) => c.userData.id === 'n3');
 
     assert.ok(meshN1 && meshN2 && meshN3);
     assert.strictEqual(meshN1.userData.isHighlighted, false);
@@ -174,8 +189,12 @@ export function runFlexbodyAssociationTests() {
 
     // Selected node takes priority over highlighted
     const groupWithSelect = buildNodesGroup(nodes, 'n2', 'type', highlightedSet);
-    const meshN2Selected = groupWithSelect.children.find(c => c.userData.id === 'n2');
-    assert.strictEqual(meshN2Selected.material.color.getHex(), 0xffeb3b, 'Selection gold takes priority');
+    const meshN2Selected = groupWithSelect.children.find((c) => c.userData.id === 'n2');
+    assert.strictEqual(
+      meshN2Selected.material.color.getHex(),
+      0xffeb3b,
+      'Selection gold takes priority'
+    );
     assert.strictEqual(Number(meshN2Selected.scale.x.toFixed(2)), 1.5);
 
     console.log('✓ Test 4: 3D node highlighting in visualizers passed.');
@@ -206,18 +225,25 @@ export function runFlexbodyAssociationTests() {
       daeFileName: 'truck.dae'
     });
 
-    const messages = valResult.problems.map(p => p.message);
+    const messages = valResult.problems.map((p) => p.message);
 
     // Check empty group warning
-    const emptyGrpWarning = messages.find(m => m.includes('typoed_group_does_not_exist') && m.includes('0 defined nodes'));
+    const emptyGrpWarning = messages.find(
+      (m) => m.includes('typoed_group_does_not_exist') && m.includes('0 defined nodes')
+    );
     assert.ok(emptyGrpWarning, 'Must identify 0 defined nodes for broken_panel flexbody');
 
     // Check missing mesh info
-    const missingMeshInfo = messages.find(m => m.includes('missing_3d_panel') && m.includes('not found in loaded 3D visual model'));
+    const missingMeshInfo = messages.find(
+      (m) => m.includes('missing_3d_panel') && m.includes('not found in loaded 3D visual model')
+    );
     assert.ok(missingMeshInfo, 'Must identify missing_3d_panel in .dae');
 
     // good_panel should not have warnings or errors
-    assert.ok(!messages.some(m => m.includes('good_panel')), 'good_panel must not produce problems');
+    assert.ok(
+      !messages.some((m) => m.includes('good_panel')),
+      'good_panel must not produce problems'
+    );
 
     console.log('✓ Test 5: Flexbody validator diagnostics passed.');
   }
@@ -247,17 +273,23 @@ export function runFlexbodyAssociationTests() {
         daeSubmeshNames: ['square_donut']
       });
 
-      const donutFb = resolved.flexbodies.find(f => f.meshName === 'square_donut');
+      const donutFb = resolved.flexbodies.find((f) => f.meshName === 'square_donut');
       assert.ok(donutFb, 'Flexbody square_donut must be found');
       assert.strictEqual(donutFb.isMatchedInDae, true, 'Matches .dae square_donut');
-      assert.strictEqual(donutFb.nodeCount, 32, 'Square donut mesh should be bound to all 32 donut nodes');
+      assert.strictEqual(
+        donutFb.nodeCount,
+        32,
+        'Square donut mesh should be bound to all 32 donut nodes'
+      );
 
       // Check reverse binding on nl0
       const nl0Fbs = resolved.getFlexbodiesForNode('nl0');
       assert.strictEqual(nl0Fbs.length, 1);
       assert.strictEqual(nl0Fbs[0].meshName, 'square_donut');
 
-      console.log('✓ Test 6: Square Donut golden vehicle flexbody association verified (32/32 nodes bound).');
+      console.log(
+        '✓ Test 6: Square Donut golden vehicle flexbody association verified (32/32 nodes bound).'
+      );
     } else {
       console.log('  (Skipping archive fixture - zip not found at path)');
     }
@@ -265,7 +297,10 @@ export function runFlexbodyAssociationTests() {
 
   // Test 7: Real Vehicle Mod Percheron Cab (if present)
   {
-    const percheronCabPath = path.resolve(__dirname, '../../percheron/vehicles/percheron/jbeams/body/percheron_cab_L.jbeam');
+    const percheronCabPath = path.resolve(
+      __dirname,
+      '../../percheron/vehicles/percheron/jbeams/body/percheron_cab_L.jbeam'
+    );
     if (fs.existsSync(percheronCabPath)) {
       const cabContent = fs.readFileSync(percheronCabPath, 'utf-8');
       const cabBundle = decodeWithMeta(cabContent, 'percheron_cab_L.jbeam', true);
@@ -276,9 +311,12 @@ export function runFlexbodyAssociationTests() {
       });
 
       assert.ok(resolved.flexbodies.length >= 1, 'Percheron cab should have flexbodies');
-      const mainCabFb = resolved.flexbodies.find(f => f.meshName === 'percheron_cab');
+      const mainCabFb = resolved.flexbodies.find((f) => f.meshName === 'percheron_cab');
       if (mainCabFb) {
-        assert.ok(mainCabFb.nodeCount >= 70, `Percheron cab should have ~89 bound nodes (got ${mainCabFb.nodeCount})`);
+        assert.ok(
+          mainCabFb.nodeCount >= 70,
+          `Percheron cab should have ~89 bound nodes (got ${mainCabFb.nodeCount})`
+        );
         assert.strictEqual(mainCabFb.isMatchedInDae, true);
         console.log(`  Parsed Percheron Cab flexbody: ${mainCabFb.nodeCount} bound nodes.`);
       }

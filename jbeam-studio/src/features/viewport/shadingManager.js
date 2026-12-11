@@ -253,7 +253,7 @@ export class ShadingManager {
         }
       : null;
 
-    const uvv = k => (k ? 'vLayerUv1' : 'vLayerUv0');
+    const uvv = (k) => (k ? 'vLayerUv1' : 'vLayerUv0');
     const layerFrag = L
       ? `
   float layerA = texture2D( layerMask, ${uvv(L.maskUv)} ).r${L.maskUv || L.colorUv ? ' * vLayerHas1' : ''};
@@ -291,7 +291,10 @@ export class ShadingManager {
         }
       }
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <roughnessmap_fragment>', C.roughnessmap_fragment.replace('texelRoughness.g', 'texelRoughness.r'))
+        .replace(
+          '#include <roughnessmap_fragment>',
+          C.roughnessmap_fragment.replace('texelRoughness.g', 'texelRoughness.r')
+        )
         .replace(
           '#include <metalnessmap_fragment>',
           C.metalnessmap_fragment.replace('texelMetalness.b', 'texelMetalness.r') +
@@ -306,12 +309,19 @@ export class ShadingManager {
               : '') +
             layerFrag
         )
-        .replace('#include <alphamap_fragment>', C.alphamap_fragment.replace('vAlphaMapUv ).g', 'vAlphaMapUv ).r'))
+        .replace(
+          '#include <alphamap_fragment>',
+          C.alphamap_fragment.replace('vAlphaMapUv ).g', 'vAlphaMapUv ).r')
+        )
         .replace('#include <normal_fragment_maps>', rebuildZ(C.normal_fragment_maps, 'mapN'))
-        .replace('#include <clearcoat_normal_fragment_maps>', rebuildZ(C.clearcoat_normal_fragment_maps, 'clearcoatMapN'));
+        .replace(
+          '#include <clearcoat_normal_fragment_maps>',
+          rebuildZ(C.clearcoat_normal_fragment_maps, 'clearcoatMapN')
+        );
       if (layered) {
         sh.fragmentShader =
-          'uniform vec3 paintColor;\nuniform float paintMetal;\nuniform float paintRough;\n' + sh.fragmentShader;
+          'uniform vec3 paintColor;\nuniform float paintMetal;\nuniform float paintRough;\n' +
+          sh.fragmentShader;
       }
     };
     m.customProgramCacheKey = () =>
@@ -380,7 +390,9 @@ export class ShadingManager {
       const candidates = textureCandidates(texPath);
       // Try each candidate individually so an undecodable .tga/.png falls through cleanly to .dds
       for (const cand of candidates) {
-        const res = await api.resolveBeamngAsset([cand], this.workspacePath, this.beamngFolder).catch(() => null);
+        const res = await api
+          .resolveBeamngAsset([cand], this.workspacePath, this.beamngFolder)
+          .catch(() => null);
         if (!res?.found || !res.data) continue;
 
         const bytes = res.data instanceof Uint8Array ? res.data : new Uint8Array(res.data);
@@ -420,7 +432,16 @@ export class ShadingManager {
   }
 
   clearMaterials() {
-    const texSlots = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'alphaMap', 'clearcoatMap', 'clearcoatNormalMap'];
+    const texSlots = [
+      'map',
+      'normalMap',
+      'roughnessMap',
+      'metalnessMap',
+      'aoMap',
+      'alphaMap',
+      'clearcoatMap',
+      'clearcoatNormalMap'
+    ];
     for (const m of this.mats.values()) {
       m._disposed = true;
       for (const slot of texSlots) {
@@ -474,17 +495,25 @@ export function extractShadingContext(targetParts) {
 
     const rawSkinName = p.skinName ?? p.options?.skinName;
     const rawGlobalSkin = p.globalSkin ?? p.options?.globalSkin;
-    const skinName = (typeof rawSkinName === 'string' && rawSkinName)
-      ? rawSkinName
-      : (typeof rawGlobalSkin === 'string' && rawGlobalSkin ? rawGlobalSkin : '');
+    const skinName =
+      typeof rawSkinName === 'string' && rawSkinName
+        ? rawSkinName
+        : typeof rawGlobalSkin === 'string' && rawGlobalSkin
+          ? rawGlobalSkin
+          : '';
     if (skinName) {
       const rawSlot = p.slotType ?? p.options?.slotType ?? '';
       const slotArr = Array.isArray(rawSlot) ? rawSlot.map(String) : [String(rawSlot)];
-      const st = slotArr.find(t => t.includes('skin_') || t === 'paint_design');
+      const st = slotArr.find((t) => t.includes('skin_') || t === 'paint_design');
       if (st) {
         const rawSkinType = p.skinType ?? p.options?.skinType;
         skins.push({
-          slot: st === 'paint_design' ? 'skin' : (typeof rawSkinType === 'string' && rawSkinType ? rawSkinType : st),
+          slot:
+            st === 'paint_design'
+              ? 'skin'
+              : typeof rawSkinType === 'string' && rawSkinType
+                ? rawSkinType
+                : st,
           name: skinName
         });
       }
@@ -501,9 +530,14 @@ export function extractShadingContext(targetParts) {
     if (p.flexbodies && typeof p.flexbodies === 'object') {
       for (const fb of Object.values(p.flexbodies)) {
         if (!fb || typeof fb !== 'object' || !fb.mesh) continue;
-        if (Array.isArray(fb.materialOverride) || (fb.materialOverride && typeof fb.materialOverride === 'object')) {
+        if (
+          Array.isArray(fb.materialOverride) ||
+          (fb.materialOverride && typeof fb.materialOverride === 'object')
+        ) {
           const ovMap = new Map();
-          const pairs = Array.isArray(fb.materialOverride) ? fb.materialOverride : Object.values(fb.materialOverride);
+          const pairs = Array.isArray(fb.materialOverride)
+            ? fb.materialOverride
+            : Object.values(fb.materialOverride);
           for (const pair of pairs) {
             const src = Array.isArray(pair) ? pair[0] : pair?.[0];
             const dst = Array.isArray(pair) ? pair[1] : pair?.[1];

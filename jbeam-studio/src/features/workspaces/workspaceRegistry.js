@@ -32,7 +32,8 @@ export const WORKSPACES = [
     id: 'assembly',
     label: 'Assembly',
     shortcut: 'Ctrl+Alt+2',
-    description: 'Vehicle Configurator: full-width Slot Tree, 3D Shaded Showcase, Tuning, Paints & Diff',
+    description:
+      'Vehicle Configurator: full-width Slot Tree, 3D Shaded Showcase, Tuning, Paints & Diff',
     capabilities: {
       usesKeepAliveViewport: true,
       usesCodeEditor: false,
@@ -51,7 +52,8 @@ export const WORKSPACES = [
     id: 'mechanical',
     label: 'Mechanical',
     shortcut: 'Ctrl+Alt+3',
-    description: 'Powertrain & Drivetrain Lab: Flow Topology, Interactive Dyno, Gearing, Balance & 3D X-Ray',
+    description:
+      'Powertrain & Drivetrain Lab: Flow Topology, Interactive Dyno, Gearing, Balance & 3D X-Ray',
     capabilities: {
       usesKeepAliveViewport: true,
       usesCodeEditor: true, // optional Reveal-in-Code drawer
@@ -88,7 +90,7 @@ export const WORKSPACES = [
   }
 ];
 
-export const VALID_WORKSPACE_IDS = WORKSPACES.map(w => w.id);
+export const VALID_WORKSPACE_IDS = WORKSPACES.map((w) => w.id);
 
 export const FUTURE_WORKSPACE_TEMPLATES = [
   {
@@ -143,7 +145,7 @@ function getSafeStorage(storageOverride = null) {
 }
 
 export function getWorkspaceById(id) {
-  return WORKSPACES.find(w => w.id === id) || WORKSPACES[0];
+  return WORKSPACES.find((w) => w.id === id) || WORKSPACES[0];
 }
 
 export function sanitizeWorkspacePrefs(raw) {
@@ -189,26 +191,59 @@ export function sanitizeWorkspacePrefs(raw) {
     version: WORKSPACE_PREFS_VERSION,
     activeWorkspace,
     assembly: {
-      leftWidth: clampNumber(rawAssembly.leftWidth, 260, 560, DEFAULT_WORKSPACE_PREFS.assembly.leftWidth),
-      rightWidth: clampNumber(rawAssembly.rightWidth, 260, 520, DEFAULT_WORKSPACE_PREFS.assembly.rightWidth),
+      leftWidth: clampNumber(
+        rawAssembly.leftWidth,
+        260,
+        560,
+        DEFAULT_WORKSPACE_PREFS.assembly.leftWidth
+      ),
+      rightWidth: clampNumber(
+        rawAssembly.rightWidth,
+        260,
+        520,
+        DEFAULT_WORKSPACE_PREFS.assembly.rightWidth
+      ),
       rightSubTab: validRightSubTabs.includes(rawAssembly.rightSubTab)
         ? rawAssembly.rightSubTab
         : DEFAULT_WORKSPACE_PREFS.assembly.rightSubTab,
       showJBeamOverlay: Boolean(rawAssembly.showJBeamOverlay)
     },
     mechanical: {
-      leftWidth: clampNumber(rawMechanical.leftWidth, 220, 440, DEFAULT_WORKSPACE_PREFS.mechanical.leftWidth),
-      rightWidth: clampNumber(rawMechanical.rightWidth, 280, 820, DEFAULT_WORKSPACE_PREFS.mechanical.rightWidth),
+      leftWidth: clampNumber(
+        rawMechanical.leftWidth,
+        220,
+        440,
+        DEFAULT_WORKSPACE_PREFS.mechanical.leftWidth
+      ),
+      rightWidth: clampNumber(
+        rawMechanical.rightWidth,
+        280,
+        820,
+        DEFAULT_WORKSPACE_PREFS.mechanical.rightWidth
+      ),
       centerView: normalizeCenterView(rawMechanical.centerView),
       companionTab: validCompanionTabs.includes(rawMechanical.companionTab)
         ? rawMechanical.companionTab
-        : (rawMechanical.companionTab === 'xray' || rawMechanical.companionTab === 'code' || rawMechanical.xraySplitOpen || rawMechanical.codeSplitOpen)
-        ? 'split'
-        : DEFAULT_WORKSPACE_PREFS.mechanical.companionTab
+        : rawMechanical.companionTab === 'xray' ||
+            rawMechanical.companionTab === 'code' ||
+            rawMechanical.xraySplitOpen ||
+            rawMechanical.codeSplitOpen
+          ? 'split'
+          : DEFAULT_WORKSPACE_PREFS.mechanical.companionTab
     },
     systems: {
-      leftWidth: clampNumber(rawSystems.leftWidth, 220, 440, DEFAULT_WORKSPACE_PREFS.systems.leftWidth),
-      rightWidth: clampNumber(rawSystems.rightWidth, 260, 520, DEFAULT_WORKSPACE_PREFS.systems.rightWidth),
+      leftWidth: clampNumber(
+        rawSystems.leftWidth,
+        220,
+        440,
+        DEFAULT_WORKSPACE_PREFS.systems.leftWidth
+      ),
+      rightWidth: clampNumber(
+        rawSystems.rightWidth,
+        260,
+        520,
+        DEFAULT_WORKSPACE_PREFS.systems.rightWidth
+      ),
       viewMode: 'split',
       activeFilter: validSystemsFilters.includes(rawSystems.activeFilter)
         ? rawSystems.activeFilter

@@ -1,5 +1,9 @@
 import assert from 'assert';
-import { extractCrashZones, getCrashGroupColor, normalizeGroupList } from '../src/features/jbeam/crashZonesParser.js';
+import {
+  extractCrashZones,
+  getCrashGroupColor,
+  normalizeGroupList
+} from '../src/features/jbeam/crashZonesParser.js';
 import { buildBeamsGroup } from '../src/features/viewport/visualizers.js';
 import { validateJBeamDocument } from '../src/features/jbeam/jbeamValidator.js';
 
@@ -40,9 +44,7 @@ export function runCrashZonesTests() {
           b3: { 'id1:': 'h3', 'id2:': 'h4', breakGroup: ['hood_hinge_L', 'hood_hinge_R'] },
           b4: { 'id1:': 'h4', 'id2:': 'h5' } // Ungrouped standard beam
         },
-        flexbodies: [
-          ['hood_mesh', ['hood_nodes'], [], [], 'hood_deform']
-        ]
+        flexbodies: [['hood_mesh', ['hood_nodes'], [], [], 'hood_deform']]
       }
     };
 
@@ -55,7 +57,9 @@ export function runCrashZonesTests() {
 
     assert(zones.deformGroups['hood_deform'], 'hood_deform deformGroup exists');
     assert.strictEqual(zones.deformGroups['hood_deform'].beams.length, 2);
-    assert.deepStrictEqual(zones.deformGroups['hood_deform'].flexbodies, [{ meshName: 'hood_mesh', partName: 'hood' }]);
+    assert.deepStrictEqual(zones.deformGroups['hood_deform'].flexbodies, [
+      { meshName: 'hood_mesh', partName: 'hood' }
+    ]);
 
     assert(zones.allBreakGroupNames.includes('hood_latch'));
     assert(zones.allBreakGroupNames.includes('hood_hinge_L'));
@@ -63,14 +67,28 @@ export function runCrashZonesTests() {
     assert(zones.allDeformGroupNames.includes('hood_deform'));
     assert.strictEqual(zones.totalUnguardedBeams, 1);
 
-    console.log('  ✓ extractCrashZones accurately catalogs breakGroups, deformGroups, and flexbody correlations');
+    console.log(
+      '  ✓ extractCrashZones accurately catalogs breakGroups, deformGroups, and flexbody correlations'
+    );
   }
 
   // Test 4: 3D Scene Group Construction in Crash Zones Mode
   {
     const beamsDict = {
-      b1: { 'id1:': 'n1', 'id2:': 'n2', breakGroup: 'latch', __beamKey: 'b1', __partName: 'testPart' },
-      b2: { 'id1:': 'n2', 'id2:': 'n3', deformGroup: 'glass_crack', __beamKey: 'b2', __partName: 'testPart' },
+      b1: {
+        'id1:': 'n1',
+        'id2:': 'n2',
+        breakGroup: 'latch',
+        __beamKey: 'b1',
+        __partName: 'testPart'
+      },
+      b2: {
+        'id1:': 'n2',
+        'id2:': 'n3',
+        deformGroup: 'glass_crack',
+        __beamKey: 'b2',
+        __partName: 'testPart'
+      },
       b3: { 'id1:': 'n3', 'id2:': 'n4', __beamKey: 'b3', __partName: 'testPart' }
     };
     const nodesDict = {
@@ -81,17 +99,37 @@ export function runCrashZonesTests() {
     };
 
     // 4a. Crash Zones mode with all groups visible
-    const groupAll = buildBeamsGroup(beamsDict, nodesDict, null, 'crashZones', {}, 'ghost', null, null, {
-      crashGroupType: 'all'
-    });
+    const groupAll = buildBeamsGroup(
+      beamsDict,
+      nodesDict,
+      null,
+      'crashZones',
+      {},
+      'ghost',
+      null,
+      null,
+      {
+        crashGroupType: 'all'
+      }
+    );
     assert(groupAll, 'buildBeamsGroup succeeds in crashZones mode');
     assert(groupAll.children.length > 0, 'buildBeamsGroup generates mesh / line segments');
 
     // 4b. Solo mode: activeCrashGroup = 'latch'
-    const groupSolo = buildBeamsGroup(beamsDict, nodesDict, null, 'crashZones', {}, 'ghost', null, null, {
-      activeCrashGroup: 'latch',
-      crashGroupType: 'all'
-    });
+    const groupSolo = buildBeamsGroup(
+      beamsDict,
+      nodesDict,
+      null,
+      'crashZones',
+      {},
+      'ghost',
+      null,
+      null,
+      {
+        activeCrashGroup: 'latch',
+        crashGroupType: 'all'
+      }
+    );
     assert(groupSolo, 'buildBeamsGroup solo activeCrashGroup succeeds');
 
     console.log('  ✓ buildBeamsGroup renders crashZones color mode with active group soloing');
@@ -130,15 +168,24 @@ export function runCrashZonesTests() {
 
     const result = validateJBeamDocument(jbeamText, 'test_crash.jbeam');
 
-    const singleBeamProblem = result.problems.find(p => p.source === 'CrashZones' && p.message.includes('fragile_single_latch'));
-    assert(singleBeamProblem, 'Validator flags single-beam breakgroup prone to premature road detachment');
+    const singleBeamProblem = result.problems.find(
+      (p) => p.source === 'CrashZones' && p.message.includes('fragile_single_latch')
+    );
+    assert(
+      singleBeamProblem,
+      'Validator flags single-beam breakgroup prone to premature road detachment'
+    );
     assert.strictEqual(singleBeamProblem.severity, 'info');
 
-    const missingDeformProblem = result.problems.find(p => p.source === 'CrashZones' && p.message.includes('missing_glass_deform'));
+    const missingDeformProblem = result.problems.find(
+      (p) => p.source === 'CrashZones' && p.message.includes('missing_glass_deform')
+    );
     assert(missingDeformProblem, 'Validator flags flexbody referencing missing deformgroup');
     assert.strictEqual(missingDeformProblem.severity, 'warning');
 
-    console.log('  ✓ jbeamValidator reliably detects single-beam breakgroups and unassigned flexbody deformgroups');
+    console.log(
+      '  ✓ jbeamValidator reliably detects single-beam breakgroups and unassigned flexbody deformgroups'
+    );
   }
 
   console.log('All Crash Zones tests passed successfully!\n');

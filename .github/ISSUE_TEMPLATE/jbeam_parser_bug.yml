@@ -1,0 +1,54 @@
+name: Parser / JBeam / DAE Issue
+description: Report a .jbeam, .pc, SJSON, or .dae Collada parsing/saving issue
+title: "[Parser]: "
+labels: ["bug", "parser"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form if JBeam.editor fails to parse, display, or cleanly save a `.jbeam`, `.pc`, or `.dae` file.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission Check
+      options:
+        - label: I searched existing open/closed issues to check if this is already reported.
+          required: true
+
+  - type: dropdown
+    id: file-type
+    attributes:
+      label: Affected File Type
+      options:
+        - ".jbeam (Nodes / Beams / Parts)"
+        - ".pc (Vehicle Config)"
+        - ".dae (Collada 3D Mesh)"
+        - "materials.json / .dds (Textures)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the parse error, missing geometry, or formatting corruption.
+    validations:
+      required: true
+
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal .jbeam / .pc Snippet
+      description: Paste the smallest snippet that reproduces the issue (or name the stock BeamNG vehicle/part).
+      render: json
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: JBeam.editor Version
+      placeholder: e.g. v0.5 (Microsoft Store or Portable .zip)
+    validations:
+      required: true

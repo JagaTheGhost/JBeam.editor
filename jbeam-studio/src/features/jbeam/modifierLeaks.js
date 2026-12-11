@@ -89,22 +89,50 @@ export const MODIFIER_DEFAULTS = {
 };
 
 const IGNORE_MOD_KEYS = new Set([
-  'partOrigin', 'partPath', 'variables', 'coreSlot', '__meta',
-  'nodeOffset', 'nodeMove', 'nodeRotate'
+  'partOrigin',
+  'partPath',
+  'variables',
+  'coreSlot',
+  '__meta',
+  'nodeOffset',
+  'nodeMove',
+  'nodeRotate'
 ]);
 
 /** Sections where modifiers set in one part are intentionally shared with downstream parts */
 export const SHARED_BY_DESIGN_SECTIONS = new Set([
-  'pressureWheels', 'hubWheels', 'hubWheelsTSV', 'hubWheelsTSI',
-  'monoHubWheels', 'wheels', 'soundscape'
+  'pressureWheels',
+  'hubWheels',
+  'hubWheelsTSV',
+  'hubWheelsTSI',
+  'monoHubWheels',
+  'wheels',
+  'soundscape'
 ]);
 
 /** Physics-critical keys reported as warnings rather than notices when leaked */
 export const RISKY_MODIFIER_KEYS = new Set([
-  'beamSpring', 'beamDamp', 'beamDeform', 'beamStrength', 'beamPrecompression',
-  'beamType', 'beamLongBound', 'beamShortBound', 'deformLimitExpansion',
-  'nodeWeight', 'collision', 'selfCollision', 'frictionCoef', 'nodeMaterial',
-  'fixed', 'deformGroup', 'breakGroup', 'group', 'triangleType', 'dragCoef', 'liftCoef'
+  'beamSpring',
+  'beamDamp',
+  'beamDeform',
+  'beamStrength',
+  'beamPrecompression',
+  'beamType',
+  'beamLongBound',
+  'beamShortBound',
+  'deformLimitExpansion',
+  'nodeWeight',
+  'collision',
+  'selfCollision',
+  'frictionCoef',
+  'nodeMaterial',
+  'fixed',
+  'deformGroup',
+  'breakGroup',
+  'group',
+  'triangleType',
+  'dragCoef',
+  'liftCoef'
 ]);
 
 export function isResetValue(section, key, val) {
@@ -173,7 +201,7 @@ export function detectModifierLeaks(assembledParts) {
     }
   }
 
-  return Array.from(leaks.values()).map(l => ({
+  return Array.from(leaks.values()).map((l) => ({
     section: l.section,
     key: l.key,
     value: l.value,
@@ -188,9 +216,11 @@ export function detectModifierLeaks(assembledParts) {
  * Converts detected modifier leaks into ProblemsPanel / Monaco diagnostic entries.
  */
 export function formatModifierLeakDiagnostics(leaks = []) {
-  return leaks.map(leak => {
+  return leaks.map((leak) => {
     const range = Array.isArray(leak.origin?.range) ? leak.origin.range : [0, 0, 0, 0];
-    const targetList = leak.intoParts.slice(0, 3).join(', ') + (leak.intoParts.length > 3 ? ` (+${leak.intoParts.length - 3} more)` : '');
+    const targetList =
+      leak.intoParts.slice(0, 3).join(', ') +
+      (leak.intoParts.length > 3 ? ` (+${leak.intoParts.length - 3} more)` : '');
     return {
       source: 'Modifiers',
       severity: leak.severity,

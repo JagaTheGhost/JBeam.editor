@@ -3,7 +3,11 @@
  * Independent of Assembly .pc files: operates directly on workspace JBeam part maps and open tabs.
  */
 import * as THREE from 'three';
-import { extractNodeCoords, toJsArray as toRowArray, getRowsList } from '../../domain/jbeam/elementUtils.js';
+import {
+  extractNodeCoords,
+  toJsArray as toRowArray,
+  getRowsList
+} from '../../domain/jbeam/elementUtils.js';
 import { computeTriggerPlacement } from '../jbeam/triggersMath.js';
 import { bulbDirection } from '../jbeam/systemPlacers.js';
 
@@ -32,7 +36,7 @@ function normalizeRowWithHeader(row, header) {
 
 function readXYZ(v, d = 0) {
   if (v && typeof v === 'object') {
-    const n = x => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+    const n = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
     return Array.isArray(v) ? [n(v[0]), n(v[1]), n(v[2])] : [n(v.x), n(v.y), n(v.z)];
   }
   if (typeof v === 'number' && Number.isFinite(v)) return [v, v, v];
@@ -56,26 +60,31 @@ function extractSlotRowInfo(row) {
   const arr = toRowArray(row);
   if (arr) {
     if (typeof arr[0] !== 'string' || arr[0] === 'name' || arr[0] === 'type') return null;
-    const opts = arr.find(c => c && typeof c === 'object' && !toRowArray(c)) || null;
+    const opts = arr.find((c) => c && typeof c === 'object' && !toRowArray(c)) || null;
     const rawAllow = arr[1];
     const allowArr = toRowArray(rawAllow);
     const allowTypes = allowArr
       ? allowArr.map(String)
-      : (typeof rawAllow === 'string' && rawAllow ? [rawAllow] : []);
+      : typeof rawAllow === 'string' && rawAllow
+        ? [rawAllow]
+        : [];
     return {
       slotName: arr[0],
       allowTypes,
-      defaultPart: typeof arr[3] === 'string' ? arr[3] : (typeof arr[2] === 'string' ? arr[2] : ''),
+      defaultPart: typeof arr[3] === 'string' ? arr[3] : typeof arr[2] === 'string' ? arr[2] : '',
       description: typeof arr[4] === 'string' ? arr[4] : arr[0],
       variables: opts?.variables || null
     };
   }
-  const slotName = typeof row.name === 'string' ? row.name : (typeof row.type === 'string' ? row.type : '');
+  const slotName =
+    typeof row.name === 'string' ? row.name : typeof row.type === 'string' ? row.type : '';
   if (!slotName || slotName === 'name' || slotName === 'type') return null;
   const rawAllow = row.allowTypes ?? row.type;
   const allowTypes = Array.isArray(rawAllow)
     ? rawAllow.map(String)
-    : (typeof rawAllow === 'string' && rawAllow ? [rawAllow] : []);
+    : typeof rawAllow === 'string' && rawAllow
+      ? [rawAllow]
+      : [];
   return {
     slotName,
     allowTypes,
@@ -89,7 +98,8 @@ function inferElectricChannel(funcOrElectric = '', hintName = '') {
   const s = `${funcOrElectric || ''} ${hintName || ''}`.toLowerCase();
   if (/highbeam/.test(s)) return 'highbeam';
   if (/lowhighbrake|brakelight|brake/.test(s)) return 'brakelights';
-  if (/lowhighbeam|lowbeam|running|drl|marker|plate|parking|nightlight/.test(s)) return /drl/.test(s) ? 'drl' : 'lowbeam';
+  if (/lowhighbeam|lowbeam|running|drl|marker|plate|parking|nightlight/.test(s))
+    return /drl/.test(s) ? 'drl' : 'lowbeam';
   if (/reverse/.test(s)) return 'reverse';
   if (/signal_l|signal.*_l\b|left/.test(s)) return 'signal_L';
   if (/signal_r|signal.*_r\b|right/.test(s)) return 'signal_R';
@@ -102,21 +112,33 @@ function inferElectricChannel(funcOrElectric = '', hintName = '') {
 
 function inferOpenableCategory(partKey = '', idOrAction = '') {
   const s = `${partKey} ${idOrAction}`.toLowerCase();
-  if (/(?:^|_|\s)(hood)(?:_|\s|$)|hoodcatch|hoodrelease/.test(s)) return { id: 'hood', label: 'Hood', axis: 'x-', maxDeg: 52 };
-  if (/cab_tilt|cabtilt/.test(s)) return { id: 'cab_tilt', label: 'Cab Tilt', axis: 'x-', maxDeg: 48 };
-  if (/(?:^|_|\s)(tailgate)(?:_|\s|$)|tailgatecatch|tailgaterelease/.test(s)) return { id: 'tailgate', label: 'Tailgate', axis: 'x+', maxDeg: 85 };
-  if (/(?:^|_|\s)(trunk|decklid|hatch)(?:_|\s|$)/.test(s)) return { id: 'trunk', label: 'Trunk / Hatch', axis: 'x+', maxDeg: 58 };
-  if (/door_fl|door_l(?:_|\s|$)|doorglass_fl|doorpanel_fl|mirror_l(?:_|\s|$)|cab_door_l/.test(s)) return { id: 'door_FL', label: 'Front Left Door', axis: 'z-', maxDeg: 62 };
-  if (/door_fr|door_r(?:_|\s|$)|doorglass_fr|doorpanel_fr|mirror_r(?:_|\s|$)|cab_door_r/.test(s)) return { id: 'door_FR', label: 'Front Right Door', axis: 'z+', maxDeg: 62 };
-  if (/door_rl|doorglass_rl|doorpanel_rl/.test(s)) return { id: 'door_RL', label: 'Rear Left Door', axis: 'z-', maxDeg: 60 };
-  if (/door_rr|doorglass_rr|doorpanel_rr/.test(s)) return { id: 'door_RR', label: 'Rear Right Door', axis: 'z+', maxDeg: 60 };
-  if (/cargobox.*reardoor_l|reardoor_l|storage.*_l(?:_|\s|$)/.test(s)) return { id: 'reardoor_L', label: 'Rear/Storage Left Door', axis: 'z-', maxDeg: 95 };
-  if (/cargobox.*reardoor_r|reardoor_r|storage.*_r(?:_|\s|$)/.test(s)) return { id: 'reardoor_R', label: 'Rear/Storage Right Door', axis: 'z+', maxDeg: 95 };
+  if (/(?:^|_|\s)(hood)(?:_|\s|$)|hoodcatch|hoodrelease/.test(s))
+    return { id: 'hood', label: 'Hood', axis: 'x-', maxDeg: 52 };
+  if (/cab_tilt|cabtilt/.test(s))
+    return { id: 'cab_tilt', label: 'Cab Tilt', axis: 'x-', maxDeg: 48 };
+  if (/(?:^|_|\s)(tailgate)(?:_|\s|$)|tailgatecatch|tailgaterelease/.test(s))
+    return { id: 'tailgate', label: 'Tailgate', axis: 'x+', maxDeg: 85 };
+  if (/(?:^|_|\s)(trunk|decklid|hatch)(?:_|\s|$)/.test(s))
+    return { id: 'trunk', label: 'Trunk / Hatch', axis: 'x+', maxDeg: 58 };
+  if (/door_fl|door_l(?:_|\s|$)|doorglass_fl|doorpanel_fl|mirror_l(?:_|\s|$)|cab_door_l/.test(s))
+    return { id: 'door_FL', label: 'Front Left Door', axis: 'z-', maxDeg: 62 };
+  if (/door_fr|door_r(?:_|\s|$)|doorglass_fr|doorpanel_fr|mirror_r(?:_|\s|$)|cab_door_r/.test(s))
+    return { id: 'door_FR', label: 'Front Right Door', axis: 'z+', maxDeg: 62 };
+  if (/door_rl|doorglass_rl|doorpanel_rl/.test(s))
+    return { id: 'door_RL', label: 'Rear Left Door', axis: 'z-', maxDeg: 60 };
+  if (/door_rr|doorglass_rr|doorpanel_rr/.test(s))
+    return { id: 'door_RR', label: 'Rear Right Door', axis: 'z+', maxDeg: 60 };
+  if (/cargobox.*reardoor_l|reardoor_l|storage.*_l(?:_|\s|$)/.test(s))
+    return { id: 'reardoor_L', label: 'Rear/Storage Left Door', axis: 'z-', maxDeg: 95 };
+  if (/cargobox.*reardoor_r|reardoor_r|storage.*_r(?:_|\s|$)/.test(s))
+    return { id: 'reardoor_R', label: 'Rear/Storage Right Door', axis: 'z+', maxDeg: 95 };
   return null;
 }
 
 function isNonPanelCarrierPart(partKey = '') {
-  return /(?:^|_)(body|dash|interior|console|chassis|frame|unibody|floor|cockpit)(?:_|$)/i.test(String(partKey));
+  return /(?:^|_)(body|dash|interior|console|chassis|frame|unibody|floor|cockpit)(?:_|$)/i.test(
+    String(partKey)
+  );
 }
 
 function collectFlexbodyNamesFromPart(part) {
@@ -142,14 +164,19 @@ function computeHingeForOpenable(openMeta, nodesList = []) {
     if (openMeta.id === 'trunk') return { pivot: [0, 1.45, 1.02], axis: [1, 0, 0] };
     if (openMeta.id.includes('FL')) return { pivot: [0.88, -0.82, 0.72], axis: [0, 0, -1] };
     if (openMeta.id.includes('FR')) return { pivot: [-0.88, -0.82, 0.72], axis: [0, 0, 1] };
-    if (openMeta.id.includes('RL') || openMeta.id === 'reardoor_L') return { pivot: [0.88, 0.30, 0.72], axis: [0, 0, -1] };
-    if (openMeta.id.includes('RR') || openMeta.id === 'reardoor_R') return { pivot: [-0.88, 0.30, 0.72], axis: [0, 0, 1] };
+    if (openMeta.id.includes('RL') || openMeta.id === 'reardoor_L')
+      return { pivot: [0.88, 0.3, 0.72], axis: [0, 0, -1] };
+    if (openMeta.id.includes('RR') || openMeta.id === 'reardoor_R')
+      return { pivot: [-0.88, 0.3, 0.72], axis: [0, 0, 1] };
     return { pivot: [0, 0, 0.7], axis: [-1, 0, 0] };
   }
 
-  let minX = Infinity, maxX = -Infinity;
-  let minY = Infinity, maxY = -Infinity;
-  let minZ = Infinity, maxZ = -Infinity;
+  let minX = Infinity,
+    maxX = -Infinity;
+  let minY = Infinity,
+    maxY = -Infinity;
+  let minZ = Infinity,
+    maxZ = -Infinity;
   let sumZ = 0;
   for (const p of nodesList) {
     if (p[0] < minX) minX = p[0];
@@ -170,21 +197,23 @@ function computeHingeForOpenable(openMeta, nodesList = []) {
   };
 
   if (openMeta.id === 'hood') {
-    const hingeZ = avgZWhere(p => p[1] >= maxY - 0.16);
+    const hingeZ = avgZWhere((p) => p[1] >= maxY - 0.16);
     return { pivot: [midX, maxY, hingeZ], axis: [-1, 0, 0] };
   }
   if (openMeta.id === 'cab_tilt') {
     // Cab tilts forward around front lower mounts (minY, bottom Z band)
-    const hingeZ = avgZWhere(p => p[1] <= minY + 0.35 && p[2] <= minZ + 0.45);
+    const hingeZ = avgZWhere((p) => p[1] <= minY + 0.35 && p[2] <= minZ + 0.45);
     return { pivot: [midX, minY, hingeZ], axis: [-1, 0, 0] };
   }
   if (openMeta.id === 'tailgate') {
     // Pickup/keitora tailgate pivots along bottom edge (minZ) opening rear wall downward (+Z -> +Y)
-    const hingeY = nodesList.filter(p => p[2] <= minZ + 0.15).reduce((s, p, _, a) => s + p[1] / a.length, maxY);
+    const hingeY = nodesList
+      .filter((p) => p[2] <= minZ + 0.15)
+      .reduce((s, p, _, a) => s + p[1] / a.length, maxY);
     return { pivot: [midX, hingeY, minZ], axis: [1, 0, 0] };
   }
   if (openMeta.id === 'trunk') {
-    const hingeZ = avgZWhere(p => p[1] <= minY + 0.16);
+    const hingeZ = avgZWhere((p) => p[1] <= minY + 0.16);
     return { pivot: [midX, minY, hingeZ], axis: [1, 0, 0] };
   }
   if (openMeta.id === 'reardoor_L' || openMeta.id === 'reardoor_R') {
@@ -195,7 +224,7 @@ function computeHingeForOpenable(openMeta, nodesList = []) {
   // Side Doors: hinge sits at front-most (minY) outer edge (maxX for left/+X, minX for right/-X)
   const isLeft = openMeta.id.includes('L') || midX > 0;
   const edgeX = isLeft ? maxX : minX;
-  const hingeZ = avgZWhere(p => p[1] <= minY + 0.28);
+  const hingeZ = avgZWhere((p) => p[1] <= minY + 0.28);
   return {
     pivot: [edgeX, minY, hingeZ],
     axis: [0, 0, isLeft ? -1 : 1]
@@ -225,7 +254,8 @@ function resolvePropPlacement(rowObj, nodesDict) {
   const nX = idX ? nodesDict[String(idX)] : null;
   const nY = idY ? nodesDict[String(idY)] : null;
 
-  const hasGlobalPos = rowObj.baseTranslationGlobal && typeof rowObj.baseTranslationGlobal === 'object';
+  const hasGlobalPos =
+    rowObj.baseTranslationGlobal && typeof rowObj.baseTranslationGlobal === 'object';
   const hasGlobalRot = rowObj.baseRotationGlobal && typeof rowObj.baseRotationGlobal === 'object';
   let origin = hasGlobalPos ? readXYZ(rowObj.baseTranslationGlobal, 0) : null;
   let axes = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
@@ -297,7 +327,15 @@ function resolvePropPlacement(rowObj, nodesDict) {
   if (!origin) origin = [0, 0, 0.7];
   const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
   dir = [dir[0] / len, dir[1] / len, dir[2] / len];
-  return { origin, dir, axes, usesGlobal: Boolean(hasGlobalPos), idRef: idRef ? String(idRef) : null, idX: idX ? String(idX) : null, idY: idY ? String(idY) : null };
+  return {
+    origin,
+    dir,
+    axes,
+    usesGlobal: Boolean(hasGlobalPos),
+    idRef: idRef ? String(idRef) : null,
+    idX: idX ? String(idX) : null,
+    idY: idY ? String(idY) : null
+  };
 }
 
 /**
@@ -309,19 +347,40 @@ export function isLightChannelOn(channel = '', lightSwitches = {}, defaultWhenEm
     .replace(/(?:_filament(?:_alt|_dim)?|_alt|_dim|^generic_)/g, '')
     .trim();
   if (!k || k === 'always') return k === 'always' ? true : defaultWhenEmpty;
-  if (k.includes('lowhighbeam') || k.includes('runninglight')) return Boolean(lightSwitches.lowbeam || lightSwitches.highbeam);
+  if (k.includes('lowhighbeam') || k.includes('runninglight'))
+    return Boolean(lightSwitches.lowbeam || lightSwitches.highbeam);
   if (k === 'lowbeam' || k.startsWith('lowbeam')) return Boolean(lightSwitches.lowbeam);
   if (k.startsWith('highbeam')) return Boolean(lightSwitches.highbeam);
-  if (k.includes('lowhighbrake')) return Boolean(lightSwitches.lowbeam || lightSwitches.highbeam || lightSwitches.brakelights);
+  if (k.includes('lowhighbrake'))
+    return Boolean(lightSwitches.lowbeam || lightSwitches.highbeam || lightSwitches.brakelights);
   if (k.includes('brake')) return Boolean(lightSwitches.brakelights);
   if (k.includes('reverse')) return Boolean(lightSwitches.reverse);
   if (k.includes('fog')) return Boolean(lightSwitches.fog);
-  if (k === 'drl' || k.startsWith('drl')) return Boolean(lightSwitches.drl || lightSwitches.lowbeam || lightSwitches.ignition);
-  if (k.includes('signal_l')) return Boolean((lightSwitches.signal_L || lightSwitches.hazard) && lightSwitches.blinkOn !== false);
-  if (k.includes('signal_r')) return Boolean((lightSwitches.signal_R || lightSwitches.hazard) && lightSwitches.blinkOn !== false);
+  if (k === 'drl' || k.startsWith('drl'))
+    return Boolean(lightSwitches.drl || lightSwitches.lowbeam || lightSwitches.ignition);
+  if (k.includes('signal_l'))
+    return Boolean(
+      (lightSwitches.signal_L || lightSwitches.hazard) && lightSwitches.blinkOn !== false
+    );
+  if (k.includes('signal_r'))
+    return Boolean(
+      (lightSwitches.signal_R || lightSwitches.hazard) && lightSwitches.blinkOn !== false
+    );
   if (k.includes('hazard')) return Boolean(lightSwitches.hazard && lightSwitches.blinkOn !== false);
-  if (k.includes('lightbar') || k.includes('beacon') || k.includes('strobe') || /^(red|blue|amber)_?\d*/.test(k)) return Boolean(lightSwitches.lightbar);
-  if (k.includes('dome') || k.includes('interior') || k.includes('nightlight') || k.includes('courtesy')) return Boolean(lightSwitches.interior || lightSwitches.lowbeam);
+  if (
+    k.includes('lightbar') ||
+    k.includes('beacon') ||
+    k.includes('strobe') ||
+    /^(red|blue|amber)_?\d*/.test(k)
+  )
+    return Boolean(lightSwitches.lightbar);
+  if (
+    k.includes('dome') ||
+    k.includes('interior') ||
+    k.includes('nightlight') ||
+    k.includes('courtesy')
+  )
+    return Boolean(lightSwitches.interior || lightSwitches.lowbeam);
   if (k === 'ignitionlevel' || k === 'ignition') return Boolean(lightSwitches.ignition);
   return false;
 }
@@ -342,13 +401,17 @@ export function evaluateGlowMapActive(glowMaps = [], lightSwitches = {}) {
       if (isLightChannelOn(fnKey, lightSwitches, false)) {
         active = true;
         const kl = String(fnKey).toLowerCase();
-        if (Number(weight) >= 1 && gm.on_intense && (kl.includes('brake') || kl.includes('highbeam'))) {
+        if (
+          Number(weight) >= 1 &&
+          gm.on_intense &&
+          (kl.includes('brake') || kl.includes('highbeam'))
+        ) {
           intense = true;
         }
       }
     }
     if (active) {
-      const target = intense && gm.on_intense ? gm.on_intense : (gm.on || gm.off);
+      const target = intense && gm.on_intense ? gm.on_intense : gm.on || gm.off;
       if (target) out.set(gm.materialKey.toLowerCase(), target);
     } else if (gm.off) {
       out.set(gm.materialKey.toLowerCase(), gm.off);
@@ -422,7 +485,12 @@ export function extractSystemsOverview(jbeamParts) {
     if (!raw || typeof raw !== 'object') return null;
     const arr = toRowArray(raw);
     if (arr) {
-      if (typeof arr[0] === 'string' && typeof arr[1] === 'number' && typeof arr[2] === 'number' && typeof arr[3] === 'number') {
+      if (
+        typeof arr[0] === 'string' &&
+        typeof arr[1] === 'number' &&
+        typeof arr[2] === 'number' &&
+        typeof arr[3] === 'number'
+      ) {
         return { id: arr[0], posX: arr[1], posY: arr[2], posZ: arr[3] };
       }
       return null;
@@ -452,7 +520,14 @@ export function extractSystemsOverview(jbeamParts) {
   const glowMaps = [];
   const openablesMap = new Map();
 
-  const registerOpenable = (partKey, hintId, nodeCoordsList, flexMeshes, triggerId = null, isPrimaryPanel = false) => {
+  const registerOpenable = (
+    partKey,
+    hintId,
+    nodeCoordsList,
+    flexMeshes,
+    triggerId = null,
+    isPrimaryPanel = false
+  ) => {
     const inheritedId = slotChildToOpenable.get(partKey) || null;
     const meta = inferOpenableCategory(partKey, inheritedId || hintId);
     if (!meta) return null;
@@ -516,14 +591,26 @@ export function extractSystemsOverview(jbeamParts) {
         partNodeCoords.push(extractNodeCoords(norm));
       }
     }
-    const partNodesDict = Object.keys(localNodesMap).length > 0 ? { ...mergedNodesMap, ...localNodesMap } : mergedNodesMap;
+    const partNodesDict =
+      Object.keys(localNodesMap).length > 0
+        ? { ...mergedNodesMap, ...localNodesMap }
+        : mergedNodesMap;
     const partFlexMeshes = collectFlexbodyNamesFromPart(part);
 
     // Detect openables (and inherited child panel slots like mirrors/doorglass/doorpanel/spoiler) directly
-    const isDirectPrimary = Boolean(inferOpenableCategory(partKey, partKey)) && !/doorglass|doorpanel|mirror|spoiler|lettering|strut|latch/i.test(partKey);
+    const isDirectPrimary =
+      Boolean(inferOpenableCategory(partKey, partKey)) &&
+      !/doorglass|doorpanel|mirror|spoiler|lettering|strut|latch/i.test(partKey);
     const inheritedOpenId = slotChildToOpenable.get(partKey) || null;
     if ((partFlexMeshes.length > 0 || inheritedOpenId) && !isNonPanelCarrierPart(partKey)) {
-      const opId = registerOpenable(partKey, inheritedOpenId || partKey, partNodeCoords, partFlexMeshes, null, isDirectPrimary);
+      const opId = registerOpenable(
+        partKey,
+        inheritedOpenId || partKey,
+        partNodeCoords,
+        partFlexMeshes,
+        null,
+        isDirectPrimary
+      );
       if (opId && openablesMap.has(opId) && part.nodes && typeof part.nodes === 'object') {
         let partMass = 0;
         for (const [nid, nObj] of Object.entries(part.nodes)) {
@@ -542,13 +629,17 @@ export function extractSystemsOverview(jbeamParts) {
       for (const row of rows) {
         if (!row || typeof row !== 'object') continue;
         const arr = toRowArray(row);
-        const tid = arr ? arr[0] : (row['triggerId:triggers2'] ?? row['triggerId:triggers'] ?? row.triggerId);
+        const tid = arr
+          ? arr[0]
+          : (row['triggerId:triggers2'] ?? row['triggerId:triggers'] ?? row.triggerId);
         const input = arr ? arr[1] : row.triggerInput;
         const action = arr ? arr[2] : (row.inputAction ?? row.targetEventId);
         if (!tid || String(tid).startsWith('triggerId')) continue;
         const key = String(tid);
         if (!linksByTrigger.has(key)) linksByTrigger.set(key, []);
-        linksByTrigger.get(key).push({ input: String(input || 'action0'), action: String(action || '') });
+        linksByTrigger
+          .get(key)
+          .push({ input: String(input || 'action0'), action: String(action || '') });
       }
     }
 
@@ -558,11 +649,34 @@ export function extractSystemsOverview(jbeamParts) {
       if (!rawSection || typeof rawSection !== 'object') continue;
       const rows = getRowsList(rawSection);
       const headerArr = toRowArray(rows[0]);
-      const header = headerArr || (
-        trigSecName === 'triggers2'
-          ? ['id', 'idRef:', 'idX:', 'idY:', 'type', 'size', 'baseRotation', 'rotation', 'translation', 'baseTranslation']
-          : ['id', 'label', 'idRef:', 'idX:', 'idY:', 'type', 'size', 'baseRotation', 'rotation', 'translation', 'baseTranslation']
-      );
+      const header =
+        headerArr ||
+        (trigSecName === 'triggers2'
+          ? [
+              'id',
+              'idRef:',
+              'idX:',
+              'idY:',
+              'type',
+              'size',
+              'baseRotation',
+              'rotation',
+              'translation',
+              'baseTranslation'
+            ]
+          : [
+              'id',
+              'label',
+              'idRef:',
+              'idX:',
+              'idY:',
+              'type',
+              'size',
+              'baseRotation',
+              'rotation',
+              'translation',
+              'baseTranslation'
+            ]);
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -572,10 +686,21 @@ export function extractSystemsOverview(jbeamParts) {
         const obj = normalizeRowWithHeader(row, header);
         if (!obj || !obj.id) continue;
 
-        const placed = computeTriggerPlacement(obj, partNodesDict, part.__slotOptions || part.options || null);
+        const placed = computeTriggerPlacement(
+          obj,
+          partNodesDict,
+          part.__slotOptions || part.options || null
+        );
         const linkedActions = linksByTrigger.get(String(obj.id)) || [];
         const primaryAction = linkedActions[0]?.action || '';
-        const openableId = registerOpenable(partKey, `${obj.id} ${primaryAction}`, partNodeCoords, partFlexMeshes, String(obj.id), isDirectPrimary);
+        const openableId = registerOpenable(
+          partKey,
+          `${obj.id} ${primaryAction}`,
+          partNodeCoords,
+          partFlexMeshes,
+          String(obj.id),
+          isDirectPrimary
+        );
 
         triggers.push({
           uid: `trig:${partKey}:${trigSecName}:${obj.id}:${triggers.length}`,
@@ -584,14 +709,20 @@ export function extractSystemsOverview(jbeamParts) {
           label: String(obj.label || obj.id),
           sectionName: trigSecName,
           type: placed?.type || (obj.type === 'sphere' ? 'sphere' : 'box'),
-          size: placed?.size || (typeof obj.size === 'number' ? [obj.size, obj.size, obj.size] : readXYZ(obj.size, 0.12)),
+          size:
+            placed?.size ||
+            (typeof obj.size === 'number'
+              ? [obj.size, obj.size, obj.size]
+              : readXYZ(obj.size, 0.12)),
           radius: placed?.radius || 0.06,
           origin: placed?.origin || [0, 0, 0.8],
           center: placed?.center || placed?.origin || [0, 0, 0.8],
           frame: placed?.frame || null,
           usesGlobal: placed?.usesGlobal ?? Boolean(obj.baseTranslationGlobal),
           baseTranslation: readXYZ(obj.baseTranslation, 0),
-          baseTranslationGlobal: obj.baseTranslationGlobal ? readXYZ(obj.baseTranslationGlobal, 0) : null,
+          baseTranslationGlobal: obj.baseTranslationGlobal
+            ? readXYZ(obj.baseTranslationGlobal, 0)
+            : null,
           baseRotation: readXYZ(obj.baseRotation, 0),
           idRef: String(obj['idRef:'] ?? obj.idRef ?? ''),
           idX: String(obj['idX:'] ?? obj.idX ?? ''),
@@ -610,9 +741,23 @@ export function extractSystemsOverview(jbeamParts) {
     if (part.props && typeof part.props === 'object') {
       const rows = getRowsList(part.props);
       const headerArr = toRowArray(rows[0]);
-      const header = headerArr && headerArr.includes('mesh')
-        ? headerArr
-        : ['func', 'mesh', 'idRef:', 'idX:', 'idY:', 'baseRotation', 'rotation', 'translation', 'min', 'max', 'offset', 'multiplier'];
+      const header =
+        headerArr && headerArr.includes('mesh')
+          ? headerArr
+          : [
+              'func',
+              'mesh',
+              'idRef:',
+              'idX:',
+              'idY:',
+              'baseRotation',
+              'rotation',
+              'translation',
+              'min',
+              'max',
+              'offset',
+              'multiplier'
+            ];
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -641,7 +786,9 @@ export function extractSystemsOverview(jbeamParts) {
             axes: placed.axes,
             usesGlobal: placed.usesGlobal,
             baseTranslation: readXYZ(obj.baseTranslation, 0),
-            baseTranslationGlobal: obj.baseTranslationGlobal ? readXYZ(obj.baseTranslationGlobal, 0) : null,
+            baseTranslationGlobal: obj.baseTranslationGlobal
+              ? readXYZ(obj.baseTranslationGlobal, 0)
+              : null,
             baseRotation: readXYZ(obj.baseRotation, 0),
             baseRotationGlobal: obj.baseRotationGlobal ? readXYZ(obj.baseRotationGlobal, 0) : null,
             idRef: placed.idRef || '',
@@ -674,7 +821,9 @@ export function extractSystemsOverview(jbeamParts) {
             axes: placed.axes,
             usesGlobal: placed.usesGlobal,
             baseTranslation: readXYZ(obj.baseTranslation, 0),
-            baseTranslationGlobal: obj.baseTranslationGlobal ? readXYZ(obj.baseTranslationGlobal, 0) : null,
+            baseTranslationGlobal: obj.baseTranslationGlobal
+              ? readXYZ(obj.baseTranslationGlobal, 0)
+              : null,
             baseRotation: readXYZ(obj.baseRotation, 0),
             baseRotationGlobal: obj.baseRotationGlobal ? readXYZ(obj.baseRotationGlobal, 0) : null,
             rotation: readXYZ(obj.rotation, 0),
@@ -718,11 +867,14 @@ export function extractSystemsOverview(jbeamParts) {
         const d = bulbDirection(rx, rz);
         const bulbName = info.defaultPart || info.allowTypes[0] || info.slotName;
         const electric = inferElectricChannel(vars.$electric, `${info.slotName} ${bulbName}`);
-        const rgb = /red/i.test(bulbName) || electric === 'brakelights'
-          ? [255, 55, 45]
-          : (/amber/i.test(bulbName) || electric.startsWith('signal') || electric === 'hazard')
-          ? [255, 165, 30]
-          : (/blue/i.test(bulbName) ? [60, 145, 255] : [255, 244, 195]);
+        const rgb =
+          /red/i.test(bulbName) || electric === 'brakelights'
+            ? [255, 55, 45]
+            : /amber/i.test(bulbName) || electric.startsWith('signal') || electric === 'hazard'
+              ? [255, 165, 30]
+              : /blue/i.test(bulbName)
+                ? [60, 145, 255]
+                : [255, 244, 195];
 
         lights.push({
           uid: `bulb:${partKey}:${info.slotName}:${lights.length}`,
@@ -757,9 +909,10 @@ export function extractSystemsOverview(jbeamParts) {
     if (part.camerasInternal && typeof part.camerasInternal === 'object') {
       const rows = getRowsList(part.camerasInternal);
       const headerArr = toRowArray(rows[0]);
-      const header = headerArr && headerArr.includes('type')
-        ? headerArr
-        : ['type', 'x', 'y', 'z', 'fov', 'id1:', 'id2:', 'id3:', 'id4:', 'id5:', 'id6:'];
+      const header =
+        headerArr && headerArr.includes('type')
+          ? headerArr
+          : ['type', 'x', 'y', 'z', 'fov', 'id1:', 'id2:', 'id3:', 'id4:', 'id5:', 'id6:'];
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         if (!row || typeof row !== 'object') continue;
@@ -781,7 +934,7 @@ export function extractSystemsOverview(jbeamParts) {
           fov: Number(obj.fov) || 65,
           dir: [0, -1, 0],
           refNodes: ['id1:', 'id2:', 'id3:', 'id4:', 'id5:', 'id6:']
-            .map(k => obj[k] || obj[k.slice(0, -1)])
+            .map((k) => obj[k] || obj[k.slice(0, -1)])
             .filter(Boolean)
             .map(String),
           partName: partKey,
@@ -802,7 +955,7 @@ export function extractSystemsOverview(jbeamParts) {
         if (!mesh || mesh === 'mesh') continue;
         const idRef = arr ? arr[1] : (row['idRef:'] ?? row.idRef);
         const nRef = idRef ? partNodesDict[String(idRef)] : null;
-        const opts = arr ? arr.find(c => c && typeof c === 'object' && !toRowArray(c)) : row;
+        const opts = arr ? arr.find((c) => c && typeof c === 'object' && !toRowArray(c)) : row;
         const baseRef = nRef ? extractNodeCoords(nRef) : [0, 0, 1.1];
         const t = opts?.refBaseTranslation ? readXYZ(opts.refBaseTranslation, 0) : [0, 0, 0];
         const pos = [baseRef[0] + t[0], baseRef[1] + t[1], baseRef[2] + t[2]];
@@ -854,8 +1007,9 @@ export function extractSystemsOverview(jbeamParts) {
     }
   }
 
-  const openables = Array.from(openablesMap.values()).map(o => {
-    const massKg = Math.round((o.massKg > 0 ? o.massKg : (DEFAULT_OPENABLE_MASS[o.id] || 20)) * 10) / 10;
+  const openables = Array.from(openablesMap.values()).map((o) => {
+    const massKg =
+      Math.round((o.massKg > 0 ? o.massKg : DEFAULT_OPENABLE_MASS[o.id] || 20) * 10) / 10;
     const animDurationMs = Math.round(Math.min(1350, Math.max(520, 480 + massKg * 14)));
     return {
       id: o.id,
@@ -875,7 +1029,7 @@ export function extractSystemsOverview(jbeamParts) {
   const ensureSummary = (pk) => {
     if (!summaryMap.has(pk)) {
       const infoName = jbeamParts[pk]?.information?.name;
-      const label = typeof infoName === 'string' ? infoName : (infoName?.txt || pk);
+      const label = typeof infoName === 'string' ? infoName : infoName?.txt || pk;
       summaryMap.set(pk, {
         partName: pk,
         label,
@@ -895,12 +1049,17 @@ export function extractSystemsOverview(jbeamParts) {
   for (const c of cameras) if (c.partName) ensureSummary(c.partName).cameras += 1;
 
   const partSummaries = Array.from(summaryMap.values())
-    .map(s => ({
+    .map((s) => ({
       ...s,
       systemCount: s.triggers + s.lights + s.props + s.cameras
     }))
-    .filter(s => s.systemCount > 0 || s.flexCount > 0)
-    .sort((a, b) => (b.systemCount - a.systemCount) || (b.flexCount - a.flexCount) || a.partName.localeCompare(b.partName));
+    .filter((s) => s.systemCount > 0 || s.flexCount > 0)
+    .sort(
+      (a, b) =>
+        b.systemCount - a.systemCount ||
+        b.flexCount - a.flexCount ||
+        a.partName.localeCompare(b.partName)
+    );
 
   return {
     triggers,

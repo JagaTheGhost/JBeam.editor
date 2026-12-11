@@ -1,0 +1,7 @@
+dist/
+release/
+node_modules/
+.cache/
+package-lock.json
+test/renderer-test.log
+*.min.js

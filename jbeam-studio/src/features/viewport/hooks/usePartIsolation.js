@@ -10,28 +10,27 @@ import {
  * Manages 3-level Component Family & Flexbody isolation state,
  * part/family/file-group filtering, and matching DAE submesh resolution.
  */
-export function usePartIsolation({
-  jbeamParts,
-  meshStats,
-  visualMeshManagerRef
-}) {
+export function usePartIsolation({ jbeamParts, meshStats, visualMeshManagerRef }) {
   // Distinct vibrant palette for Parts & Flexbodies coloring
-  const PART_FLEXBODY_PALETTE = useMemo(() => [
-    '#0099ff', // Azure Blue
-    '#ff9900', // Azure Orange
-    '#22c55e', // Emerald Green
-    '#c084fc', // Lilac Purple
-    '#eab308', // Amber Gold
-    '#f43f5e', // Rose Coral
-    '#00e5ff', // Vivid Cyan
-    '#a855f7', // Violet
-    '#10b981', // Mint
-    '#f97316', // Tangerine
-    '#ec4899', // Hot Pink
-    '#38bdf8', // Sky Blue
-    '#84cc16', // Lime
-    '#e11d48'  // Crimson
-  ], []);
+  const PART_FLEXBODY_PALETTE = useMemo(
+    () => [
+      '#0099ff', // Azure Blue
+      '#ff9900', // Azure Orange
+      '#22c55e', // Emerald Green
+      '#c084fc', // Lilac Purple
+      '#eab308', // Amber Gold
+      '#f43f5e', // Rose Coral
+      '#00e5ff', // Vivid Cyan
+      '#a855f7', // Violet
+      '#10b981', // Mint
+      '#f97316', // Tangerine
+      '#ec4899', // Hot Pink
+      '#38bdf8', // Sky Blue
+      '#84cc16', // Lime
+      '#e11d48' // Crimson
+    ],
+    []
+  );
 
   // Flexbody Associations & Group Bindings
   const flexbodyAssociations = useMemo(() => {
@@ -48,11 +47,18 @@ export function usePartIsolation({
   // Scan parts and flexbody submeshes for 3D multi-color visualization & 3/4-level component hierarchy
   const partsAndFlexbodiesData = useMemo(() => {
     if (!jbeamParts || typeof jbeamParts !== 'object') {
-      return { parts: [], families: [], fileGroups: [], meshColorMap: {}, partFamilyMap: new Map(), partFileGroupMap: new Map() };
+      return {
+        parts: [],
+        families: [],
+        fileGroups: [],
+        meshColorMap: {},
+        partFamilyMap: new Map(),
+        partFileGroupMap: new Map()
+      };
     }
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+    const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
     const distinctFiles = new Set(
-      partKeys.map(pk => {
+      partKeys.map((pk) => {
         const t = jbeamParts[pk]?.__tabTitle;
         return t ? String(t).replace(/\.jbeam$/i, '') : 'Active File';
       })
@@ -77,7 +83,10 @@ export function usePartIsolation({
       const rawFamilyKey = derivePartFamily(pKey, part);
       const scopedFamilyKey = hasMultipleFiles ? `${fileGroupKey}::${rawFamilyKey}` : rawFamilyKey;
       if (!familyColorMap.has(scopedFamilyKey)) {
-        familyColorMap.set(scopedFamilyKey, PART_FLEXBODY_PALETTE[familyColorMap.size % PART_FLEXBODY_PALETTE.length]);
+        familyColorMap.set(
+          scopedFamilyKey,
+          PART_FLEXBODY_PALETTE[familyColorMap.size % PART_FLEXBODY_PALETTE.length]
+        );
       }
       const partColor = familyColorMap.get(scopedFamilyKey);
       partFamilyMap.set(pKey, scopedFamilyKey);
@@ -87,7 +96,9 @@ export function usePartIsolation({
 
       // Extract flexbodies from part.flexbodies
       if (part.flexbodies) {
-        const rows = Array.isArray(part.flexbodies) ? part.flexbodies : Object.values(part.flexbodies);
+        const rows = Array.isArray(part.flexbodies)
+          ? part.flexbodies
+          : Object.values(part.flexbodies);
         for (const row of rows) {
           if (!row || typeof row !== 'object') continue;
           const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
@@ -129,8 +140,16 @@ export function usePartIsolation({
         meshColorMap[pKey] = partColor;
       }
 
-      const nodeCount = part.nodes ? (Array.isArray(part.nodes) ? part.nodes.length : Object.keys(part.nodes).length) : 0;
-      const beamCount = part.beams ? (Array.isArray(part.beams) ? part.beams.length : Object.keys(part.beams).length) : 0;
+      const nodeCount = part.nodes
+        ? Array.isArray(part.nodes)
+          ? part.nodes.length
+          : Object.keys(part.nodes).length
+        : 0;
+      const beamCount = part.beams
+        ? Array.isArray(part.beams)
+          ? part.beams.length
+          : Object.keys(part.beams).length
+        : 0;
 
       const partObj = {
         key: pKey,
@@ -214,11 +233,16 @@ export function usePartIsolation({
     const soloLower = soloFlexbodyName.toLowerCase();
     for (const [pk, part] of Object.entries(jbeamParts)) {
       if (pk === '__meta' || !part?.flexbodies) continue;
-      const rows = Array.isArray(part.flexbodies) ? part.flexbodies : Object.values(part.flexbodies);
+      const rows = Array.isArray(part.flexbodies)
+        ? part.flexbodies
+        : Object.values(part.flexbodies);
       for (const row of rows) {
         const rawMesh = row?.mesh || row?.['0'] || (Array.isArray(row) ? row[0] : null);
         if (typeof rawMesh === 'string') {
-          const cleanMesh = rawMesh.replace(/^['"]|['"]$/g, '').trim().toLowerCase();
+          const cleanMesh = rawMesh
+            .replace(/^['"]|['"]$/g, '')
+            .trim()
+            .toLowerCase();
           if (cleanMesh === soloLower) {
             matchingParts.add(pk);
             break;
@@ -230,13 +254,22 @@ export function usePartIsolation({
   }, [soloFlexbodyName, jbeamParts]);
 
   const hasActiveIsolation = useMemo(() => {
-    return soloFileGroupKey !== null ||
-           soloFamilyKey !== null ||
-           soloPartKey !== null ||
-           soloFlexbodyName !== null ||
-           isolatedPartKeys.size > 0 ||
-           hiddenFlexbodyNames.size > 0;
-  }, [soloFileGroupKey, soloFamilyKey, soloPartKey, soloFlexbodyName, isolatedPartKeys, hiddenFlexbodyNames]);
+    return (
+      soloFileGroupKey !== null ||
+      soloFamilyKey !== null ||
+      soloPartKey !== null ||
+      soloFlexbodyName !== null ||
+      isolatedPartKeys.size > 0 ||
+      hiddenFlexbodyNames.size > 0
+    );
+  }, [
+    soloFileGroupKey,
+    soloFamilyKey,
+    soloPartKey,
+    soloFlexbodyName,
+    isolatedPartKeys,
+    hiddenFlexbodyNames
+  ]);
 
   const clearAllIsolation = useCallback(() => {
     setIsolatedPartKeys(new Set());
@@ -248,7 +281,7 @@ export function usePartIsolation({
   }, []);
 
   const toggleHideUnhideAll = useCallback(() => {
-    const allKeys = (partsAndFlexbodiesData?.parts || []).map(p => p.key);
+    const allKeys = (partsAndFlexbodiesData?.parts || []).map((p) => p.key);
     const { newIsolatedKeys } = computeHideUnhideAllToggle(hasActiveIsolation, allKeys);
     setIsolatedPartKeys(newIsolatedKeys);
     setSoloFileGroupKey(null);
@@ -259,48 +292,62 @@ export function usePartIsolation({
   }, [hasActiveIsolation, partsAndFlexbodiesData]);
 
   // Check if a part is visible under active file, family, part, or flexbody isolation
-  const isPartVisible = useCallback((pk) => {
-    if (jbeamParts?.[pk]?.__hidden) return false;
-    if (soloPartKey) return pk === soloPartKey;
-    if (soloFileGroupKey) {
-      const fgKey = partsAndFlexbodiesData?.partFileGroupMap?.get(pk);
-      if (fgKey !== soloFileGroupKey) return false;
-    }
-    if (soloFamilyKey) {
-      const famKey = partsAndFlexbodiesData?.partFamilyMap?.get(pk);
-      if (famKey !== soloFamilyKey) return false;
-    }
-    if (soloFlexbodyName && soloFlexbodyPartKeys) {
-      if (!soloFlexbodyPartKeys.has(pk)) return false;
-    }
-    return !isolatedPartKeys.has(pk);
-  }, [soloPartKey, soloFileGroupKey, soloFamilyKey, soloFlexbodyName, soloFlexbodyPartKeys, partsAndFlexbodiesData, isolatedPartKeys]);
-
-  const toggleFileGroupVisibility = useCallback((fileGroupKey) => {
-    const fg = partsAndFlexbodiesData?.fileGroups?.find(g => g.key === fileGroupKey);
-    if (!fg) return;
-    setIsolatedPartKeys(prev => {
-      const next = new Set(prev);
-      const allHidden = fg.partKeys.every(k => next.has(k));
-      if (allHidden) {
-        fg.partKeys.forEach(k => next.delete(k));
-      } else {
-        fg.partKeys.forEach(k => next.add(k));
+  const isPartVisible = useCallback(
+    (pk) => {
+      if (jbeamParts?.[pk]?.__hidden) return false;
+      if (soloPartKey) return pk === soloPartKey;
+      if (soloFileGroupKey) {
+        const fgKey = partsAndFlexbodiesData?.partFileGroupMap?.get(pk);
+        if (fgKey !== soloFileGroupKey) return false;
       }
-      return next;
-    });
-    setSoloFileGroupKey(prev => (prev === fileGroupKey ? null : prev));
-  }, [partsAndFlexbodiesData]);
+      if (soloFamilyKey) {
+        const famKey = partsAndFlexbodiesData?.partFamilyMap?.get(pk);
+        if (famKey !== soloFamilyKey) return false;
+      }
+      if (soloFlexbodyName && soloFlexbodyPartKeys) {
+        if (!soloFlexbodyPartKeys.has(pk)) return false;
+      }
+      return !isolatedPartKeys.has(pk);
+    },
+    [
+      soloPartKey,
+      soloFileGroupKey,
+      soloFamilyKey,
+      soloFlexbodyName,
+      soloFlexbodyPartKeys,
+      partsAndFlexbodiesData,
+      isolatedPartKeys
+    ]
+  );
+
+  const toggleFileGroupVisibility = useCallback(
+    (fileGroupKey) => {
+      const fg = partsAndFlexbodiesData?.fileGroups?.find((g) => g.key === fileGroupKey);
+      if (!fg) return;
+      setIsolatedPartKeys((prev) => {
+        const next = new Set(prev);
+        const allHidden = fg.partKeys.every((k) => next.has(k));
+        if (allHidden) {
+          fg.partKeys.forEach((k) => next.delete(k));
+        } else {
+          fg.partKeys.forEach((k) => next.add(k));
+        }
+        return next;
+      });
+      setSoloFileGroupKey((prev) => (prev === fileGroupKey ? null : prev));
+    },
+    [partsAndFlexbodiesData]
+  );
 
   const toggleSoloFileGroup = useCallback((fileGroupKey) => {
-    setSoloFileGroupKey(prev => (prev === fileGroupKey ? null : fileGroupKey));
+    setSoloFileGroupKey((prev) => (prev === fileGroupKey ? null : fileGroupKey));
     setSoloFamilyKey(null);
     setSoloPartKey(null);
     setSoloFlexbodyName(null);
   }, []);
 
   const toggleExpandFileGroup = useCallback((fileGroupKey) => {
-    setExpandedFileGroupKeys(prev => {
+    setExpandedFileGroupKeys((prev) => {
       const next = new Set(prev);
       if (next.has(fileGroupKey)) next.delete(fileGroupKey);
       else next.add(fileGroupKey);
@@ -308,32 +355,35 @@ export function usePartIsolation({
     });
   }, []);
 
-  const toggleFamilyVisibility = useCallback((familyKey) => {
-    const fam = partsAndFlexbodiesData?.families?.find(f => f.key === familyKey);
-    if (!fam) return;
-    const variantKeys = fam.variants.map(v => v.key);
-    setIsolatedPartKeys(prev => {
-      const next = new Set(prev);
-      const allHidden = variantKeys.every(k => next.has(k));
-      if (allHidden) {
-        variantKeys.forEach(k => next.delete(k));
-      } else {
-        variantKeys.forEach(k => next.add(k));
-      }
-      return next;
-    });
-    setSoloFamilyKey(prev => (prev === familyKey ? null : prev));
-  }, [partsAndFlexbodiesData]);
+  const toggleFamilyVisibility = useCallback(
+    (familyKey) => {
+      const fam = partsAndFlexbodiesData?.families?.find((f) => f.key === familyKey);
+      if (!fam) return;
+      const variantKeys = fam.variants.map((v) => v.key);
+      setIsolatedPartKeys((prev) => {
+        const next = new Set(prev);
+        const allHidden = variantKeys.every((k) => next.has(k));
+        if (allHidden) {
+          variantKeys.forEach((k) => next.delete(k));
+        } else {
+          variantKeys.forEach((k) => next.add(k));
+        }
+        return next;
+      });
+      setSoloFamilyKey((prev) => (prev === familyKey ? null : prev));
+    },
+    [partsAndFlexbodiesData]
+  );
 
   const toggleSoloFamily = useCallback((familyKey) => {
-    setSoloFamilyKey(prev => (prev === familyKey ? null : familyKey));
+    setSoloFamilyKey((prev) => (prev === familyKey ? null : familyKey));
     setSoloFileGroupKey(null);
     setSoloPartKey(null);
     setSoloFlexbodyName(null);
   }, []);
 
   const toggleExpandFamily = useCallback((familyKey) => {
-    setExpandedFamilyKeys(prev => {
+    setExpandedFamilyKeys((prev) => {
       const next = new Set(prev);
       if (next.has(familyKey)) next.delete(familyKey);
       else next.add(familyKey);
@@ -342,39 +392,39 @@ export function usePartIsolation({
   }, []);
 
   const togglePartVisibility = useCallback((partKey) => {
-    setIsolatedPartKeys(prev => {
+    setIsolatedPartKeys((prev) => {
       const next = new Set(prev);
       if (next.has(partKey)) next.delete(partKey);
       else next.add(partKey);
       return next;
     });
-    setSoloPartKey(prev => (prev === partKey ? null : prev));
+    setSoloPartKey((prev) => (prev === partKey ? null : prev));
   }, []);
 
   const toggleSoloPart = useCallback((partKey) => {
-    setSoloPartKey(prev => (prev === partKey ? null : partKey));
+    setSoloPartKey((prev) => (prev === partKey ? null : partKey));
     setSoloFamilyKey(null);
     setSoloFlexbodyName(null);
   }, []);
 
   const toggleFlexbodyVisibility = useCallback((meshName) => {
-    setHiddenFlexbodyNames(prev => {
+    setHiddenFlexbodyNames((prev) => {
       const next = new Set(prev);
       if (next.has(meshName)) next.delete(meshName);
       else next.add(meshName);
       return next;
     });
-    setSoloFlexbodyName(prev => (prev === meshName ? null : prev));
+    setSoloFlexbodyName((prev) => (prev === meshName ? null : prev));
   }, []);
 
   const toggleSoloFlexbody = useCallback((meshName) => {
-    setSoloFlexbodyName(prev => (prev === meshName ? null : meshName));
+    setSoloFlexbodyName((prev) => (prev === meshName ? null : meshName));
     setSoloFamilyKey(null);
     setSoloPartKey(null);
   }, []);
 
   const toggleExpandPart = useCallback((partKey) => {
-    setExpandedPartKeys(prev => {
+    setExpandedPartKeys((prev) => {
       const next = new Set(prev);
       if (next.has(partKey)) next.delete(partKey);
       else next.add(partKey);
@@ -388,33 +438,43 @@ export function usePartIsolation({
     const q = explorerSearchQuery.trim().toLowerCase();
     if (!q) return groups;
 
-    return groups.map(fg => {
-      const fgMatches = fg.key.toLowerCase().includes(q) || (fg.title && fg.title.toLowerCase().includes(q));
-      if (fgMatches) return fg;
-      const matchedFams = fg.families.map(fam => {
-        const famMatches = fam.name.toLowerCase().includes(q) || fam.key.toLowerCase().includes(q);
-        if (famMatches) return fam;
-        const matchedVariants = fam.variants.map(variant => {
-          const variantMatches = variant.key.toLowerCase().includes(q) || (variant.name && variant.name.toLowerCase().includes(q));
-          const matchedFbs = (variant.flexbodies || []).filter(fb => {
-            const fbName = typeof fb === 'string' ? fb : fb.name;
-            return fbName.toLowerCase().includes(q);
-          });
-          if (variantMatches) return variant;
-          if (matchedFbs.length > 0) return { ...variant, flexbodies: matchedFbs };
-          return null;
-        }).filter(Boolean);
-        if (matchedVariants.length > 0) return { ...fam, variants: matchedVariants };
+    return groups
+      .map((fg) => {
+        const fgMatches =
+          fg.key.toLowerCase().includes(q) || (fg.title && fg.title.toLowerCase().includes(q));
+        if (fgMatches) return fg;
+        const matchedFams = fg.families
+          .map((fam) => {
+            const famMatches =
+              fam.name.toLowerCase().includes(q) || fam.key.toLowerCase().includes(q);
+            if (famMatches) return fam;
+            const matchedVariants = fam.variants
+              .map((variant) => {
+                const variantMatches =
+                  variant.key.toLowerCase().includes(q) ||
+                  (variant.name && variant.name.toLowerCase().includes(q));
+                const matchedFbs = (variant.flexbodies || []).filter((fb) => {
+                  const fbName = typeof fb === 'string' ? fb : fb.name;
+                  return fbName.toLowerCase().includes(q);
+                });
+                if (variantMatches) return variant;
+                if (matchedFbs.length > 0) return { ...variant, flexbodies: matchedFbs };
+                return null;
+              })
+              .filter(Boolean);
+            if (matchedVariants.length > 0) return { ...fam, variants: matchedVariants };
+            return null;
+          })
+          .filter(Boolean);
+        if (matchedFams.length > 0) return { ...fg, families: matchedFams };
         return null;
-      }).filter(Boolean);
-      if (matchedFams.length > 0) return { ...fg, families: matchedFams };
-      return null;
-    }).filter(Boolean);
+      })
+      .filter(Boolean);
   }, [partsAndFlexbodiesData, explorerSearchQuery]);
 
   // Filtered families, parts, and flexbodies for the 3-level Explorer search
   const filteredFamilies = useMemo(() => {
-    return filteredFileGroups.flatMap(fg => fg.families || []);
+    return filteredFileGroups.flatMap((fg) => fg.families || []);
   }, [filteredFileGroups]);
 
   const totalFilteredVariants = useMemo(() => {
@@ -431,7 +491,7 @@ export function usePartIsolation({
   const activeMatchingMeshNames = useMemo(() => {
     const names = new Set();
     if (!jbeamParts) return names;
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+    const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
 
     for (const pKey of partKeys) {
       if (jbeamParts[pKey]?.__hidden) continue;
@@ -444,7 +504,9 @@ export function usePartIsolation({
 
       // 1. Extract from flexbodies table
       if (part.flexbodies) {
-        const rows = Array.isArray(part.flexbodies) ? part.flexbodies : Object.values(part.flexbodies);
+        const rows = Array.isArray(part.flexbodies)
+          ? part.flexbodies
+          : Object.values(part.flexbodies);
         for (const row of rows) {
           if (!row || typeof row !== 'object') continue;
           const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
@@ -497,7 +559,7 @@ export function usePartIsolation({
   // Tracks whether the loaded JBeam parts declare any flexbody or prop meshes at all (even if currently hidden)
   const jbeamDefinesFlexbodies = useMemo(() => {
     if (!jbeamParts) return false;
-    for (const pKey of Object.keys(jbeamParts).filter(k => k !== '__meta')) {
+    for (const pKey of Object.keys(jbeamParts).filter((k) => k !== '__meta')) {
       const part = jbeamParts[pKey];
       if (!part) continue;
       for (const table of [part.flexbodies, part.props]) {
@@ -506,7 +568,12 @@ export function usePartIsolation({
         for (const row of rows) {
           if (!row || typeof row !== 'object') continue;
           const rawMesh = row.mesh || row['0'] || (Array.isArray(row) ? row[0] : null);
-          if (rawMesh && typeof rawMesh === 'string' && rawMesh.toLowerCase() !== 'mesh' && rawMesh.replace(/^['"]|['"]$/g, '').trim()) {
+          if (
+            rawMesh &&
+            typeof rawMesh === 'string' &&
+            rawMesh.toLowerCase() !== 'mesh' &&
+            rawMesh.replace(/^['"]|['"]$/g, '').trim()
+          ) {
             return true;
           }
         }

@@ -16,7 +16,10 @@ export function buildEnvironmentGroup() {
   gridHelper.name = 'ground_grid';
   if (gridHelper.material) {
     if (Array.isArray(gridHelper.material)) {
-      gridHelper.material.forEach(m => { m.transparent = true; m.opacity = 0.75; });
+      gridHelper.material.forEach((m) => {
+        m.transparent = true;
+        m.opacity = 0.75;
+      });
     } else {
       gridHelper.material.transparent = true;
       gridHelper.material.opacity = 0.75;
@@ -41,9 +44,9 @@ export function buildFrontIndicatorGroup() {
 
   // 1. Sleek Tapered Ground Centerline (-Z Front in Three.js = -Y Front in BeamNG)
   const shaftShape = new THREE.Shape();
-  shaftShape.moveTo(-0.006, 1.80);   // Tapered rear tail
-  shaftShape.lineTo(0.006, 1.80);
-  shaftShape.lineTo(0.014, -2.05);  // Slightly wider toward front arrow
+  shaftShape.moveTo(-0.006, 1.8); // Tapered rear tail
+  shaftShape.lineTo(0.006, 1.8);
+  shaftShape.lineTo(0.014, -2.05); // Slightly wider toward front arrow
   shaftShape.lineTo(-0.014, -2.05);
   shaftShape.closePath();
 
@@ -86,17 +89,17 @@ export function buildFrontIndicatorGroup() {
   });
   const rearStop = new THREE.Mesh(rearStopGeom, rearStopMat);
   rearStop.rotation.x = -Math.PI / 2;
-  rearStop.position.set(0, 0.006, 1.80);
+  rearStop.position.set(0, 0.006, 1.8);
   group.add(rearStop);
 
   // 2. Primary Beveled 3D Studio Arrowhead (pointing forward to -Z)
   const arrowShape = new THREE.Shape();
-  arrowShape.moveTo(0, -2.82);        // Sharp front apex
-  arrowShape.lineTo(-0.30, -2.30);    // Left swept wingtip
-  arrowShape.lineTo(-0.11, -2.37);    // Left inner notch
-  arrowShape.lineTo(0, -2.47);        // Center notch
-  arrowShape.lineTo(0.11, -2.37);     // Right inner notch
-  arrowShape.lineTo(0.30, -2.30);     // Right swept wingtip
+  arrowShape.moveTo(0, -2.82); // Sharp front apex
+  arrowShape.lineTo(-0.3, -2.3); // Left swept wingtip
+  arrowShape.lineTo(-0.11, -2.37); // Left inner notch
+  arrowShape.lineTo(0, -2.47); // Center notch
+  arrowShape.lineTo(0.11, -2.37); // Right inner notch
+  arrowShape.lineTo(0.3, -2.3); // Right swept wingtip
   arrowShape.closePath();
 
   const arrowGeom = new THREE.ExtrudeGeometry(arrowShape, {
@@ -245,14 +248,15 @@ export function buildCodeHoverGroup(input, nodesDict) {
   function ingestCollection(col, isHovered = false) {
     if (!col) return;
     if (Array.isArray(col)) {
-      col.forEach(item => ingestElement(item, isHovered));
+      col.forEach((item) => ingestElement(item, isHovered));
     } else if (col.type) {
       ingestElement(col, isHovered);
     } else if (col.nodes || col.beams || col.triangles || col.quads || col.all) {
-      if (Array.isArray(col.nodes)) col.nodes.forEach(item => ingestElement(item, isHovered));
-      if (Array.isArray(col.beams)) col.beams.forEach(item => ingestElement(item, isHovered));
-      if (Array.isArray(col.triangles)) col.triangles.forEach(item => ingestElement(item, isHovered));
-      if (Array.isArray(col.quads)) col.quads.forEach(item => ingestElement(item, isHovered));
+      if (Array.isArray(col.nodes)) col.nodes.forEach((item) => ingestElement(item, isHovered));
+      if (Array.isArray(col.beams)) col.beams.forEach((item) => ingestElement(item, isHovered));
+      if (Array.isArray(col.triangles))
+        col.triangles.forEach((item) => ingestElement(item, isHovered));
+      if (Array.isArray(col.quads)) col.quads.forEach((item) => ingestElement(item, isHovered));
     }
   }
 
@@ -271,8 +275,8 @@ export function buildCodeHoverGroup(input, nodesDict) {
   for (const tri of trianglesToRender) {
     const nodeIds = tri.nodes || [];
     const validPoints = nodeIds
-      .filter(nid => nodesDict[nid])
-      .map(nid => beamngToThree(...extractNodeCoords(nodesDict[nid])));
+      .filter((nid) => nodesDict[nid])
+      .map((nid) => beamngToThree(...extractNodeCoords(nodesDict[nid])));
 
     if (validPoints.length >= 3) {
       const [p0, p1, p2] = validPoints;
@@ -287,8 +291,8 @@ export function buildCodeHoverGroup(input, nodesDict) {
   for (const quad of quadsToRender) {
     const nodeIds = quad.nodes || [];
     const validPoints = nodeIds
-      .filter(nid => nodesDict[nid])
-      .map(nid => beamngToThree(...extractNodeCoords(nodesDict[nid])));
+      .filter((nid) => nodesDict[nid])
+      .map((nid) => beamngToThree(...extractNodeCoords(nodesDict[nid])));
 
     if (validPoints.length >= 4) {
       const [p0, p1, p2, p3] = validPoints;
@@ -312,7 +316,7 @@ export function buildCodeHoverGroup(input, nodesDict) {
       color: 0x00ffff,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.50,
+      opacity: 0.5,
       depthTest: false,
       depthWrite: false
     });
@@ -353,14 +357,17 @@ export function buildCodeHoverGroup(input, nodesDict) {
         const cylMat = new THREE.MeshBasicMaterial({
           color: 0x00e5ff,
           transparent: true,
-          opacity: 0.70,
+          opacity: 0.7,
           depthTest: false,
           depthWrite: false
         });
         const cylMesh = new THREE.Mesh(cylGeom, cylMat);
         const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
         cylMesh.position.copy(mid);
-        cylMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3().subVectors(p2, p1).normalize());
+        cylMesh.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3().subVectors(p2, p1).normalize()
+        );
         cylMesh.renderOrder = 999;
         group.add(cylMesh);
       }
@@ -393,7 +400,7 @@ export function buildCodeHoverGroup(input, nodesDict) {
       const sphereMat = new THREE.MeshBasicMaterial({
         color: 0x00ffff,
         transparent: true,
-        opacity: 0.80,
+        opacity: 0.8,
         depthTest: false,
         depthWrite: false
       });
@@ -402,7 +409,7 @@ export function buildCodeHoverGroup(input, nodesDict) {
       sphereMesh.renderOrder = 999;
       group.add(sphereMesh);
 
-      const ringGeom = new THREE.RingGeometry(0.065, 0.090, 32);
+      const ringGeom = new THREE.RingGeometry(0.065, 0.09, 32);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0x00e5ff,
         side: THREE.DoubleSide,
@@ -425,7 +432,7 @@ export function buildCodeHoverGroup(input, nodesDict) {
 /**
  * Detects coincident and proximity interface mounting points between the active component
  * and open counterpart components in Multi-Part Linkage mode.
- * 
+ *
  * Renders glowing neon green joint indicators with connecting lines, allowing modders
  * to instantly identify and connect inter-component mounting points.
  */
@@ -435,7 +442,7 @@ export function buildMountingJointsGroup(mergedNodes, maxDistanceMeters = 0.15) 
 
   if (!mergedNodes || typeof mergedNodes !== 'object') return group;
 
-  const nodeKeys = Object.keys(mergedNodes).filter(k => k !== '__meta');
+  const nodeKeys = Object.keys(mergedNodes).filter((k) => k !== '__meta');
   const activeNodes = [];
   const counterpartNodes = [];
 
@@ -513,7 +520,11 @@ export function buildMountingJointsGroup(mergedNodes, maxDistanceMeters = 0.15) 
 
     // 2. Connecting line between the two candidate mount nodes
     linePositions.push(pair.activeNode.pos.x, pair.activeNode.pos.y, pair.activeNode.pos.z);
-    linePositions.push(pair.counterpartNode.pos.x, pair.counterpartNode.pos.y, pair.counterpartNode.pos.z);
+    linePositions.push(
+      pair.counterpartNode.pos.x,
+      pair.counterpartNode.pos.y,
+      pair.counterpartNode.pos.z
+    );
     lineColors.push(0, 0.95, 0.5, 0, 0.95, 0.5);
   }
 

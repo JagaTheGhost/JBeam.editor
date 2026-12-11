@@ -5,11 +5,7 @@ import { WarningIcon } from './Icons.jsx';
  * Early Development Beta Notice Modal
  * Strict acknowledgment warning requiring explicit button click to dismiss.
  */
-export function BetaCautionModal({
-  isOpen,
-  version = 'v0.5',
-  onAcknowledge
-}) {
+export function BetaCautionModal({ isOpen, version = 'v0.5', onAcknowledge }) {
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   useEffect(() => {
@@ -52,7 +48,8 @@ export function BetaCautionModal({
             <strong className="dev-notice-brand-inline">
               JBeam<span className="dev-notice-brand-ext">.editor</span>
             </strong>{' '}
-            is in active <strong>Beta ({version})</strong>. Features and file writers are still evolving, so unexpected file edits or parser edge cases can occur.
+            is in active <strong>Beta ({version})</strong>. Features and file writers are still
+            evolving, so unexpected file edits or parser edge cases can occur.
           </p>
 
           <div className="dev-notice-card">
@@ -64,13 +61,15 @@ export function BetaCautionModal({
               <div className="dev-notice-check-item">
                 <span className="dev-notice-step-num">1</span>
                 <div className="dev-notice-step-copy">
-                  <strong>Create a backup copy</strong> of your vehicle mod before opening or saving files.
+                  <strong>Create a backup copy</strong> of your vehicle mod before opening or saving
+                  files.
                 </div>
               </div>
               <div className="dev-notice-check-item">
                 <span className="dev-notice-step-num">2</span>
                 <div className="dev-notice-step-copy">
-                  <strong>Never edit your only working copy</strong> — always work on a duplicate folder.
+                  <strong>Never edit your only working copy</strong> — always work on a duplicate
+                  folder.
                 </div>
               </div>
             </div>

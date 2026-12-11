@@ -20,10 +20,18 @@ import { extractNodeCoords } from '../../domain/jbeam/elementUtils.js';
 function swapSideText(s) {
   if (!s) return s;
   return s
-    .replace(/_FL\b/g, '__TMP_FR__').replace(/_FR\b/g, '_FL').replace(/__TMP_FR__/g, '_FR')
-    .replace(/_RL\b/g, '__TMP_RR__').replace(/_RR\b/g, '_RL').replace(/__TMP_RR__/g, '_RR')
-    .replace(/_L\b/g, '__TMP_R__').replace(/_R\b/g, '_L').replace(/__TMP_R__/g, '_R')
-    .replace(/\bLeft\b/g, '__TMP_RIGHT__').replace(/\bRight\b/g, 'Left').replace(/__TMP_RIGHT__/g, 'Right');
+    .replace(/_FL\b/g, '__TMP_FR__')
+    .replace(/_FR\b/g, '_FL')
+    .replace(/__TMP_FR__/g, '_FR')
+    .replace(/_RL\b/g, '__TMP_RR__')
+    .replace(/_RR\b/g, '_RL')
+    .replace(/__TMP_RR__/g, '_RR')
+    .replace(/_L\b/g, '__TMP_R__')
+    .replace(/_R\b/g, '_L')
+    .replace(/__TMP_R__/g, '_R')
+    .replace(/\bLeft\b/g, '__TMP_RIGHT__')
+    .replace(/\bRight\b/g, 'Left')
+    .replace(/__TMP_RIGHT__/g, 'Right');
 }
 
 export function SystemPlacerModal({
@@ -40,7 +48,7 @@ export function SystemPlacerModal({
   const nodeNames = useMemo(() => {
     const nodes = activePartData?.nodes;
     if (!nodes || typeof nodes !== 'object') return [];
-    return Object.keys(nodes).filter(k => k !== '__meta');
+    return Object.keys(nodes).filter((k) => k !== '__meta');
   }, [activePartData]);
 
   const pickedNodes = useMemo(() => {
@@ -66,7 +74,7 @@ export function SystemPlacerModal({
   const [trigX, setTrigX] = useState('');
   const [trigY, setTrigY] = useState('');
   const [trigPos, setTrigPos] = useState({ x: 0.7, y: -0.2, z: 0.75 });
-  const [trigSize, setTrigSize] = useState({ x: 0.14, y: 0.10, z: 0.10 });
+  const [trigSize, setTrigSize] = useState({ x: 0.14, y: 0.1, z: 0.1 });
   const [trigMesh, setTrigMesh] = useState('');
   const [trigMirror, setTrigMirror] = useState(true);
 
@@ -96,7 +104,7 @@ export function SystemPlacerModal({
   useEffect(() => {
     if (!isOpen) return;
     if (pickedNodes[0]) {
-      setTrigRef(prev => prev || pickedNodes[0]);
+      setTrigRef((prev) => prev || pickedNodes[0]);
       const nObj = activePartData?.nodes?.[pickedNodes[0]];
       if (nObj) {
         const [nx, ny, nz] = extractNodeCoords(nObj);
@@ -104,9 +112,9 @@ export function SystemPlacerModal({
         setBulbPos({ x: +nx.toFixed(3), y: +ny.toFixed(3), z: +nz.toFixed(3) });
       }
     }
-    if (pickedNodes[1]) setTrigX(prev => prev || pickedNodes[1]);
-    if (pickedNodes[2]) setTrigY(prev => prev || pickedNodes[2]);
-    setOccAttach(prev => ({
+    if (pickedNodes[1]) setTrigX((prev) => prev || pickedNodes[1]);
+    if (pickedNodes[2]) setTrigY((prev) => prev || pickedNodes[2]);
+    setOccAttach((prev) => ({
       FL: prev.FL || pickedNodes[0] || 'sf1l',
       FR: prev.FR || pickedNodes[1] || 'sf1r',
       RL: prev.RL || pickedNodes[2] || 'sf2l',
@@ -118,7 +126,7 @@ export function SystemPlacerModal({
 
   const applyBulbRole = (roleId) => {
     setBulbRoleId(roleId);
-    const role = LIGHT_ROLES.find(r => r.id === roleId);
+    const role = LIGHT_ROLES.find((r) => r.id === roleId);
     if (!role) return;
     const prefix = (activePartName || 'veh').split('_')[0] || 'veh';
     const side = bulbPos.x < 0 ? 'R' : 'L';
@@ -126,7 +134,9 @@ export function SystemPlacerModal({
     setBulbId(role.bulb);
     setBulbElectric(role.electric);
     setBulbRot({ ...role.rot });
-    setBulbSlotName(role.centre ? `${prefix}_${role.token}_bulb` : `${prefix}_${role.token}_${side}_bulb`);
+    setBulbSlotName(
+      role.centre ? `${prefix}_${role.token}_bulb` : `${prefix}_${role.token}_${side}_bulb`
+    );
     setBulbDesc(role.centre ? `${role.desc} bulb` : `${sideWord} ${role.desc} bulb`);
     setBulbDeformGroup(`${role.token}_${side}_break`);
     if (role.centre) setBulbBothSides(false);
@@ -173,7 +183,8 @@ export function SystemPlacerModal({
       {
         sectionName: 'triggers2',
         rows: trigRows,
-        defaultHeader: '["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]'
+        defaultHeader:
+          '["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"]'
       }
     ];
     if (linkRows.length > 0) {
@@ -212,7 +223,10 @@ export function SystemPlacerModal({
     if (bulbBothSides && Math.abs(baseSpec.pos.x) > 0.01) {
       const mSpec = {
         ...baseSpec,
-        slotName: swapSideText(baseSpec.slotName) === baseSpec.slotName ? `${baseSpec.slotName}_R` : swapSideText(baseSpec.slotName),
+        slotName:
+          swapSideText(baseSpec.slotName) === baseSpec.slotName
+            ? `${baseSpec.slotName}_R`
+            : swapSideText(baseSpec.slotName),
         description: swapSideText(baseSpec.description),
         electric: swapSideText(baseSpec.electric),
         deformGroup: swapSideText(baseSpec.deformGroup),
@@ -280,7 +294,9 @@ export function SystemPlacerModal({
       const rigPos = rigidifierPosition(pts);
       batches.push({
         sectionName: 'nodes',
-        rows: [`[${JSON.stringify(occRigidifier)}, ${rigPos.x.toFixed(3)}, ${rigPos.y.toFixed(3)}, ${rigPos.z.toFixed(3)}, {"nodeWeight":2.5, "collision":false, "selfCollision":false}]`],
+        rows: [
+          `[${JSON.stringify(occRigidifier)}, ${rigPos.x.toFixed(3)}, ${rigPos.y.toFixed(3)}, ${rigPos.z.toFixed(3)}, {"nodeWeight":2.5, "collision":false, "selfCollision":false}]`
+        ],
         defaultHeader: '["id", "posX", "posY", "posZ"]'
       });
       batches.push({
@@ -309,23 +325,62 @@ export function SystemPlacerModal({
     <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 9999 }}>
       <div
         className="modal-content"
-        onClick={e => e.stopPropagation()}
-        style={{ width: 560, maxWidth: '94vw', maxHeight: '88vh', overflowY: 'auto', padding: 18, background: '#161b22', border: '1px solid #30363d', borderRadius: 8, color: '#e2e8f0' }}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: 560,
+          maxWidth: '94vw',
+          maxHeight: '88vh',
+          overflowY: 'auto',
+          padding: 18,
+          background: '#161b22',
+          border: '1px solid #30363d',
+          borderRadius: 8,
+          color: '#e2e8f0'
+        }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: 12
+          }}
+        >
           <div>
             <h3 style={{ margin: 0, fontSize: 15 }}>0.40 System Placers ({activePartName})</h3>
-            <div style={{ fontSize: 11, color: '#8b949e' }}>Generates lossless JBeam rows into the active part with undo/redo.</div>
+            <div style={{ fontSize: 11, color: '#8b949e' }}>
+              Generates lossless JBeam rows into the active part with undo/redo.
+            </div>
           </div>
-          <button type="button" onClick={onClose} style={{ background: 'transparent', border: 'none', color: '#8b949e', fontSize: 18, cursor: 'pointer' }}>×</button>
+          <button
+            type="button"
+            onClick={onClose}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#8b949e',
+              fontSize: 18,
+              cursor: 'pointer'
+            }}
+          >
+            ×
+          </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 6, marginBottom: 14, borderBottom: '1px solid #30363d', paddingBottom: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            marginBottom: 14,
+            borderBottom: '1px solid #30363d',
+            paddingBottom: 8
+          }}
+        >
           {[
             { id: 'triggers', label: 'Triggers2' },
             { id: 'bulbs', label: 'Modular Light Bulbs' },
             { id: 'occupants', label: 'Occupant Seat' }
-          ].map(t => (
+          ].map((t) => (
             <button
               key={t.id}
               type="button"
@@ -351,11 +406,19 @@ export function SystemPlacerModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Trigger ID</label>
-                <input style={inputStyle} value={trigId} onChange={e => setTrigId(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={trigId}
+                  onChange={(e) => setTrigId(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Shape</label>
-                <CustomSelect style={{ width: '100%' }} value={trigType} onChange={val => setTrigType(val)}>
+                <CustomSelect
+                  style={{ width: '100%' }}
+                  value={trigType}
+                  onChange={(val) => setTrigType(val)}
+                >
                   <option value="box">Box</option>
                   <option value="sphere">Sphere</option>
                 </CustomSelect>
@@ -364,11 +427,17 @@ export function SystemPlacerModal({
 
             <div>
               <label style={labelStyle}>Action (triggerEventLinks2 + actionsEnabled)</label>
-              <CustomSelect style={{ width: '100%' }} value={trigAction} onChange={val => setTrigAction(val)}>
-                {TRIGGER_ACTIONS.map(grp => (
+              <CustomSelect
+                style={{ width: '100%' }}
+                value={trigAction}
+                onChange={(val) => setTrigAction(val)}
+              >
+                {TRIGGER_ACTIONS.map((grp) => (
                   <optgroup key={grp.group} label={grp.group}>
-                    {grp.actions.map(act => (
-                      <option key={act.id} value={act.id}>{act.label} ({act.id})</option>
+                    {grp.actions.map((act) => (
+                      <option key={act.id} value={act.id}>
+                        {act.label} ({act.id})
+                      </option>
                     ))}
                   </optgroup>
                 ))}
@@ -378,47 +447,98 @@ export function SystemPlacerModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>idRef:</label>
-                <input style={inputStyle} value={trigRef} onChange={e => setTrigRef(e.target.value)} list="placer-nodes-list" />
+                <input
+                  style={inputStyle}
+                  value={trigRef}
+                  onChange={(e) => setTrigRef(e.target.value)}
+                  list="placer-nodes-list"
+                />
               </div>
               <div>
                 <label style={labelStyle}>idX:</label>
-                <input style={inputStyle} value={trigX} onChange={e => setTrigX(e.target.value)} list="placer-nodes-list" />
+                <input
+                  style={inputStyle}
+                  value={trigX}
+                  onChange={(e) => setTrigX(e.target.value)}
+                  list="placer-nodes-list"
+                />
               </div>
               <div>
                 <label style={labelStyle}>idY:</label>
-                <input style={inputStyle} value={trigY} onChange={e => setTrigY(e.target.value)} list="placer-nodes-list" />
+                <input
+                  style={inputStyle}
+                  value={trigY}
+                  onChange={(e) => setTrigY(e.target.value)}
+                  list="placer-nodes-list"
+                />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Global Pos X</label>
-                <input type="number" step={0.01} style={inputStyle} value={trigPos.x} onChange={e => setTrigPos({ ...trigPos, x: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={trigPos.x}
+                  onChange={(e) => setTrigPos({ ...trigPos, x: +e.target.value })}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Global Pos Y</label>
-                <input type="number" step={0.01} style={inputStyle} value={trigPos.y} onChange={e => setTrigPos({ ...trigPos, y: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={trigPos.y}
+                  onChange={(e) => setTrigPos({ ...trigPos, y: +e.target.value })}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Global Pos Z</label>
-                <input type="number" step={0.01} style={inputStyle} value={trigPos.z} onChange={e => setTrigPos({ ...trigPos, z: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={trigPos.z}
+                  onChange={(e) => setTrigPos({ ...trigPos, z: +e.target.value })}
+                />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>{trigType === 'sphere' ? 'Radius' : 'Size X'}</label>
-                <input type="number" step={0.01} style={inputStyle} value={trigSize.x} onChange={e => setTrigSize({ ...trigSize, x: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={trigSize.x}
+                  onChange={(e) => setTrigSize({ ...trigSize, x: +e.target.value })}
+                />
               </div>
               {trigType === 'box' && (
                 <>
                   <div>
                     <label style={labelStyle}>Size Y</label>
-                    <input type="number" step={0.01} style={inputStyle} value={trigSize.y} onChange={e => setTrigSize({ ...trigSize, y: +e.target.value })} />
+                    <input
+                      type="number"
+                      step={0.01}
+                      style={inputStyle}
+                      value={trigSize.y}
+                      onChange={(e) => setTrigSize({ ...trigSize, y: +e.target.value })}
+                    />
                   </div>
                   <div>
                     <label style={labelStyle}>Size Z</label>
-                    <input type="number" step={0.01} style={inputStyle} value={trigSize.z} onChange={e => setTrigSize({ ...trigSize, z: +e.target.value })} />
+                    <input
+                      type="number"
+                      step={0.01}
+                      style={inputStyle}
+                      value={trigSize.z}
+                      onChange={(e) => setTrigSize({ ...trigSize, z: +e.target.value })}
+                    />
                   </div>
                 </>
               )}
@@ -427,15 +547,45 @@ export function SystemPlacerModal({
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <div style={{ flex: 1 }}>
                 <label style={labelStyle}>Highlight Mesh (optional)</label>
-                <input style={inputStyle} value={trigMesh} onChange={e => setTrigMesh(e.target.value)} placeholder="e.g. doorhandle_FL" />
+                <input
+                  style={inputStyle}
+                  value={trigMesh}
+                  onChange={(e) => setTrigMesh(e.target.value)}
+                  placeholder="e.g. doorhandle_FL"
+                />
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 14, fontSize: 12 }}>
-                <input type="checkbox" checked={trigMirror} onChange={e => setTrigMirror(e.target.checked)} />
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: 14,
+                  fontSize: 12
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={trigMirror}
+                  onChange={(e) => setTrigMirror(e.target.checked)}
+                />
                 <span>Add X-mirror twin</span>
               </label>
             </div>
 
-            <button type="button" onClick={handleInsertTrigger} style={{ marginTop: 6, padding: '7px 14px', borderRadius: 5, border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+            <button
+              type="button"
+              onClick={handleInsertTrigger}
+              style={{
+                marginTop: 6,
+                padding: '7px 14px',
+                borderRadius: 5,
+                border: 'none',
+                background: '#0284c7',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
               Insert Trigger2 + Links into {activePartName}
             </button>
           </div>
@@ -446,17 +596,29 @@ export function SystemPlacerModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Light Role</label>
-                <CustomSelect style={{ width: '100%' }} value={bulbRoleId} onChange={val => applyBulbRole(val)}>
-                  {LIGHT_ROLES.map(r => (
-                    <option key={r.id} value={r.id}>{r.label}</option>
+                <CustomSelect
+                  style={{ width: '100%' }}
+                  value={bulbRoleId}
+                  onChange={(val) => applyBulbRole(val)}
+                >
+                  {LIGHT_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
                   ))}
                 </CustomSelect>
               </div>
               <div>
                 <label style={labelStyle}>Common Bulb Part</label>
-                <CustomSelect style={{ width: '100%' }} value={bulbId} onChange={val => setBulbId(val)}>
-                  {BULB_TYPES.map(b => (
-                    <option key={b.id} value={b.id}>{b.id} ({b.use})</option>
+                <CustomSelect
+                  style={{ width: '100%' }}
+                  value={bulbId}
+                  onChange={(val) => setBulbId(val)}
+                >
+                  {BULB_TYPES.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.id} ({b.use})
+                    </option>
                   ))}
                 </CustomSelect>
               </div>
@@ -465,13 +627,23 @@ export function SystemPlacerModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Slot Name</label>
-                <input style={inputStyle} value={bulbSlotName} onChange={e => setBulbSlotName(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={bulbSlotName}
+                  onChange={(e) => setBulbSlotName(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Electrics Input</label>
-                <CustomSelect style={{ width: '100%' }} value={bulbElectric} onChange={val => setBulbElectric(val)}>
-                  {COMMON_ELECTRICS.map(el => (
-                    <option key={el} value={el}>{el}</option>
+                <CustomSelect
+                  style={{ width: '100%' }}
+                  value={bulbElectric}
+                  onChange={(val) => setBulbElectric(val)}
+                >
+                  {COMMON_ELECTRICS.map((el) => (
+                    <option key={el} value={el}>
+                      {el}
+                    </option>
                   ))}
                 </CustomSelect>
               </div>
@@ -480,26 +652,52 @@ export function SystemPlacerModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Description</label>
-                <input style={inputStyle} value={bulbDesc} onChange={e => setBulbDesc(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={bulbDesc}
+                  onChange={(e) => setBulbDesc(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Deform Group</label>
-                <input style={inputStyle} value={bulbDeformGroup} onChange={e => setBulbDeformGroup(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={bulbDeformGroup}
+                  onChange={(e) => setBulbDeformGroup(e.target.value)}
+                />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>$posX</label>
-                <input type="number" step={0.01} style={inputStyle} value={bulbPos.x} onChange={e => setBulbPos({ ...bulbPos, x: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={bulbPos.x}
+                  onChange={(e) => setBulbPos({ ...bulbPos, x: +e.target.value })}
+                />
               </div>
               <div>
                 <label style={labelStyle}>$posY</label>
-                <input type="number" step={0.01} style={inputStyle} value={bulbPos.y} onChange={e => setBulbPos({ ...bulbPos, y: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={bulbPos.y}
+                  onChange={(e) => setBulbPos({ ...bulbPos, y: +e.target.value })}
+                />
               </div>
               <div>
                 <label style={labelStyle}>$posZ</label>
-                <input type="number" step={0.01} style={inputStyle} value={bulbPos.z} onChange={e => setBulbPos({ ...bulbPos, z: +e.target.value })} />
+                <input
+                  type="number"
+                  step={0.01}
+                  style={inputStyle}
+                  value={bulbPos.z}
+                  onChange={(e) => setBulbPos({ ...bulbPos, z: +e.target.value })}
+                />
               </div>
             </div>
 
@@ -509,29 +707,52 @@ export function SystemPlacerModal({
                 style={{ width: '100%' }}
                 value=""
                 placeholder="Apply Aim Preset..."
-                onChange={val => {
+                onChange={(val) => {
                   const found = BULB_ROT_PRESETS[Number(val)];
                   if (found) setBulbRot({ ...found.rot });
                 }}
               >
                 {BULB_ROT_PRESETS.map((p, idx) => (
-                  <option key={p.label} value={idx}>{p.label} (X:{p.rot.x}°, Z:{p.rot.z}°)</option>
+                  <option key={p.label} value={idx}>
+                    {p.label} (X:{p.rot.x}°, Z:{p.rot.z}°)
+                  </option>
                 ))}
               </CustomSelect>
             </div>
 
             <div style={{ display: 'flex', gap: 16 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                <input type="checkbox" checked={bulbShadow} onChange={e => setBulbShadow(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={bulbShadow}
+                  onChange={(e) => setBulbShadow(e.target.checked)}
+                />
                 <span>Cast shadows ($shadowEnable)</span>
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                <input type="checkbox" checked={bulbBothSides} onChange={e => setBulbBothSides(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={bulbBothSides}
+                  onChange={(e) => setBulbBothSides(e.target.checked)}
+                />
                 <span>Add both sides (L &amp; R)</span>
               </label>
             </div>
 
-            <button type="button" onClick={handleInsertBulb} style={{ marginTop: 6, padding: '7px 14px', borderRadius: 5, border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+            <button
+              type="button"
+              onClick={handleInsertBulb}
+              style={{
+                marginTop: 6,
+                padding: '7px 14px',
+                borderRadius: 5,
+                border: 'none',
+                background: '#0284c7',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
               Insert Modular Bulb Slot(s) into slots2
             </button>
           </div>
@@ -542,41 +763,69 @@ export function SystemPlacerModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Slot Name</label>
-                <input style={inputStyle} value={occSlot} onChange={e => setOccSlot(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={occSlot}
+                  onChange={(e) => setOccSlot(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>$seatID</label>
-                <input style={inputStyle} value={occSeatId} onChange={e => setOccSeatId(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={occSeatId}
+                  onChange={(e) => setOccSeatId(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Recline (deg)</label>
-                <input type="number" step={1} style={inputStyle} value={occRecline} onChange={e => setOccRecline(+e.target.value)} />
+                <input
+                  type="number"
+                  step={1}
+                  style={inputStyle}
+                  value={occRecline}
+                  onChange={(e) => setOccRecline(+e.target.value)}
+                />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
               <div>
                 <label style={labelStyle}>Description</label>
-                <input style={inputStyle} value={occDesc} onChange={e => setOccDesc(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={occDesc}
+                  onChange={(e) => setOccDesc(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Highlight Mesh (optional)</label>
-                <input style={inputStyle} value={occMesh} onChange={e => setOccMesh(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={occMesh}
+                  onChange={(e) => setOccMesh(e.target.value)}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Drag Coef</label>
-                <input type="number" step={0.1} style={inputStyle} value={occDrag} onChange={e => setOccDrag(+e.target.value)} />
+                <input
+                  type="number"
+                  step={0.1}
+                  style={inputStyle}
+                  value={occDrag}
+                  onChange={(e) => setOccDrag(+e.target.value)}
+                />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {['FL', 'FR', 'RL', 'RR', 'TL', 'TR'].map(corner => (
+              {['FL', 'FR', 'RL', 'RR', 'TL', 'TR'].map((corner) => (
                 <div key={corner}>
                   <label style={labelStyle}>Attach {corner}</label>
                   <input
                     style={inputStyle}
                     value={occAttach[corner]}
-                    onChange={e => setOccAttach({ ...occAttach, [corner]: e.target.value })}
+                    onChange={(e) => setOccAttach({ ...occAttach, [corner]: e.target.value })}
                     list="placer-nodes-list"
                   />
                 </div>
@@ -586,22 +835,53 @@ export function SystemPlacerModal({
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <div style={{ flex: 1 }}>
                 <label style={labelStyle}>Rigidifier Node Name</label>
-                <input style={inputStyle} value={occRigidifier} onChange={e => setOccRigidifier(e.target.value)} />
+                <input
+                  style={inputStyle}
+                  value={occRigidifier}
+                  onChange={(e) => setOccRigidifier(e.target.value)}
+                />
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 14, fontSize: 12 }}>
-                <input type="checkbox" checked={occAddRig} onChange={e => setOccAddRig(e.target.checked)} />
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: 14,
+                  fontSize: 12
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={occAddRig}
+                  onChange={(e) => setOccAddRig(e.target.checked)}
+                />
                 <span>Generate rigidifier node &amp; 4 beams</span>
               </label>
             </div>
 
-            <button type="button" onClick={handleInsertOccupant} style={{ marginTop: 6, padding: '7px 14px', borderRadius: 5, border: 'none', background: '#0284c7', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+            <button
+              type="button"
+              onClick={handleInsertOccupant}
+              style={{
+                marginTop: 6,
+                padding: '7px 14px',
+                borderRadius: 5,
+                border: 'none',
+                background: '#0284c7',
+                color: '#fff',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
               Insert Occupant Slot into slots2
             </button>
           </div>
         )}
 
         <datalist id="placer-nodes-list">
-          {nodeNames.map(n => <option key={n} value={n} />)}
+          {nodeNames.map((n) => (
+            <option key={n} value={n} />
+          ))}
         </datalist>
       </div>
     </div>

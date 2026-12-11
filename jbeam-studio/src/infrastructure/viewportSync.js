@@ -35,7 +35,12 @@ export function createViewportSyncBridge({
 
   const handleWindowMsg = (event) => {
     const data = event?.data;
-    if (typeof onMessage === 'function' && data && typeof data === 'object' && data.channel === channelName) {
+    if (
+      typeof onMessage === 'function' &&
+      data &&
+      typeof data === 'object' &&
+      data.channel === channelName
+    ) {
       onMessage(data);
     }
   };

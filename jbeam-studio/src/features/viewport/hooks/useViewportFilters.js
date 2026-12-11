@@ -56,7 +56,7 @@ export function useViewportFilters({
   });
 
   const toggleTypeFilter = useCallback((category, typeKey) => {
-    setTypeFilters(prev => ({
+    setTypeFilters((prev) => ({
       ...prev,
       [category]: {
         ...prev[category],
@@ -66,11 +66,11 @@ export function useViewportFilters({
   }, []);
 
   const soloTypeFilter = useCallback((category, typeKey) => {
-    setTypeFilters(prev => {
+    setTypeFilters((prev) => {
       const current = prev[category] || {};
       const nextGroup = {};
       for (const k of Object.keys(current)) {
-        nextGroup[k] = (k === typeKey);
+        nextGroup[k] = k === typeKey;
       }
       return {
         ...prev,
@@ -80,7 +80,7 @@ export function useViewportFilters({
   }, []);
 
   const resetTypeFilterGroup = useCallback((category) => {
-    setTypeFilters(prev => {
+    setTypeFilters((prev) => {
       const current = prev[category] || {};
       const nextGroup = {};
       for (const k of Object.keys(current)) {
@@ -136,13 +136,16 @@ export function useViewportFilters({
     const n = typeFilters.nodes || {};
     const s = typeFilters.surfaces || {};
     const k = typeFilters.kinematics || {};
-    return Object.values(b).some(v => v === false) ||
-           Object.values(n).some(v => v === false) ||
-           Object.values(s).some(v => v === false) ||
-           Object.values(k).some(v => v === false);
+    return (
+      Object.values(b).some((v) => v === false) ||
+      Object.values(n).some((v) => v === false) ||
+      Object.values(s).some((v) => v === false) ||
+      Object.values(k).some((v) => v === false)
+    );
   }, [typeFilters]);
 
-  const isNormalClean = colorMode === 'default' &&
+  const isNormalClean =
+    colorMode === 'default' &&
     !activeHeatmap &&
     !hasActiveIsolation &&
     !hasActiveTypeFilter &&
@@ -168,8 +171,18 @@ export function useViewportFilters({
   }, [activeHeatmap, colorMode, hudActiveTab, hasActiveTypeFilter]);
 
   const vehicleCounts = useMemo(() => {
-    if (!jbeamParts) return { beamCounts: {}, nodeCounts: {}, surfaceCounts: {}, totalBeams: 0, totalNodes: 0, totalSurfaces: 0, localNodeCount: 0, externalNodeCount: 0 };
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+    if (!jbeamParts)
+      return {
+        beamCounts: {},
+        nodeCounts: {},
+        surfaceCounts: {},
+        totalBeams: 0,
+        totalNodes: 0,
+        totalSurfaces: 0,
+        localNodeCount: 0,
+        externalNodeCount: 0
+      };
+    const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
     const beams = {};
     const nodes = {};
     const tris = {};
@@ -184,15 +197,17 @@ export function useViewportFilters({
       if (p.quads) Object.assign(quads, p.quads);
     }
     const counts = countVehicleElementTypes(beams, nodes, tris, quads, externalNodes);
-    const localNodeCount = Object.keys(nodes).filter(k => k !== '__meta').length;
+    const localNodeCount = Object.keys(nodes).filter((k) => k !== '__meta').length;
     const totalExternalNodes = counts.nodeCounts?.external || 0;
     return {
       ...counts,
       localNodeCount,
       externalNodeCount: totalExternalNodes,
-      totalBeams: Object.keys(beams).filter(k => k !== '__meta').length,
+      totalBeams: Object.keys(beams).filter((k) => k !== '__meta').length,
       totalNodes: localNodeCount + totalExternalNodes,
-      totalSurfaces: Object.keys(tris).filter(k => k !== '__meta').length + Object.keys(quads).filter(k => k !== '__meta').length
+      totalSurfaces:
+        Object.keys(tris).filter((k) => k !== '__meta').length +
+        Object.keys(quads).filter((k) => k !== '__meta').length
     };
   }, [jbeamParts, externalNodes]);
 

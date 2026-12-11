@@ -42,10 +42,14 @@ export function getSymmetricNodeId(nodeId) {
   if (trailingDigitsMatch) {
     const [, prefix, code, digits] = trailingDigitsMatch;
     const flippedCode = {
-      fr: 'fl', fl: 'fr',
-      rr: 'rl', rl: 'rr',
-      FR: 'FL', FL: 'FR',
-      RR: 'RL', RL: 'RR'
+      fr: 'fl',
+      fl: 'fr',
+      rr: 'rl',
+      rl: 'rr',
+      FR: 'FL',
+      FL: 'FR',
+      RR: 'RL',
+      RL: 'RR'
     }[code];
     return `${prefix}${flippedCode}${digits}`;
   }
@@ -145,7 +149,9 @@ export function computeCovarianceMatrix(centeredPositions) {
   if (N === 0) return C;
 
   for (const pos of centeredPositions) {
-    const x = pos[0], y = pos[1], z = pos[2];
+    const x = pos[0],
+      y = pos[1],
+      z = pos[2];
     C[0][0] += x * x;
     C[0][1] += x * y;
     C[0][2] += x * z;
@@ -190,15 +196,18 @@ export function eigenDecomposition(matrix) {
 
   for (let iter = 0; iter < MAX_ITER; iter++) {
     let max = Math.abs(A[0][1]);
-    let p = 0, q = 1;
+    let p = 0,
+      q = 1;
 
     if (Math.abs(A[0][2]) > max) {
       max = Math.abs(A[0][2]);
-      p = 0; q = 2;
+      p = 0;
+      q = 2;
     }
     if (Math.abs(A[1][2]) > max) {
       max = Math.abs(A[1][2]);
-      p = 1; q = 2;
+      p = 1;
+      q = 2;
     }
 
     if (max < EPSILON) break;
@@ -250,11 +259,23 @@ export function eigenDecomposition(matrix) {
   }
 
   const sortedIndices = [0, 1, 2].sort((a, b) => eigenvalues[b] - eigenvalues[a]);
-  eigenvalues = sortedIndices.map(idx => eigenvalues[idx]);
+  eigenvalues = sortedIndices.map((idx) => eigenvalues[idx]);
   eigenvectors = [
-    [eigenvectors[0][sortedIndices[0]], eigenvectors[0][sortedIndices[1]], eigenvectors[0][sortedIndices[2]]],
-    [eigenvectors[1][sortedIndices[0]], eigenvectors[1][sortedIndices[1]], eigenvectors[1][sortedIndices[2]]],
-    [eigenvectors[2][sortedIndices[0]], eigenvectors[2][sortedIndices[1]], eigenvectors[2][sortedIndices[2]]]
+    [
+      eigenvectors[0][sortedIndices[0]],
+      eigenvectors[0][sortedIndices[1]],
+      eigenvectors[0][sortedIndices[2]]
+    ],
+    [
+      eigenvectors[1][sortedIndices[0]],
+      eigenvectors[1][sortedIndices[1]],
+      eigenvectors[1][sortedIndices[2]]
+    ],
+    [
+      eigenvectors[2][sortedIndices[0]],
+      eigenvectors[2][sortedIndices[1]],
+      eigenvectors[2][sortedIndices[2]]
+    ]
   ];
 
   return { eigenvalues, eigenvectors };
@@ -268,9 +289,13 @@ export function eigenDecomposition(matrix) {
  * @returns {number[]} Mirrored [x, y, z]
  */
 export function mirrorPointAcrossPlane(point, normal, planePoint) {
-  const nx = normal.x, ny = normal.y, nz = normal.z;
+  const nx = normal.x,
+    ny = normal.y,
+    nz = normal.z;
   const nLen = Math.hypot(nx, ny, nz) || 1;
-  const unx = nx / nLen, uny = ny / nLen, unz = nz / nLen;
+  const unx = nx / nLen,
+    uny = ny / nLen,
+    unz = nz / nLen;
 
   const vx = point[0] - planePoint.x;
   const vy = point[1] - planePoint.y;
@@ -278,11 +303,7 @@ export function mirrorPointAcrossPlane(point, normal, planePoint) {
 
   const dist = vx * unx + vy * uny + vz * unz;
 
-  return [
-    point[0] - 2 * dist * unx,
-    point[1] - 2 * dist * uny,
-    point[2] - 2 * dist * unz
-  ];
+  return [point[0] - 2 * dist * unx, point[1] - 2 * dist * uny, point[2] - 2 * dist * unz];
 }
 
 /**
@@ -296,7 +317,8 @@ function dist3D(a, b) {
  * Checks if two planes are practically identical based on their normal vectors and point.
  */
 function arePlanesSimilar(planeA, planeB, tol = 0.05) {
-  const na = planeA.normal, nb = planeB.normal;
+  const na = planeA.normal,
+    nb = planeB.normal;
   const dot = Math.abs(na.x * nb.x + na.y * nb.y + na.z * nb.z);
   return Math.abs(dot - 1.0) < tol;
 }
@@ -314,7 +336,7 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
     return [];
   }
 
-  const validNodes = nodesList.filter(n => n && Array.isArray(n.pos) && n.pos.length >= 3);
+  const validNodes = nodesList.filter((n) => n && Array.isArray(n.pos) && n.pos.length >= 3);
   if (validNodes.length < 3) return [];
 
   const centroid = computeCentroid(validNodes);
@@ -324,13 +346,32 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
   // - XZ plane (Normal Y=1) -> Fore/Aft symmetry
   // - XY plane (Normal Z=1) -> Top/Bottom symmetry
   const candidatePlanes = [
-    { label: 'Lateral Centerline (X=0)', normal: { x: 1, y: 0, z: 0 }, point: { x: 0, y: centroid.y, z: centroid.z }, isAxisAligned: true },
-    { label: 'Fore/Aft Transverse (Y=Centroid)', normal: { x: 0, y: 1, z: 0 }, point: centroid, isAxisAligned: true },
-    { label: 'Vertical Horizontal (Z=Centroid)', normal: { x: 0, y: 0, z: 1 }, point: centroid, isAxisAligned: true }
+    {
+      label: 'Lateral Centerline (X=0)',
+      normal: { x: 1, y: 0, z: 0 },
+      point: { x: 0, y: centroid.y, z: centroid.z },
+      isAxisAligned: true
+    },
+    {
+      label: 'Fore/Aft Transverse (Y=Centroid)',
+      normal: { x: 0, y: 1, z: 0 },
+      point: centroid,
+      isAxisAligned: true
+    },
+    {
+      label: 'Vertical Horizontal (Z=Centroid)',
+      normal: { x: 0, y: 0, z: 1 },
+      point: centroid,
+      isAxisAligned: true
+    }
   ];
 
   // 2. PCA Eigenvector planes
-  const centered = validNodes.map(n => [n.pos[0] - centroid.x, n.pos[1] - centroid.y, n.pos[2] - centroid.z]);
+  const centered = validNodes.map((n) => [
+    n.pos[0] - centroid.x,
+    n.pos[1] - centroid.y,
+    n.pos[2] - centroid.z
+  ]);
   const cov = computeCovarianceMatrix(centered);
   const { eigenvectors } = eigenDecomposition(cov);
 
@@ -343,13 +384,13 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
       isAxisAligned: false
     };
 
-    if (!candidatePlanes.some(existing => arePlanesSimilar(existing, plane, 0.08))) {
+    if (!candidatePlanes.some((existing) => arePlanesSimilar(existing, plane, 0.08))) {
       candidatePlanes.push(plane);
     }
   }
 
   // 3. Score each candidate plane by counting mirrored pairs
-  const scoredPlanes = candidatePlanes.map(plane => {
+  const scoredPlanes = candidatePlanes.map((plane) => {
     let symmetricCount = 0;
     const matchedNodes = new Set();
 
@@ -361,7 +402,9 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
 
       // Check if node lies directly on the mirror plane
       const p = node.pos;
-      const vx = p[0] - plane.point.x, vy = p[1] - plane.point.y, vz = p[2] - plane.point.z;
+      const vx = p[0] - plane.point.x,
+        vy = p[1] - plane.point.y,
+        vz = p[2] - plane.point.z;
       const distToPlane = Math.abs(vx * plane.normal.x + vy * plane.normal.y + vz * plane.normal.z);
       if (distToPlane < tolerance) {
         symmetricCount++;
@@ -373,7 +416,9 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
       const mirroredPos = mirrorPointAcrossPlane(p, plane.normal, plane.point);
 
       // Check if there is a matching counterpart in validNodes
-      const pair = validNodes.find(other => other.id !== node.id && dist3D(other.pos, mirroredPos) < tolerance);
+      const pair = validNodes.find(
+        (other) => other.id !== node.id && dist3D(other.pos, mirroredPos) < tolerance
+      );
       if (pair) {
         symmetricCount++;
         matchedNodes.add(node.id);
@@ -403,17 +448,21 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
  */
 export function findAsymmetricNodes(nodesList, plane, tolerance = 0.02) {
   if (!Array.isArray(nodesList) || !plane) return [];
-  const validNodes = nodesList.filter(n => n && Array.isArray(n.pos) && n.pos.length >= 3);
+  const validNodes = nodesList.filter((n) => n && Array.isArray(n.pos) && n.pos.length >= 3);
   const asymmetricNodeIds = [];
 
   for (const node of validNodes) {
     const p = node.pos;
-    const vx = p[0] - plane.point.x, vy = p[1] - plane.point.y, vz = p[2] - plane.point.z;
+    const vx = p[0] - plane.point.x,
+      vy = p[1] - plane.point.y,
+      vz = p[2] - plane.point.z;
     const distToPlane = Math.abs(vx * plane.normal.x + vy * plane.normal.y + vz * plane.normal.z);
     if (distToPlane < tolerance) continue; // On the plane
 
     const mirroredPos = mirrorPointAcrossPlane(p, plane.normal, plane.point);
-    const hasPair = validNodes.some(other => other.id !== node.id && dist3D(other.pos, mirroredPos) < tolerance);
+    const hasPair = validNodes.some(
+      (other) => other.id !== node.id && dist3D(other.pos, mirroredPos) < tolerance
+    );
     if (!hasPair) {
       asymmetricNodeIds.push(node.id);
     }
@@ -433,4 +482,3 @@ export default {
   detectAllMirrorPlanes,
   findAsymmetricNodes
 };
-

@@ -100,19 +100,32 @@ export function runFoundationBoundariesTests() {
   assert.equal(massStats.maxWeight, 10);
   assert.equal(massStats.totalWeight, 12);
 
-  const springStats = calculateBeamStiffnessStats({ b1: { beamSpring: 1000000 }, b2: { beamSpring: 5000000 } });
+  const springStats = calculateBeamStiffnessStats({
+    b1: { beamSpring: 1000000 },
+    b2: { beamSpring: 5000000 }
+  });
   assert.equal(springStats.minSpring, 1000000);
   assert.equal(springStats.maxSpring, 5000000);
 
-  const deformStats = calculateBeamDeformStats({ b1: { beamDeform: 15000 }, b2: { beamDeform: 45000 } });
+  const deformStats = calculateBeamDeformStats({
+    b1: { beamDeform: 15000 },
+    b2: { beamDeform: 45000 }
+  });
   assert.equal(deformStats.minDeform, 15000);
   assert.equal(deformStats.maxDeform, 45000);
 
-  const strengthStats = calculateBeamStrengthStats({ b1: { beamStrength: 25000 }, b2: { beamStrength: 90000 } });
+  const strengthStats = calculateBeamStrengthStats({
+    b1: { beamStrength: 25000 },
+    b2: { beamStrength: 90000 }
+  });
   assert.equal(strengthStats.minStrength, 25000);
   assert.equal(strengthStats.maxStrength, 90000);
 
-  const topo = computeConnectedTopology('n1l', { b1: { 'id1:': 'n1l', 'id2:': 'n2l' }, b2: { 'id1:': 'n1r', 'id2:': 'n2r' } }, true);
+  const topo = computeConnectedTopology(
+    'n1l',
+    { b1: { 'id1:': 'n1l', 'id2:': 'n2l' }, b2: { 'id1:': 'n1r', 'id2:': 'n2r' } },
+    true
+  );
   assert.equal(topo.enabled, true);
   assert.equal(topo.connectedBeamsCount, 2);
   assert.equal(visComputeConnectedTopology(null, {}).enabled, false);
@@ -194,7 +207,9 @@ export function runFoundationBoundariesTests() {
       }
     }`;
   const sampleVal = validateJBeamDocument(sampleText, 'vehicle_frame.jbeam');
-  const firstPart = Object.values(sampleVal.parts || {}).find(p => p && typeof p === 'object' && p.nodes);
+  const firstPart = Object.values(sampleVal.parts || {}).find(
+    (p) => p && typeof p === 'object' && p.nodes
+  );
   assert.ok(firstPart, 'Expected parsed part in sample-project/vehicle_frame.jbeam');
 
   const n1 = visBuildNodes(firstPart.nodes);
@@ -206,10 +221,14 @@ export function runFoundationBoundariesTests() {
   assert.equal(b1.children.length, b2.children.length);
 
   const t1 = visBuildTriangles(firstPart.triangles || {}, firstPart.nodes, firstPart.quads || {});
-  const t2 = directBuildTriangles(firstPart.triangles || {}, firstPart.nodes, firstPart.quads || {});
+  const t2 = directBuildTriangles(
+    firstPart.triangles || {},
+    firstPart.nodes,
+    firstPart.quads || {}
+  );
   assert.equal(t1.children.length, t2.children.length);
 
-  const firstNodeId = Object.keys(firstPart.nodes).find(k => k !== '__meta');
+  const firstNodeId = Object.keys(firstPart.nodes).find((k) => k !== '__meta');
   const h1 = visBuildCodeHover({ type: 'node', id: firstNodeId }, firstPart.nodes);
   const h2 = directBuildCodeHover({ type: 'node', id: firstNodeId }, firstPart.nodes);
   assert.equal(h1.children.length, h2.children.length);

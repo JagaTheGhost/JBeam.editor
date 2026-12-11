@@ -119,7 +119,7 @@ export function parsePowertrainGraph(jbeamParts) {
   const companionConfigs = new Map();
 
   // 1. Traverse all parts to harvest powertrain tables and companion device objects
-  const partNames = Object.keys(jbeamParts).filter(k => k !== '__meta');
+  const partNames = Object.keys(jbeamParts).filter((k) => k !== '__meta');
   for (const partName of partNames) {
     const part = jbeamParts[partName];
     if (!part || typeof part !== 'object') continue;
@@ -130,7 +130,7 @@ export function parsePowertrainGraph(jbeamParts) {
       const rows = Array.isArray(ptTable) ? ptTable : Object.values(ptTable);
       for (const row of rows) {
         if (!row || typeof row !== 'object') continue;
-        
+
         let type, name, inputName, inputIndex, inlineOptions;
 
         if (Array.isArray(row)) {
@@ -209,7 +209,8 @@ export function parsePowertrainGraph(jbeamParts) {
 
   for (const [devId, device] of Object.entries(devices)) {
     const parentId = device.inputName;
-    const isDummyParent = !parentId || parentId.toLowerCase() === 'dummy' || parentId.startsWith('$');
+    const isDummyParent =
+      !parentId || parentId.toLowerCase() === 'dummy' || parentId.startsWith('$');
 
     if (isDummyParent) {
       roots.push(devId);
@@ -247,7 +248,11 @@ export function parsePowertrainGraph(jbeamParts) {
     if (connectedDevices.length > 1) {
       const [parentId, portIndex] = portKey.split(':');
       const parentDevice = devices[parentId];
-      if (parentDevice && parentDevice.category !== 'differential' && parentDevice.category !== 'transfercase') {
+      if (
+        parentDevice &&
+        parentDevice.category !== 'differential' &&
+        parentDevice.category !== 'transfercase'
+      ) {
         diagnostics.push({
           severity: 'warning',
           deviceId: parentId,
@@ -262,7 +267,11 @@ export function parsePowertrainGraph(jbeamParts) {
   for (const [devId, device] of Object.entries(devices)) {
     if (device.children.length === 0) {
       terminals.push(devId);
-      if (device.category === 'shaft' || device.type.toLowerCase().includes('axle') || device.type.toLowerCase().includes('shaft')) {
+      if (
+        device.category === 'shaft' ||
+        device.type.toLowerCase().includes('axle') ||
+        device.type.toLowerCase().includes('shaft')
+      ) {
         const hasWheel = device.properties?.connectedWheel || device.inlineOptions?.connectedWheel;
         if (!hasWheel) {
           diagnostics.push({
@@ -309,15 +318,30 @@ export function parsePowertrainGraph(jbeamParts) {
       const lower = devId.toLowerCase();
       const typeLower = device.type.toLowerCase();
 
-      if (typeLower.includes('transfercase') || typeLower.includes('rangebox') || lower.includes('transfer_case') || lower.includes('transfercase')) {
+      if (
+        typeLower.includes('transfercase') ||
+        typeLower.includes('rangebox') ||
+        lower.includes('transfer_case') ||
+        lower.includes('transfercase')
+      ) {
         hasTransferCase = true;
       }
 
       // Check differentials or shafts driving front vs rear
-      if (lower.includes('_f') || lower.includes('front') || lower.includes('diff_f') || lower.includes('differential_f')) {
+      if (
+        lower.includes('_f') ||
+        lower.includes('front') ||
+        lower.includes('diff_f') ||
+        lower.includes('differential_f')
+      ) {
         hasFrontDrivenWheels = true;
       }
-      if (lower.includes('_r') || lower.includes('rear') || lower.includes('diff_r') || lower.includes('differential_r')) {
+      if (
+        lower.includes('_r') ||
+        lower.includes('rear') ||
+        lower.includes('diff_r') ||
+        lower.includes('differential_r')
+      ) {
         hasRearDrivenWheels = true;
       }
       if (lower.includes('wheelaxle_fl') || lower.includes('wheelaxle_fr')) {
@@ -367,7 +391,9 @@ export function parsePowertrainGraph(jbeamParts) {
         deviceId: devId,
         type: device.type,
         idleRpm: Number(props.idleRPM) || 650,
-        maxRpm: Number(props.maxRPM) || (torqueCurve.length > 0 ? torqueCurve[torqueCurve.length - 1].rpm : 6000),
+        maxRpm:
+          Number(props.maxRPM) ||
+          (torqueCurve.length > 0 ? torqueCurve[torqueCurve.length - 1].rpm : 6000),
         inertia: Number(props.inertia) || 0.15,
         friction: Number(props.friction) || 10,
         peakTorqueNm,
@@ -401,7 +427,12 @@ export function parsePowertrainGraph(jbeamParts) {
  * @param {number} tireRadius - Tire radius in meters (e.g. 0.36)
  * @returns {Array<Object>} Per-gear drop analysis
  */
-export function calculateGearShiftDrops(rawRatios, diffRatio = 3.73, shiftRpm = 6500, tireRadius = 0.36) {
+export function calculateGearShiftDrops(
+  rawRatios,
+  diffRatio = 3.73,
+  shiftRpm = 6500,
+  tireRadius = 0.36
+) {
   const ratios = Array.isArray(rawRatios) ? rawRatios : [];
   const forwardGears = [];
   let gIdx = 1;
@@ -422,7 +453,8 @@ export function calculateGearShiftDrops(rawRatios, diffRatio = 3.73, shiftRpm = 
     const totalRatio = current.ratio * diffRatio;
 
     // Top speed in km/h at shift RPM
-    const topSpeedKmh = totalRatio > 0 ? (shiftRpm * 2 * Math.PI * tireRadius * 3.6) / (totalRatio * 60) : 0;
+    const topSpeedKmh =
+      totalRatio > 0 ? (shiftRpm * 2 * Math.PI * tireRadius * 3.6) / (totalRatio * 60) : 0;
     const topSpeedMph = topSpeedKmh * 0.621371;
 
     let nextGearRpm = null;
@@ -461,7 +493,13 @@ export function calculateGearShiftDrops(rawRatios, diffRatio = 3.73, shiftRpm = 
  * @param {number} tireRadius
  * @returns {Object} Sawtooth chart data model
  */
-export function calculateSawtoothCurve(rawRatios, diffRatio = 3.73, maxRpm = 6800, idleRpm = 800, tireRadius = 0.36) {
+export function calculateSawtoothCurve(
+  rawRatios,
+  diffRatio = 3.73,
+  maxRpm = 6800,
+  idleRpm = 800,
+  tireRadius = 0.36
+) {
   const forwardGears = calculateGearShiftDrops(rawRatios, diffRatio, maxRpm, tireRadius);
   const gearLines = [];
 
@@ -470,7 +508,7 @@ export function calculateSawtoothCurve(rawRatios, diffRatio = 3.73, maxRpm = 680
     const endSpeedKmh = g.topSpeedKmh;
 
     // For 1st gear, line starts at zero speed / idle RPM; for subsequent gears, line starts at previous gear speed and dropped RPM
-    const entryRpm = i === 0 ? idleRpm : (forwardGears[i - 1].nextGearRpm || idleRpm);
+    const entryRpm = i === 0 ? idleRpm : forwardGears[i - 1].nextGearRpm || idleRpm;
     const entrySpeedKmh = i === 0 ? 0 : forwardGears[i - 1].topSpeedKmh;
 
     gearLines.push({
@@ -496,13 +534,24 @@ export function calculateSawtoothCurve(rawRatios, diffRatio = 3.73, maxRpm = 680
 /**
  * Updates gear ratios and optional differential final drive ratio in JBeam text losslessly.
  */
-export function updateGearboxRatiosInText(jbeamText, gearboxName = 'gearbox', newRatios = [], newDiffRatio = null, diffName = 'differential_R') {
+export function updateGearboxRatiosInText(
+  jbeamText,
+  gearboxName = 'gearbox',
+  newRatios = [],
+  newDiffRatio = null,
+  diffName = 'differential_R'
+) {
   if (!jbeamText || typeof jbeamText !== 'string') return jbeamText;
   let result = jbeamText;
 
   if (Array.isArray(newRatios) && newRatios.length > 0) {
-    const ratiosFormatted = newRatios.map(r => (typeof r === 'number' ? r : (Number(r) || 0))).join(', ');
-    const gearboxBlockRegex = new RegExp(`("${gearboxName}"\\s*:\\s*\\{[\\s\\S]*?"gearRatios"\\s*:\\s*\\[)[\\s\\S]*?(\\])`, 'i');
+    const ratiosFormatted = newRatios
+      .map((r) => (typeof r === 'number' ? r : Number(r) || 0))
+      .join(', ');
+    const gearboxBlockRegex = new RegExp(
+      `("${gearboxName}"\\s*:\\s*\\{[\\s\\S]*?"gearRatios"\\s*:\\s*\\[)[\\s\\S]*?(\\])`,
+      'i'
+    );
     if (gearboxBlockRegex.test(result)) {
       result = result.replace(gearboxBlockRegex, `$1${ratiosFormatted}$2`);
     } else {
@@ -515,7 +564,10 @@ export function updateGearboxRatiosInText(jbeamText, gearboxName = 'gearbox', ne
 
   if (newDiffRatio !== null && !isNaN(Number(newDiffRatio))) {
     const diffVal = Number(newDiffRatio);
-    const diffBlockRegex = new RegExp(`("${diffName}"\\s*:\\s*\\{[\\s\\S]*?"gearRatio"\\s*:\\s*)[\\d.]+`, 'i');
+    const diffBlockRegex = new RegExp(
+      `("${diffName}"\\s*:\\s*\\{[\\s\\S]*?"gearRatio"\\s*:\\s*)[\\d.]+`,
+      'i'
+    );
     if (diffBlockRegex.test(result)) {
       result = result.replace(diffBlockRegex, `$1${diffVal}`);
     } else {
@@ -560,7 +612,10 @@ export function addPowertrainDeviceInText(jbeamText, device) {
   // If no powertrain table exists, insert one inside the active part
   const partBodyRegex = /(["'][a-zA-Z0-9_-]+["']\s*:\s*\{)/i;
   if (partBodyRegex.test(jbeamText)) {
-    return jbeamText.replace(partBodyRegex, `$1\n    "powertrain": [\n        ["type", "name", "inputName", "inputIndex"],\n        ${rowFormatted}\n    ],`);
+    return jbeamText.replace(
+      partBodyRegex,
+      `$1\n    "powertrain": [\n        ["type", "name", "inputName", "inputIndex"],\n        ${rowFormatted}\n    ],`
+    );
   }
 
   return jbeamText;
@@ -574,9 +629,17 @@ export function addPowertrainDeviceInText(jbeamText, device) {
  * @param {number} newInputIndex
  * @returns {string}
  */
-export function connectPowertrainDeviceInText(jbeamText, deviceName, newInputName, newInputIndex = 1) {
+export function connectPowertrainDeviceInText(
+  jbeamText,
+  deviceName,
+  newInputName,
+  newInputIndex = 1
+) {
   if (!jbeamText || !deviceName) return jbeamText;
-  const regex = new RegExp(`(\\[\\s*"[^"]+"\\s*,\\s*"${deviceName}"\\s*,\\s*)"[^"]*"(\\s*,\\s*)\\d+(\\s*\\])`, 'i');
+  const regex = new RegExp(
+    `(\\[\\s*"[^"]+"\\s*,\\s*"${deviceName}"\\s*,\\s*)"[^"]*"(\\s*,\\s*)\\d+(\\s*\\])`,
+    'i'
+  );
   if (regex.test(jbeamText)) {
     return jbeamText.replace(regex, `$1"${newInputName}"$2${newInputIndex}$3`);
   }
@@ -692,7 +755,9 @@ export function calculateEngineThermalStatus(thermalParams = {}, ambientTemp = 2
   const headGasketMarginC = headGasketLimit - operatingTempC;
 
   // Time in minutes to boil over if air flow drops to zero under full engine load
-  const thermalBufferMinutes = Number(((coolantVol * 4.184 * (108 - operatingTempC)) / 55).toFixed(1));
+  const thermalBufferMinutes = Number(
+    ((coolantVol * 4.184 * (108 - operatingTempC)) / 55).toFixed(1)
+  );
 
   let status = 'optimal';
   if (operatingTempC > 105) status = 'overheating';
@@ -717,8 +782,8 @@ export function calculateDiffLockingCharacteristics(diffSpecs = {}) {
   const type = diffSpecs.diffType || 'open';
   const ratio = diffSpecs.gearRatio ?? 3.73;
   const preload = diffSpecs.lsdPreload ?? 50; // Nm
-  const lockCoef = diffSpecs.lsdLockCoef ?? 0.20; // 20%
-  const revLockCoef = diffSpecs.lsdRevLockCoef ?? 0.10; // 10%
+  const lockCoef = diffSpecs.lsdLockCoef ?? 0.2; // 20%
+  const revLockCoef = diffSpecs.lsdRevLockCoef ?? 0.1; // 10%
   const lockTorque = diffSpecs.lockTorque ?? 2500; // Nm
 
   let powerLockPercent = 0;
@@ -731,7 +796,8 @@ export function calculateDiffLockingCharacteristics(diffSpecs = {}) {
       powerLockPercent = 0;
       coastLockPercent = 0;
       maxCrossAxleTorque = 0;
-      behaviorSummary = 'Equal 50/50 torque split. Power is limited by the wheel with least traction.';
+      behaviorSummary =
+        'Equal 50/50 torque split. Power is limited by the wheel with least traction.';
       break;
     case 'lsd':
       powerLockPercent = Math.round(lockCoef * 100);
@@ -749,13 +815,15 @@ export function calculateDiffLockingCharacteristics(diffSpecs = {}) {
       powerLockPercent = 45;
       coastLockPercent = 35;
       maxCrossAxleTorque = 350;
-      behaviorSummary = 'Smooth velocity-sensitive fluid shear locking. Engages progressively as axle speed differential increases.';
+      behaviorSummary =
+        'Smooth velocity-sensitive fluid shear locking. Engages progressively as axle speed differential increases.';
       break;
     case 'torqueVectoring':
       powerLockPercent = 90;
       coastLockPercent = 70;
       maxCrossAxleTorque = 1200;
-      behaviorSummary = 'Electronically controlled active clutches capable of overdriving outside wheel for active yaw control.';
+      behaviorSummary =
+        'Electronically controlled active clutches capable of overdriving outside wheel for active yaw control.';
       break;
     default:
       behaviorSummary = 'Standard differential behavior.';
@@ -841,133 +909,163 @@ export function generateModularPowertrainFiles({
   const files = {};
 
   // 1. Engine File
-  files[`${cleanName}_engine.jbeam`] = JSON.stringify({
-    [`${cleanName}_engine_${engineType}`]: {
-      information: {
-        authors: "JBeam Studio",
-        name: `2.0L Turbocharged Engine (${engineType})`,
-        value: 2800
-      },
-      slotType: `${cleanName}_engine`,
-      slots: [
-        ["type", "default", "description"],
-        [`${cleanName}_transmission`, `${cleanName}_transmission_${transmissionType}`, "Transmission"],
-        [`${cleanName}_intake`, `${cleanName}_turbo_stage1`, "Intake & Turbocharger"],
-        [`${cleanName}_radiator`, `${cleanName}_radiator`, "Radiator"]
-      ],
-      powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["combustionEngine", "mainEngine", "dummy", 0]
-      ],
-      mainEngine: {
-        torque: [
-          ["rpm", "torque"],
-          [0, 0],
-          [500, 140],
-          [1000, 220],
-          [2000, 310],
-          [3000, 360],
-          [4000, 380],
-          [5000, 390],
-          [6000, 370],
-          [7000, 320],
-          [7500, 240]
+  files[`${cleanName}_engine.jbeam`] = JSON.stringify(
+    {
+      [`${cleanName}_engine_${engineType}`]: {
+        information: {
+          authors: 'JBeam Studio',
+          name: `2.0L Turbocharged Engine (${engineType})`,
+          value: 2800
+        },
+        slotType: `${cleanName}_engine`,
+        slots: [
+          ['type', 'default', 'description'],
+          [
+            `${cleanName}_transmission`,
+            `${cleanName}_transmission_${transmissionType}`,
+            'Transmission'
+          ],
+          [`${cleanName}_intake`, `${cleanName}_turbo_stage1`, 'Intake & Turbocharger'],
+          [`${cleanName}_radiator`, `${cleanName}_radiator`, 'Radiator']
         ],
-        idleRPM: 750,
-        maxRPM: 7200,
-        inertia: 0.14,
-        friction: 14,
-        dynamicFriction: 0.024
+        powertrain: [
+          ['type', 'name', 'inputName', 'inputIndex'],
+          ['combustionEngine', 'mainEngine', 'dummy', 0]
+        ],
+        mainEngine: {
+          torque: [
+            ['rpm', 'torque'],
+            [0, 0],
+            [500, 140],
+            [1000, 220],
+            [2000, 310],
+            [3000, 360],
+            [4000, 380],
+            [5000, 390],
+            [6000, 370],
+            [7000, 320],
+            [7500, 240]
+          ],
+          idleRPM: 750,
+          maxRPM: 7200,
+          inertia: 0.14,
+          friction: 14,
+          dynamicFriction: 0.024
+        }
       }
-    }
-  }, null, 4);
+    },
+    null,
+    4
+  );
 
   // 2. Transmission File
-  files[`${cleanName}_transmission.jbeam`] = JSON.stringify({
-    [`${cleanName}_transmission_${transmissionType}`]: {
-      information: {
-        authors: "JBeam Studio",
-        name: "6-Speed Manual Transmission",
-        value: 1200
-      },
-      slotType: `${cleanName}_transmission`,
-      slots: [
-        ["type", "default", "description"],
-        [`${cleanName}_driveshaft`, `${cleanName}_driveshaft`, "Rear Driveshaft"]
-      ],
-      powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["frictionClutch", "clutch", "mainEngine", 1],
-        ["manualGearbox", "gearbox", "clutch", 1]
-      ],
-      gearbox: {
-        gearRatios: [-3.4, 0, 3.82, 2.24, 1.52, 1.15, 0.92, 0.76],
-        parkLockRatio: 0
-      },
-      clutch: {
-        clutchMass: 6.5,
-        clutchTorque: 500
+  files[`${cleanName}_transmission.jbeam`] = JSON.stringify(
+    {
+      [`${cleanName}_transmission_${transmissionType}`]: {
+        information: {
+          authors: 'JBeam Studio',
+          name: '6-Speed Manual Transmission',
+          value: 1200
+        },
+        slotType: `${cleanName}_transmission`,
+        slots: [
+          ['type', 'default', 'description'],
+          [`${cleanName}_driveshaft`, `${cleanName}_driveshaft`, 'Rear Driveshaft']
+        ],
+        powertrain: [
+          ['type', 'name', 'inputName', 'inputIndex'],
+          ['frictionClutch', 'clutch', 'mainEngine', 1],
+          ['manualGearbox', 'gearbox', 'clutch', 1]
+        ],
+        gearbox: {
+          gearRatios: [-3.4, 0, 3.82, 2.24, 1.52, 1.15, 0.92, 0.76],
+          parkLockRatio: 0
+        },
+        clutch: {
+          clutchMass: 6.5,
+          clutchTorque: 500
+        }
       }
-    }
-  }, null, 4);
+    },
+    null,
+    4
+  );
 
   // 3. Driveshaft File
-  files[`${cleanName}_driveshaft.jbeam`] = JSON.stringify({
-    [`${cleanName}_driveshaft`]: {
-      information: {
-        authors: "JBeam Studio",
-        name: "Rear Driveshaft",
-        value: 300
-      },
-      slotType: `${cleanName}_driveshaft`,
-      powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["shaft", "driveshaft", "gearbox", 1]
-      ]
-    }
-  }, null, 4);
+  files[`${cleanName}_driveshaft.jbeam`] = JSON.stringify(
+    {
+      [`${cleanName}_driveshaft`]: {
+        information: {
+          authors: 'JBeam Studio',
+          name: 'Rear Driveshaft',
+          value: 300
+        },
+        slotType: `${cleanName}_driveshaft`,
+        powertrain: [
+          ['type', 'name', 'inputName', 'inputIndex'],
+          ['shaft', 'driveshaft', 'gearbox', 1]
+        ]
+      }
+    },
+    null,
+    4
+  );
 
   // 4. Rear Differential File
-  files[`${cleanName}_differential_R.jbeam`] = JSON.stringify({
-    [`${cleanName}_differential_R`]: {
-      information: {
-        authors: "JBeam Studio",
-        name: `Rear Differential (${diffType.toUpperCase()} ${finalDriveRatio}:1)`,
-        value: 650
-      },
-      slotType: `${cleanName}_differential_R`,
-      powertrain: [
-        ["type", "name", "inputName", "inputIndex"],
-        ["differential", "differential_R", "driveshaft", 1, {
-          diffType: diffType,
-          gearRatio: finalDriveRatio,
-          lsdPreload: 60,
-          lsdLockCoef: 0.20,
-          lsdRevLockCoef: 0.10
-        }],
-        ["shaft", "wheelaxle_RL", "differential_R", 1],
-        ["shaft", "wheelaxle_RR", "differential_R", 2]
-      ]
-    }
-  }, null, 4);
+  files[`${cleanName}_differential_R.jbeam`] = JSON.stringify(
+    {
+      [`${cleanName}_differential_R`]: {
+        information: {
+          authors: 'JBeam Studio',
+          name: `Rear Differential (${diffType.toUpperCase()} ${finalDriveRatio}:1)`,
+          value: 650
+        },
+        slotType: `${cleanName}_differential_R`,
+        powertrain: [
+          ['type', 'name', 'inputName', 'inputIndex'],
+          [
+            'differential',
+            'differential_R',
+            'driveshaft',
+            1,
+            {
+              diffType: diffType,
+              gearRatio: finalDriveRatio,
+              lsdPreload: 60,
+              lsdLockCoef: 0.2,
+              lsdRevLockCoef: 0.1
+            }
+          ],
+          ['shaft', 'wheelaxle_RL', 'differential_R', 1],
+          ['shaft', 'wheelaxle_RR', 'differential_R', 2]
+        ]
+      }
+    },
+    null,
+    4
+  );
 
   // 5. Radiator File
-  files[`${cleanName}_radiator.jbeam`] = JSON.stringify({
-    [`${cleanName}_radiator`]: {
-      information: {
-        authors: "JBeam Studio",
-        name: "Performance Radiator",
-        value: 400
-      },
-      slotType: `${cleanName}_radiator`,
-      radiator: {
-        radiatorArea: 0.38,
-        coolantVolume: 9.0,
-        thermostatOpenTemp: 88,
-        fanTemp: 94
+  files[`${cleanName}_radiator.jbeam`] = JSON.stringify(
+    {
+      [`${cleanName}_radiator`]: {
+        information: {
+          authors: 'JBeam Studio',
+          name: 'Performance Radiator',
+          value: 400
+        },
+        slotType: `${cleanName}_radiator`,
+        radiator: {
+          radiatorArea: 0.38,
+          coolantVolume: 9.0,
+          thermostatOpenTemp: 88,
+          fanTemp: 94
+        }
       }
-    }
-  }, null, 4);
+    },
+    null,
+    4
+  );
 
   return files;
 }
@@ -985,7 +1083,11 @@ export function generateSingleMechanicalPart({
   redline = 7000,
   finalDrive = 3.73
 } = {}) {
-  const safePart = String(partName || 'custom_mech_part').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_') || 'custom_mech_part';
+  const safePart =
+    String(partName || 'custom_mech_part')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_') || 'custom_mech_part';
   const safeSlot = String(slotType || safePart).trim() || safePart;
   const label = String(displayName || safePart).trim();
   const hp = Math.max(40, Number(peakHp) || 320);
@@ -1004,7 +1106,7 @@ export function generateSingleMechanicalPart({
       [Math.round(maxRpm * 0.55), Math.round(peakNm * 0.94)],
       [Math.round(maxRpm * 0.72), peakNm],
       [Math.round(maxRpm * 0.88), Math.round(peakNm * 0.93)],
-      [maxRpm, Math.round(peakNm * 0.80)]
+      [maxRpm, Math.round(peakNm * 0.8)]
     ];
     partObj = {
       information: { authors: 'JBeam Studio', name: label, value: 3200 },
@@ -1028,22 +1130,37 @@ export function generateSingleMechanicalPart({
       },
       nodes: [
         ['id', 'posX', 'posY', 'posZ'],
-        { nodeWeight: 18, frictionCoef: 0.5, collision: true, selfCollision: true, group: safePart },
+        {
+          nodeWeight: 18,
+          frictionCoef: 0.5,
+          collision: true,
+          selfCollision: true,
+          group: safePart
+        },
         ['e1r', -0.18, -1.45, 0.34],
-        ['e1l',  0.18, -1.45, 0.34],
-        ['e2r', -0.18, -1.10, 0.34],
-        ['e2l',  0.18, -1.10, 0.34],
+        ['e1l', 0.18, -1.45, 0.34],
+        ['e2r', -0.18, -1.1, 0.34],
+        ['e2l', 0.18, -1.1, 0.34],
         ['e3r', -0.16, -1.45, 0.68],
-        ['e3l',  0.16, -1.45, 0.68],
-        ['e4r', -0.16, -1.10, 0.68],
-        ['e4l',  0.16, -1.10, 0.68]
+        ['e3l', 0.16, -1.45, 0.68],
+        ['e4r', -0.16, -1.1, 0.68],
+        ['e4l', 0.16, -1.1, 0.68]
       ],
       beams: [
         ['id1:', 'id2:'],
         { beamSpring: 14001000, beamDamp: 300 },
-        ['e1r', 'e1l'], ['e2r', 'e2l'], ['e1r', 'e2r'], ['e1l', 'e2l'],
-        ['e3r', 'e3l'], ['e4r', 'e4l'], ['e3r', 'e4r'], ['e3l', 'e4l'],
-        ['e1r', 'e3r'], ['e1l', 'e3l'], ['e2r', 'e4r'], ['e2l', 'e4l']
+        ['e1r', 'e1l'],
+        ['e2r', 'e2l'],
+        ['e1r', 'e2r'],
+        ['e1l', 'e2l'],
+        ['e3r', 'e3l'],
+        ['e4r', 'e4l'],
+        ['e3r', 'e4r'],
+        ['e3l', 'e4l'],
+        ['e1r', 'e3r'],
+        ['e1l', 'e3l'],
+        ['e2r', 'e4r'],
+        ['e2l', 'e4l']
       ]
     };
   } else if (kind === 'gearbox') {
@@ -1068,12 +1185,14 @@ export function generateSingleMechanicalPart({
         { nodeWeight: 12, frictionCoef: 0.5, group: safePart },
         ['tra1', 0.0, -0.82, 0.34],
         ['tra2r', -0.12, -0.58, 0.32],
-        ['tra2l',  0.12, -0.58, 0.32]
+        ['tra2l', 0.12, -0.58, 0.32]
       ],
       beams: [
         ['id1:', 'id2:'],
         { beamSpring: 12001000, beamDamp: 250 },
-        ['tra1', 'tra2r'], ['tra1', 'tra2l'], ['tra2r', 'tra2l']
+        ['tra1', 'tra2r'],
+        ['tra1', 'tra2l'],
+        ['tra2r', 'tra2l']
       ]
     };
   } else if (kind === 'transfercase') {
@@ -1082,7 +1201,13 @@ export function generateSingleMechanicalPart({
       slotType: safeSlot,
       powertrain: [
         ['type', 'name', 'inputName', 'inputIndex'],
-        ['splitShaft', 'transfercase', 'gearbox', 1, { splitType: 'viscous', primaryOutputID: 1, viscousCoef: 8, viscousTorque: 450 }]
+        [
+          'splitShaft',
+          'transfercase',
+          'gearbox',
+          1,
+          { splitType: 'viscous', primaryOutputID: 1, viscousCoef: 8, viscousTorque: 450 }
+        ]
       ]
     };
   } else if (kind === 'differential') {
@@ -1091,7 +1216,19 @@ export function generateSingleMechanicalPart({
       slotType: safeSlot,
       powertrain: [
         ['type', 'name', 'inputName', 'inputIndex'],
-        ['differential', 'differential_R', 'driveshaft', 1, { diffType: 'lsd', gearRatio: fd, lsdPreload: 75, lsdLockCoef: 0.22, lsdRevLockCoef: 0.12 }],
+        [
+          'differential',
+          'differential_R',
+          'driveshaft',
+          1,
+          {
+            diffType: 'lsd',
+            gearRatio: fd,
+            lsdPreload: 75,
+            lsdLockCoef: 0.22,
+            lsdRevLockCoef: 0.12
+          }
+        ],
         ['shaft', 'wheelaxleRL', 'differential_R', 1],
         ['shaft', 'wheelaxleRR', 'differential_R', 2]
       ]
@@ -1125,28 +1262,57 @@ export function generateSingleMechanicalPart({
       slotType: safeSlot,
       variables: [
         ['name', 'type', 'unit', 'category', 'default', 'min', 'max', 'title', 'description'],
-        ['$springheight_F', 'range', '+m', 'Suspension', 0.0, -0.05, 0.05, 'Front Ride Height', 'Adjust front ride height'],
-        ['$camber_F', 'range', '', 'Wheel Alignment', 0.99, 0.94, 1.04, 'Front Camber', 'Adjust front wheel camber']
+        [
+          '$springheight_F',
+          'range',
+          '+m',
+          'Suspension',
+          0.0,
+          -0.05,
+          0.05,
+          'Front Ride Height',
+          'Adjust front ride height'
+        ],
+        [
+          '$camber_F',
+          'range',
+          '',
+          'Wheel Alignment',
+          0.99,
+          0.94,
+          1.04,
+          'Front Camber',
+          'Adjust front wheel camber'
+        ]
       ],
       nodes: [
         ['id', 'posX', 'posY', 'posZ'],
         { nodeWeight: 6.5, frictionCoef: 0.5, group: safePart },
         ['fx1r', -0.36, -1.42, 0.22],
-        ['fx1l',  0.36, -1.42, 0.22],
+        ['fx1l', 0.36, -1.42, 0.22],
         ['fx2r', -0.36, -1.16, 0.22],
-        ['fx2l',  0.36, -1.16, 0.22],
-        ['fh1r', -0.74, -1.30, 0.24],
-        ['fh1l',  0.74, -1.30, 0.24],
-        ['fs1r', -0.52, -1.30, 0.72],
-        ['fs1l',  0.52, -1.30, 0.72]
+        ['fx2l', 0.36, -1.16, 0.22],
+        ['fh1r', -0.74, -1.3, 0.24],
+        ['fh1l', 0.74, -1.3, 0.24],
+        ['fs1r', -0.52, -1.3, 0.72],
+        ['fs1l', 0.52, -1.3, 0.72]
       ],
       beams: [
         ['id1:', 'id2:'],
         { beamSpring: 8501000, beamDamp: 150 },
-        ['fx1r', 'fh1r'], ['fx2r', 'fh1r'],
-        ['fx1l', 'fh1l'], ['fx2l', 'fh1l'],
-        { beamType: '|BOUNDED', beamSpring: 34000, beamDamp: 3200, longBoundRange: 0.11, shortBoundRange: 0.11 },
-        ['fh1r', 'fs1r'], ['fh1l', 'fs1l']
+        ['fx1r', 'fh1r'],
+        ['fx2r', 'fh1r'],
+        ['fx1l', 'fh1l'],
+        ['fx2l', 'fh1l'],
+        {
+          beamType: '|BOUNDED',
+          beamSpring: 34000,
+          beamDamp: 3200,
+          longBoundRange: 0.11,
+          shortBoundRange: 0.11
+        },
+        ['fh1r', 'fs1r'],
+        ['fh1l', 'fs1l']
       ]
     };
   } else {
@@ -1156,7 +1322,17 @@ export function generateSingleMechanicalPart({
       slotType: safeSlot,
       variables: [
         ['name', 'type', 'unit', 'category', 'default', 'min', 'max', 'title', 'description'],
-        ['$braketorque', 'range', 'Nm', 'Brakes', 2400, 1000, 4500, 'Brake Torque', 'Peak braking torque']
+        [
+          '$braketorque',
+          'range',
+          'Nm',
+          'Brakes',
+          2400,
+          1000,
+          4500,
+          'Brake Torque',
+          'Peak braking torque'
+        ]
       ],
       pressureWheels: [
         ['name', 'hubGroup', 'group', 'node1:', 'node2:', 'nodeS', 'nodeArm:', 'wheelDir'],

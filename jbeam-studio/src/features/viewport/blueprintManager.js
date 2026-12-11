@@ -51,7 +51,14 @@ export const DEFAULT_BLUEPRINT_CONFIG = {
  * @param {'side'|'front'|'top'} planeType
  * @returns {{ scale: number, width: number, height: number, centerOffset: { x: number, y: number, z: number } }}
  */
-export function calibrateBlueprintScale(p1, p2, realDistanceMeters, imageWidth, imageHeight, planeType = 'side') {
+export function calibrateBlueprintScale(
+  p1,
+  p2,
+  realDistanceMeters,
+  imageWidth,
+  imageHeight,
+  planeType = 'side'
+) {
   if (!p1 || !p2 || !realDistanceMeters || realDistanceMeters <= 0 || !imageWidth || !imageHeight) {
     throw new Error('Invalid calibration inputs');
   }
@@ -185,4 +192,3 @@ export default {
   calibrateBlueprintScale,
   buildBlueprintMesh
 };
-

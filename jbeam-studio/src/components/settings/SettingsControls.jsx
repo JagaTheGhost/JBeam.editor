@@ -12,30 +12,65 @@ export const CATEGORIES = [
 
 export const CATEGORY_KEYS = {
   viewport: [
-    'viewportBg', 'nodeShapeMode', 'beamShapeMode', 'nodeScale', 'beamThickness',
-    'triangleOpacity', 'lightIntensity',
-    'showGrid', 'showGizmo', 'viewportFov', 'viewportPixelRatioCap',
-    'daeOpacityDefault', 'viewportProjection', 'cameraSensitivity',
-    'showNodeLabelsDefault', 'showBackfaces'
+    'viewportBg',
+    'nodeShapeMode',
+    'beamShapeMode',
+    'nodeScale',
+    'beamThickness',
+    'triangleOpacity',
+    'lightIntensity',
+    'showGrid',
+    'showGizmo',
+    'viewportFov',
+    'viewportPixelRatioCap',
+    'daeOpacityDefault',
+    'viewportProjection',
+    'cameraSensitivity',
+    'showNodeLabelsDefault',
+    'showBackfaces'
   ],
   editor: [
-    'editorFontSize', 'editorTabSize', 'editorWordWrap', 'editorMinimap',
-    'editorLineNumbers', 'editorBracketGuides', 'editorHoverDocs',
-    'editorWhitespace', 'editorFontLigatures', 'editorSmoothScrolling',
-    'editorAutoCloseBrackets', 'editorHighlightActiveLine'
+    'editorFontSize',
+    'editorTabSize',
+    'editorWordWrap',
+    'editorMinimap',
+    'editorLineNumbers',
+    'editorBracketGuides',
+    'editorHoverDocs',
+    'editorWhitespace',
+    'editorFontLigatures',
+    'editorSmoothScrolling',
+    'editorAutoCloseBrackets',
+    'editorHighlightActiveLine'
   ],
   modeling: [
-    'defaultSymmetry', 'symmetryTolerance', 'defaultGridSnap',
-    'strictValidation', 'autoHighlightCodeOn3DSelect', 'autoSelectMirrorPair',
-    'defaultNodeWeight', 'defaultBeamSpring', 'defaultBeamDamp'
+    'defaultSymmetry',
+    'symmetryTolerance',
+    'defaultGridSnap',
+    'strictValidation',
+    'autoHighlightCodeOn3DSelect',
+    'autoSelectMirrorPair',
+    'defaultNodeWeight',
+    'defaultBeamSpring',
+    'defaultBeamDamp'
   ],
   general: [
-    'restoreWorkspaceOnStartup', 'autoCheckUpdates', 'confirmDeletes',
-    'autoLoadCommonParts', 'includeCommonInSlotDropdowns', 'defaultAuthor', 'maxRecentWorkspaces',
-    'beamngCommonAccess', 'beamngGamePath'
+    'restoreWorkspaceOnStartup',
+    'autoCheckUpdates',
+    'confirmDeletes',
+    'autoLoadCommonParts',
+    'includeCommonInSlotDropdowns',
+    'defaultAuthor',
+    'maxRecentWorkspaces',
+    'beamngCommonAccess',
+    'beamngGamePath'
   ],
   accessibility: [
-    'uiScale', 'highContrastUi', 'reducedMotion', 'alwaysShowFocusRings', 'largeHitTargets'
+    'uiScale',
+    'highContrastUi',
+    'reducedMotion',
+    'alwaysShowFocusRings',
+    'largeHitTargets'
   ],
   sim: ['simHost', 'simPort', 'autoReloadSimOnSave', 'simPollIntervalMs']
 };
@@ -88,7 +123,16 @@ export function SettingRow({ title, description, control, modified }) {
   );
 }
 
-export function SliderControl({ value, min, max, step, suffix = '', decimals = 0, formatValue = null, onChange }) {
+export function SliderControl({
+  value,
+  min,
+  max,
+  step,
+  suffix = '',
+  decimals = 0,
+  formatValue = null,
+  onChange
+}) {
   const numVal = Number(value);
   const pct = Math.max(0, Math.min(100, ((numVal - min) / (max - min)) * 100));
   const formatted = formatValue

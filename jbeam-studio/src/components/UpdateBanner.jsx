@@ -16,10 +16,17 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
   const canDirectUpdate = hasZip || hasSetup;
 
   // Modes: 'in-place' (default universal self-update), 'setup' (run installer), 'zip-download' (save zip to Downloads)
-  const defaultMode = updateInfo.preferredMode || (hasZip ? 'in-place' : (hasSetup ? 'setup' : 'web'));
+  const defaultMode =
+    updateInfo.preferredMode || (hasZip ? 'in-place' : hasSetup ? 'setup' : 'web');
   const [selectedMode, setSelectedMode] = useState(defaultMode);
   const [downloadState, setDownloadState] = useState('idle'); // 'idle' | 'downloading' | 'extracting' | 'ready' | 'error'
-  const [progress, setProgress] = useState({ percent: 0, speed: '0 MB/s', received: '0 MB', total: '0 MB', eta: '--' });
+  const [progress, setProgress] = useState({
+    percent: 0,
+    speed: '0 MB/s',
+    received: '0 MB',
+    total: '0 MB',
+    eta: '--'
+  });
   const [stageResult, setStageResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [devNotice, setDevNotice] = useState('');
@@ -111,7 +118,10 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
   };
 
   return (
-    <div className={`bng-update-banner ${downloadState !== 'idle' ? 'has-progress' : ''}`} role="alert">
+    <div
+      className={`bng-update-banner ${downloadState !== 'idle' ? 'has-progress' : ''}`}
+      role="alert"
+    >
       <div className="bng-update-left">
         <span className={`bng-update-pulse ${downloadState === 'ready' ? 'green' : ''}`}></span>
         <div className="bng-update-text">
@@ -144,18 +154,17 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
           )}
 
           {downloadState === 'extracting' && (
-            <span className="bng-update-desc">
-              Extracting update payload & verifying files...
-            </span>
+            <span className="bng-update-desc">Extracting update payload & verifying files...</span>
           )}
 
           {downloadState === 'ready' && (
             <span className="bng-update-desc completed">
-              ✓ {stageResult?.mode === 'in-place'
+              ✓{' '}
+              {stageResult?.mode === 'in-place'
                 ? 'Update staged! Click restart to apply in-place.'
-                : (stageResult?.mode === 'setup'
+                : stageResult?.mode === 'setup'
                   ? 'Setup downloaded and ready to install!'
-                  : `Standalone zip saved to Downloads (${stageResult?.fileName || 'archive'})`)}
+                  : `Standalone zip saved to Downloads (${stageResult?.fileName || 'archive'})`}
             </span>
           )}
 
@@ -166,9 +175,7 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
           )}
 
           {downloadState === 'error' && (
-            <span className="bng-update-desc error">
-              ⚠ {errorMsg || 'Update failed.'}
-            </span>
+            <span className="bng-update-desc error">⚠ {errorMsg || 'Update failed.'}</span>
           )}
         </div>
       </div>
@@ -193,25 +200,27 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
               type="button"
               className="bng-btn primary bng-update-btn"
               onClick={handleStartUpdate}
-              title={selectedMode === 'zip-download' ? 'Download standalone zip package' : 'Download and apply update'}
+              title={
+                selectedMode === 'zip-download'
+                  ? 'Download standalone zip package'
+                  : 'Download and apply update'
+              }
             >
               {canDirectUpdate
-                ? (selectedMode === 'zip-download' ? 'DOWNLOAD ZIP' : 'UPDATE NOW')
+                ? selectedMode === 'zip-download'
+                  ? 'DOWNLOAD ZIP'
+                  : 'UPDATE NOW'
                 : 'VIEW ON GITHUB'}
             </button>
           </>
         )}
 
         {downloadState === 'downloading' && (
-          <span className="bng-update-status-pill">
-            Downloading...
-          </span>
+          <span className="bng-update-status-pill">Downloading...</span>
         )}
 
         {downloadState === 'extracting' && (
-          <span className="bng-update-status-pill">
-            Extracting...
-          </span>
+          <span className="bng-update-status-pill">Extracting...</span>
         )}
 
         {downloadState === 'ready' && (
@@ -219,7 +228,11 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
             type="button"
             className="bng-btn primary bng-update-btn success-btn"
             onClick={handleApplyRestart}
-            title={stageResult?.mode === 'zip-download' ? 'Open in Downloads folder' : 'Restart application now to apply update'}
+            title={
+              stageResult?.mode === 'zip-download'
+                ? 'Open in Downloads folder'
+                : 'Restart application now to apply update'
+            }
           >
             {stageResult?.mode === 'zip-download' ? 'OPEN IN EXPLORER' : 'RESTART TO APPLY'}
           </button>

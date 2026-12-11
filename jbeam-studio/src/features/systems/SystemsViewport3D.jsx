@@ -11,7 +11,10 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { beamngToThree, threeToBeamng } from '../viewport/coordinateUtils.js';
 import { buildEnvironmentGroup, extractNodeCoords } from '../viewport/visualizers.js';
 import VisualMeshManager from '../viewport/ColladaMeshManager.js';
-import { ShadingManager, extractShadingContext as extractBaseShading } from '../viewport/shadingManager.js';
+import {
+  ShadingManager,
+  extractShadingContext as extractBaseShading
+} from '../viewport/shadingManager.js';
 import { clearAndDisposeGroup, disposeObject3D } from '../viewport/disposeUtils.js';
 import BlenderOrientationGizmo from '../viewport/BlenderOrientationGizmo.jsx';
 import { VIEWPORT_BG_PRESETS } from '../viewport/viewportConstants.js';
@@ -29,7 +32,16 @@ import { TRIGGER_ACTIONS, BULB_TYPES, COMMON_ELECTRICS } from '../jbeam/systemPl
 
 function LightConeToolIcon({ size = 16 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <circle cx="5" cy="12" r="2.5" />
       <path d="M7.5 10.5L20 5v14L7.5 13.5" />
       <line x1="14" y1="8" x2="14" y2="16" strokeDasharray="2 2" />
@@ -39,7 +51,16 @@ function LightConeToolIcon({ size = 16 }) {
 
 function TranslateGizmoIcon({ size = 16 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <polyline points="5 9 2 12 5 15" />
       <polyline points="9 5 12 2 15 5" />
       <polyline points="15 19 12 22 9 19" />
@@ -52,7 +73,16 @@ function TranslateGizmoIcon({ size = 16 }) {
 
 function RotateGizmoIcon({ size = 16 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
       <polyline points="21 3 21 8 16 8" />
     </svg>
@@ -72,16 +102,25 @@ function findThreeNearestNodes(posBng, mergedNodesMap) {
   if (dists.length === 0) return { nearestNodes: ['main', 'main', 'main'], ownerPart: null };
 
   const r0 = dists[0];
-  let r1 = dists.find(x => x.id !== r0.id && Math.hypot(x.c[0] - r0.c[0], x.c[1] - r0.c[1], x.c[2] - r0.c[2]) > 0.02) || dists[1] || r0;
+  let r1 =
+    dists.find(
+      (x) =>
+        x.id !== r0.id && Math.hypot(x.c[0] - r0.c[0], x.c[1] - r0.c[1], x.c[2] - r0.c[2]) > 0.02
+    ) ||
+    dists[1] ||
+    r0;
   const v1 = [r1.c[0] - r0.c[0], r1.c[1] - r0.c[1], r1.c[2] - r0.c[2]];
-  let r2 = dists.find(x => {
-    if (x.id === r0.id || x.id === r1.id) return false;
-    const v2 = [x.c[0] - r0.c[0], x.c[1] - r0.c[1], x.c[2] - r0.c[2]];
-    const cx = v1[1] * v2[2] - v1[2] * v2[1];
-    const cy = v1[2] * v2[0] - v1[0] * v2[2];
-    const cz = v1[0] * v2[1] - v1[1] * v2[0];
-    return Math.hypot(cx, cy, cz) > 1e-3;
-  }) || dists.find(x => x.id !== r0.id && x.id !== r1.id) || r1;
+  let r2 =
+    dists.find((x) => {
+      if (x.id === r0.id || x.id === r1.id) return false;
+      const v2 = [x.c[0] - r0.c[0], x.c[1] - r0.c[1], x.c[2] - r0.c[2]];
+      const cx = v1[1] * v2[2] - v1[2] * v2[1];
+      const cy = v1[2] * v2[0] - v1[0] * v2[2];
+      const cz = v1[0] * v2[1] - v1[1] * v2[0];
+      return Math.hypot(cx, cy, cz) > 1e-3;
+    }) ||
+    dists.find((x) => x.id !== r0.id && x.id !== r1.id) ||
+    r1;
 
   return {
     nearestNodes: [r0.id, r1.id, r2.id],
@@ -106,7 +145,19 @@ export function SystemsViewport3D({
   onToggleLightSwitch = null,
   openablesProgress = {}, // { door_FL: 0..1, hood: 0..1, ... }
   onToggleOpenable = null,
-  propSim = { steering: 0, rpm: 0, wheelspeed: 0, throttle: 0, brake: 0, clutch: 0, parkingbrake: 0, turnsignal: 0, sunvisor: 0, wiper: 0, spin: 0 },
+  propSim = {
+    steering: 0,
+    rpm: 0,
+    wheelspeed: 0,
+    throttle: 0,
+    brake: 0,
+    clutch: 0,
+    parkingbrake: 0,
+    turnsignal: 0,
+    sunvisor: 0,
+    wiper: 0,
+    spin: 0
+  },
   suspensionSim = { mode: 'bounce', playing: false, steering: 0, compression: 0 },
   pendingPlacement = null,
   visiblePartsSet = null, // null = show all; Set<string> = show only parts in Set
@@ -162,17 +213,49 @@ export function SystemsViewport3D({
   const [placeAction, setPlaceAction] = useState('hoodCatch');
   const [placeTargetPart, setPlaceTargetPart] = useState('');
   const [placeElectric, setPlaceElectric] = useState('lowbeam');
-  const [placeBulbType, setPlaceBulbType] = useState(BULB_TYPES[0]?.id || 'headlightBulb_halogen_55W');
+  const [placeBulbType, setPlaceBulbType] = useState(
+    BULB_TYPES[0]?.id || 'headlightBulb_halogen_55W'
+  );
 
   useEffect(() => {
     if (toolMode === 'place_trigger') {
-      setPlaceId(prev => (!prev || prev === 'headlight_cone' || prev === 'custom_bulb_L' || prev === 'steeringwheel' || prev === 'custom_cam' ? 'custom_trigger' : prev));
+      setPlaceId((prev) =>
+        !prev ||
+        prev === 'headlight_cone' ||
+        prev === 'custom_bulb_L' ||
+        prev === 'steeringwheel' ||
+        prev === 'custom_cam'
+          ? 'custom_trigger'
+          : prev
+      );
     } else if (toolMode === 'place_light') {
-      setPlaceId(prev => (!prev || prev === 'custom_trigger' || prev === 'steeringwheel' || prev === 'custom_cam' ? (placeLightKind === 'spotlight' ? 'headlight_cone' : 'custom_bulb_L') : prev));
+      setPlaceId((prev) =>
+        !prev || prev === 'custom_trigger' || prev === 'steeringwheel' || prev === 'custom_cam'
+          ? placeLightKind === 'spotlight'
+            ? 'headlight_cone'
+            : 'custom_bulb_L'
+          : prev
+      );
     } else if (toolMode === 'place_prop') {
-      setPlaceId(prev => (!prev || prev === 'custom_trigger' || prev === 'custom_bulb_L' || prev === 'headlight_cone' || prev === 'custom_cam' ? 'steeringwheel' : prev));
+      setPlaceId((prev) =>
+        !prev ||
+        prev === 'custom_trigger' ||
+        prev === 'custom_bulb_L' ||
+        prev === 'headlight_cone' ||
+        prev === 'custom_cam'
+          ? 'steeringwheel'
+          : prev
+      );
     } else if (toolMode === 'place_camera') {
-      setPlaceId(prev => (!prev || prev === 'custom_trigger' || prev === 'custom_bulb_L' || prev === 'headlight_cone' || prev === 'steeringwheel' ? 'custom_cam' : prev));
+      setPlaceId((prev) =>
+        !prev ||
+        prev === 'custom_trigger' ||
+        prev === 'custom_bulb_L' ||
+        prev === 'headlight_cone' ||
+        prev === 'steeringwheel'
+          ? 'custom_cam'
+          : prev
+      );
     }
   }, [toolMode, placeLightKind]);
 
@@ -221,7 +304,10 @@ export function SystemsViewport3D({
     camera.position.set(2.9, 1.8, -3.4);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -305,7 +391,11 @@ export function SystemsViewport3D({
         if (!curSel || !commitFn) return;
         const endBng = threeToBeamng(anchor.position.x, anchor.position.y, anchor.position.z);
         const startBng = threeToBeamng(dragStartRef.pos.x, dragStartRef.pos.y, dragStartRef.pos.z);
-        const deltaBng = [endBng[0] - startBng[0], endBng[1] - startBng[1], endBng[2] - startBng[2]];
+        const deltaBng = [
+          endBng[0] - startBng[0],
+          endBng[1] - startBng[1],
+          endBng[2] - startBng[2]
+        ];
         const absBng = [endBng[0], endBng[1], endBng[2]];
         const qDelta = dragStartRef.quat.clone().invert().multiply(anchor.quaternion);
         const eDelta = new THREE.Euler().setFromQuaternion(qDelta, 'YXZ');
@@ -340,11 +430,17 @@ export function SystemsViewport3D({
       );
       raycaster.setFromCamera(ndc, camera);
 
-      const { toolMode: curTool, overview: curOv, onSelectItem: selectFn, onToggleOpenable: toggleOpenFn, onPlaceNewItem: placeFn } = latestRef.current;
+      const {
+        toolMode: curTool,
+        overview: curOv,
+        onSelectItem: selectFn,
+        onToggleOpenable: toggleOpenFn,
+        onPlaceNewItem: placeFn
+      } = latestRef.current;
 
       if (curTool && curTool !== 'select' && placeFn) {
         // Raycast DAE visual meshes, JBeam wireframe fallback spheres, or ground plane
-        const daeTargets = [...vmm.allMeshes, ...vmm.flexInstanceMeshes].filter(m => m.visible);
+        const daeTargets = [...vmm.allMeshes, ...vmm.flexInstanceMeshes].filter((m) => m.visible);
         const pickPool = daeTargets.length > 0 ? daeTargets : jbeamPickMeshesRef.current;
         const meshHits = raycaster.intersectObjects(pickPool, false);
         let hitThree = null;
@@ -373,7 +469,7 @@ export function SystemsViewport3D({
       }
 
       // Standard click pick on triggers / lights / props / cameras
-      const pool = [...pickTargetsRef.current, ...pickLightsRef.current].filter(o => o.visible);
+      const pool = [...pickTargetsRef.current, ...pickLightsRef.current].filter((o) => o.visible);
       const hits = raycaster.intersectObjects(pool, false);
       if (hits.length > 0) {
         const item = hits[0].object?.userData?.systemItem;
@@ -383,7 +479,8 @@ export function SystemsViewport3D({
             if (item.openableId) {
               toggleOpenFn?.(item.openableId);
             } else {
-              const hint = `${item.id || ''} ${item.actions?.map(a => a.action).join(' ') || ''}`.toLowerCase();
+              const hint =
+                `${item.id || ''} ${item.actions?.map((a) => a.action).join(' ') || ''}`.toLowerCase();
               const toggleLight = latestRef.current.onToggleLightSwitch;
               if (toggleLight) {
                 if (/highbeam/.test(hint)) toggleLight('highbeam');
@@ -405,8 +502,9 @@ export function SystemsViewport3D({
     let lastHoverTs = 0;
     const onPointerMove = (e) => {
       if (e.buttons !== 0 || tc.dragging || latestRef.current.toolMode !== 'select') {
-        setHoveredTrigger(prev => (prev ? null : prev));
-        renderer.domElement.style.cursor = latestRef.current.toolMode !== 'select' ? 'crosshair' : 'default';
+        setHoveredTrigger((prev) => (prev ? null : prev));
+        renderer.domElement.style.cursor =
+          latestRef.current.toolMode !== 'select' ? 'crosshair' : 'default';
         return;
       }
       const now = performance.now();
@@ -416,13 +514,13 @@ export function SystemsViewport3D({
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const pool = [...pickTargetsRef.current, ...pickLightsRef.current].filter(o => o.visible);
+      const pool = [...pickTargetsRef.current, ...pickLightsRef.current].filter((o) => o.visible);
       const hits = raycaster.intersectObjects(pool, false);
       const hitItem = hits[0]?.object?.userData?.systemItem || null;
       if (hitItem && hitItem.kind === 'trigger') {
         const act = hitItem.openableId
           ? `Toggle ${hitItem.openableId.replace('_', ' ')}`
-          : (hitItem.actions?.[0]?.action || hitItem.label || hitItem.id);
+          : hitItem.actions?.[0]?.action || hitItem.label || hitItem.id;
         setHoveredTrigger({
           id: hitItem.id,
           label: hitItem.label || hitItem.id,
@@ -534,10 +632,10 @@ export function SystemsViewport3D({
     if (!vmm) return;
 
     const daeEntries = Array.isArray(visualMeshDaeText)
-      ? visualMeshDaeText.filter(m => m && typeof m.content === 'string' && m.content.length > 0)
-      : (typeof visualMeshDaeText === 'string' && visualMeshDaeText.length > 0
-          ? [{ fileName: visualMeshName || 'vehicle.dae', path: '', content: visualMeshDaeText }]
-          : []);
+      ? visualMeshDaeText.filter((m) => m && typeof m.content === 'string' && m.content.length > 0)
+      : typeof visualMeshDaeText === 'string' && visualMeshDaeText.length > 0
+        ? [{ fileName: visualMeshName || 'vehicle.dae', path: '', content: visualMeshDaeText }]
+        : [];
 
     // Build / clear JBeam wireframe fallback whenever mod has no .dae meshes (e.g. piano)
     const wireGrp = jbeamWireGroupRef.current;
@@ -566,10 +664,12 @@ export function SystemsViewport3D({
           }
         }
         if (beamPts.length > 0) {
-          wireGrp.add(new THREE.LineSegments(
-            new THREE.BufferGeometry().setFromPoints(beamPts),
-            new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.65 })
-          ));
+          wireGrp.add(
+            new THREE.LineSegments(
+              new THREE.BufferGeometry().setFromPoints(beamPts),
+              new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.65 })
+            )
+          );
         }
         const nMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
         const nGeo = new THREE.SphereGeometry(0.025, 8, 6);
@@ -591,7 +691,7 @@ export function SystemsViewport3D({
       return;
     }
 
-    const sig = daeEntries.map(m => `${m.fileName || ''}:${m.content.length}`).join('|');
+    const sig = daeEntries.map((m) => `${m.fileName || ''}:${m.content.length}`).join('|');
     if (lastDaeSigRef.current !== sig) {
       lastDaeSigRef.current = sig;
       daeEntries.forEach((entry, idx) => {
@@ -609,11 +709,12 @@ export function SystemsViewport3D({
 
     vmm.meshGroup.visible = Boolean(layerVis.meshes);
 
-    const effectiveParts = visiblePartsSet && targetParts
-      ? Object.fromEntries(
-          Object.entries(targetParts).filter(([pk]) => pk === '__meta' || visiblePartsSet.has(pk))
-        )
-      : targetParts;
+    const effectiveParts =
+      visiblePartsSet && targetParts
+        ? Object.fromEntries(
+            Object.entries(targetParts).filter(([pk]) => pk === '__meta' || visiblePartsSet.has(pk))
+          )
+        : targetParts;
 
     vmm.syncFlexbodyInstances(effectiveParts);
     // Ensure flexbody clones use auto-updated position/quaternion/scale so openables & suspension simulation can animate them
@@ -635,9 +736,7 @@ export function SystemsViewport3D({
           const isPropsSec = sec === p.props;
           for (const r of rows) {
             if (!r || typeof r !== 'object') continue;
-            const m = typeof r.mesh === 'string'
-              ? r.mesh
-              : r[isPropsSec ? 1 : 0];
+            const m = typeof r.mesh === 'string' ? r.mesh : r[isPropsSec ? 1 : 0];
             if (typeof m === 'string' && m !== 'mesh' && m !== 'SPOTLIGHT' && m !== 'POINTLIGHT') {
               declaredMeshes.push(m);
             }
@@ -645,9 +744,10 @@ export function SystemsViewport3D({
         }
       }
     }
-    const matchedDeclared = declaredMeshes.length > 0 && typeof vmm.getMatchingSubmeshes === 'function'
-      ? vmm.getMatchingSubmeshes(declaredMeshes)
-      : [];
+    const matchedDeclared =
+      declaredMeshes.length > 0 && typeof vmm.getMatchingSubmeshes === 'function'
+        ? vmm.getMatchingSubmeshes(declaredMeshes)
+        : [];
     const allowedSet = new Set([...declaredMeshes, ...matchedDeclared]);
     const emptyFilter = visiblePartsSet && visiblePartsSet.size === 0;
     vmm.applySubmeshIsolation({
@@ -655,7 +755,11 @@ export function SystemsViewport3D({
       forceExplicit: emptyFilter || allowedSet.size > 0
     });
     for (const mesh of [...vmm.allMeshes, ...vmm.flexInstanceMeshes]) {
-      if (!mesh.userData?.isFlexInstance && /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(mesh.name) && !/(steeringwheel|flywheel|wheeldata|wheelwell)/i.test(mesh.name)) {
+      if (
+        !mesh.userData?.isFlexInstance &&
+        /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(mesh.name) &&
+        !/(steeringwheel|flywheel|wheeldata|wheelwell)/i.test(mesh.name)
+      ) {
         mesh.visible = false;
       }
       // Snapshot resting transforms for Openables & Props live animation
@@ -698,22 +802,35 @@ export function SystemsViewport3D({
         .then(() => {
           if (cancelled) return;
           vmm.setRenderMode('shaded', sm, materialOverrides);
-          setMeshLoadedTick(t => t + 1);
+          setMeshLoadedTick((t) => t + 1);
           requestRenderRef.current?.();
         })
         .catch(() => {
           if (cancelled) return;
-          setMeshLoadedTick(t => t + 1);
+          setMeshLoadedTick((t) => t + 1);
           requestRenderRef.current?.();
         });
     } else {
       if (scene) scene.environment = null;
       vmm.setRenderMode('ghost', null, null);
-      setMeshLoadedTick(t => t + 1);
+      setMeshLoadedTick((t) => t + 1);
       requestRenderRef.current?.();
     }
-    return () => { cancelled = true; };
-  }, [visualMeshDaeText, visualMeshName, targetParts, visiblePartsSet, layerVis.meshes, meshRenderMode, workspacePath, beamngFolder, activeConfigPaints, activeGlowMap]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    visualMeshDaeText,
+    visualMeshName,
+    targetParts,
+    visiblePartsSet,
+    layerVis.meshes,
+    meshRenderMode,
+    workspacePath,
+    beamngFolder,
+    activeConfigPaints,
+    activeGlowMap
+  ]);
 
   // 3. Apply Live Openables Hinge Rotation + Props (Steering Wheel / Needles / Pedals / Stalk / Sunvisors) Animation on DAE Meshes
   useEffect(() => {
@@ -742,10 +859,11 @@ export function SystemsViewport3D({
       const axisThree = new THREE.Vector3(axRaw.x, axRaw.y, axRaw.z).normalize();
       const qRotWorld = new THREE.Quaternion().setFromAxisAngle(axisThree, angleRad);
 
-      const nameSet = new Set(op.flexbodyMeshes.map(s => String(s).toLowerCase()));
+      const nameSet = new Set(op.flexbodyMeshes.map((s) => String(s).toLowerCase()));
       for (const m of allSceneMeshes) {
         const mLow = String(m.name || '').toLowerCase();
-        const matches = nameSet.has(mLow) || Array.from(nameSet).some(b => mLow.startsWith(b + '_'));
+        const matches =
+          nameSet.has(mLow) || Array.from(nameSet).some((b) => mLow.startsWith(b + '_'));
         if (!matches || !m.userData?.baseTransformSaved) continue;
 
         const parentMat = m.parent ? m.parent.matrixWorld : new THREE.Matrix4();
@@ -767,23 +885,27 @@ export function SystemsViewport3D({
       const fn = String(prop.func || '').toLowerCase();
       let inputVal = 0;
       if (fn.includes('steer')) {
-        const rawSteer = (Number(propSim.steering) || 0) !== 0
-          ? Number(propSim.steering)
-          : (Number(suspensionSim?.steering) || 0) * 450;
-        inputVal = (Math.abs(prop.max) <= 1.5 && Math.abs(prop.min) <= 1.5) ? (rawSteer / 450) : rawSteer;
+        const rawSteer =
+          (Number(propSim.steering) || 0) !== 0
+            ? Number(propSim.steering)
+            : (Number(suspensionSim?.steering) || 0) * 450;
+        inputVal =
+          Math.abs(prop.max) <= 1.5 && Math.abs(prop.min) <= 1.5 ? rawSteer / 450 : rawSteer;
       } else if (fn.includes('rpm') || fn.includes('tach')) {
         const rawRpm = Number(propSim.rpm) || 0;
-        inputVal = (Math.abs(prop.max) <= 1.5 && Math.abs(prop.min) <= 1.5) ? (rawRpm / 8000) : rawRpm;
+        inputVal = Math.abs(prop.max) <= 1.5 && Math.abs(prop.min) <= 1.5 ? rawRpm / 8000 : rawRpm;
       } else if (fn.includes('wheelspeed') || fn.includes('speedo')) {
         inputVal = Number(propSim.wheelspeed) || 0;
       } else if (fn.includes('throttle')) inputVal = Number(propSim.throttle) || 0;
       else if (fn.includes('parkingbrake')) inputVal = Number(propSim.parkingbrake) || 0;
       else if (fn.includes('clutch')) inputVal = Number(propSim.clutch) || 0;
       else if (fn.includes('brake')) inputVal = Number(propSim.brake) || 0;
-      else if (fn.includes('turnsignal') || fn === 'signal') inputVal = Number(propSim.turnsignal) || 0;
+      else if (fn.includes('turnsignal') || fn === 'signal')
+        inputVal = Number(propSim.turnsignal) || 0;
       else if (fn.includes('sunvisor')) inputVal = Number(propSim.sunvisor) || 0;
       else if (fn.includes('wiper')) inputVal = Number(propSim.wiper) || 0;
-      else if (fn.includes('beaconspin') || fn.includes('driveshaft') || fn.includes('fan')) inputVal = Number(propSim.spin) || 0;
+      else if (fn.includes('beaconspin') || fn.includes('driveshaft') || fn.includes('fan'))
+        inputVal = Number(propSim.spin) || 0;
       else if (fn.includes('fuel')) inputVal = 0.75;
       else if (fn.includes('watertemp') || fn.includes('oiltemp')) inputVal = 0.5;
 
@@ -813,18 +935,24 @@ export function SystemsViewport3D({
       const qLocalDelta = new THREE.Quaternion().setFromEuler(
         new THREE.Euler(rxDeg * DEG, ryDeg * DEG, rzDeg * DEG, 'ZYX')
       );
-      const qRotWorld = qBasisWorld.clone().multiply(qLocalDelta).multiply(qBasisWorld.clone().invert());
+      const qRotWorld = qBasisWorld
+        .clone()
+        .multiply(qLocalDelta)
+        .multiply(qBasisWorld.clone().invert());
       const worldTrans = new THREE.Vector3()
         .addScaledVector(axX, tx)
         .addScaledVector(axY, ty)
         .addScaledVector(axZ, tz);
 
-      const propOriginThree = prop.origin ? beamngToThree(prop.origin[0], prop.origin[1], prop.origin[2]) : null;
+      const propOriginThree = prop.origin
+        ? beamngToThree(prop.origin[0], prop.origin[1], prop.origin[2])
+        : null;
       const targetMeshLow = String(prop.mesh || '').toLowerCase();
       for (const m of allSceneMeshes) {
         const mLow = String(m.name || '').toLowerCase();
         const pLow = String(m.parent?.name || '').toLowerCase();
-        const isMatch = mLow === targetMeshLow || mLow.startsWith(targetMeshLow + '_') || pLow === targetMeshLow;
+        const isMatch =
+          mLow === targetMeshLow || mLow.startsWith(targetMeshLow + '_') || pLow === targetMeshLow;
         if (!isMatch || !m.userData?.baseTransformSaved) continue;
 
         // Detect origin-modeled BeamNG prop meshes (modeled at [0,0,0] in DAE, positioned by idRef + baseTranslation)
@@ -834,7 +962,11 @@ export function SystemsViewport3D({
           const bbCenter = new THREE.Vector3();
           if (!box.isEmpty()) box.getCenter(bbCenter);
           const originDist = Math.hypot(propOriginThree.x, propOriginThree.y, propOriginThree.z);
-          if (bbCenter.length() < 0.45 && originDist > 0.35 && m.userData.basePosition.length() < 0.1) {
+          if (
+            bbCenter.length() < 0.45 &&
+            originDist > 0.35 &&
+            m.userData.basePosition.length() < 0.1
+          ) {
             isOriginModeled = true;
           }
         }
@@ -845,7 +977,11 @@ export function SystemsViewport3D({
         const parentInv = m.parent ? m.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
 
         if (isOriginModeled && propOriginThree) {
-          const targetWorldPos = new THREE.Vector3(propOriginThree.x, propOriginThree.y, propOriginThree.z).add(worldTrans);
+          const targetWorldPos = new THREE.Vector3(
+            propOriginThree.x,
+            propOriginThree.y,
+            propOriginThree.z
+          ).add(worldTrans);
           m.position.copy(targetWorldPos.applyMatrix4(parentInv));
           const qParent = new THREE.Quaternion().setFromRotationMatrix(parentMat);
           const qWorld = qRotWorld.clone().multiply(qBasisWorld);
@@ -853,7 +989,9 @@ export function SystemsViewport3D({
           m.quaternion.copy(qLocal);
         } else {
           const worldPos = m.userData.basePosition.clone().applyMatrix4(parentMat);
-          const pivotVec = propOriginThree ? new THREE.Vector3(propOriginThree.x, propOriginThree.y, propOriginThree.z) : null;
+          const pivotVec = propOriginThree
+            ? new THREE.Vector3(propOriginThree.x, propOriginThree.y, propOriginThree.z)
+            : null;
           const rotatedPos = pivotVec
             ? worldPos.sub(pivotVec).applyQuaternion(qRotWorld).add(pivotVec).add(worldTrans)
             : worldPos.add(worldTrans);
@@ -874,7 +1012,9 @@ export function SystemsViewport3D({
       for (const m of allSceneMeshes) {
         if (!m.visible || !m.userData?.baseTransformSaved) continue;
         const mLow = String(m.name || '').toLowerCase();
-        const isWheelOrTire = /(?:wheel|tire|rim|tyre|hubcap|brake|rotor|caliper)/i.test(mLow) && !/(steeringwheel|flywheel|wheelwell)/i.test(mLow);
+        const isWheelOrTire =
+          /(?:wheel|tire|rim|tyre|hubcap|brake|rotor|caliper)/i.test(mLow) &&
+          !/(steeringwheel|flywheel|wheelwell)/i.test(mLow);
         const parentMat = m.parent ? m.parent.matrixWorld : new THREE.Matrix4();
         const parentInv = m.parent ? m.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
         if (!isWheelOrTire) {
@@ -889,7 +1029,10 @@ export function SystemsViewport3D({
           if (!box.isEmpty()) box.getCenter(center);
           // Front wheels are forward (-Z in Three.js)
           if (center.z < -0.35) {
-            const qSteer = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -steerRad);
+            const qSteer = new THREE.Quaternion().setFromAxisAngle(
+              new THREE.Vector3(0, 1, 0),
+              -steerRad
+            );
             const worldPos = m.position.clone().applyMatrix4(parentMat);
             const offset = worldPos.sub(center).applyQuaternion(qSteer).add(center);
             m.position.copy(offset.applyMatrix4(parentInv));
@@ -922,7 +1065,7 @@ export function SystemsViewport3D({
     const selUid = selectedItem?.uid || null;
     const isPartShown = (partName) => !visiblePartsSet || visiblePartsSet.has(partName);
 
-    const openablesById = new Map((overview?.openables || []).map(o => [o.id, o]));
+    const openablesById = new Map((overview?.openables || []).map((o) => [o.id, o]));
     const applyOpenableToGroup = (grp, openableId) => {
       if (!openableId) return;
       const op = openablesById.get(openableId);
@@ -957,10 +1100,15 @@ export function SystemsViewport3D({
         g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axX, axY, axZ));
       }
 
-      const hexCol = isSel ? 0x22d3ee : (trig.openableId ? 0xf59e0b : 0xfb923c);
-      const geo = trig.type === 'sphere'
-        ? new THREE.SphereGeometry(Math.max(0.02, trig.radius), 14, 12)
-        : new THREE.BoxGeometry(Math.max(0.02, trig.size[0]), Math.max(0.02, trig.size[2]), Math.max(0.02, trig.size[1]));
+      const hexCol = isSel ? 0x22d3ee : trig.openableId ? 0xf59e0b : 0xfb923c;
+      const geo =
+        trig.type === 'sphere'
+          ? new THREE.SphereGeometry(Math.max(0.02, trig.radius), 14, 12)
+          : new THREE.BoxGeometry(
+              Math.max(0.02, trig.size[0]),
+              Math.max(0.02, trig.size[2]),
+              Math.max(0.02, trig.size[1])
+            );
 
       const fillMat = new THREE.MeshBasicMaterial({
         color: hexCol,
@@ -974,7 +1122,11 @@ export function SystemsViewport3D({
       pickTargetsRef.current.push(fillMesh);
 
       const wireGeo = new THREE.EdgesGeometry(geo);
-      const wireMat = new THREE.LineBasicMaterial({ color: hexCol, transparent: true, opacity: isSel ? 1 : 0.85 });
+      const wireMat = new THREE.LineBasicMaterial({
+        color: hexCol,
+        transparent: true,
+        opacity: isSel ? 1 : 0.85
+      });
       g.add(new THREE.LineSegments(wireGeo, wireMat));
 
       applyOpenableToGroup(g, trig.openableId);
@@ -1021,19 +1173,32 @@ export function SystemsViewport3D({
       pickTargetsRef.current.push(camBox);
 
       const flen = 0.35;
-      const hw = Math.tan((cam.fov * 0.5) * DEG) * flen;
+      const hw = Math.tan(cam.fov * 0.5 * DEG) * flen;
       const hh = hw * 0.6;
       const pts = [
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3(-hw, hh, flen),
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3(hw, hh, flen),
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3(hw, -hh, flen),
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3(-hw, -hh, flen),
-        new THREE.Vector3(-hw, hh, flen), new THREE.Vector3(hw, hh, flen),
-        new THREE.Vector3(hw, hh, flen), new THREE.Vector3(hw, -hh, flen),
-        new THREE.Vector3(hw, -hh, flen), new THREE.Vector3(-hw, -hh, flen),
-        new THREE.Vector3(-hw, -hh, flen), new THREE.Vector3(-hw, hh, flen)
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(-hw, hh, flen),
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(hw, hh, flen),
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(hw, -hh, flen),
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(-hw, -hh, flen),
+        new THREE.Vector3(-hw, hh, flen),
+        new THREE.Vector3(hw, hh, flen),
+        new THREE.Vector3(hw, hh, flen),
+        new THREE.Vector3(hw, -hh, flen),
+        new THREE.Vector3(hw, -hh, flen),
+        new THREE.Vector3(-hw, -hh, flen),
+        new THREE.Vector3(-hw, -hh, flen),
+        new THREE.Vector3(-hw, hh, flen)
       ];
-      g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col })));
+      g.add(
+        new THREE.LineSegments(
+          new THREE.BufferGeometry().setFromPoints(pts),
+          new THREE.LineBasicMaterial({ color: col })
+        )
+      );
       applyOpenableToGroup(g, cam.openableId);
       cGrp.add(g);
     }
@@ -1044,7 +1209,12 @@ export function SystemsViewport3D({
       const posT = beamngToThree(mir.pos[0], mir.pos[1], mir.pos[2]);
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(0.16, 0.06),
-        new THREE.MeshBasicMaterial({ color: isSel ? 0x22d3ee : 0x93c5fd, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
+        new THREE.MeshBasicMaterial({
+          color: isSel ? 0x22d3ee : 0x93c5fd,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.5
+        })
       );
       mesh.position.set(posT.x, posT.y, posT.z);
       mesh.userData = { systemItem: mir };
@@ -1055,7 +1225,11 @@ export function SystemsViewport3D({
 
     // E. Pending 3D Placement Target Crosshair Marker (unified click-to-place preview)
     if (pendingPlacement?.posBng) {
-      const pt = beamngToThree(pendingPlacement.posBng[0], pendingPlacement.posBng[1], pendingPlacement.posBng[2]);
+      const pt = beamngToThree(
+        pendingPlacement.posBng[0],
+        pendingPlacement.posBng[1],
+        pendingPlacement.posBng[2]
+      );
       const pin = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.055),
         new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true })
@@ -1077,7 +1251,7 @@ export function SystemsViewport3D({
 
     const selUid = selectedItem?.uid || null;
     const isPartShown = (partName) => !visiblePartsSet || visiblePartsSet.has(partName);
-    const openablesById = new Map((overview?.openables || []).map(o => [o.id, o]));
+    const openablesById = new Map((overview?.openables || []).map((o) => [o.id, o]));
 
     for (const lt of overview?.lights || []) {
       if (!isPartShown(lt.partName)) continue;
@@ -1135,7 +1309,7 @@ export function SystemsViewport3D({
           new THREE.LineBasicMaterial({
             color: bulbCol,
             transparent: true,
-            opacity: isOn ? 0.95 : (isSel ? 0.85 : 0.45)
+            opacity: isOn ? 0.95 : isSel ? 0.85 : 0.45
           })
         );
         g.add(wireCone);
@@ -1146,7 +1320,7 @@ export function SystemsViewport3D({
         const volMat = new THREE.MeshBasicMaterial({
           color: rgbColor,
           transparent: true,
-          opacity: isOn ? 0.24 : (isSel ? 0.14 : 0.06),
+          opacity: isOn ? 0.24 : isSel ? 0.14 : 0.06,
           side: THREE.DoubleSide,
           depthWrite: false,
           blending: isOn ? THREE.AdditiveBlending : THREE.NormalBlending
@@ -1226,7 +1400,8 @@ export function SystemsViewport3D({
 
   useEffect(() => {
     if (!focusTrigger?.seq) return;
-    const pt = focusTrigger.pos || selectedItem?.origin || selectedItem?.pos || selectedItem?.center;
+    const pt =
+      focusTrigger.pos || selectedItem?.origin || selectedItem?.pos || selectedItem?.center;
     if (pt) framePoint(pt, selectedItem?.kind === 'light' ? 1.5 : 1.0);
   }, [focusTrigger?.seq, selectedItem, framePoint]);
 
@@ -1269,7 +1444,7 @@ export function SystemsViewport3D({
             { id: 'props', label: 'Props', dot: '#a78bfa' },
             { id: 'cameras', label: 'Cams', dot: '#34d399' },
             { id: 'meshes', label: 'Mesh', dot: '#94a3b8' }
-          ].map(l => (
+          ].map((l) => (
             <button
               key={l.id}
               type="button"
@@ -1291,11 +1466,13 @@ export function SystemsViewport3D({
                 onChange={(val) => onSelectConfigFile(val)}
               >
                 <option value="__default_slots__">Default Root Slots</option>
-                {(configurations || []).map(c => c?.fileName ? (
-                  <option key={c.fileName} value={c.fileName}>
-                    {c.configurationName ? `${c.configurationName} (${c.fileName})` : c.fileName}
-                  </option>
-                ) : null)}
+                {(configurations || []).map((c) =>
+                  c?.fileName ? (
+                    <option key={c.fileName} value={c.fileName}>
+                      {c.configurationName ? `${c.configurationName} (${c.fileName})` : c.fileName}
+                    </option>
+                  ) : null
+                )}
               </CustomSelect>
             </div>
           )}
@@ -1305,13 +1482,26 @@ export function SystemsViewport3D({
               type="button"
               className={`vp-solo-btn ${soloSelectedPart ? 'is-active' : ''}`}
               onClick={() => onToggleSoloSelectedPart?.()}
-              title={selectedItem?.partName ? `Isolate only ${selectedItem.partName} in 3D` : 'Exit Solo Part view'}
+              title={
+                selectedItem?.partName
+                  ? `Isolate only ${selectedItem.partName} in 3D`
+                  : 'Exit Solo Part view'
+              }
             >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
                 <circle cx="12" cy="12" r="8" />
                 <circle cx="12" cy="12" r="2.5" fill="currentColor" />
               </svg>
-              <span>{soloSelectedPart ? `Solo: ${selectedItem?.partName || 'Part'}` : 'Solo Part'}</span>
+              <span>
+                {soloSelectedPart ? `Solo: ${selectedItem?.partName || 'Part'}` : 'Solo Part'}
+              </span>
             </button>
           )}
         </div>
@@ -1335,7 +1525,9 @@ export function SystemsViewport3D({
           <button
             type="button"
             className={`blender-tool-btn ${toolMode === 'place_trigger' ? 'active' : ''}`}
-            onClick={() => onChangeToolMode?.(toolMode === 'place_trigger' ? 'select' : 'place_trigger')}
+            onClick={() =>
+              onChangeToolMode?.(toolMode === 'place_trigger' ? 'select' : 'place_trigger')
+            }
             title="Click on vehicle mesh to place a Trigger hitbox"
           >
             <CubeIcon size={16} />
@@ -1344,7 +1536,9 @@ export function SystemsViewport3D({
           <button
             type="button"
             className={`blender-tool-btn ${toolMode === 'place_light' ? 'active' : ''}`}
-            onClick={() => onChangeToolMode?.(toolMode === 'place_light' ? 'select' : 'place_light')}
+            onClick={() =>
+              onChangeToolMode?.(toolMode === 'place_light' ? 'select' : 'place_light')
+            }
             title="Click on vehicle mesh to place a Spotlight Cone"
           >
             <LightConeToolIcon size={16} />
@@ -1362,7 +1556,9 @@ export function SystemsViewport3D({
           <button
             type="button"
             className={`blender-tool-btn ${toolMode === 'place_camera' ? 'active' : ''}`}
-            onClick={() => onChangeToolMode?.(toolMode === 'place_camera' ? 'select' : 'place_camera')}
+            onClick={() =>
+              onChangeToolMode?.(toolMode === 'place_camera' ? 'select' : 'place_camera')
+            }
             title="Click in 3D to place an Internal Camera"
           >
             <FocusIcon size={16} />
@@ -1427,9 +1623,13 @@ export function SystemsViewport3D({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: '#f8fafc' }}>
-                {toolMode === 'place_trigger' ? 'Place Trigger' :
-                 toolMode === 'place_light' ? 'Place Light / Bulb' :
-                 toolMode === 'place_prop' ? 'Place Prop / Gauge' : 'Place Internal Camera'}
+                {toolMode === 'place_trigger'
+                  ? 'Place Trigger'
+                  : toolMode === 'place_light'
+                    ? 'Place Light / Bulb'
+                    : toolMode === 'place_prop'
+                      ? 'Place Prop / Gauge'
+                      : 'Place Internal Camera'}
               </span>
               <button
                 type="button"
@@ -1449,7 +1649,7 @@ export function SystemsViewport3D({
                 {[
                   { id: 'bulb', label: '0.40 Bulb (slots2)' },
                   { id: 'spotlight', label: 'Spotlight (props)' }
-                ].map(opt => (
+                ].map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
@@ -1470,7 +1670,10 @@ export function SystemsViewport3D({
               value={placeTargetPart || overview?.partNames?.[0] || 'main'}
               onChange={(val) => setPlaceTargetPart(val)}
               title="Target JBeam Part"
-              options={(overview?.partNames?.length ? overview.partNames : ['main']).map(pn => ({ value: pn, label: pn }))}
+              options={(overview?.partNames?.length ? overview.partNames : ['main']).map((pn) => ({
+                value: pn,
+                label: pn
+              }))}
             />
 
             <input
@@ -1478,16 +1681,20 @@ export function SystemsViewport3D({
               className="mech-prop-input"
               value={placeId}
               onChange={(e) => setPlaceId(e.target.value)}
-              placeholder={toolMode === 'place_prop' ? 'Mesh name (e.g. steeringwheel)' : 'ID / Name'}
+              placeholder={
+                toolMode === 'place_prop' ? 'Mesh name (e.g. steeringwheel)' : 'ID / Name'
+              }
               style={{ fontSize: 11, padding: '4px 7px' }}
             />
 
             {toolMode === 'place_trigger' && (
               <CustomSelect value={placeAction} onChange={(val) => setPlaceAction(val)}>
-                {TRIGGER_ACTIONS.map(grp => (
+                {TRIGGER_ACTIONS.map((grp) => (
                   <optgroup key={grp.group} label={grp.group}>
-                    {grp.actions.map(act => (
-                      <option key={act.id} value={act.id}>{act.label} ({act.id})</option>
+                    {grp.actions.map((act) => (
+                      <option key={act.id} value={act.id}>
+                        {act.label} ({act.id})
+                      </option>
                     ))}
                   </optgroup>
                 ))}
@@ -1499,13 +1706,13 @@ export function SystemsViewport3D({
                 <CustomSelect
                   value={placeElectric}
                   onChange={(val) => setPlaceElectric(val)}
-                  options={COMMON_ELECTRICS.map(el => ({ value: el, label: el }))}
+                  options={COMMON_ELECTRICS.map((el) => ({ value: el, label: el }))}
                 />
                 {placeLightKind === 'bulb' && (
                   <CustomSelect
                     value={placeBulbType}
                     onChange={(val) => setPlaceBulbType(val)}
-                    options={BULB_TYPES.map(b => ({ value: b.id, label: `${b.use} (${b.id})` }))}
+                    options={BULB_TYPES.map((b) => ({ value: b.id, label: `${b.use} (${b.id})` }))}
                   />
                 )}
               </>
@@ -1513,11 +1720,19 @@ export function SystemsViewport3D({
 
             <div style={{ fontSize: 10, color: '#94a3b8', lineHeight: 1.35 }}>
               {Array.isArray(pendingPlacement?.posBng) && pendingPlacement.posBng.length >= 3 ? (
-                <span style={{ color: '#38bdf8' }} title={`Nearest nodes: ${pendingPlacement.nearestNodes?.join(', ')}`}>
-                  Picked: [{pendingPlacement.posBng.map(n => (Number(n) || 0).toFixed(2)).join(', ')}] · {pendingPlacement.nearestNodes?.[0]}
+                <span
+                  style={{ color: '#38bdf8' }}
+                  title={`Nearest nodes: ${pendingPlacement.nearestNodes?.join(', ')}`}
+                >
+                  Picked: [
+                  {pendingPlacement.posBng.map((n) => (Number(n) || 0).toFixed(2)).join(', ')}] ·{' '}
+                  {pendingPlacement.nearestNodes?.[0]}
                 </span>
               ) : (
-                <span>Click vehicle in 3D to pick position (<strong>Shift+Click</strong> places immediately)</span>
+                <span>
+                  Click vehicle in 3D to pick position (<strong>Shift+Click</strong> places
+                  immediately)
+                </span>
               )}
             </div>
 
@@ -1537,9 +1752,13 @@ export function SystemsViewport3D({
                   className="ws-action-btn primary"
                   onClick={async () => {
                     const resolvedKind =
-                      toolMode === 'place_trigger' ? 'trigger' :
-                      toolMode === 'place_light' ? placeLightKind :
-                      toolMode === 'place_camera' ? 'camera' : 'prop';
+                      toolMode === 'place_trigger'
+                        ? 'trigger'
+                        : toolMode === 'place_light'
+                          ? placeLightKind
+                          : toolMode === 'place_camera'
+                            ? 'camera'
+                            : 'prop';
                     const ok = await onCreateSystemItem({
                       kind: resolvedKind,
                       partName: placeTargetPart || overview?.partNames?.[0] || 'main',
@@ -1572,7 +1791,7 @@ export function SystemsViewport3D({
           onFit={() => framePoint([0, 0, 0.7], 3.2)}
           viewPreset={viewPreset}
           isPanMode={isPanMode}
-          onTogglePan={() => setIsPanMode(prev => !prev)}
+          onTogglePan={() => setIsPanMode((prev) => !prev)}
         />
       </div>
 
@@ -1595,15 +1814,30 @@ export function SystemsViewport3D({
           }}
         >
           <strong style={{ color: '#fbbf24' }}>{hoveredTrigger.label}</strong>
-          <span style={{ color: '#94a3b8' }}> · Shift+Click or Double-Click: {hoveredTrigger.actionLabel}</span>
+          <span style={{ color: '#94a3b8' }}>
+            {' '}
+            · Shift+Click or Double-Click: {hoveredTrigger.actionLabel}
+          </span>
         </div>
       )}
 
       <div className="mech-vp-legend">
-        <span><i style={{ background: '#f59e0b' }} />Triggers (Shift+Click / Double-Click to interact)</span>
-        <span><i style={{ background: '#fde047' }} />Light Cones</span>
-        <span><i style={{ background: '#a78bfa' }} />Props</span>
-        <span><i style={{ background: '#34d399' }} />Cameras</span>
+        <span>
+          <i style={{ background: '#f59e0b' }} />
+          Triggers (Shift+Click / Double-Click to interact)
+        </span>
+        <span>
+          <i style={{ background: '#fde047' }} />
+          Light Cones
+        </span>
+        <span>
+          <i style={{ background: '#a78bfa' }} />
+          Props
+        </span>
+        <span>
+          <i style={{ background: '#34d399' }} />
+          Cameras
+        </span>
       </div>
     </div>
   );

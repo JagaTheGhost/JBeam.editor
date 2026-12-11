@@ -193,7 +193,7 @@ export function useViewportScene({
 
     // Environment (Ground grid & Origin axes)
     const envGroup = buildEnvironmentGroup();
-    envGroup.visible = (appSettings?.showGrid !== false);
+    envGroup.visible = appSettings?.showGrid !== false;
     scene.add(envGroup);
     envGroupRef.current = envGroup;
 
@@ -268,7 +268,10 @@ export function useViewportScene({
     snapRingRef.current = snapRing;
 
     // 4. Rubber-band line for +Beam and +Tri
-    const lineGeom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const lineGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(),
+      new THREE.Vector3()
+    ]);
     const lineMat = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
       linewidth: 3,
@@ -412,18 +415,26 @@ export function useViewportScene({
       }
 
       for (const seg of segments) {
-        const targetAttr = seg.isVirtual ? virtualPosAttr : (seg.isSupport ? supportPosAttr : posAttr);
+        const targetAttr = seg.isVirtual
+          ? virtualPosAttr
+          : seg.isSupport
+            ? supportPosAttr
+            : posAttr;
         if (!targetAttr) continue;
 
         if (nodeMeshMap.has(seg.id1)) {
           const p = nodeMeshMap.get(seg.id1);
           targetAttr.setXYZ(seg.vertexIdx1, p.x, p.y, p.z);
-          if (seg.isVirtual) virtualModified = true; else if (seg.isSupport) supportModified = true; else beamModified = true;
+          if (seg.isVirtual) virtualModified = true;
+          else if (seg.isSupport) supportModified = true;
+          else beamModified = true;
         }
         if (nodeMeshMap.has(seg.id2)) {
           const p = nodeMeshMap.get(seg.id2);
           targetAttr.setXYZ(seg.vertexIdx2, p.x, p.y, p.z);
-          if (seg.isVirtual) virtualModified = true; else if (seg.isSupport) supportModified = true; else beamModified = true;
+          if (seg.isVirtual) virtualModified = true;
+          else if (seg.isSupport) supportModified = true;
+          else beamModified = true;
         }
       }
       if (beamModified && posAttr) {
@@ -472,7 +483,7 @@ export function useViewportScene({
             _pBScratch.fromBufferAttribute(supportPosAttr, seg.vertexIdx2);
             _dirScratch.subVectors(_pBScratch, _pAScratch);
             const len = _dirScratch.length();
-            const dashLen = len > 0.001 ? (len / (dashesPerSeg * 2)) : 0;
+            const dashLen = len > 0.001 ? len / (dashesPerSeg * 2) : 0;
             if (len > 0.001) {
               _dummyObj.quaternion.setFromUnitVectors(_upScratch, _dirScratch.divideScalar(len));
             }
@@ -508,13 +519,17 @@ export function useViewportScene({
           const mirrorStarts = new Map();
           const curMulti = multiSelectedNodesRef.current || [];
           for (const nid of curMulti) {
-            const m = nodesGroupRef.current?.children.find(c => matchesNode(c, nid) && !c.userData?.isNonActive);
+            const m = nodesGroupRef.current?.children.find(
+              (c) => matchesNode(c, nid) && !c.userData?.isNonActive
+            );
             if (m) {
               nodeStarts.set(nid, m.position.clone());
               if (symmetryEnabledRef.current) {
                 const mirrorId = getSymmetricNodeId(nid);
                 if (mirrorId && mirrorId !== nid) {
-                  const mMesh = nodesGroupRef.current?.children.find(c => matchesNode(c, mirrorId) && !c.userData?.isNonActive);
+                  const mMesh = nodesGroupRef.current?.children.find(
+                    (c) => matchesNode(c, mirrorId) && !c.userData?.isNonActive
+                  );
                   if (mMesh) mirrorStarts.set(mirrorId, mMesh.position.clone());
                 }
               }
@@ -536,7 +551,9 @@ export function useViewportScene({
             const batch = [];
             const processedIds = new Set();
             for (const nid of nodeStarts.keys()) {
-              const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, nid) && !c.userData?.isNonActive);
+              const mesh = nodesGroupRef.current?.children.find(
+                (c) => matchesNode(c, nid) && !c.userData?.isNonActive
+              );
               if (mesh) {
                 const newPos = threeToBeamng(mesh.position.x, mesh.position.y, mesh.position.z);
                 batch.push({ id: nid, pos: newPos });
@@ -546,7 +563,9 @@ export function useViewportScene({
             if (symmetryEnabledRef.current) {
               for (const mid of mirrorStarts.keys()) {
                 if (processedIds.has(mid)) continue;
-                const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, mid) && !c.userData?.isNonActive);
+                const mesh = nodesGroupRef.current?.children.find(
+                  (c) => matchesNode(c, mid) && !c.userData?.isNonActive
+                );
                 if (mesh) {
                   const newPos = threeToBeamng(mesh.position.x, mesh.position.y, mesh.position.z);
                   batch.push({ id: mid, pos: newPos });
@@ -558,7 +577,11 @@ export function useViewportScene({
               onNodeMovedRef.current(batch);
             }
           }
-          multiDragStateRef.current = { pivotStart: null, nodeStarts: new Map(), mirrorStarts: new Map() };
+          multiDragStateRef.current = {
+            pivotStart: null,
+            nodeStarts: new Map(),
+            mirrorStarts: new Map()
+          };
         } else if (attachedMesh && attachedMesh.userData?.id) {
           const newPos = threeToBeamng(
             attachedMesh.position.x,
@@ -586,12 +609,16 @@ export function useViewportScene({
 
       // Case A: Multi-node transformation via selection centroid pivot
       if (attachedMesh === multiSelectPivotRef.current && multiDragStateRef.current.pivotStart) {
-        const delta = multiSelectPivotRef.current.position.clone().sub(multiDragStateRef.current.pivotStart);
+        const delta = multiSelectPivotRef.current.position
+          .clone()
+          .sub(multiDragStateRef.current.pivotStart);
         const { nodeStarts, mirrorStarts } = multiDragStateRef.current;
         const movedIds = new Set();
 
         for (const [nid, sPos] of nodeStarts.entries()) {
-          const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, nid) && !c.userData?.isNonActive);
+          const mesh = nodesGroupRef.current?.children.find(
+            (c) => matchesNode(c, nid) && !c.userData?.isNonActive
+          );
           if (mesh) {
             mesh.position.copy(sPos.clone().add(delta));
             mesh.updateMatrix();
@@ -602,7 +629,9 @@ export function useViewportScene({
         if (symmetryEnabledRef.current) {
           const mirrorDelta = new THREE.Vector3(-delta.x, delta.y, delta.z);
           for (const [mirrorId, sPos] of mirrorStarts.entries()) {
-            const mesh = nodesGroupRef.current?.children.find(c => matchesNode(c, mirrorId) && !c.userData?.isNonActive);
+            const mesh = nodesGroupRef.current?.children.find(
+              (c) => matchesNode(c, mirrorId) && !c.userData?.isNonActive
+            );
             if (mesh) {
               mesh.position.copy(sPos.clone().add(mirrorDelta));
               mesh.updateMatrix();
@@ -619,7 +648,10 @@ export function useViewportScene({
       if (attachedMesh.userData?.id) {
         // Direct DAE Mesh Magnetic Vertex Snapping
         if (snapToMeshVertexRef.current && visualMeshManagerRef.current) {
-          const meshSnap = visualMeshManagerRef.current.findClosestVertex(attachedMesh.position, 0.35);
+          const meshSnap = visualMeshManagerRef.current.findClosestVertex(
+            attachedMesh.position,
+            0.35
+          );
           if (meshSnap.found && meshSnap.point) {
             attachedMesh.position.copy(meshSnap.point);
           }
@@ -635,9 +667,15 @@ export function useViewportScene({
         if (symmetryEnabledRef.current) {
           mirrorId = getSymmetricNodeId(attachedMesh.userData.id);
           if (mirrorId && nodesGroupRef.current) {
-            const mirroredMesh = nodesGroupRef.current.children.find(c => c.userData?.id === mirrorId && !c.userData?.isNonActive);
+            const mirroredMesh = nodesGroupRef.current.children.find(
+              (c) => c.userData?.id === mirrorId && !c.userData?.isNonActive
+            );
             if (mirroredMesh) {
-              mirroredMesh.position.set(-attachedMesh.position.x, attachedMesh.position.y, attachedMesh.position.z);
+              mirroredMesh.position.set(
+                -attachedMesh.position.x,
+                attachedMesh.position.y,
+                attachedMesh.position.z
+              );
               mirroredMesh.updateMatrix();
             }
           }
@@ -660,7 +698,11 @@ export function useViewportScene({
     // High-precision node snapping helper (direct raycast + screen proximity fallback)
     const findHoveredOrNearNode = (clientX, clientY, maxScreenDistance = 18) => {
       if (!nodesGroupRef.current || !nodesGroupRef.current.parent || !camera) return null;
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) return null;
+      if (
+        !jbeamPartsRef.current ||
+        Object.keys(jbeamPartsRef.current).filter((k) => k !== '__meta').length === 0
+      )
+        return null;
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -668,7 +710,7 @@ export function useViewportScene({
 
       // 1. Direct mesh intersection (skip hidden/un-isolated nodes)
       const hits = raycaster.intersectObjects(nodesGroupRef.current.children, false);
-      const visibleHit = hits.find(h => h.object.visible && h.object.userData?.id);
+      const visibleHit = hits.find((h) => h.object.visible && h.object.userData?.id);
       if (visibleHit) {
         return visibleHit.object;
       }
@@ -708,8 +750,13 @@ export function useViewportScene({
     // Find nearest beam segment under mouse pointer (using screen-space projection for effortless clicking at any zoom distance)
     const findHoveredBeamSegment = (clientX, clientY, maxScreenDistance = 20) => {
       const beamsGroup = beamsGroupRef.current;
-      if (!beamsGroup || !beamsGroup.parent || !beamsGroup.userData?.beamSegments || !camera) return null;
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) return null;
+      if (!beamsGroup || !beamsGroup.parent || !beamsGroup.userData?.beamSegments || !camera)
+        return null;
+      if (
+        !jbeamPartsRef.current ||
+        Object.keys(jbeamPartsRef.current).filter((k) => k !== '__meta').length === 0
+      )
+        return null;
       const segments = beamsGroup.userData.beamSegments;
       const rect = renderer.domElement.getBoundingClientRect();
       const mx = clientX - rect.left;
@@ -740,7 +787,7 @@ export function useViewportScene({
 
           const isSignificantlyCloserOnScreen = distSq < minScreenDistSq - 16;
           const isComparableScreenDist = Math.abs(distSq - minScreenDistSq) <= 16;
-          const isCloserInDepth = isComparableScreenDist && (camDist < closestCamDist);
+          const isCloserInDepth = isComparableScreenDist && camDist < closestCamDist;
 
           if (isSignificantlyCloserOnScreen || isCloserInDepth || !bestSeg) {
             minScreenDistSq = distSq;
@@ -766,7 +813,10 @@ export function useViewportScene({
       raycaster.setFromCamera(mouse, camera);
 
       // Height/depth reference: selected node, orbit target, or default vehicle center
-      let refPt = (orbitControls && orbitControls.target) ? orbitControls.target.clone() : new THREE.Vector3(0, 0.5, 0);
+      let refPt =
+        orbitControls && orbitControls.target
+          ? orbitControls.target.clone()
+          : new THREE.Vector3(0, 0.5, 0);
       if (selectedNodeId && nodePosMapRef.current && nodePosMapRef.current.has(selectedNodeId)) {
         refPt = nodePosMapRef.current.get(selectedNodeId).clone();
       }
@@ -878,7 +928,11 @@ export function useViewportScene({
     // Pointer Move Handler for live hover cues & creation previews
     const handlePointerMove = (e) => {
       // If user is dragging or interacting with the transform gizmo, skip hover updates
-      if (isTransformDraggingRef.current || isTransformInteractingRef.current || (transformControlsRef.current && transformControlsRef.current.dragging)) {
+      if (
+        isTransformDraggingRef.current ||
+        isTransformInteractingRef.current ||
+        (transformControlsRef.current && transformControlsRef.current.dragging)
+      ) {
         return;
       }
 
@@ -894,16 +948,28 @@ export function useViewportScene({
 
       const curTool = activeToolRef.current;
 
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) {
+      if (
+        !jbeamPartsRef.current ||
+        Object.keys(jbeamPartsRef.current).filter((k) => k !== '__meta').length === 0
+      ) {
         hoveredNodeIdRef.current = null;
         setHoveredNodeId(null);
         hoveredNodeInfoRef.current = null;
         setHoveredNodeInfo(null);
         hoveredBeamRef.current = null;
         setHoveredBeamInfo(null);
-        if (ghostMeshRef.current) { ghostMeshRef.current.position.set(0, -9999, 0); ghostMeshRef.current.visible = false; }
-        if (mirrorGhostMeshRef.current) { mirrorGhostMeshRef.current.position.set(0, -9999, 0); mirrorGhostMeshRef.current.visible = false; }
-        if (snapRingRef.current) { snapRingRef.current.position.set(0, -9999, 0); snapRingRef.current.visible = false; }
+        if (ghostMeshRef.current) {
+          ghostMeshRef.current.position.set(0, -9999, 0);
+          ghostMeshRef.current.visible = false;
+        }
+        if (mirrorGhostMeshRef.current) {
+          mirrorGhostMeshRef.current.position.set(0, -9999, 0);
+          mirrorGhostMeshRef.current.visible = false;
+        }
+        if (snapRingRef.current) {
+          snapRingRef.current.position.set(0, -9999, 0);
+          snapRingRef.current.visible = false;
+        }
         if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
         if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
         if (normalArrowRef.current) normalArrowRef.current.visible = false;
@@ -912,7 +978,12 @@ export function useViewportScene({
         return;
       }
 
-      const selFilter = selectableFilterRef?.current || { nodes: true, beams: true, triangles: true, wheels: true };
+      const selFilter = selectableFilterRef?.current || {
+        nodes: true,
+        beams: true,
+        triangles: true,
+        wheels: true
+      };
       const allowNodeHover = curTool !== 'select' || selFilter.nodes !== false;
       const hitNode = allowNodeHover ? findHoveredOrNearNode(e.clientX, e.clientY) : null;
 
@@ -942,7 +1013,10 @@ export function useViewportScene({
       }
 
       // 2. Mode-Specific Visual Feedback
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) {
+      if (
+        !jbeamPartsRef.current ||
+        Object.keys(jbeamPartsRef.current).filter((k) => k !== '__meta').length === 0
+      ) {
         hoveredBeamRef.current = null;
         setHoveredBeamInfo(null);
         ghostMesh.position.set(0, -9999, 0);
@@ -968,9 +1042,17 @@ export function useViewportScene({
           ghostMesh.position.copy(hitBeam.pointOnBeam);
           ghostMesh.visible = true;
 
-          const bPos = threeToBeamng(hitBeam.pointOnBeam.x, hitBeam.pointOnBeam.y, hitBeam.pointOnBeam.z);
+          const bPos = threeToBeamng(
+            hitBeam.pointOnBeam.x,
+            hitBeam.pointOnBeam.y,
+            hitBeam.pointOnBeam.z
+          );
           if (symmetryEnabledRef.current && Math.abs(bPos[0]) > 0.005) {
-            mirrorGhostMesh.position.set(-hitBeam.pointOnBeam.x, hitBeam.pointOnBeam.y, hitBeam.pointOnBeam.z);
+            mirrorGhostMesh.position.set(
+              -hitBeam.pointOnBeam.x,
+              hitBeam.pointOnBeam.y,
+              hitBeam.pointOnBeam.z
+            );
             mirrorGhostMesh.visible = true;
           } else {
             mirrorGhostMesh.visible = false;
@@ -998,7 +1080,11 @@ export function useViewportScene({
           }
 
           if (symmetryEnabledRef.current && Math.abs(placement.beamngPos[0]) > 0.005) {
-            mirrorGhostMesh.position.set(-placement.threePoint.x, placement.threePoint.y, placement.threePoint.z);
+            mirrorGhostMesh.position.set(
+              -placement.threePoint.x,
+              placement.threePoint.y,
+              placement.threePoint.z
+            );
             mirrorGhostMesh.visible = true;
           } else {
             mirrorGhostMesh.visible = false;
@@ -1026,17 +1112,21 @@ export function useViewportScene({
 
         if (pendingBeamStartRef.current && targetPos) {
           const startData = pendingBeamStartRef.current;
-          const startPos = startData.pos || (typeof startData === 'string' && nodePosMapRef.current ? nodePosMapRef.current.get(startData) : null);
+          const startPos =
+            startData.pos ||
+            (typeof startData === 'string' && nodePosMapRef.current
+              ? nodePosMapRef.current.get(startData)
+              : null);
           if (startPos) {
             rubberBandLine.geometry.setFromPoints([startPos, targetPos]);
             rubberBandLine.visible = true;
             const dist = startPos.distanceTo(targetPos);
             setBeamLength(dist);
 
-            const isCrossPart = hitNode && (
-              hitNode.userData.partName !== startData.partName ||
-              Boolean(hitNode.userData.isNonActive) !== Boolean(startData.isNonActive)
-            );
+            const isCrossPart =
+              hitNode &&
+              (hitNode.userData.partName !== startData.partName ||
+                Boolean(hitNode.userData.isNonActive) !== Boolean(startData.isNonActive));
             if (isCrossPart) {
               rubberBandLine.material.color.setHex(0xf59e0b); // Bright Amber / Gold for cross-part mount preview!
             } else {
@@ -1148,7 +1238,12 @@ export function useViewportScene({
             const vA = new THREE.Vector3().subVectors(p1, p0);
             const vB = new THREE.Vector3().subVectors(p2, p0);
             const normal = new THREE.Vector3().crossVectors(vA, vB).normalize();
-            const center = new THREE.Vector3().add(p0).add(p1).add(p2).add(targetPos).divideScalar(4);
+            const center = new THREE.Vector3()
+              .add(p0)
+              .add(p1)
+              .add(p2)
+              .add(targetPos)
+              .divideScalar(4);
 
             normalArrow.position.copy(center);
             normalArrow.setDirection(normal);
@@ -1176,7 +1271,10 @@ export function useViewportScene({
       const curTool = activeToolRef.current;
 
       // If user presses pointer on the TransformControls gizmo axis, disable OrbitControls so dragging doesn't rotate camera
-      if (transformControlsRef.current && (transformControlsRef.current.dragging || transformControlsRef.current.axis !== null)) {
+      if (
+        transformControlsRef.current &&
+        (transformControlsRef.current.dragging || transformControlsRef.current.axis !== null)
+      ) {
         if (orbitControls) orbitControls.enabled = false;
       }
 
@@ -1196,7 +1294,7 @@ export function useViewportScene({
       if (e.button !== 0) return; // Only process left click
 
       // If user was actively dragging the transform gizmo, do NOT process click raycast or deselect
-      const justDraggedTransform = (Date.now() - (justFinishedTransformDragRef.current || 0)) < 250;
+      const justDraggedTransform = Date.now() - (justFinishedTransformDragRef.current || 0) < 250;
       const wasTransformDragging = isTransformDraggingRef.current || justDraggedTransform;
 
       isTransformInteractingRef.current = false;
@@ -1219,16 +1317,28 @@ export function useViewportScene({
 
       const curTool = activeToolRef.current;
 
-      if (!jbeamPartsRef.current || Object.keys(jbeamPartsRef.current).filter(k => k !== '__meta').length === 0) {
+      if (
+        !jbeamPartsRef.current ||
+        Object.keys(jbeamPartsRef.current).filter((k) => k !== '__meta').length === 0
+      ) {
         hoveredNodeIdRef.current = null;
         setHoveredNodeId(null);
         hoveredNodeInfoRef.current = null;
         setHoveredNodeInfo(null);
         hoveredBeamRef.current = null;
         setHoveredBeamInfo(null);
-        if (ghostMeshRef.current) { ghostMeshRef.current.position.set(0, -9999, 0); ghostMeshRef.current.visible = false; }
-        if (mirrorGhostMeshRef.current) { mirrorGhostMeshRef.current.position.set(0, -9999, 0); mirrorGhostMeshRef.current.visible = false; }
-        if (snapRingRef.current) { snapRingRef.current.position.set(0, -9999, 0); snapRingRef.current.visible = false; }
+        if (ghostMeshRef.current) {
+          ghostMeshRef.current.position.set(0, -9999, 0);
+          ghostMeshRef.current.visible = false;
+        }
+        if (mirrorGhostMeshRef.current) {
+          mirrorGhostMeshRef.current.position.set(0, -9999, 0);
+          mirrorGhostMeshRef.current.visible = false;
+        }
+        if (snapRingRef.current) {
+          snapRingRef.current.position.set(0, -9999, 0);
+          snapRingRef.current.visible = false;
+        }
         if (rubberBandLineRef.current) rubberBandLineRef.current.visible = false;
         if (triPreviewMeshRef.current) triPreviewMeshRef.current.visible = false;
         if (normalArrowRef.current) normalArrowRef.current.visible = false;
@@ -1237,7 +1347,12 @@ export function useViewportScene({
         return;
       }
 
-      const selFilter = selectableFilterRef?.current || { nodes: true, beams: true, triangles: true, wheels: true };
+      const selFilter = selectableFilterRef?.current || {
+        nodes: true,
+        beams: true,
+        triangles: true,
+        wheels: true
+      };
       const allowNodeHover = curTool !== 'select' || selFilter.nodes !== false;
       const hitNode = allowNodeHover ? findHoveredOrNearNode(e.clientX, e.clientY) : null;
 
@@ -1246,7 +1361,11 @@ export function useViewportScene({
           // If hovering over an existing beam, subdivide it by inserting a node in between!
           if (hoveredBeamRef.current) {
             const hitBeam = hoveredBeamRef.current;
-            const bPos = threeToBeamng(hitBeam.pointOnBeam.x, hitBeam.pointOnBeam.y, hitBeam.pointOnBeam.z);
+            const bPos = threeToBeamng(
+              hitBeam.pointOnBeam.x,
+              hitBeam.pointOnBeam.y,
+              hitBeam.pointOnBeam.z
+            );
             if (onSubdivideBeamRef.current) {
               onSubdivideBeamRef.current({
                 partName: hitBeam.partName,
@@ -1297,14 +1416,25 @@ export function useViewportScene({
               return;
             }
 
-            const isCrossPart = startData.partName !== nPart || startData.isNonActive !== isNonActive || startData.isExternal !== isExternal;
-            const hasCollision = isCrossPart && (startData.id === nid);
+            const isCrossPart =
+              startData.partName !== nPart ||
+              startData.isNonActive !== isNonActive ||
+              startData.isExternal !== isExternal;
+            const hasCollision = isCrossPart && startData.id === nid;
             const presetProps = BEAM_PRESETS[beamPresetRef.current]?.properties || {};
 
             if (onAddBeamRef.current) {
               onAddBeamRef.current(startData.id, nid, presetProps, isCrossPart, {
                 startData,
-                endData: { id: nid, partName: nPart, tabTitle: nTab, isNonActive, isExternal, pos: hitNode.position.clone(), mesh: hitNode },
+                endData: {
+                  id: nid,
+                  partName: nPart,
+                  tabTitle: nTab,
+                  isNonActive,
+                  isExternal,
+                  pos: hitNode.position.clone(),
+                  mesh: hitNode
+                },
                 hasCollision
               });
             }
@@ -1405,7 +1535,7 @@ export function useViewportScene({
           const placement = resolveNodePlacementPoint(e.clientX, e.clientY);
           if (placement) {
             const bPos = placement.beamngPos;
-            const refNodeId = selectedNodeId || (multiSelectedNodesRef.current[0]);
+            const refNodeId = selectedNodeId || multiSelectedNodesRef.current[0];
             let delta = [0, -0.3, 0];
             if (refNodeId && nodePosMapRef.current && nodePosMapRef.current.has(refNodeId)) {
               const refThree = nodePosMapRef.current.get(refNodeId);
@@ -1481,7 +1611,10 @@ export function useViewportScene({
 
       if (selFilter.nodes !== false && nodesGroupRef.current && camera) {
         // Direct raycast hit takes absolute precedence (screenDist = 0)
-        const directNodeHits = raycaster.intersectObjects(nodesGroupRef.current.children || [], false);
+        const directNodeHits = raycaster.intersectObjects(
+          nodesGroupRef.current.children || [],
+          false
+        );
         if (directNodeHits.length > 0 && directNodeHits[0].object.userData?.id) {
           nearestNode = { mesh: directNodeHits[0].object, screenDist: 0 };
         } else {
@@ -1502,13 +1635,16 @@ export function useViewportScene({
       }
 
       // 2. Screen-Space Beam Proximity (16px tolerance)
-      const hitBeam = selFilter.beams !== false ? findHoveredBeamSegment(e.clientX, e.clientY, 16) : null;
+      const hitBeam =
+        selFilter.beams !== false ? findHoveredBeamSegment(e.clientX, e.clientY, 16) : null;
 
       // 3. 3D Surface Face Raycasting (Triangles & Quads)
       const surfacesGroup = surfacesGroupRef.current;
       let surfaceHitMeta = null;
       if (selFilter.triangles !== false && surfacesGroup && surfacesGroup.children.length > 0) {
-        const surfaceMeshes = surfacesGroup.children.filter(c => c.userData?.type === 'surface_mesh');
+        const surfaceMeshes = surfacesGroup.children.filter(
+          (c) => c.userData?.type === 'surface_mesh'
+        );
         if (surfaceMeshes.length > 0) {
           const sHits = raycaster.intersectObjects(surfaceMeshes, false);
           if (sHits.length > 0) {
@@ -1544,7 +1680,7 @@ export function useViewportScene({
         const nid = targetNode.userData.id;
         if (e.shiftKey || e.ctrlKey) {
           const prev = multiSelectedNodesRef.current || [];
-          const next = prev.includes(nid) ? prev.filter(x => x !== nid) : [...prev, nid];
+          const next = prev.includes(nid) ? prev.filter((x) => x !== nid) : [...prev, nid];
           setMultiSelectedNodes(next);
           multiSelectedNodesRef.current = next;
           updateTransformGizmoAttachmentRef.current?.(next, next[next.length - 1]);
@@ -1559,7 +1695,11 @@ export function useViewportScene({
         } else {
           setMultiSelectedNodes([nid]);
           multiSelectedNodesRef.current = [nid];
-          if (!isReadOnlyModeRef.current && transformControlsRef.current && (activeToolRef.current === 'select' || activeToolRef.current === 'boxSelect')) {
+          if (
+            !isReadOnlyModeRef.current &&
+            transformControlsRef.current &&
+            (activeToolRef.current === 'select' || activeToolRef.current === 'boxSelect')
+          ) {
             transformControlsRef.current.attach(targetNode);
           }
           if (onSelectNodeRef.current) onSelectNodeRef.current(nid);
@@ -1572,13 +1712,17 @@ export function useViewportScene({
         setMultiSelectedNodes([]);
         multiSelectedNodesRef.current = [];
         if (onSelectBeamRef.current) {
-          onSelectBeamRef.current(hitBeam.partName, hitBeam.beamKey, hitBeam.beamData || {
-            'id1:': hitBeam.id1,
-            'id2:': hitBeam.id2,
-            beamType: hitBeam.beamType,
-            partName: hitBeam.partName,
-            beamKey: hitBeam.beamKey
-          });
+          onSelectBeamRef.current(
+            hitBeam.partName,
+            hitBeam.beamKey,
+            hitBeam.beamData || {
+              'id1:': hitBeam.id1,
+              'id2:': hitBeam.id2,
+              beamType: hitBeam.beamType,
+              partName: hitBeam.partName,
+              beamKey: hitBeam.beamKey
+            }
+          );
         }
         return;
       }
@@ -1596,7 +1740,11 @@ export function useViewportScene({
 
       // Check Pressure Wheels 3D raycasting
       let hitWheel = null;
-      if (selFilter.wheels !== false && pressureWheelsGroupRef.current && pressureWheelsGroupRef.current.children.length > 0) {
+      if (
+        selFilter.wheels !== false &&
+        pressureWheelsGroupRef.current &&
+        pressureWheelsGroupRef.current.children.length > 0
+      ) {
         const wheelHits = raycaster.intersectObjects(pressureWheelsGroupRef.current.children, true);
         if (wheelHits.length > 0) {
           let curr = wheelHits[0].object;
@@ -1622,7 +1770,11 @@ export function useViewportScene({
 
       // Check Torsion Bars 3D raycasting
       let hitTorsionBar = null;
-      if (selFilter.wheels !== false && torsionBarsGroupRef.current && torsionBarsGroupRef.current.children.length > 0) {
+      if (
+        selFilter.wheels !== false &&
+        torsionBarsGroupRef.current &&
+        torsionBarsGroupRef.current.children.length > 0
+      ) {
         const tbHits = raycaster.intersectObjects(torsionBarsGroupRef.current.children, true);
         if (tbHits.length > 0) {
           let curr = tbHits[0].object;
@@ -1648,7 +1800,11 @@ export function useViewportScene({
 
       // Check SlideNodes & Rails 3D raycasting
       let hitSlideNodeOrRail = null;
-      if (selFilter.wheels !== false && slideNodesGroupRef.current && slideNodesGroupRef.current.children.length > 0) {
+      if (
+        selFilter.wheels !== false &&
+        slideNodesGroupRef.current &&
+        slideNodesGroupRef.current.children.length > 0
+      ) {
         const snHits = raycaster.intersectObjects(slideNodesGroupRef.current.children, true);
         if (snHits.length > 0) {
           let curr = snHits[0].object;
@@ -1674,7 +1830,11 @@ export function useViewportScene({
 
       // Check Mechanisms (Thrusters, Couplers, Props, Lights) 3D raycasting
       let hitMechanism = null;
-      if (selFilter.wheels !== false && mechanismsGroupRef.current && mechanismsGroupRef.current.children.length > 0) {
+      if (
+        selFilter.wheels !== false &&
+        mechanismsGroupRef.current &&
+        mechanismsGroupRef.current.children.length > 0
+      ) {
         const mechHits = raycaster.intersectObjects(mechanismsGroupRef.current.children, true);
         if (mechHits.length > 0) {
           let curr = mechHits[0].object;
@@ -1700,7 +1860,12 @@ export function useViewportScene({
 
       // Direct 3D Submesh Raycasting (Collada .dae Visual Mesh Panel)
       const visualMeshManager = visualMeshManagerRef.current;
-      if (visualMeshManager && visualMeshManager.meshGroup && visualMeshManager.meshGroup.visible && visualMeshManager.meshGroup.children.length > 0) {
+      if (
+        visualMeshManager &&
+        visualMeshManager.meshGroup &&
+        visualMeshManager.meshGroup.visible &&
+        visualMeshManager.meshGroup.children.length > 0
+      ) {
         const rect = renderer.domElement.getBoundingClientRect();
         mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1747,13 +1912,17 @@ export function useViewportScene({
     };
 
     const handleKeyDown = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.closest('.monaco-editor')) {
+      if (
+        e.target.tagName === 'INPUT' ||
+        e.target.tagName === 'TEXTAREA' ||
+        e.target.closest('.monaco-editor')
+      ) {
         return;
       }
 
       if (e.altKey && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
-        setFocusConnectedTopology(prev => !prev);
+        setFocusConnectedTopology((prev) => !prev);
         return;
       }
 
@@ -1808,7 +1977,13 @@ export function useViewportScene({
         handlePointerMove(e);
         return;
       }
-      pendingPointerEvent = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey };
+      pendingPointerEvent = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        shiftKey: e.shiftKey,
+        altKey: e.altKey,
+        ctrlKey: e.ctrlKey
+      };
       if (pointerMoveRafId) return;
       pointerMoveRafId = requestAnimationFrame(() => {
         pointerMoveRafId = 0;
@@ -1905,5 +2080,4 @@ export function useViewportScene({
       }
     };
   }, []);
-
 }

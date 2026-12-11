@@ -12,12 +12,7 @@ const DRIVETRAIN_OPTIONS = [
   { id: 'awd', label: 'AWD', title: 'All-Wheel / 4WD' }
 ];
 
-export function NewVehicleModal({
-  isOpen,
-  onClose,
-  currentWorkspacePath,
-  onVehicleCreated
-}) {
+export function NewVehicleModal({ isOpen, onClose, currentWorkspacePath, onVehicleCreated }) {
   const defaultPreset = VEHICLE_ARCHETYPES.sports;
   const [vehicleName, setVehicleName] = useState('Apex GT');
   const [vehicleId, setVehicleId] = useState('apex_gt');
@@ -93,7 +88,8 @@ export function NewVehicleModal({
         author,
         archetype,
         drivetrain,
-        wheelbase: Number.isFinite(parsedWheelbase) && parsedWheelbase > 0 ? parsedWheelbase : undefined,
+        wheelbase:
+          Number.isFinite(parsedWheelbase) && parsedWheelbase > 0 ? parsedWheelbase : undefined,
         trackWidth: Number.isFinite(parsedTrack) && parsedTrack > 0 ? parsedTrack : undefined,
         useModFolderLayout,
         includeStarterDae
@@ -150,12 +146,12 @@ export function NewVehicleModal({
   const cleanIdPreview = sanitizeVehicleId(vehicleId) || 'new_vehicle';
   const basePath = customFolder || currentWorkspacePath;
   const destinationPreview = basePath
-    ? (useModFolderLayout
-        ? `${basePath}\\${cleanIdPreview}\\vehicles\\${cleanIdPreview}`
-        : `${basePath}\\${cleanIdPreview}`)
-    : (useModFolderLayout
-        ? `${cleanIdPreview}\\vehicles\\${cleanIdPreview}`
-        : cleanIdPreview);
+    ? useModFolderLayout
+      ? `${basePath}\\${cleanIdPreview}\\vehicles\\${cleanIdPreview}`
+      : `${basePath}\\${cleanIdPreview}`
+    : useModFolderLayout
+      ? `${cleanIdPreview}\\vehicles\\${cleanIdPreview}`
+      : cleanIdPreview;
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -172,11 +168,7 @@ export function NewVehicleModal({
 
         <form onSubmit={handleSubmit} className="wizard-form">
           <div className="modal-body">
-            {errorMsg && (
-              <div className="wizard-error-banner">
-                {errorMsg}
-              </div>
-            )}
+            {errorMsg && <div className="wizard-error-banner">{errorMsg}</div>}
 
             {/* Section 1: Vehicle Identity */}
             <div className="wizard-section">
@@ -225,11 +217,12 @@ export function NewVehicleModal({
               <div className="archetype-selector archetype-grid">
                 {Object.values(VEHICLE_ARCHETYPES).map((preset) => {
                   const selected = archetype === preset.id;
-                  const badgeText = preset.id === 'prop'
-                    ? 'Static / Rigid'
-                    : preset.id === 'none'
-                      ? 'Empty'
-                      : `${preset.wheelbase.toFixed(2)}m · ${preset.drivetrain.toUpperCase()}`;
+                  const badgeText =
+                    preset.id === 'prop'
+                      ? 'Static / Rigid'
+                      : preset.id === 'none'
+                        ? 'Empty'
+                        : `${preset.wheelbase.toFixed(2)}m · ${preset.drivetrain.toUpperCase()}`;
                   return (
                     <button
                       key={preset.id}
@@ -311,7 +304,9 @@ export function NewVehicleModal({
                   className={`wizard-toggle-chip ${useModFolderLayout ? 'active' : ''}`}
                 >
                   <span className="wizard-toggle-switch" />
-                  <span>Mod Folder Layout (<code>vehicles/{cleanIdPreview}/</code>)</span>
+                  <span>
+                    Mod Folder Layout (<code>vehicles/{cleanIdPreview}/</code>)
+                  </span>
                 </button>
 
                 <button
@@ -320,7 +315,9 @@ export function NewVehicleModal({
                   className={`wizard-toggle-chip ${includeStarterDae ? 'active' : ''}`}
                 >
                   <span className="wizard-toggle-switch" />
-                  <span>Starter 3D Mesh (<code>{cleanIdPreview}.dae</code>)</span>
+                  <span>
+                    Starter 3D Mesh (<code>{cleanIdPreview}.dae</code>)
+                  </span>
                 </button>
               </div>
             </div>
@@ -357,7 +354,12 @@ export function NewVehicleModal({
           </div>
 
           <div className="modal-footer">
-            <button type="button" className="modal-btn secondary" onClick={onClose} disabled={isSubmitting}>
+            <button
+              type="button"
+              className="modal-btn secondary"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
               Cancel
             </button>
             <button type="submit" className="modal-btn primary" disabled={isSubmitting}>

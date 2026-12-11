@@ -38,16 +38,28 @@ npm start
 
 `npm start` launches the Vite dev server and starts the Electron desktop shell once port `5173` is ready.
 
-### Running Tests & Building
-Always run the automated test suite and production build before opening a pull request:
+### Running Tests, Linting & Building
+Always run linting, formatting, the automated test suite, and production build before opening a pull request (GitHub Actions CI runs these checks on every PR):
 
 ```bash
-# Run all automated tests
+# Run all automated tests (Vitest)
 npm test --prefix jbeam-studio
+
+# Run tests in watch mode while developing
+npm run test:watch --prefix jbeam-studio
+
+# Lint code with ESLint
+npm run lint --prefix jbeam-studio
+
+# Format code with Prettier (or check formatting)
+npm run format --prefix jbeam-studio
+npm run format:check --prefix jbeam-studio
 
 # Build the Vite frontend bundle
 npm run build --prefix jbeam-studio
 ```
+
+A Husky `pre-commit` hook automatically runs `lint-staged` (ESLint + Prettier) on staged files when you commit.
 
 ---
 
@@ -61,7 +73,7 @@ Please review [`jbeam-studio/ARCHITECTURE.md`](jbeam-studio/ARCHITECTURE.md) bef
 2. **Lossless AST Editing**:
    - JBeam.editor's core guarantee is lossless `.jbeam` editing. Any 3D or inspector mutation written back to source must modify only the targeted AST ranges (`astUpdater.js`), preserving comments (`//`, `/* ... */`), formatting, and table headers.
 3. **Add or Update Tests**:
-   - New parsers, validators, AST transformations, or domain helpers should include unit tests in `jbeam-studio/test/` and be registered in `jbeam-studio/test/runner.js`.
+   - New parsers, validators, AST transformations, or domain helpers should include unit tests in `jbeam-studio/test/` (as `*.spec.js` using Vitest `describe`/`it`, or `*.test.js` exporting `run*Tests()`). Vitest automatically discovers both.
 4. **Update Documentation**:
    - If you add user-facing features, settings, or keyboard shortcuts, update `README.md`, `CHANGELOG.md`, and the relevant pages in `docs/` or `wiki/`.
 
@@ -69,10 +81,15 @@ Please review [`jbeam-studio/ARCHITECTURE.md`](jbeam-studio/ARCHITECTURE.md) bef
 
 ## Submitting Changes
 
-1. **Fork & Branch**: Create a feature or fix branch from `main` (e.g., `fix/pressurewheels-offset` or `feat/beam-diagnostics`).
-2. **Keep PRs Focused**: Submit one logical change per pull request so reviews stay fast and clear.
-3. **Verify Locally**: Ensure `npm test --prefix jbeam-studio` and `npm run build --prefix jbeam-studio` pass with zero errors.
-4. **Open a Pull Request**: Fill out the [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md) with a clear summary, testing notes, and screenshots if UI changed.
+1. **Fork & Short-Lived Branch**: Always create a short-lived, task-specific branch from `main` using a clear prefix—avoid long-lived category branches:
+   - `feat/` — new features or capabilities (e.g., `feat/beam-diagnostics`)
+   - `fix/` — bug fixes (e.g., `fix/pressurewheels-offset`)
+   - `perf/` — performance optimizations (e.g., `perf/workspace-keepalive`)
+   - `ui/` — UI/UX and styling improvements (e.g., `ui/inspector-layout`)
+   - `refactor/` — code structure & maintainability (e.g., `refactor/viewport-hooks`)
+2. **Keep PRs Focused**: Submit one logical change per pull request so reviews stay fast and merge conflicts stay minimal.
+3. **Verify Locally**: Ensure `npm run format:check --prefix jbeam-studio`, `npm run lint --prefix jbeam-studio`, `npm test --prefix jbeam-studio`, and `npm run build --prefix jbeam-studio` pass with zero errors.
+4. **Open a Pull Request**: Use a Conventional Commit PR title (`feat: ...`, `fix: ...`, `perf: ...`, `ui: ...`, `refactor: ...`) and fill out the [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md) with a clear summary, testing notes, and screenshots if UI changed. PRs are squash-merged into `main` and the branch is deleted after merge.
 
 ---
 

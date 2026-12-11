@@ -16,7 +16,7 @@ const cross = (a, b) => [
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0]
 ];
-const len = a => Math.hypot(a[0], a[1], a[2]);
+const len = (a) => Math.hypot(a[0], a[1], a[2]);
 const norm = (a) => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -36,10 +36,16 @@ export function quatFromEuler(x, y, z) {
   x *= 0.5;
   y *= 0.5;
   z *= 0.5;
-  const sx = Math.sin(x), cx = Math.cos(x);
-  const sy = Math.sin(y), cy = Math.cos(y);
-  const sz = Math.sin(z), cz = Math.cos(z);
-  const cycz = cy * cz, sysz = sy * sz, sycz = sy * cz, cysz = cy * sz;
+  const sx = Math.sin(x),
+    cx = Math.cos(x);
+  const sy = Math.sin(y),
+    cy = Math.cos(y);
+  const sz = Math.sin(z),
+    cz = Math.cos(z);
+  const cycz = cy * cz,
+    sysz = sy * sz,
+    sycz = sy * cz,
+    cysz = cy * sz;
   return {
     x: cycz * sx + sysz * cx,
     y: sycz * cx + cysz * sx,
@@ -87,7 +93,8 @@ export function quatFromDir(dir, up = [0, 0, 1]) {
     let i = 0;
     if (m[1][1] > m[0][0]) i = 1;
     if (m[2][2] > m[i][i]) i = 2;
-    const j = (i + 1) % 3, k = (j + 1) % 3;
+    const j = (i + 1) % 3,
+      k = (j + 1) % 3;
     const qq = [0, 0, 0];
     let s = Math.sqrt(m[i][i] - m[j][j] - (m[k][k] - 1));
     qq[i] = s * 0.5;
@@ -101,7 +108,7 @@ export function quatFromDir(dir, up = [0, 0, 1]) {
 
 function readXYZ(v, d = 0) {
   if (v && typeof v === 'object') {
-    const n = x => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+    const n = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
     return Array.isArray(v) ? [n(v[0]), n(v[1]), n(v[2])] : [n(v.x), n(v.y), n(v.z)];
   }
   if (typeof v === 'number' && Number.isFinite(v)) return [v, v, v];
@@ -109,14 +116,15 @@ function readXYZ(v, d = 0) {
 }
 
 export function triggerFrame(ref, px, py, baseRotDeg = [0, 0, 0]) {
-  const xa = sub(px, ref), ya = sub(py, ref);
+  const xa = sub(px, ref),
+    ya = sub(py, ref);
   if (len(xa) < 1e-5 || len(ya) < 1e-5) return null;
   const nx = norm(xa);
   const zc = cross(ya, nx);
   if (len(zc) < 1e-5) return null;
   const nz = norm(zc);
   const camUp = norm(mul(cross(nz, nx), -1));
-  const [bx, by, bz] = baseRotDeg.map(a => a * DEG);
+  const [bx, by, bz] = baseRotDeg.map((a) => a * DEG);
   let q = quatFromDir(nz);
   const rotatedUp = qrot(q, [0, 0, 1]);
   const autoYaw = Math.atan2(dot(rotatedUp, nx), dot(rotatedUp, camUp));
@@ -156,8 +164,11 @@ export function computeTriggerPlacement(triggerRow, nodesDict, slotOptions = nul
   const frame = triggerFrame(ref, px, py, readXYZ(triggerRow.baseRotation, 0));
   if (!frame) return null;
 
-  const gKey = ['baseTranslationGlobal', 'baseTranslationGlobalElastic', 'baseTranslationGlobalRigid']
-    .find(k => triggerRow[k] && typeof triggerRow[k] === 'object');
+  const gKey = [
+    'baseTranslationGlobal',
+    'baseTranslationGlobalElastic',
+    'baseTranslationGlobalRigid'
+  ].find((k) => triggerRow[k] && typeof triggerRow[k] === 'object');
   let origin;
   if (gKey) {
     const g = readXYZ(triggerRow[gKey], 0);
@@ -166,14 +177,24 @@ export function computeTriggerPlacement(triggerRow, nodesDict, slotOptions = nul
     origin = [p.x, p.y, p.z];
   } else {
     const bt = readXYZ(triggerRow.baseTranslation, 0);
-    origin = add(add(add(ref, mul(frame.nx, bt[0])), mul(frame.camUp, bt[1])), mul(frame.nz, bt[2]));
+    origin = add(
+      add(add(ref, mul(frame.nx, bt[0])), mul(frame.camUp, bt[1])),
+      mul(frame.nz, bt[2])
+    );
   }
 
   const type = triggerRow.type === 'sphere' ? 'sphere' : 'box';
-  const size = typeof triggerRow.size === 'number' ? [triggerRow.size, triggerRow.size, triggerRow.size] : readXYZ(triggerRow.size, 0.2);
-  const center = type === 'sphere'
-    ? origin
-    : add(add(add(origin, mul(frame.X, size[0] / 2)), mul(frame.Y, size[1] / 2)), mul(frame.Z, size[2] / 2));
+  const size =
+    typeof triggerRow.size === 'number'
+      ? [triggerRow.size, triggerRow.size, triggerRow.size]
+      : readXYZ(triggerRow.size, 0.2);
+  const center =
+    type === 'sphere'
+      ? origin
+      : add(
+          add(add(origin, mul(frame.X, size[0] / 2)), mul(frame.Y, size[1] / 2)),
+          mul(frame.Z, size[2] / 2)
+        );
 
   return {
     id: String(triggerRow.id || triggerRow.name || 'trigger'),

@@ -1,7 +1,15 @@
 import assert from 'assert';
 import * as THREE from 'three';
-import { buildBeamsGroup, buildNodesGroup, buildMountingJointsGroup } from '../src/features/viewport/visualizers.js';
-import { addBeamLossless, getPartPrefix, prefixAllNodesInPart } from '../src/features/jbeam/astUpdater.js';
+import {
+  buildBeamsGroup,
+  buildNodesGroup,
+  buildMountingJointsGroup
+} from '../src/features/viewport/visualizers.js';
+import {
+  addBeamLossless,
+  getPartPrefix,
+  prefixAllNodesInPart
+} from '../src/features/jbeam/astUpdater.js';
 import { validateJBeamDocument } from '../src/features/jbeam/jbeamValidator.js';
 
 export function runMultiPartLinkageTests() {
@@ -10,16 +18,50 @@ export function runMultiPartLinkageTests() {
   // Test 1: High-Contrast CAD Component Wireframe Colorization
   const mockNodes = {
     // Active Part: Engine (Component 0)
-    eng_1: { id: 'eng_1', posX: 0, posY: -1.0, posZ: 0.5, __isNonActive: false, __componentColor: '#40c4ff' },
-    eng_2: { id: 'eng_2', posX: 0.4, posY: -1.0, posZ: 0.5, __isNonActive: false, __componentColor: '#40c4ff' },
+    eng_1: {
+      id: 'eng_1',
+      posX: 0,
+      posY: -1.0,
+      posZ: 0.5,
+      __isNonActive: false,
+      __componentColor: '#40c4ff'
+    },
+    eng_2: {
+      id: 'eng_2',
+      posX: 0.4,
+      posY: -1.0,
+      posZ: 0.5,
+      __isNonActive: false,
+      __componentColor: '#40c4ff'
+    },
     // Counterpart Component: Chassis Frame (Component 1)
-    frame_mount_1: { id: 'frame_mount_1', posX: 0.02, posY: -1.02, posZ: 0.48, __isNonActive: true, __componentColor: '#f59e0b' },
-    frame_node_2: { id: 'frame_node_2', posX: 0.5, posY: -2.0, posZ: 0.3, __isNonActive: true, __componentColor: '#f59e0b' }
+    frame_mount_1: {
+      id: 'frame_mount_1',
+      posX: 0.02,
+      posY: -1.02,
+      posZ: 0.48,
+      __isNonActive: true,
+      __componentColor: '#f59e0b'
+    },
+    frame_node_2: {
+      id: 'frame_node_2',
+      posX: 0.5,
+      posY: -2.0,
+      posZ: 0.3,
+      __isNonActive: true,
+      __componentColor: '#f59e0b'
+    }
   };
 
   const mockBeams = {
     b_eng: { 'id1:': 'eng_1', 'id2:': 'eng_2', beamType: '|NORMAL', __isNonActive: false },
-    b_frame: { 'id1:': 'frame_mount_1', 'id2:': 'frame_node_2', beamType: '|NORMAL', __isNonActive: true, __componentColor: '#f59e0b' },
+    b_frame: {
+      'id1:': 'frame_mount_1',
+      'id2:': 'frame_node_2',
+      beamType: '|NORMAL',
+      __isNonActive: true,
+      __componentColor: '#f59e0b'
+    },
     b_mount: { 'id1:': 'eng_1', 'id2:': 'frame_mount_1', beamType: '|NORMAL', __isNonActive: false }
   };
 
@@ -32,14 +74,23 @@ export function runMultiPartLinkageTests() {
   // eng_1 is at (0, -1.0, 0.5), frame_mount_1 is at (0.02, -1.02, 0.48) -> dist ~= 0.0346m (3.4cm) < 0.08m
   const jointsGroup = buildMountingJointsGroup(mockNodes, 0.08);
   assert.ok(jointsGroup, 'Mounting joints group must exist');
-  assert.ok(jointsGroup.children.length > 0, 'Should detect at least 1 mounting joint pair between engine and frame');
+  assert.ok(
+    jointsGroup.children.length > 0,
+    'Should detect at least 1 mounting joint pair between engine and frame'
+  );
 
   const detectedPairs = jointsGroup.userData.proximityPairs;
-  assert.strictEqual(detectedPairs.length, 1, 'Should find exactly 1 proximity mount candidate pair');
+  assert.strictEqual(
+    detectedPairs.length,
+    1,
+    'Should find exactly 1 proximity mount candidate pair'
+  );
   assert.strictEqual(detectedPairs[0].activeNode.id, 'eng_1');
   assert.strictEqual(detectedPairs[0].counterpartNode.id, 'frame_mount_1');
   assert(detectedPairs[0].dist < 0.05, 'Distance must be less than 5cm');
-  console.log(`✓ Test 2: Proximity mounting point detected (${(detectedPairs[0].dist * 1000).toFixed(1)}mm separation).`);
+  console.log(
+    `✓ Test 2: Proximity mounting point detected (${(detectedPairs[0].dist * 1000).toFixed(1)}mm separation).`
+  );
 
   // Test 3: Cross-Part Mounting Beam AST Creation (Connecting Engine to Frame)
   const engineJbeam = `{
@@ -59,15 +110,26 @@ export function runMultiPartLinkageTests() {
   }
 }`;
 
-  const res = addBeamLossless(engineJbeam, 'engine_part', {
-    id1: 'eng_1',
-    id2: 'frame_mount_1',
-    properties: { beamSpring: 3500000, beamDeform: 75000 }
-  }, false);
+  const res = addBeamLossless(
+    engineJbeam,
+    'engine_part',
+    {
+      id1: 'eng_1',
+      id2: 'frame_mount_1',
+      properties: { beamSpring: 3500000, beamDeform: 75000 }
+    },
+    false
+  );
 
   assert.strictEqual(res.error, null, 'Must successfully write cross-part mount beam');
-  assert(res.updatedText.includes('["eng_1", "frame_mount_1"]'), 'Updated JBeam must contain cross-part mount beam');
-  assert(res.updatedText.includes('"beamSpring":3500000'), 'Must contain mount stiffness properties');
+  assert(
+    res.updatedText.includes('["eng_1", "frame_mount_1"]'),
+    'Updated JBeam must contain cross-part mount beam'
+  );
+  assert(
+    res.updatedText.includes('"beamSpring":3500000'),
+    'Must contain mount stiffness properties'
+  );
   console.log('✓ Test 3: Cross-part mounting beam written to active component JBeam AST.');
 
   // Test 4: Cross-Beams Viewport Emphasizing
@@ -122,7 +184,9 @@ export function runMultiPartLinkageTests() {
   assert(crossRes.updatedText.includes('"breakGroup":"test2_hinge"'));
   assert(crossRes.updatedText.includes('["t2_n1r", "n1r"]'));
   assert(crossRes.updatedText.includes('"optional":false'));
-  console.log('✓ Test 7: Cross-Part Beam with Collision Resolution & BeamNG standard (optional: true) verified.');
+  console.log(
+    '✓ Test 7: Cross-Part Beam with Collision Resolution & BeamNG standard (optional: true) verified.'
+  );
 
   // Test 8: Validator Recognizes Open Tabs' Nodes as Inter-Part Connections
   const diagRes = validateJBeamDocument(crossRes.updatedText, 'Test_2.jbeam', {
@@ -130,7 +194,7 @@ export function runMultiPartLinkageTests() {
       n1r: { partName: 'Test', tabTitle: 'Test.jbeam', nodeId: 'n1r' }
     }
   });
-  const interPartDiags = (diagRes.problems || []).filter(p => p.source === 'Inter-Part');
+  const interPartDiags = (diagRes.problems || []).filter((p) => p.source === 'Inter-Part');
   assert.strictEqual(interPartDiags.length, 1, 'Should register 1 Inter-Part connection');
   assert(interPartDiags[0].message.includes('external node "n1r"'));
   assert(interPartDiags[0].message.includes('Test.jbeam'));
@@ -142,32 +206,79 @@ export function runMultiPartLinkageTests() {
     beamKey: 'b_eng',
     beam: mockBeams.b_eng
   });
-  const highlightGroup = selectedBeamsGroup.children.find(c => c.name === 'selected_beam_highlight');
-  assert.ok(highlightGroup, 'selected_beam_highlight group must exist in scene when beam is selected');
-  assert.strictEqual(highlightGroup.children.length, 4, 'Highlight must have outer cylinder, inner core, and 2 endpoint spheres');
-  assert.strictEqual(highlightGroup.children[0].material.depthTest, false, 'Highlight cylinder must have depthTest false to stay on top');
-  assert.strictEqual(highlightGroup.children[2].material.depthTest, false, 'Endpoint spheres must have depthTest false to stay on top');
-  console.log('✓ Test 9: Beam selection visual highlight with cylinders and endpoint spheres verified.');
+  const highlightGroup = selectedBeamsGroup.children.find(
+    (c) => c.name === 'selected_beam_highlight'
+  );
+  assert.ok(
+    highlightGroup,
+    'selected_beam_highlight group must exist in scene when beam is selected'
+  );
+  assert.strictEqual(
+    highlightGroup.children.length,
+    4,
+    'Highlight must have outer cylinder, inner core, and 2 endpoint spheres'
+  );
+  assert.strictEqual(
+    highlightGroup.children[0].material.depthTest,
+    false,
+    'Highlight cylinder must have depthTest false to stay on top'
+  );
+  assert.strictEqual(
+    highlightGroup.children[2].material.depthTest,
+    false,
+    'Endpoint spheres must have depthTest false to stay on top'
+  );
+  console.log(
+    '✓ Test 9: Beam selection visual highlight with cylinders and endpoint spheres verified.'
+  );
 
   // Test 10: Distinct Multi-Part View Modes (Joints vs Cross-Beams vs Clashes)
   const joints015 = buildMountingJointsGroup(mockNodes, 0.15);
-  assert.ok(joints015.userData.jointNodeKeys instanceof Set, 'Joints group must expose jointNodeKeys Set');
-  assert.ok(joints015.userData.jointNodeKeys.has('eng_1') && joints015.userData.jointNodeKeys.has('frame_mount_1'), 'jointNodeKeys must contain matching proximity endpoints');
+  assert.ok(
+    joints015.userData.jointNodeKeys instanceof Set,
+    'Joints group must expose jointNodeKeys Set'
+  );
+  assert.ok(
+    joints015.userData.jointNodeKeys.has('eng_1') &&
+      joints015.userData.jointNodeKeys.has('frame_mount_1'),
+    'jointNodeKeys must contain matching proximity endpoints'
+  );
 
-  assert.ok(crossBeamsGroup.userData.crossEndpointKeys instanceof Set, 'Cross-beams group must expose crossEndpointKeys Set');
-  assert.ok(crossBeamsGroup.userData.crossEndpointKeys.has('eng_1') && crossBeamsGroup.userData.crossEndpointKeys.has('frame_mount_1'), 'crossEndpointKeys must include cross-part endpoints');
+  assert.ok(
+    crossBeamsGroup.userData.crossEndpointKeys instanceof Set,
+    'Cross-beams group must expose crossEndpointKeys Set'
+  );
+  assert.ok(
+    crossBeamsGroup.userData.crossEndpointKeys.has('eng_1') &&
+      crossBeamsGroup.userData.crossEndpointKeys.has('frame_mount_1'),
+    'crossEndpointKeys must include cross-part endpoints'
+  );
 
-  const focusedNodesGroup = buildNodesGroup(mockNodes, null, 'type', new Set(), [], 'mountPoints', null, {
-    multiPartFocusNodeIds: joints015.userData.jointNodeKeys,
-    clashNodeIds: new Set(['eng_2'])
-  });
-  const eng1Mesh = focusedNodesGroup.children.find(c => c.userData?.id === 'eng_1');
-  const frame2Mesh = focusedNodesGroup.children.find(c => c.userData?.id === 'frame_node_2');
-  const clashMesh = focusedNodesGroup.children.find(c => c.userData?.id === 'eng_2');
+  const focusedNodesGroup = buildNodesGroup(
+    mockNodes,
+    null,
+    'type',
+    new Set(),
+    [],
+    'mountPoints',
+    null,
+    {
+      multiPartFocusNodeIds: joints015.userData.jointNodeKeys,
+      clashNodeIds: new Set(['eng_2'])
+    }
+  );
+  const eng1Mesh = focusedNodesGroup.children.find((c) => c.userData?.id === 'eng_1');
+  const frame2Mesh = focusedNodesGroup.children.find((c) => c.userData?.id === 'frame_node_2');
+  const clashMesh = focusedNodesGroup.children.find((c) => c.userData?.id === 'eng_2');
   assert.ok(eng1Mesh && eng1Mesh.scale.x > 1.2, 'Focused joint node must be enlarged');
-  assert.ok(frame2Mesh && frame2Mesh.material.opacity < 0.25 && frame2Mesh.scale.x < 0.7, 'Non-target background node in Joints mode must be dimmed and shrunk');
+  assert.ok(
+    frame2Mesh && frame2Mesh.material.opacity < 0.25 && frame2Mesh.scale.x < 0.7,
+    'Non-target background node in Joints mode must be dimmed and shrunk'
+  );
   assert.ok(clashMesh && clashMesh.scale.x > 1.3, 'Clash-highlighted node must stand out clearly');
-  console.log('✓ Test 10: Distinct Multi-Part modes (Joints, Cross-Beams, Clash highlights) verified.');
+  console.log(
+    '✓ Test 10: Distinct Multi-Part modes (Joints, Cross-Beams, Clash highlights) verified.'
+  );
 
   console.log('All Multi-Part Linkage & Inter-Part Mounting tests passed successfully!');
 }

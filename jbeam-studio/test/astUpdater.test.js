@@ -46,9 +46,18 @@ export function runAstUpdaterTests() {
   assert.strictEqual(result.modifiedCount, 1, 'Exactly 1 node must be modified');
 
   // 3. Verify comments and formatting survived
-  assert.ok(result.updatedText.includes('// Keep this front comment intact!'), 'Single-line comment must be preserved');
-  assert.ok(result.updatedText.includes('/* Block comment here */'), 'Multi-line comment must be preserved');
-  assert.ok(result.updatedText.includes('["rear_node", -0.9876, 2.3456, 0.8765]'), 'Unaffected rear_node must be untouched');
+  assert.ok(
+    result.updatedText.includes('// Keep this front comment intact!'),
+    'Single-line comment must be preserved'
+  );
+  assert.ok(
+    result.updatedText.includes('/* Block comment here */'),
+    'Multi-line comment must be preserved'
+  );
+  assert.ok(
+    result.updatedText.includes('["rear_node", -0.9876, 2.3456, 0.8765]'),
+    'Unaffected rear_node must be untouched'
+  );
 
   // 4. Verify new numbers exist in text
   assert.ok(result.updatedText.includes('0.5555'), 'Updated X coordinate must be present');
@@ -59,7 +68,11 @@ export function runAstUpdaterTests() {
   const reBundle = decodeWithMeta(result.updatedText, 'reparsed.jbeam', true);
   const [reParts] = processAllParts(reBundle.data);
   const reFront = reParts.sample_chassis.nodes.front_node;
-  assert.deepStrictEqual(reFront.pos, [0.5555, 1.8888, 0.9999], 'Re-parsed coordinates must match committed values');
+  assert.deepStrictEqual(
+    reFront.pos,
+    [0.5555, 1.8888, 0.9999],
+    'Re-parsed coordinates must match committed values'
+  );
 
   // 6. Test visual addition of symmetric nodes
   const addNodeRes = addNodeLossless(
@@ -69,8 +82,14 @@ export function runAstUpdaterTests() {
     true
   );
   assert.strictEqual(addNodeRes.error, null);
-  assert.ok(addNodeRes.updatedText.includes('["f_strut_r", 0.65, 1.25, 0.85]'), 'Primary node added');
-  assert.ok(addNodeRes.updatedText.includes('["f_strut_l", -0.65, 1.25, 0.85]'), 'Mirrored node added with -X');
+  assert.ok(
+    addNodeRes.updatedText.includes('["f_strut_r", 0.65, 1.25, 0.85]'),
+    'Primary node added'
+  );
+  assert.ok(
+    addNodeRes.updatedText.includes('["f_strut_l", -0.65, 1.25, 0.85]'),
+    'Mirrored node added with -X'
+  );
 
   // 7. Test visual addition of symmetric beams
   const addBeamRes = addBeamLossless(
@@ -92,13 +111,18 @@ export function runAstUpdaterTests() {
   );
   assert.strictEqual(addTriRes.error, null);
   assert.ok(addTriRes.updatedText.includes('"triangles": ['), 'Triangles section created');
-  assert.ok(addTriRes.updatedText.includes('["f_strut_r", "front_node", "rear_node"]'), 'Primary triangle added');
+  assert.ok(
+    addTriRes.updatedText.includes('["f_strut_r", "front_node", "rear_node"]'),
+    'Primary triangle added'
+  );
 
   // 9. Test element deletion (node with cascade)
   const delNodeRes = deleteNodeLossless(addTriRes.updatedText, 'sample_chassis', 'rear_node', true);
   assert.strictEqual(delNodeRes.error, null);
-  assert.ok(!delNodeRes.updatedText.includes('rear_node'), 'rear_node and attached triangles removed');
+  assert.ok(
+    !delNodeRes.updatedText.includes('rear_node'),
+    'rear_node and attached triangles removed'
+  );
 
   console.log('✓ AST Lossless Updater tests passed!');
 }
-

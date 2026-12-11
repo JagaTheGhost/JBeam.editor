@@ -58,7 +58,6 @@ function resolveIcon(filename) {
   return candidates[0];
 }
 
-
 let ipcRegistered = false;
 function registerAllIpc() {
   if (ipcRegistered) return;
@@ -66,22 +65,26 @@ function registerAllIpc() {
 
   // Window Controls (supporting both main and detached/child windows)
   ipcMain.on('window-minimize', (event) => {
-    const targetWin = (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
+    const targetWin =
+      (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
     if (targetWin && !targetWin.isDestroyed()) targetWin.minimize();
   });
   ipcMain.on('window-maximize', (event) => {
-    const targetWin = (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
+    const targetWin =
+      (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
     if (targetWin && !targetWin.isDestroyed()) {
       if (targetWin.isMaximized()) targetWin.unmaximize();
       else targetWin.maximize();
     }
   });
   ipcMain.on('window-close', (event) => {
-    const targetWin = (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
+    const targetWin =
+      (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
     if (targetWin && !targetWin.isDestroyed()) targetWin.close();
   });
   ipcMain.handle('window-is-maximized', (event) => {
-    const targetWin = (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
+    const targetWin =
+      (event?.sender ? BrowserWindow.fromWebContents(event.sender) : null) || mainWindow;
     return targetWin && !targetWin.isDestroyed() ? targetWin.isMaximized() : false;
   });
 
@@ -99,13 +102,11 @@ function registerAllIpc() {
     getMainWindow: () => mainWindow
   });
 
-
   // Register BeamNG.drive Live Simulation Socket Connection IPC
   registerSimIpc(ipcMain, () => mainWindow);
 
   // Register In-App Auto-Update Checker IPC
   registerUpdaterIpc(ipcMain, () => mainWindow);
-
 }
 
 function createWindow() {
@@ -152,14 +153,18 @@ function createWindow() {
   });
 
   // Support Detached / Pop-out Windows and External Documentation Windows
-  const detachedIcon = resolveIcon('detached-logo.ico') || resolveIcon('detached-logo.png') || resolveIcon('detached logo.ico');
+  const detachedIcon =
+    resolveIcon('detached-logo.ico') ||
+    resolveIcon('detached-logo.png') ||
+    resolveIcon('detached logo.ico');
   const docIcon = resolveIcon('logo.ico') || resolveIcon('logo.png') || detachedIcon;
   let detachedViewportWindow = null;
   let externalDocsWindow = null;
 
   mainWindow.webContents.setWindowOpenHandler(({ url, frameName }) => {
     // 1. Detached 3D Viewport Popout (Internal React window with custom dark titlebar)
-    const isDetachedViewport = url.includes('viewport-detached') || (frameName && frameName.includes('Viewport'));
+    const isDetachedViewport =
+      url.includes('viewport-detached') || (frameName && frameName.includes('Viewport'));
     if (isDetachedViewport) {
       if (detachedViewportWindow && !detachedViewportWindow.isDestroyed()) {
         if (detachedViewportWindow.isMinimized()) detachedViewportWindow.restore();
@@ -231,7 +236,8 @@ function createWindow() {
     try {
       const frameName = details?.frameName || '';
       const childUrl = details?.url || '';
-      const isDetachedViewport = childUrl.includes('viewport-detached') || frameName.includes('Viewport');
+      const isDetachedViewport =
+        childUrl.includes('viewport-detached') || frameName.includes('Viewport');
 
       if (isDetachedViewport) {
         detachedViewportWindow = childWindow;
@@ -253,7 +259,11 @@ function createWindow() {
         // Enable F12 and F5 inside detached window
         childWindow.webContents.on('before-input-event', (event, input) => {
           if (input.type === 'keyDown') {
-            if (!app.isPackaged && (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i'))) {
+            if (
+              !app.isPackaged &&
+              (input.key === 'F12' ||
+                (input.control && input.shift && input.key.toLowerCase() === 'i'))
+            ) {
               childWindow.webContents.toggleDevTools();
               event.preventDefault();
             }
@@ -286,7 +296,10 @@ function createWindow() {
   // Enable F12/Ctrl+Shift+I to toggle DevTools (in dev only), and F5 to reload
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type === 'keyDown') {
-      if (!app.isPackaged && (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i'))) {
+      if (
+        !app.isPackaged &&
+        (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i'))
+      ) {
         mainWindow.webContents.toggleDevTools();
         event.preventDefault();
       }
@@ -297,12 +310,11 @@ function createWindow() {
     }
   });
 
-
   registerAllIpc();
 
   // Forward renderer console messages to terminal for instant debugging
   mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
-    const levelStr = level === 3 ? 'ERROR' : (level === 2 ? 'WARN' : 'INFO');
+    const levelStr = level === 3 ? 'ERROR' : level === 2 ? 'WARN' : 'INFO';
     if (level >= 1) {
       console.log(`[Renderer ${levelStr}] ${message}`);
     }
@@ -313,8 +325,13 @@ function createWindow() {
 
   // Fallback to local built dist if navigation to dev server fails
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
-    console.warn(`[JBeam Studio] Failed to load ${validatedURL} (${errorDescription}). Loading local production dist...`);
-    if (fs.existsSync(indexPath) && (!validatedURL || validatedURL.includes('5173') || validatedURL.startsWith('chrome-error'))) {
+    console.warn(
+      `[JBeam Studio] Failed to load ${validatedURL} (${errorDescription}). Loading local production dist...`
+    );
+    if (
+      fs.existsSync(indexPath) &&
+      (!validatedURL || validatedURL.includes('5173') || validatedURL.startsWith('chrome-error'))
+    ) {
       mainWindow.loadFile(indexPath);
     }
   });
@@ -347,7 +364,9 @@ function createWindow() {
       console.log('[JBeam Studio] Connected to live Vite dev server at ' + devServerUrl);
       mainWindow.loadURL(devServerUrl);
     } else {
-      console.log('[JBeam Studio] Vite dev server not detected. Loading local production bundle (dist/index.html)...');
+      console.log(
+        '[JBeam Studio] Vite dev server not detected. Loading local production bundle (dist/index.html)...'
+      );
       if (fs.existsSync(indexPath)) {
         mainWindow.loadFile(indexPath);
       } else {
@@ -386,4 +405,3 @@ if (!singleInstanceLock) {
     }
   });
 }
-

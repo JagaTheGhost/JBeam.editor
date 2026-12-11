@@ -20,7 +20,11 @@ export function runUpdaterTests() {
   // Test 1: Version Comparison
   assert.strictEqual(isNewer('0.2.1', '0.2.0'), true, '0.2.1 should be newer than 0.2.0');
   assert.strictEqual(isNewer('v0.3Beta', '0.2.0'), true, 'v0.3Beta should be newer than 0.2.0');
-  assert.strictEqual(isNewer('v0.3Beta', '0.3.0'), false, 'v0.3Beta should match 0.3.0 and not loop');
+  assert.strictEqual(
+    isNewer('v0.3Beta', '0.3.0'),
+    false,
+    'v0.3Beta should match 0.3.0 and not loop'
+  );
   assert.strictEqual(isNewer('v0.3.1Beta', '0.3.0'), true, 'v0.3.1Beta should be newer than 0.3.0');
   assert.strictEqual(isNewer('1.0.0', '0.9.9'), true, '1.0.0 should be newer than 0.9.9');
   assert.strictEqual(isNewer('0.2.0', '0.2.0'), false, 'Same version should not be newer');
@@ -29,9 +33,21 @@ export function runUpdaterTests() {
 
   // Test 2: Asset Discovery (Setup .exe and Standalone .zip)
   const mockAssets = [
-    { name: 'JBeam.editor-Setup-v0.2Beta.exe', size: 68500000, browser_download_url: 'https://github.com/downloads/setup.exe' },
-    { name: 'jbeam-studio-win-x64-v0.2.zip', size: 75000000, browser_download_url: 'https://github.com/downloads/portable.zip' },
-    { name: 'source.tar.gz', size: 1000000, browser_download_url: 'https://github.com/downloads/source.tar.gz' }
+    {
+      name: 'JBeam.editor-Setup-v0.2Beta.exe',
+      size: 68500000,
+      browser_download_url: 'https://github.com/downloads/setup.exe'
+    },
+    {
+      name: 'jbeam-studio-win-x64-v0.2.zip',
+      size: 75000000,
+      browser_download_url: 'https://github.com/downloads/portable.zip'
+    },
+    {
+      name: 'source.tar.gz',
+      size: 1000000,
+      browser_download_url: 'https://github.com/downloads/source.tar.gz'
+    }
   ];
 
   const { setupAsset, zipAsset } = findReleaseAssets(mockAssets);
@@ -51,7 +67,11 @@ export function runUpdaterTests() {
   fs.writeFileSync(path.join(nestedFolder, 'JBeam.editor.exe'), 'mock binary');
 
   const resolvedRoot = findAppRootInStaging(testTemp);
-  assert.strictEqual(resolvedRoot, nestedFolder, 'Should resolve nested directory containing JBeam.editor.exe');
+  assert.strictEqual(
+    resolvedRoot,
+    nestedFolder,
+    'Should resolve nested directory containing JBeam.editor.exe'
+  );
 
   // Clean up
   try {

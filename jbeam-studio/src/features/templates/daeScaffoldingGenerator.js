@@ -16,31 +16,130 @@ export const SUBMESH_CATEGORIES = {
   bumper_r: { priority: 11, label: 'Rear Bumper', isDetachable: true, folder: 'bumpers/rear' },
   hood: { priority: 12, label: 'Hood / Bonnet', isDetachable: true, folder: 'hood' },
   trunk: { priority: 13, label: 'Tailgate / Trunk', isDetachable: true, folder: 'tailgate' },
-  door_fl: { priority: 14, label: 'Front Left Door', isDetachable: true, folder: 'doors', isSymmetric: true, side: 'L' },
-  door_fr: { priority: 15, label: 'Front Right Door', isDetachable: true, folder: 'doors', isSymmetric: true, side: 'R' },
-  door_rl: { priority: 16, label: 'Rear Left Door', isDetachable: true, folder: 'doors', isSymmetric: true, side: 'L' },
-  door_rr: { priority: 17, label: 'Rear Right Door', isDetachable: true, folder: 'doors', isSymmetric: true, side: 'R' },
-  fender_fl: { priority: 18, label: 'Front Left Fender', isDetachable: true, folder: 'fenders', isSymmetric: true, side: 'L' },
-  fender_fr: { priority: 19, label: 'Front Right Fender', isDetachable: true, folder: 'fenders', isSymmetric: true, side: 'R' },
-  fender_rl: { priority: 20, label: 'Rear Left Quarter', isDetachable: true, folder: 'fenders', isSymmetric: true, side: 'L' },
-  fender_rr: { priority: 21, label: 'Rear Right Quarter', isDetachable: true, folder: 'fenders', isSymmetric: true, side: 'R' },
+  door_fl: {
+    priority: 14,
+    label: 'Front Left Door',
+    isDetachable: true,
+    folder: 'doors',
+    isSymmetric: true,
+    side: 'L'
+  },
+  door_fr: {
+    priority: 15,
+    label: 'Front Right Door',
+    isDetachable: true,
+    folder: 'doors',
+    isSymmetric: true,
+    side: 'R'
+  },
+  door_rl: {
+    priority: 16,
+    label: 'Rear Left Door',
+    isDetachable: true,
+    folder: 'doors',
+    isSymmetric: true,
+    side: 'L'
+  },
+  door_rr: {
+    priority: 17,
+    label: 'Rear Right Door',
+    isDetachable: true,
+    folder: 'doors',
+    isSymmetric: true,
+    side: 'R'
+  },
+  fender_fl: {
+    priority: 18,
+    label: 'Front Left Fender',
+    isDetachable: true,
+    folder: 'fenders',
+    isSymmetric: true,
+    side: 'L'
+  },
+  fender_fr: {
+    priority: 19,
+    label: 'Front Right Fender',
+    isDetachable: true,
+    folder: 'fenders',
+    isSymmetric: true,
+    side: 'R'
+  },
+  fender_rl: {
+    priority: 20,
+    label: 'Rear Left Quarter',
+    isDetachable: true,
+    folder: 'fenders',
+    isSymmetric: true,
+    side: 'L'
+  },
+  fender_rr: {
+    priority: 21,
+    label: 'Rear Right Quarter',
+    isDetachable: true,
+    folder: 'fenders',
+    isSymmetric: true,
+    side: 'R'
+  },
   fascia: { priority: 22, label: 'Front Fascia / Grille', isDetachable: true, folder: 'fascia' },
   headlights: { priority: 23, label: 'Headlights', isDetachable: true, folder: 'lighting' },
   taillights: { priority: 24, label: 'Taillights', isDetachable: true, folder: 'lighting' },
   signals: { priority: 25, label: 'Signal Lights', isDetachable: true, folder: 'lighting' },
-  mirror_l: { priority: 26, label: 'Left Mirror', isDetachable: true, folder: 'mirrors', isSymmetric: true, side: 'L' },
-  mirror_r: { priority: 27, label: 'Right Mirror', isDetachable: true, folder: 'mirrors', isSymmetric: true, side: 'R' },
+  mirror_l: {
+    priority: 26,
+    label: 'Left Mirror',
+    isDetachable: true,
+    folder: 'mirrors',
+    isSymmetric: true,
+    side: 'L'
+  },
+  mirror_r: {
+    priority: 27,
+    label: 'Right Mirror',
+    isDetachable: true,
+    folder: 'mirrors',
+    isSymmetric: true,
+    side: 'R'
+  },
   glass: { priority: 30, label: 'Windows / Windshield', isDetachable: true, folder: 'glass' },
   interior: { priority: 31, label: 'Interior / Dashboard', isDetachable: true, folder: 'interior' },
   seats: { priority: 32, label: 'Seats', isDetachable: true, folder: 'interior' },
   steering: { priority: 40, label: 'Steering Linkage', isDetachable: true, folder: 'suspension' },
-  suspension_f: { priority: 41, label: 'Front Suspension', isDetachable: true, folder: 'suspension', isChassisSlot: true },
-  suspension_r: { priority: 42, label: 'Rear Suspension', isDetachable: true, folder: 'suspension', isChassisSlot: true },
-  exhaust: { priority: 45, label: 'Exhaust System', isDetachable: true, folder: 'exhaust', isChassisSlot: true },
-  fueltank: { priority: 46, label: 'Fuel Tank', isDetachable: true, folder: 'fueltank', isChassisSlot: true },
+  suspension_f: {
+    priority: 41,
+    label: 'Front Suspension',
+    isDetachable: true,
+    folder: 'suspension',
+    isChassisSlot: true
+  },
+  suspension_r: {
+    priority: 42,
+    label: 'Rear Suspension',
+    isDetachable: true,
+    folder: 'suspension',
+    isChassisSlot: true
+  },
+  exhaust: {
+    priority: 45,
+    label: 'Exhaust System',
+    isDetachable: true,
+    folder: 'exhaust',
+    isChassisSlot: true
+  },
+  fueltank: {
+    priority: 46,
+    label: 'Fuel Tank',
+    isDetachable: true,
+    folder: 'fueltank',
+    isChassisSlot: true
+  },
   radiator: { priority: 47, label: 'Radiator & Support', isDetachable: true, folder: 'radiator' },
   bed: { priority: 50, label: 'Truck Bed / Tray', isDetachable: true, folder: 'bed' },
-  accessory: { priority: 99, label: 'Exterior Accessory / Detail', isDetachable: true, folder: 'accessories' }
+  accessory: {
+    priority: 99,
+    label: 'Exterior Accessory / Detail',
+    isDetachable: true,
+    folder: 'accessories'
+  }
 };
 
 /**
@@ -52,7 +151,9 @@ export const SUBMESH_CATEGORIES = {
  */
 export function isGenericMeshName(name) {
   if (!name || typeof name !== 'string') return true;
-  return /^(?:mesh|cylinder|cube|sphere|circle|cone|plane|torus|nurbs|object|curve|geom|default|shape)[-_0-9.]*$/i.test(name.trim());
+  return /^(?:mesh|cylinder|cube|sphere|circle|cone|plane|torus|nurbs|object|curve|geom|default|shape)[-_0-9.]*$/i.test(
+    name.trim()
+  );
 }
 
 /**
@@ -92,7 +193,13 @@ export function detectVariantKeyword(name) {
  */
 export function categorizeSubmesh(rawName) {
   if (!rawName || typeof rawName !== 'string') {
-    return { category: 'accessory', label: 'Accessory', isRootCandidate: false, isDetachable: false, isGeneric: true };
+    return {
+      category: 'accessory',
+      label: 'Accessory',
+      isRootCandidate: false,
+      isDetachable: false,
+      isGeneric: true
+    };
   }
 
   const name = rawName.toLowerCase().trim();
@@ -100,172 +207,425 @@ export function categorizeSubmesh(rawName) {
 
   // Root frame / chassis / cabin
   if (/^(?:frame|chassis|subframe|ladder)/.test(name)) {
-    return { category: 'frame', label: 'Chassis Frame', isRootCandidate: true, isDetachable: false, isGeneric: false };
+    return {
+      category: 'frame',
+      label: 'Chassis Frame',
+      isRootCandidate: true,
+      isDetachable: false,
+      isGeneric: false
+    };
   }
   if (/^(?:body|cab|cabin|unibody|shell|hull)/.test(name)) {
-    return { category: 'body', label: 'Main Body', isRootCandidate: true, isDetachable: false, isGeneric: false };
+    return {
+      category: 'body',
+      label: 'Main Body',
+      isRootCandidate: true,
+      isDetachable: false,
+      isGeneric: false
+    };
   }
 
   // Hood / Bonnet
   if (/hood|bonnet/.test(name)) {
-    return { category: 'hood', label: 'Hood', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'hood',
+      label: 'Hood',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Trunk / Tailgate
-  if (/trunk|\btailgate\b|\bhatch\b/.test(name) || (/\bboot\b/.test(name) && !/shiftboot/.test(name))) {
-    return { category: 'trunk', label: 'Tailgate / Trunk', isRootCandidate: false, isDetachable: true, isGeneric: false };
+  if (
+    /trunk|\btailgate\b|\bhatch\b/.test(name) ||
+    (/\bboot\b/.test(name) && !/shiftboot/.test(name))
+  ) {
+    return {
+      category: 'trunk',
+      label: 'Tailgate / Trunk',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Bumpers - Strict Front vs Rear boundary matching with bilateral _L/_R awareness
   if (/bumper/.test(name)) {
-    const hasFrontBumperToken = /bumper[_-]f(?:[_-]|$)|(?:^|[_-])(?:front)[_-]?bumper|bumper.*[_-]f\b/i.test(name);
-    const hasRearBumperToken = /bumper(?:step)?[_-]r(?:[_-]|$)|(?:^|[_-])(?:rear|back)[_-]?bumper|bumper.*[_-]r\b/i.test(name);
+    const hasFrontBumperToken =
+      /bumper[_-]f(?:[_-]|$)|(?:^|[_-])(?:front)[_-]?bumper|bumper.*[_-]f\b/i.test(name);
+    const hasRearBumperToken =
+      /bumper(?:step)?[_-]r(?:[_-]|$)|(?:^|[_-])(?:rear|back)[_-]?bumper|bumper.*[_-]r\b/i.test(
+        name
+      );
     if (hasFrontBumperToken && !hasRearBumperToken) {
-      return { category: 'bumper_f', label: 'Front Bumper', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'bumper_f',
+        label: 'Front Bumper',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (hasRearBumperToken && !hasFrontBumperToken) {
-      return { category: 'bumper_r', label: 'Rear Bumper', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'bumper_r',
+        label: 'Rear Bumper',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     // Secondary check: strip trailing bilateral indicator (_L, _R) before testing
     const cleanNoTrailingLR = name.replace(/[_-][lr]$/i, '');
     const isFront = /(?:^|[_-])(?:f|front)(?:[_-]|$)/i.test(cleanNoTrailingLR);
     const isRear = /(?:^|[_-])(?:r|rear|back)(?:[_-]|$)/i.test(cleanNoTrailingLR);
     if (isRear && !isFront) {
-      return { category: 'bumper_r', label: 'Rear Bumper', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'bumper_r',
+        label: 'Rear Bumper',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
-    return { category: 'bumper_f', label: 'Front Bumper', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'bumper_f',
+      label: 'Front Bumper',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Doors - Strict side and quadrant matching
   if (/door/.test(name)) {
     if (/(?:^|[_-])fl\b|front.*[_-]l|[_-]l.*front/i.test(name)) {
-      return { category: 'door_fl', label: 'Front Left Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'door_fl',
+        label: 'Front Left Door',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])fr\b|front.*[_-]r|[_-]r.*front/i.test(name)) {
-      return { category: 'door_fr', label: 'Front Right Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'door_fr',
+        label: 'Front Right Door',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])rl\b|rear.*[_-]l|[_-]l.*rear/i.test(name)) {
-      return { category: 'door_rl', label: 'Rear Left Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'door_rl',
+        label: 'Rear Left Door',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])rr\b|rear.*[_-]r|[_-]r.*rear/i.test(name)) {
-      return { category: 'door_rr', label: 'Rear Right Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'door_rr',
+        label: 'Rear Right Door',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])l$|left/i.test(name)) {
-      return { category: 'door_fl', label: 'Left Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'door_fl',
+        label: 'Left Door',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])r$|right/i.test(name)) {
-      return { category: 'door_fr', label: 'Right Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'door_fr',
+        label: 'Right Door',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
-    return { category: 'door_fl', label: 'Door', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'door_fl',
+      label: 'Door',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Fenders / Quarter panels
   if (/fender|quarter/.test(name)) {
     if (/(?:^|[_-])fl\b|front.*[_-]l/i.test(name)) {
-      return { category: 'fender_fl', label: 'Front Left Fender', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'fender_fl',
+        label: 'Front Left Fender',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])fr\b|front.*[_-]r/i.test(name)) {
-      return { category: 'fender_fr', label: 'Front Right Fender', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'fender_fr',
+        label: 'Front Right Fender',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])rl\b|rear.*[_-]l/i.test(name)) {
-      return { category: 'fender_rl', label: 'Rear Left Quarter', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'fender_rl',
+        label: 'Rear Left Quarter',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])rr\b|rear.*[_-]r/i.test(name)) {
-      return { category: 'fender_rr', label: 'Rear Right Quarter', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'fender_rr',
+        label: 'Rear Right Quarter',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])l$|left/i.test(name)) {
-      return { category: 'fender_fl', label: 'Left Fender', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'fender_fl',
+        label: 'Left Fender',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])r$|right/i.test(name)) {
-      return { category: 'fender_fr', label: 'Right Fender', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'fender_fr',
+        label: 'Right Fender',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
-    return { category: 'fender_fl', label: 'Fender', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'fender_fl',
+      label: 'Fender',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Fascia & Grille
   if (/fascia|grille|valance|airdam|header_panel/i.test(name)) {
-    return { category: 'fascia', label: 'Front Fascia / Grille', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'fascia',
+      label: 'Front Fascia / Grille',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Lighting
   if (/headlight|headlamp/i.test(name)) {
-    return { category: 'headlights', label: 'Headlights', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'headlights',
+      label: 'Headlights',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
   if (/taillight|taillamp|tail_light|chmsl/i.test(name)) {
-    return { category: 'taillights', label: 'Taillights', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'taillights',
+      label: 'Taillights',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
   if (/signal|indicator|marker/i.test(name)) {
-    return { category: 'signals', label: 'Signal Lights', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'signals',
+      label: 'Signal Lights',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Mirrors
   if (/mirror/i.test(name)) {
     if (/(?:^|[_-])l$|left/i.test(name)) {
-      return { category: 'mirror_l', label: 'Left Mirror', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'mirror_l',
+        label: 'Left Mirror',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
     if (/(?:^|[_-])r$|right/i.test(name)) {
-      return { category: 'mirror_r', label: 'Right Mirror', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'mirror_r',
+        label: 'Right Mirror',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
-    return { category: 'mirror_l', label: 'Mirror', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'mirror_l',
+      label: 'Mirror',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Truck Bed
   if (/bed|tray|cargo_box|flatbed|campershell/i.test(name)) {
-    return { category: 'bed', label: 'Truck Bed', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'bed',
+      label: 'Truck Bed',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Fuel tanks
   if (/fueltank|fuel_tank|fuelcell/i.test(name)) {
-    return { category: 'fueltank', label: 'Fuel Tank', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'fueltank',
+      label: 'Fuel Tank',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Exhaust
   if (/exhaust|muffler|sidepipes|header/i.test(name)) {
-    return { category: 'exhaust', label: 'Exhaust System', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'exhaust',
+      label: 'Exhaust System',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Radiator
   if (/radiator|radsupport|intercooler/i.test(name)) {
-    return { category: 'radiator', label: 'Radiator & Support', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'radiator',
+      label: 'Radiator & Support',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Glass / Windows
   if (/glass|windshield|window|backlight/i.test(name)) {
-    return { category: 'glass', label: 'Glass / Windshield', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'glass',
+      label: 'Glass / Windshield',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Seats & Interior
   if (/seat/i.test(name)) {
-    return { category: 'seats', label: 'Seats', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'seats',
+      label: 'Seats',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
   if (/interior|dash|gauge|console/i.test(name)) {
-    return { category: 'interior', label: 'Interior', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'interior',
+      label: 'Interior',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Suspension & Steering
   if (/suspension|strut|shock|spring|axle|wishbone|controlarm|sway_bar|swaybar/i.test(name)) {
     const isRearSusp = /(?:^|[_-])(?:r|rear)(?:[_-]|$)/i.test(name);
     if (isRearSusp) {
-      return { category: 'suspension_r', label: 'Rear Suspension', isRootCandidate: false, isDetachable: true, isGeneric: false };
+      return {
+        category: 'suspension_r',
+        label: 'Rear Suspension',
+        isRootCandidate: false,
+        isDetachable: true,
+        isGeneric: false
+      };
     }
-    return { category: 'suspension_f', label: 'Front Suspension', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'suspension_f',
+      label: 'Front Suspension',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
   if (/steer|tie_rod|tierod|drag_link|draglink|track_bar|spindle/i.test(name)) {
-    return { category: 'steering', label: 'Steering Linkage', isRootCandidate: false, isDetachable: true, isGeneric: false };
+    return {
+      category: 'steering',
+      label: 'Steering Linkage',
+      isRootCandidate: false,
+      isDetachable: true,
+      isGeneric: false
+    };
   }
 
   // Generic loose fragment vs. named accessory
   if (isGeneric) {
-    return { category: 'accessory', label: 'Body Detail', isRootCandidate: false, isDetachable: false, isGeneric: true };
+    return {
+      category: 'accessory',
+      label: 'Body Detail',
+      isRootCandidate: false,
+      isDetachable: false,
+      isGeneric: true
+    };
   }
 
   // Human-friendly title case from snake_case
   const cleanLabel = rawName
     .replace(/^percheron_|^vehicle_/i, '')
     .replace(/[_-]/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase());
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
-  return { category: 'accessory', label: cleanLabel, isRootCandidate: false, isDetachable: true, isGeneric: false };
+  return {
+    category: 'accessory',
+    label: cleanLabel,
+    isRootCandidate: false,
+    isDetachable: true,
+    isGeneric: false
+  };
 }
 
 /**
@@ -327,7 +687,11 @@ export function resolvePartGrouping(rawName, cleanId = 'custom_vehicle') {
   }
 
   // 2. Structural frame, cab, cabin, shell, interior, dash, floor, roof -> body
-  if (/^(?:body|cab|cabin|unibody|shell|hull|chassis|frame|subframe|interior|dash|seat|floor|roof)/.test(unprefixed)) {
+  if (
+    /^(?:body|cab|cabin|unibody|shell|hull|chassis|frame|subframe|interior|dash|seat|floor|roof)/.test(
+      unprefixed
+    )
+  ) {
     return {
       isModular: false,
       partKey: `${cleanId}_body`,
@@ -344,7 +708,9 @@ export function resolvePartGrouping(rawName, cleanId = 'custom_vehicle') {
   }
 
   // 3. Brackets, mounts, bolts, straps, clamps, airbags without a modular parent -> body
-  if (/^(?:airbag|airsp|bolt|mount|bracket|strap|clamp|screw|hardware|shiftboot)/.test(unprefixed)) {
+  if (
+    /^(?:airbag|airsp|bolt|mount|bracket|strap|clamp|screw|hardware|shiftboot)/.test(unprefixed)
+  ) {
     return {
       isModular: false,
       partKey: `${cleanId}_body`,
@@ -362,8 +728,11 @@ export function resolvePartGrouping(rawName, cleanId = 'custom_vehicle') {
 
   // 4. Bumpers - with strict front vs rear separation and variant grouping
   if (/bumper/.test(unprefixed)) {
-    const isFront = /(?:^|[_-])(?:f|front)(?:[_-]|$)/i.test(unprefixed) || /bumper.*[_-]f\b/i.test(unprefixed);
-    const isRear = /(?:^|[_-])(?:r|rear|back)(?:[_-]|$)/i.test(unprefixed) || /bumper.*[_-]r\b/i.test(unprefixed);
+    const isFront =
+      /(?:^|[_-])(?:f|front)(?:[_-]|$)/i.test(unprefixed) || /bumper.*[_-]f\b/i.test(unprefixed);
+    const isRear =
+      /(?:^|[_-])(?:r|rear|back)(?:[_-]|$)/i.test(unprefixed) ||
+      /bumper.*[_-]r\b/i.test(unprefixed);
     const variant = detectVariantKeyword(unprefixed);
 
     // Bumper Guards as accessory sub-part
@@ -564,7 +933,10 @@ export function resolvePartGrouping(rawName, cleanId = 'custom_vehicle') {
   }
 
   // 7. Trunk / Tailgate
-  if (/trunk|\btailgate\b|\bhatch\b/.test(unprefixed) || (/\bboot\b/.test(unprefixed) && !/shiftboot/.test(unprefixed))) {
+  if (
+    /trunk|\btailgate\b|\bhatch\b/.test(unprefixed) ||
+    (/\bboot\b/.test(unprefixed) && !/shiftboot/.test(unprefixed))
+  ) {
     const variant = detectVariantKeyword(unprefixed);
     const isVariant = Boolean(variant && variant !== 'standard');
     const partKey = isVariant ? `${cleanId}_tailgate_${variant}` : `${cleanId}_tailgate`;
@@ -963,9 +1335,7 @@ export function extractSubmeshesFromDae(daeContent) {
   // Pattern 1 (Primary): Visual Scene <node id="..." name="...">
   const vsStart = daeContent.indexOf('<library_visual_scenes>');
   const vsEnd = daeContent.indexOf('</library_visual_scenes>');
-  const searchBlock = (vsStart !== -1 && vsEnd !== -1)
-    ? daeContent.substring(vsStart, vsEnd)
-    : '';
+  const searchBlock = vsStart !== -1 && vsEnd !== -1 ? daeContent.substring(vsStart, vsEnd) : '';
 
   if (searchBlock) {
     const nodeRegex = /<node\s+([^>]*?)>/gi;
@@ -981,13 +1351,16 @@ export function extractSubmeshesFromDae(daeContent) {
       const nameMatch = attrs.match(/\bname=["']([^"']+)["']/i);
       const idMatch = attrs.match(/\bid=["']([^"']+)["']/i);
 
-      const rawName = (nameMatch ? nameMatch[1] : (idMatch ? idMatch[1] : '')).trim();
+      const rawName = (nameMatch ? nameMatch[1] : idMatch ? idMatch[1] : '').trim();
       const rawId = idMatch ? idMatch[1] : rawName;
 
       if (!rawName) continue;
       if (/^(?:camera|light|lamp|sun|spot|point|ambient|armature)/i.test(rawName)) continue;
 
-      const cleanName = rawName.replace(/-mesh$/i, '').replace(/_mesh$/i, '').trim();
+      const cleanName = rawName
+        .replace(/-mesh$/i, '')
+        .replace(/_mesh$/i, '')
+        .trim();
       if (!cleanName || seenNames.has(cleanName)) continue;
       seenNames.add(cleanName);
 
@@ -1003,14 +1376,18 @@ export function extractSubmeshesFromDae(daeContent) {
 
   // Fallback Pattern 2: <geometry id="..." name="...">
   if (submeshes.length === 0) {
-    const geomRegex = /<geometry\s+[^>]*?id=["']([^"']+)["'][^>]*?(?:name=["']([^"']+)["'])?[^>]*?>/gi;
+    const geomRegex =
+      /<geometry\s+[^>]*?id=["']([^"']+)["'][^>]*?(?:name=["']([^"']+)["'])?[^>]*?>/gi;
     let match;
 
     while ((match = geomRegex.exec(daeContent)) !== null) {
       const rawId = match[1] || '';
       const rawName = match[2] || rawId;
 
-      const cleanName = rawName.replace(/-mesh$/i, '').replace(/_mesh$/i, '').trim();
+      const cleanName = rawName
+        .replace(/-mesh$/i, '')
+        .replace(/_mesh$/i, '')
+        .trim();
       if (!cleanName || seenNames.has(cleanName)) continue;
       seenNames.add(cleanName);
 
@@ -1053,10 +1430,10 @@ export function generateSeedNodesAndBeams(partKey, partInfo, cleanId) {
       {"frictionCoef": 0.5},
       {"nodeMaterial": "|NM_METAL"},
       {"group": "${group}"},
-      ["d1${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff - 0.40).toFixed(2)}, 0.45],
-      ["d2${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff + 0.40).toFixed(2)}, 0.45],
-      ["d3${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff - 0.40).toFixed(2)}, 0.85],
-      ["d4${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff + 0.40).toFixed(2)}, 0.85]`;
+      ["d1${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff - 0.4).toFixed(2)}, 0.45],
+      ["d2${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff + 0.4).toFixed(2)}, 0.45],
+      ["d3${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff - 0.4).toFixed(2)}, 0.85],
+      ["d4${sfx}", ${(sgn * 0.82).toFixed(2)}, ${(yOff + 0.4).toFixed(2)}, 0.85]`;
 
     const beamsText = `      ["id1:", "id2:"],
       {"beamSpring": 1501000, "beamDamp": 120},
@@ -1360,16 +1737,18 @@ export function generateScaffoldingFromDae({
   // Otherwise, default to 'parts' if organizeInPartsFolder is true, or 'flat' if false.
   const structureMode = folderStructure || (organizeInPartsFolder ? 'parts' : 'flat');
 
-  const activeSubmeshes = Array.isArray(selectedSubmeshes) && selectedSubmeshes.length > 0
-    ? allSubmeshes.filter(s => selectedSubmeshes.includes(s.name))
-    : allSubmeshes;
+  const activeSubmeshes =
+    Array.isArray(selectedSubmeshes) && selectedSubmeshes.length > 0
+      ? allSubmeshes.filter((s) => selectedSubmeshes.includes(s.name))
+      : allSubmeshes;
 
   // 1. Identify Root Mesh (Body/Chassis)
-  let root = activeSubmeshes.find(s => s.name === rootMeshName);
+  let root = activeSubmeshes.find((s) => s.name === rootMeshName);
   if (!root) {
-    root = activeSubmeshes.find(s => s.isRootCandidate) ||
-           activeSubmeshes.find(s => /body|cab|cabin|chassis|frame/i.test(s.name)) ||
-           activeSubmeshes[0];
+    root =
+      activeSubmeshes.find((s) => s.isRootCandidate) ||
+      activeSubmeshes.find((s) => /body|cab|cabin|chassis|frame/i.test(s.name)) ||
+      activeSubmeshes[0];
   }
   const rootName = root ? root.name : `${cleanId}_body`;
 
@@ -1492,7 +1871,9 @@ export function generateScaffoldingFromDae({
   }
 
   // Format body flexbody entries
-  const bodyFlexRows = bodyBoundMeshes.map(meshName => `      ["${meshName}", ["${cleanId}_body"]]`);
+  const bodyFlexRows = bodyBoundMeshes.map(
+    (meshName) => `      ["${meshName}", ["${cleanId}_body"]]`
+  );
 
   files[`${cleanId}_body.jbeam`] = `{
   "${cleanId}_body": {
@@ -1536,7 +1917,7 @@ ${bodyFlexRows.join(',\n')}
   // --------------------------------------------------------------------------
   for (const [partKey, partInfo] of modularGroups.entries()) {
     const groupKey = partKey;
-    const flexRows = partInfo.submeshes.map(meshName => `      ["${meshName}", ["${groupKey}"]]`);
+    const flexRows = partInfo.submeshes.map((meshName) => `      ["${meshName}", ["${groupKey}"]]`);
 
     let filePath;
     if (structureMode === 'categorized') {
@@ -1547,7 +1928,11 @@ ${bodyFlexRows.join(',\n')}
       filePath = `${partKey}.jbeam`;
     }
 
-    const { nodesText, beamsText, trianglesText } = generateSeedNodesAndBeams(partKey, partInfo, cleanId);
+    const { nodesText, beamsText, trianglesText } = generateSeedNodesAndBeams(
+      partKey,
+      partInfo,
+      cleanId
+    );
 
     files[filePath] = `{
   "${partKey}": {
@@ -1577,38 +1962,46 @@ ${trianglesText}
   // --------------------------------------------------------------------------
   // 4. Default Configuration (`default.pc`)
   // --------------------------------------------------------------------------
-  files['default.pc'] = JSON.stringify({
-    format: 2,
-    model: cleanId,
-    parts: defaultPcParts,
-    paints: [
-      {
-        baseColor: [0.85, 0.85, 0.85, 1.2],
-        clearcoat: 1,
-        clearcoatRoughness: 0.06,
-        metallic: 0.3,
-        roughness: 0.4
-      }
-    ]
-  }, null, 2);
+  files['default.pc'] = JSON.stringify(
+    {
+      format: 2,
+      model: cleanId,
+      parts: defaultPcParts,
+      paints: [
+        {
+          baseColor: [0.85, 0.85, 0.85, 1.2],
+          clearcoat: 1,
+          clearcoatRoughness: 0.06,
+          metallic: 0.3,
+          roughness: 0.4
+        }
+      ]
+    },
+    null,
+    2
+  );
 
   // --------------------------------------------------------------------------
   // 5. Vehicle Information (`info.json`)
   // --------------------------------------------------------------------------
-  files['info.json'] = JSON.stringify({
-    Name: vehicleName,
-    Brand: 'Custom',
-    Author: author,
-    Type: 'Car',
-    default_pc: 'default',
-    default_color: 'White',
-    paints: {
-      'White': '1 1 1 1.2',
-      'Jet Black': '0.05 0.05 0.05 1.2',
-      'Flame Red': '0.85 0.1 0.1 1.2',
-      'Royal Blue': '0.1 0.25 0.85 1.2'
-    }
-  }, null, 2);
+  files['info.json'] = JSON.stringify(
+    {
+      Name: vehicleName,
+      Brand: 'Custom',
+      Author: author,
+      Type: 'Car',
+      default_pc: 'default',
+      default_color: 'White',
+      paints: {
+        White: '1 1 1 1.2',
+        'Jet Black': '0.05 0.05 0.05 1.2',
+        'Flame Red': '0.85 0.1 0.1 1.2',
+        'Royal Blue': '0.1 0.25 0.85 1.2'
+      }
+    },
+    null,
+    2
+  );
 
   return {
     files,

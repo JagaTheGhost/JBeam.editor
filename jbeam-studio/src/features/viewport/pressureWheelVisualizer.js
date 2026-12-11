@@ -220,7 +220,9 @@ export function buildParametricWheelMesh(skeleton, isSelected = false) {
   const rimEdgePts = [];
   for (let i = 0; i < 36; i++) {
     const th = (i / 36) * Math.PI * 2;
-    rimEdgePts.push(new THREE.Vector3(Math.cos(th) * lipRadius, halfH * outwardSign, Math.sin(th) * lipRadius));
+    rimEdgePts.push(
+      new THREE.Vector3(Math.cos(th) * lipRadius, halfH * outwardSign, Math.sin(th) * lipRadius)
+    );
   }
   const rimEdgeLine = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(rimEdgePts),
@@ -257,21 +259,41 @@ export function buildParametricWheelMesh(skeleton, isSelected = false) {
     group.add(dishMesh);
 
     // Heavy-duty planetary/axle hub dome
-    const hubCapGeom = new THREE.CylinderGeometry(hubRadius * 0.24, hubRadius * 0.28, halfH * 0.42, 16);
+    const hubCapGeom = new THREE.CylinderGeometry(
+      hubRadius * 0.24,
+      hubRadius * 0.28,
+      halfH * 0.42,
+      16
+    );
     const hubCap = new THREE.Mesh(hubCapGeom, faceMat);
     hubCap.quaternion.copy(orientQuat);
-    hubCap.position.copy(centerThree).add(axisThree.clone().multiplyScalar(dishInnerY + halfH * 0.18 * outwardSign));
+    hubCap.position
+      .copy(centerThree)
+      .add(axisThree.clone().multiplyScalar(dishInnerY + halfH * 0.18 * outwardSign));
     hubCap.renderOrder = 3;
     group.add(hubCap);
 
     // 10-Lug nut ring
-    const lugGeom = new THREE.CylinderGeometry(hubRadius * 0.032, hubRadius * 0.032, halfH * 0.16, 8);
-    const lugMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.75 });
+    const lugGeom = new THREE.CylinderGeometry(
+      hubRadius * 0.032,
+      hubRadius * 0.032,
+      halfH * 0.16,
+      8
+    );
+    const lugMat = new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0,
+      transparent: true,
+      opacity: 0.75
+    });
     const lugRingR = hubRadius * 0.43;
     for (let i = 0; i < 10; i++) {
       const th = (i / 10) * Math.PI * 2;
       const lug = new THREE.Mesh(lugGeom, lugMat);
-      const localOff = new THREE.Vector3(Math.cos(th) * lugRingR, dishInnerY + halfH * 0.06 * outwardSign, Math.sin(th) * lugRingR);
+      const localOff = new THREE.Vector3(
+        Math.cos(th) * lugRingR,
+        dishInnerY + halfH * 0.06 * outwardSign,
+        Math.sin(th) * lugRingR
+      );
       localOff.applyQuaternion(orientQuat);
       lug.quaternion.copy(orientQuat);
       lug.position.copy(centerThree).add(localOff);
@@ -286,7 +308,11 @@ export function buildParametricWheelMesh(skeleton, isSelected = false) {
     for (let i = 0; i < spokeCount; i++) {
       const th = (i * Math.PI * 2) / spokeCount;
       const spoke = new THREE.Mesh(spokeGeom, faceMat);
-      const radialOff = new THREE.Vector3(Math.cos(th) * (hubRadius * 0.54), spokeY, Math.sin(th) * (hubRadius * 0.54));
+      const radialOff = new THREE.Vector3(
+        Math.cos(th) * (hubRadius * 0.54),
+        spokeY,
+        Math.sin(th) * (hubRadius * 0.54)
+      );
       radialOff.applyQuaternion(orientQuat);
       spoke.quaternion.copy(orientQuat);
       spoke.rotateY(-th);
@@ -305,7 +331,10 @@ export function buildParametricWheelMesh(skeleton, isSelected = false) {
     group.add(capMesh);
 
     // Subtle inner brake rotor disc
-    const rotorRadius = wheelDef.brakeDiameter > 0 ? Math.min(hubRadius * 0.88, wheelDef.brakeDiameter * 0.5) : hubRadius * 0.72;
+    const rotorRadius =
+      wheelDef.brakeDiameter > 0
+        ? Math.min(hubRadius * 0.88, wheelDef.brakeDiameter * 0.5)
+        : hubRadius * 0.72;
     const rotorGeom = new THREE.RingGeometry(hubRadius * 0.28, rotorRadius, 24);
     const rotorMat = new THREE.MeshStandardMaterial({
       color: 0x94a3b8,
@@ -319,7 +348,9 @@ export function buildParametricWheelMesh(skeleton, isSelected = false) {
     const rotor = new THREE.Mesh(rotorGeom, rotorMat);
     rotor.quaternion.copy(orientQuat);
     rotor.rotateX(Math.PI / 2);
-    rotor.position.copy(centerThree).add(axisThree.clone().multiplyScalar(halfH * 0.15 * outwardSign));
+    rotor.position
+      .copy(centerThree)
+      .add(axisThree.clone().multiplyScalar(halfH * 0.15 * outwardSign));
     rotor.renderOrder = 2;
     group.add(rotor);
   }
@@ -392,7 +423,7 @@ export function buildPressureWheelsGroup(wheelsOrParts, nodesDict = {}, options 
       for (const nId of Object.keys(nodes)) {
         const n = nodes[nId];
         const nPos = beamngToThree(n.posX, n.posY, n.posZ);
-        const mat = isSelected ? selectedNodeMat : (n.isHubNode ? hubNodeMat : tireNodeMat);
+        const mat = isSelected ? selectedNodeMat : n.isHubNode ? hubNodeMat : tireNodeMat;
         const sphere = new THREE.Mesh(nodeSphereGeom, mat);
         sphere.position.copy(nPos);
         sphere.userData = {
@@ -422,8 +453,16 @@ export function buildPressureWheelsGroup(wheelsOrParts, nodesDict = {}, options 
 
         if (!n1 || !n2) continue;
 
-        const v1 = beamngToThree(n1.posX ?? n1.pos?.[0], n1.posY ?? n1.pos?.[1], n1.posZ ?? n1.pos?.[2]);
-        const v2 = beamngToThree(n2.posX ?? n2.pos?.[0], n2.posY ?? n2.pos?.[1], n2.posZ ?? n2.pos?.[2]);
+        const v1 = beamngToThree(
+          n1.posX ?? n1.pos?.[0],
+          n1.posY ?? n1.pos?.[1],
+          n1.posZ ?? n1.pos?.[2]
+        );
+        const v2 = beamngToThree(
+          n2.posX ?? n2.pos?.[0],
+          n2.posY ?? n2.pos?.[1],
+          n2.posZ ?? n2.pos?.[2]
+        );
 
         if (b.wheelCategory === 'spoke') {
           spokePts.push(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z);
@@ -454,7 +493,11 @@ export function buildPressureWheelsGroup(wheelsOrParts, nodesDict = {}, options 
       const rimLines = createLines(rimRingPts, 0x38bdf8, 0.75); // Light Blue rim
       if (rimLines) wheelGroup.add(rimLines);
 
-      const sidewallLines = createLines(sidewallPts, BEAM_TYPE_COLORS['|TIRESIDE'] || 0x84cc16, 0.85); // Lime sidewalls
+      const sidewallLines = createLines(
+        sidewallPts,
+        BEAM_TYPE_COLORS['|TIRESIDE'] || 0x84cc16,
+        0.85
+      ); // Lime sidewalls
       if (sidewallLines) wheelGroup.add(sidewallLines);
 
       const treadLines = createLines(treadPts, BEAM_TYPE_COLORS['|PRESSURED'] || 0x818cf8, 0.9); // Indigo tread
@@ -479,27 +522,45 @@ export function buildPressureWheelsGroup(wheelsOrParts, nodesDict = {}, options 
         const surfacePts = [];
 
         for (const surf of surfaces) {
-          const nList = (surf.nodes || []).map(nid => nodes[nid]).filter(Boolean);
+          const nList = (surf.nodes || []).map((nid) => nodes[nid]).filter(Boolean);
           if (nList.length < 3) continue;
 
-          const pts3 = nList.map(n => beamngToThree(n.posX, n.posY, n.posZ));
+          const pts3 = nList.map((n) => beamngToThree(n.posX, n.posY, n.posZ));
 
           // Triangulate Quad into 2 Triangles (0-1-2 and 0-2-3)
           if (pts3.length >= 4) {
             surfacePts.push(
-              pts3[0].x, pts3[0].y, pts3[0].z,
-              pts3[1].x, pts3[1].y, pts3[1].z,
-              pts3[2].x, pts3[2].y, pts3[2].z,
+              pts3[0].x,
+              pts3[0].y,
+              pts3[0].z,
+              pts3[1].x,
+              pts3[1].y,
+              pts3[1].z,
+              pts3[2].x,
+              pts3[2].y,
+              pts3[2].z,
 
-              pts3[0].x, pts3[0].y, pts3[0].z,
-              pts3[2].x, pts3[2].y, pts3[2].z,
-              pts3[3].x, pts3[3].y, pts3[3].z
+              pts3[0].x,
+              pts3[0].y,
+              pts3[0].z,
+              pts3[2].x,
+              pts3[2].y,
+              pts3[2].z,
+              pts3[3].x,
+              pts3[3].y,
+              pts3[3].z
             );
           } else if (pts3.length === 3) {
             surfacePts.push(
-              pts3[0].x, pts3[0].y, pts3[0].z,
-              pts3[1].x, pts3[1].y, pts3[1].z,
-              pts3[2].x, pts3[2].y, pts3[2].z
+              pts3[0].x,
+              pts3[0].y,
+              pts3[0].z,
+              pts3[1].x,
+              pts3[1].y,
+              pts3[1].z,
+              pts3[2].x,
+              pts3[2].y,
+              pts3[2].z
             );
           }
         }

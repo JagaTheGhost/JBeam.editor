@@ -48,14 +48,14 @@ export function calculateAerodynamics(surfacesOrParts, nodesDict, options = {}) 
       if (Array.isArray(part.triangles)) {
         triangles.push(...part.triangles);
       } else if (typeof part.triangles === 'object') {
-        triangles.push(...Object.values(part.triangles).filter(t => t && t.__meta === undefined));
+        triangles.push(...Object.values(part.triangles).filter((t) => t && t.__meta === undefined));
       }
     }
     if (part.quads) {
       if (Array.isArray(part.quads)) {
         quads.push(...part.quads);
       } else if (typeof part.quads === 'object') {
-        quads.push(...Object.values(part.quads).filter(q => q && q.__meta === undefined));
+        quads.push(...Object.values(part.quads).filter((q) => q && q.__meta === undefined));
       }
     }
   };
@@ -311,13 +311,9 @@ export function buildAeroVisualizerGroup(aeroResult, options = {}) {
   // Delta wing points around CoP: nose in -Z (Three.js forward), tips in +X and -X, trailing edge in +Z
   const vertices = new Float32Array([
     // Top delta triangle
-    0, 0, -0.16,
-    0.18, 0, 0.12,
-    -0.18, 0, 0.12,
+    0, 0, -0.16, 0.18, 0, 0.12, -0.18, 0, 0.12,
     // Downward stabilizer fin
-    0, 0, 0.12,
-    0, -0.12, 0.12,
-    0, 0, -0.10
+    0, 0, 0.12, 0, -0.12, 0.12, 0, 0, -0.1
   ]);
   wingGeom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
   wingGeom.computeVertexNormals();

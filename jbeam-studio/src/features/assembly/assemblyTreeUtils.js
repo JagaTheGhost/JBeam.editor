@@ -55,7 +55,13 @@ export function collectSlotSubtreeSelections(slotItem, acc = {}) {
 /**
  * Checks recursively whether a slot node or any of its descendants match the search filter / diff / populated filters.
  */
-export function slotNodeMatchesFilters(slotItem, filterLower, onlyChanged, onlyPopulated, compareSelections) {
+export function slotNodeMatchesFilters(
+  slotItem,
+  filterLower,
+  onlyChanged,
+  onlyPopulated,
+  compareSelections
+) {
   if (!slotItem) return false;
   const sSlotName = safeFormatStr(slotItem.slotName, '').toLowerCase();
   const sDesc = safeFormatStr(slotItem.description, '').toLowerCase();
@@ -67,13 +73,15 @@ export function slotNodeMatchesFilters(slotItem, filterLower, onlyChanged, onlyP
     sDesc.includes(filterLower) ||
     sChosen.includes(filterLower);
 
-  const isPopulatedOk = !onlyPopulated || slotItem.slotName === 'root' || (!slotItem.isNone && Boolean(sChosen));
+  const isPopulatedOk =
+    !onlyPopulated || slotItem.slotName === 'root' || (!slotItem.isNone && Boolean(sChosen));
 
   const isDifferent =
     !onlyChanged ||
     !compareSelections ||
     (slotItem.slotName !== 'root' &&
-      (compareSelections[slotItem.slotName] ?? '') !== (slotItem.isNone ? '' : safeFormatStr(slotItem.chosenPart, '')));
+      (compareSelections[slotItem.slotName] ?? '') !==
+        (slotItem.isNone ? '' : safeFormatStr(slotItem.chosenPart, '')));
 
   if (matchesText && isPopulatedOk && (!onlyChanged || isDifferent)) {
     return true;
@@ -90,7 +98,10 @@ export function slotNodeMatchesFilters(slotItem, filterLower, onlyChanged, onlyP
 
 export function rgbaArrayToHex(baseColor) {
   if (!Array.isArray(baseColor) || baseColor.length < 3) return '#ffffff';
-  const toHex = (n) => Math.max(0, Math.min(255, Math.round((Number(n) || 0) * 255))).toString(16).padStart(2, '0');
+  const toHex = (n) =>
+    Math.max(0, Math.min(255, Math.round((Number(n) || 0) * 255)))
+      .toString(16)
+      .padStart(2, '0');
   return `#${toHex(baseColor[0])}${toHex(baseColor[1])}${toHex(baseColor[2])}`;
 }
 

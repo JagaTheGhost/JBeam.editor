@@ -4,7 +4,11 @@
  * Triggers (triggers2 / triggers), Spotlights / Pointlights, Modular Bulbs (slots2),
  * Props, and Internal Cameras cleanly in .jbeam files.
  */
-import { replaceRangeInText, insertRowsIntoSectionLossless, deleteRowFromSectionLossless } from '../jbeam/astUpdater.js';
+import {
+  replaceRangeInText,
+  insertRowsIntoSectionLossless,
+  deleteRowFromSectionLossless
+} from '../jbeam/astUpdater.js';
 import { triggerRow, triggerLinkRows, bulbSlotRow } from '../jbeam/systemPlacers.js';
 
 function fmtN(n, dec = 4) {
@@ -46,13 +50,24 @@ export function insertTriggerLossless(sourceText, partName, triggerDef) {
   if (res.error) return res;
 
   if (triggerDef.action) {
-    const linkRows = triggerLinkRows({ id: triggerDef.id, action: triggerDef.action, action2: triggerDef.action2 });
+    const linkRows = triggerLinkRows({
+      id: triggerDef.id,
+      action: triggerDef.action,
+      action2: triggerDef.action2
+    });
     if (linkRows.length > 0) {
       const linkSec = sec === 'triggers2' ? 'triggerEventLinks2' : 'triggerEventLinks';
-      const linkHeader = linkSec === 'triggerEventLinks2'
-        ? '["triggerId:triggers2", "triggerInput", "inputAction"]'
-        : '["triggerId:triggers", "triggerInput", "inputAction"]';
-      const linkRes = insertRowsIntoSectionLossless(res.updatedText, partName, linkSec, linkRows, linkHeader);
+      const linkHeader =
+        linkSec === 'triggerEventLinks2'
+          ? '["triggerId:triggers2", "triggerInput", "inputAction"]'
+          : '["triggerId:triggers", "triggerInput", "inputAction"]';
+      const linkRes = insertRowsIntoSectionLossless(
+        res.updatedText,
+        partName,
+        linkSec,
+        linkRows,
+        linkHeader
+      );
       if (!linkRes.error && linkRes.updatedText) {
         res = linkRes;
       }
@@ -73,7 +88,8 @@ export function insertPropLossless(sourceText, partName, propDef) {
   const idY = propDef.idY || 'f2r';
   const func = propDef.func || (propDef.mesh === 'SPOTLIGHT' ? 'lowhighbeam' : 'steering');
   const pos = propDef.pos || { x: 0, y: -1.8, z: 0.72 };
-  const rot = propDef.rot || (propDef.mesh === 'SPOTLIGHT' ? { x: 0, y: 0, z: 180 } : { x: 0, y: 0, z: 0 });
+  const rot =
+    propDef.rot || (propDef.mesh === 'SPOTLIGHT' ? { x: 0, y: 0, z: 180 } : { x: 0, y: 0, z: 0 });
   const opts = {
     baseTranslationGlobal: { x: fmtN(pos.x), y: fmtN(pos.y), z: fmtN(pos.z) }
   };
@@ -91,7 +107,8 @@ export function insertPropLossless(sourceText, partName, propDef) {
     opts.flareScale = 0.09;
   }
 
-  const rowStr = `[${JSON.stringify(func)}, ${JSON.stringify(propDef.mesh)}, ${JSON.stringify(idRef)}, ${JSON.stringify(idX)}, ${JSON.stringify(idY)}, ` +
+  const rowStr =
+    `[${JSON.stringify(func)}, ${JSON.stringify(propDef.mesh)}, ${JSON.stringify(idRef)}, ${JSON.stringify(idX)}, ${JSON.stringify(idY)}, ` +
     `${fmtVecObj(propDef.baseRotation || [0, 0, 0], 2)}, ${fmtVecObj(propDef.rotation || [0, 0, 0], 2)}, ` +
     `${fmtVecObj(propDef.translation || [0, 0, 0], 3)}, ${fmtN(propDef.min ?? 0)}, ${fmtN(propDef.max ?? 1)}, ${fmtN(propDef.offset ?? 0)}, ${fmtN(propDef.multiplier ?? 1)}, ${JSON.stringify(opts)}]`;
 
@@ -129,8 +146,12 @@ export function insertCameraLossless(sourceText, partName, camDef) {
     return { updatedText: sourceText, error: 'Missing camera definition' };
   }
   const refs = camDef.refNodes || ['f6r', 'f6l', 'f5r', 'f5l', 'p1r', 'p1l'];
-  const rowStr = `[${JSON.stringify(camDef.camType)}, ${fmtN(camDef.x ?? 0, 3)}, ${fmtN(camDef.y ?? -0.5, 3)}, ${fmtN(camDef.z ?? 1.22, 3)}, ` +
-    `${fmtN(camDef.fov ?? 65, 1)}, ${refs.slice(0, 6).map(r => JSON.stringify(r)).join(', ')}]`;
+  const rowStr =
+    `[${JSON.stringify(camDef.camType)}, ${fmtN(camDef.x ?? 0, 3)}, ${fmtN(camDef.y ?? -0.5, 3)}, ${fmtN(camDef.z ?? 1.22, 3)}, ` +
+    `${fmtN(camDef.fov ?? 65, 1)}, ${refs
+      .slice(0, 6)
+      .map((r) => JSON.stringify(r))
+      .join(', ')}]`;
 
   return insertRowsIntoSectionLossless(
     sourceText,
@@ -280,9 +301,14 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
 
   const range = item.__meta.range;
   const lines = sourceText.split('\n');
-  const slice = range[0] === range[2]
-    ? lines[range[0]].slice(range[1], range[3])
-    : [lines[range[0]].slice(range[1]), ...lines.slice(range[0] + 1, range[2]), lines[range[2]].slice(0, range[3])].join('\n');
+  const slice =
+    range[0] === range[2]
+      ? lines[range[0]].slice(range[1], range[3])
+      : [
+          lines[range[0]].slice(range[1]),
+          ...lines.slice(range[0] + 1, range[2]),
+          lines[range[2]].slice(0, range[3])
+        ].join('\n');
 
   let nextSlice = slice;
 
@@ -297,24 +323,37 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
       nextSlice = upsertBulbVarInSlice(nextSlice, '$rotY', updates.rot[1]);
       nextSlice = upsertBulbVarInSlice(nextSlice, '$rotZ', updates.rot[2]);
     }
-    if (updates.electric !== undefined) nextSlice = upsertBulbVarInSlice(nextSlice, '$electric', String(updates.electric));
-    if (updates.range !== undefined && Number.isFinite(Number(updates.range))) nextSlice = upsertBulbVarInSlice(nextSlice, '$lightRange', Number(updates.range));
-    if (updates.outerAngle !== undefined && Number.isFinite(Number(updates.outerAngle))) nextSlice = upsertBulbVarInSlice(nextSlice, '$lightOuterAngle', Number(updates.outerAngle));
-    if (updates.idRef !== undefined) nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeRef', String(updates.idRef));
-    if (updates.idX !== undefined) nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeX', String(updates.idX));
-    if (updates.idY !== undefined) nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeY', String(updates.idY));
+    if (updates.electric !== undefined)
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$electric', String(updates.electric));
+    if (updates.range !== undefined && Number.isFinite(Number(updates.range)))
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$lightRange', Number(updates.range));
+    if (updates.outerAngle !== undefined && Number.isFinite(Number(updates.outerAngle)))
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$lightOuterAngle', Number(updates.outerAngle));
+    if (updates.idRef !== undefined)
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeRef', String(updates.idRef));
+    if (updates.idX !== undefined)
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeX', String(updates.idX));
+    if (updates.idY !== undefined)
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeY', String(updates.idY));
   } else if (item.kind === 'camera') {
     if (updates.pos) {
-      const m = nextSlice.match(/^(\[\s*"[^"]*"\s*,\s*)([-\d.]+)(\s*,\s*)([-\d.]+)(\s*,\s*)([-\d.]+)(\s*,\s*)([-\d.]+)/);
+      const m = nextSlice.match(
+        /^(\[\s*"[^"]*"\s*,\s*)([-\d.]+)(\s*,\s*)([-\d.]+)(\s*,\s*)([-\d.]+)(\s*,\s*)([-\d.]+)/
+      );
       if (m) {
-        const fovVal = updates.fov !== undefined && Number.isFinite(Number(updates.fov)) ? fmtN(updates.fov, 1) : m[8];
+        const fovVal =
+          updates.fov !== undefined && Number.isFinite(Number(updates.fov))
+            ? fmtN(updates.fov, 1)
+            : m[8];
         nextSlice = nextSlice.replace(
           m[0],
           `${m[1]}${fmtN(updates.pos[0], 3)}${m[3]}${fmtN(updates.pos[1], 3)}${m[5]}${fmtN(updates.pos[2], 3)}${m[7]}${fovVal}`
         );
       }
     } else if (updates.fov !== undefined && Number.isFinite(Number(updates.fov))) {
-      const m = nextSlice.match(/^(\[\s*"[^"]*"\s*,\s*[-\d.]+\s*,\s*[-\d.]+\s*,\s*[-\d.]+\s*,\s*)([-\d.]+)/);
+      const m = nextSlice.match(
+        /^(\[\s*"[^"]*"\s*,\s*[-\d.]+\s*,\s*[-\d.]+\s*,\s*[-\d.]+\s*,\s*)([-\d.]+)/
+      );
       if (m) {
         nextSlice = nextSlice.replace(m[0], `${m[1]}${fmtN(updates.fov, 1)}`);
       }
@@ -325,22 +364,46 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
     if (updates.id !== undefined && String(updates.id).trim()) {
       nextSlice = replaceRowArrayCell(nextSlice, 0, JSON.stringify(String(updates.id).trim()));
     }
-    if (updates.idRef !== undefined) nextSlice = replaceRowArrayCell(nextSlice, refOffset, JSON.stringify(String(updates.idRef)));
-    if (updates.idX !== undefined) nextSlice = replaceRowArrayCell(nextSlice, refOffset + 1, JSON.stringify(String(updates.idX)));
-    if (updates.idY !== undefined) nextSlice = replaceRowArrayCell(nextSlice, refOffset + 2, JSON.stringify(String(updates.idY)));
+    if (updates.idRef !== undefined)
+      nextSlice = replaceRowArrayCell(nextSlice, refOffset, JSON.stringify(String(updates.idRef)));
+    if (updates.idX !== undefined)
+      nextSlice = replaceRowArrayCell(
+        nextSlice,
+        refOffset + 1,
+        JSON.stringify(String(updates.idX))
+      );
+    if (updates.idY !== undefined)
+      nextSlice = replaceRowArrayCell(
+        nextSlice,
+        refOffset + 2,
+        JSON.stringify(String(updates.idY))
+      );
 
     if (updates.baseTranslationGlobal) {
-      nextSlice = upsertVectorKeyInSlice(nextSlice, 'baseTranslationGlobal', updates.baseTranslationGlobal, 4);
+      nextSlice = upsertVectorKeyInSlice(
+        nextSlice,
+        'baseTranslationGlobal',
+        updates.baseTranslationGlobal,
+        4
+      );
     } else if (updates.baseTranslation) {
       if (/"baseTranslation"\s*:/i.test(nextSlice)) {
-        nextSlice = upsertVectorKeyInSlice(nextSlice, 'baseTranslation', updates.baseTranslation, 4);
+        nextSlice = upsertVectorKeyInSlice(
+          nextSlice,
+          'baseTranslation',
+          updates.baseTranslation,
+          4
+        );
       } else {
         const objMatches = [...nextSlice.matchAll(/\{[^}]*\}/g)];
         const baseTransIdx = item.type === 'sphere' ? 3 : 4;
         if (objMatches.length > baseTransIdx) {
           const targetObj = objMatches[baseTransIdx];
           const replacement = fmtVecObj(updates.baseTranslation, 4);
-          nextSlice = nextSlice.slice(0, targetObj.index) + replacement + nextSlice.slice(targetObj.index + targetObj[0].length);
+          nextSlice =
+            nextSlice.slice(0, targetObj.index) +
+            replacement +
+            nextSlice.slice(targetObj.index + targetObj[0].length);
         }
       }
     }
@@ -350,9 +413,15 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
       } else {
         const objMatches = [...nextSlice.matchAll(/\{[^}]*\}/g)];
         const targetIdx = item.type === 'sphere' ? 0 : 1;
-        if (objMatches.length > targetIdx && !/"baseRotationGlobal"/i.test(objMatches[targetIdx][0])) {
+        if (
+          objMatches.length > targetIdx &&
+          !/"baseRotationGlobal"/i.test(objMatches[targetIdx][0])
+        ) {
           const targetObj = objMatches[targetIdx];
-          nextSlice = nextSlice.slice(0, targetObj.index) + fmtVecObj(updates.baseRotation, 2) + nextSlice.slice(targetObj.index + targetObj[0].length);
+          nextSlice =
+            nextSlice.slice(0, targetObj.index) +
+            fmtVecObj(updates.baseRotation, 2) +
+            nextSlice.slice(targetObj.index + targetObj[0].length);
         }
       }
     }
@@ -364,77 +433,113 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
         const objMatches = [...nextSlice.matchAll(/\{[^}]*\}/g)];
         if (objMatches.length > 0) {
           const targetObj = objMatches[0];
-          nextSlice = nextSlice.slice(0, targetObj.index) + fmtVecObj(updates.size, 4) + nextSlice.slice(targetObj.index + targetObj[0].length);
+          nextSlice =
+            nextSlice.slice(0, targetObj.index) +
+            fmtVecObj(updates.size, 4) +
+            nextSlice.slice(targetObj.index + targetObj[0].length);
         }
       }
     }
   } else if (item.kind === 'light' || item.kind === 'prop') {
-    if (updates.func !== undefined) nextSlice = replaceRowArrayCell(nextSlice, 0, JSON.stringify(String(updates.func)));
-    if (updates.idRef !== undefined) nextSlice = replaceRowArrayCell(nextSlice, 2, JSON.stringify(String(updates.idRef)));
-    if (updates.idX !== undefined) nextSlice = replaceRowArrayCell(nextSlice, 3, JSON.stringify(String(updates.idX)));
-    if (updates.idY !== undefined) nextSlice = replaceRowArrayCell(nextSlice, 4, JSON.stringify(String(updates.idY)));
+    if (updates.func !== undefined)
+      nextSlice = replaceRowArrayCell(nextSlice, 0, JSON.stringify(String(updates.func)));
+    if (updates.idRef !== undefined)
+      nextSlice = replaceRowArrayCell(nextSlice, 2, JSON.stringify(String(updates.idRef)));
+    if (updates.idX !== undefined)
+      nextSlice = replaceRowArrayCell(nextSlice, 3, JSON.stringify(String(updates.idX)));
+    if (updates.idY !== undefined)
+      nextSlice = replaceRowArrayCell(nextSlice, 4, JSON.stringify(String(updates.idY)));
 
     if (updates.baseTranslationGlobal) {
-      nextSlice = upsertVectorKeyInSlice(nextSlice, 'baseTranslationGlobal', updates.baseTranslationGlobal, 4);
+      nextSlice = upsertVectorKeyInSlice(
+        nextSlice,
+        'baseTranslationGlobal',
+        updates.baseTranslationGlobal,
+        4
+      );
     } else if (updates.baseTranslation) {
       nextSlice = upsertVectorKeyInSlice(nextSlice, 'baseTranslation', updates.baseTranslation, 4);
     }
     if (updates.baseRotationGlobal) {
-      nextSlice = upsertVectorKeyInSlice(nextSlice, 'baseRotationGlobal', updates.baseRotationGlobal, 2);
+      nextSlice = upsertVectorKeyInSlice(
+        nextSlice,
+        'baseRotationGlobal',
+        updates.baseRotationGlobal,
+        2
+      );
     } else if (updates.baseRotation) {
       if (/"baseRotation"\s*:/i.test(nextSlice)) {
         nextSlice = upsertVectorKeyInSlice(nextSlice, 'baseRotation', updates.baseRotation, 2);
       } else {
         const objMatches = [...nextSlice.matchAll(/\{[^}]*\}/g)];
         if (objMatches.length > 0) {
-          nextSlice = nextSlice.slice(0, objMatches[0].index) + fmtVecObj(updates.baseRotation, 2) + nextSlice.slice(objMatches[0].index + objMatches[0][0].length);
+          nextSlice =
+            nextSlice.slice(0, objMatches[0].index) +
+            fmtVecObj(updates.baseRotation, 2) +
+            nextSlice.slice(objMatches[0].index + objMatches[0][0].length);
         }
       }
     }
     if (updates.rotation) {
-      if (/"rotation"\s*:/i.test(nextSlice)) nextSlice = upsertVectorKeyInSlice(nextSlice, 'rotation', updates.rotation, 2);
+      if (/"rotation"\s*:/i.test(nextSlice))
+        nextSlice = upsertVectorKeyInSlice(nextSlice, 'rotation', updates.rotation, 2);
       else nextSlice = replaceRowArrayCell(nextSlice, 6, fmtVecObj(updates.rotation, 2));
     }
     if (updates.translation) {
-      if (/"translation"\s*:/i.test(nextSlice)) nextSlice = upsertVectorKeyInSlice(nextSlice, 'translation', updates.translation, 3);
+      if (/"translation"\s*:/i.test(nextSlice))
+        nextSlice = upsertVectorKeyInSlice(nextSlice, 'translation', updates.translation, 3);
       else nextSlice = replaceRowArrayCell(nextSlice, 7, fmtVecObj(updates.translation, 3));
     }
     if (updates.min !== undefined && Number.isFinite(Number(updates.min))) {
-      if (/"min"\s*:/i.test(nextSlice)) nextSlice = upsertScalarKeyInSlice(nextSlice, 'min', Number(updates.min));
+      if (/"min"\s*:/i.test(nextSlice))
+        nextSlice = upsertScalarKeyInSlice(nextSlice, 'min', Number(updates.min));
       else nextSlice = replaceRowArrayCell(nextSlice, 8, String(fmtN(updates.min, 4)));
     }
     if (updates.max !== undefined && Number.isFinite(Number(updates.max))) {
-      if (/"max"\s*:/i.test(nextSlice)) nextSlice = upsertScalarKeyInSlice(nextSlice, 'max', Number(updates.max));
+      if (/"max"\s*:/i.test(nextSlice))
+        nextSlice = upsertScalarKeyInSlice(nextSlice, 'max', Number(updates.max));
       else nextSlice = replaceRowArrayCell(nextSlice, 9, String(fmtN(updates.max, 4)));
     }
     if (updates.offset !== undefined && Number.isFinite(Number(updates.offset))) {
-      if (/"offset"\s*:/i.test(nextSlice)) nextSlice = upsertScalarKeyInSlice(nextSlice, 'offset', Number(updates.offset));
+      if (/"offset"\s*:/i.test(nextSlice))
+        nextSlice = upsertScalarKeyInSlice(nextSlice, 'offset', Number(updates.offset));
       else nextSlice = replaceRowArrayCell(nextSlice, 10, String(fmtN(updates.offset, 4)));
     }
     if (updates.multiplier !== undefined && Number.isFinite(Number(updates.multiplier))) {
-      if (/"multiplier"\s*:/i.test(nextSlice)) nextSlice = upsertScalarKeyInSlice(nextSlice, 'multiplier', Number(updates.multiplier));
+      if (/"multiplier"\s*:/i.test(nextSlice))
+        nextSlice = upsertScalarKeyInSlice(nextSlice, 'multiplier', Number(updates.multiplier));
       else nextSlice = replaceRowArrayCell(nextSlice, 11, String(fmtN(updates.multiplier, 4)));
     }
     if (Array.isArray(updates.lightColor) && updates.lightColor.length >= 3) {
       const r = Math.max(0, Math.min(255, Math.round(Number(updates.lightColor[0]) || 0)));
       const g = Math.max(0, Math.min(255, Math.round(Number(updates.lightColor[1]) || 0)));
       const b = Math.max(0, Math.min(255, Math.round(Number(updates.lightColor[2]) || 0)));
-      nextSlice = upsertObjectKeyInSlice(nextSlice, 'lightColor', `{"r":${r}, "g":${g}, "b":${b}, "a":255}`);
+      nextSlice = upsertObjectKeyInSlice(
+        nextSlice,
+        'lightColor',
+        `{"r":${r}, "g":${g}, "b":${b}, "a":255}`
+      );
     }
-    if (updates.range !== undefined && Number.isFinite(Number(updates.range))) nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightRange', updates.range);
-    if (updates.outerAngle !== undefined && Number.isFinite(Number(updates.outerAngle))) nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightOuterAngle', updates.outerAngle);
-    if (updates.innerAngle !== undefined && Number.isFinite(Number(updates.innerAngle))) nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightInnerAngle', updates.innerAngle);
-    if (updates.brightness !== undefined && Number.isFinite(Number(updates.brightness))) nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightBrightness', updates.brightness);
+    if (updates.range !== undefined && Number.isFinite(Number(updates.range)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightRange', updates.range);
+    if (updates.outerAngle !== undefined && Number.isFinite(Number(updates.outerAngle)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightOuterAngle', updates.outerAngle);
+    if (updates.innerAngle !== undefined && Number.isFinite(Number(updates.innerAngle)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightInnerAngle', updates.innerAngle);
+    if (updates.brightness !== undefined && Number.isFinite(Number(updates.brightness)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightBrightness', updates.brightness);
   }
 
-  let updatedText = nextSlice !== slice ? replaceRangeInText(sourceText, range, nextSlice) : sourceText;
+  let updatedText =
+    nextSlice !== slice ? replaceRangeInText(sourceText, range, nextSlice) : sourceText;
 
   // Sync Trigger event action binding in triggerEventLinks2 / triggerEventLinks
   if (item.kind === 'trigger' && updates.action !== undefined && item.partName) {
     const linkSec = item.sectionName === 'triggers' ? 'triggerEventLinks' : 'triggerEventLinks2';
-    const linkHeader = linkSec === 'triggerEventLinks2'
-      ? '["triggerId:triggers2", "triggerInput", "inputAction"]'
-      : '["triggerId:triggers", "triggerInput", "inputAction"]';
+    const linkHeader =
+      linkSec === 'triggerEventLinks2'
+        ? '["triggerId:triggers2", "triggerInput", "inputAction"]'
+        : '["triggerId:triggers", "triggerInput", "inputAction"]';
     const oldTid = String(item.id);
     const newTid = String(updates.id ?? item.id);
     const delRes = deleteRowFromSectionLossless(
@@ -450,7 +555,13 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
     if (cleanAct) {
       const linkRows = triggerLinkRows({ id: newTid, action: cleanAct });
       if (linkRows.length > 0) {
-        const insRes = insertRowsIntoSectionLossless(updatedText, item.partName, linkSec, linkRows, linkHeader);
+        const insRes = insertRowsIntoSectionLossless(
+          updatedText,
+          item.partName,
+          linkSec,
+          linkRows,
+          linkHeader
+        );
         if (!insRes.error && insRes.updatedText) {
           updatedText = insRes.updatedText;
         }

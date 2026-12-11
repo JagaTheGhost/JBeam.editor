@@ -32,11 +32,7 @@ function vNorm(v) {
 }
 
 function vCross(a, b) {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0]
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 /**
@@ -55,7 +51,14 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
   const toPartsList = (input) => {
     const list = [];
     if (!input || typeof input !== 'object') return list;
-    if (input.pressureWheels || input.hubWheels || input.wheels || input.monoHubWheels || input.hubWheelsTSV || input.hubWheelsTSI) {
+    if (
+      input.pressureWheels ||
+      input.hubWheels ||
+      input.wheels ||
+      input.monoHubWheels ||
+      input.hubWheelsTSV ||
+      input.hubWheelsTSI
+    ) {
       const pName = input.__partName || Object.keys(input.information || {})[0] || 'active_part';
       list.push([pName, input]);
     } else {
@@ -121,11 +124,16 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
       for (const item of section) {
         if (!item) continue;
         if (Array.isArray(item)) {
-          const isHeader = item.some(cell => typeof cell === 'string' && (cell.startsWith('node1') || cell === 'name' || cell === 'hubGroup'));
+          const isHeader = item.some(
+            (cell) =>
+              typeof cell === 'string' &&
+              (cell.startsWith('node1') || cell === 'name' || cell === 'hubGroup')
+          );
           if (isHeader) {
             header = item;
           } else if (header) {
-            const disabled = rowState.disable !== undefined && isLuaTruthy(resolveWheelVal(rowState.disable));
+            const disabled =
+              rowState.disable !== undefined && isLuaTruthy(resolveWheelVal(rowState.disable));
             if (disabled) continue;
 
             const rowObj = { __rowState: { ...rowState } };
@@ -134,7 +142,11 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
                 rowObj[header[i]] = item[i];
               }
             }
-            if (item.length > header.length && typeof item[item.length - 1] === 'object' && !Array.isArray(item[item.length - 1])) {
+            if (
+              item.length > header.length &&
+              typeof item[item.length - 1] === 'object' &&
+              !Array.isArray(item[item.length - 1])
+            ) {
               Object.assign(rowObj, item[item.length - 1]);
             }
             rowsToProcess.push(rowObj);
@@ -145,7 +157,7 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
         }
       }
     } else if (typeof section === 'object') {
-      const keys = Object.keys(section).filter(k => k !== '__meta');
+      const keys = Object.keys(section).filter((k) => k !== '__meta');
       for (const k of keys) {
         const item = section[k];
         if (!item || typeof item !== 'object') continue;
@@ -156,7 +168,7 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
     return rowsToProcess;
   };
 
-  const isWheelOptionKey = (item) => (
+  const isWheelOptionKey = (item) =>
     item.radius !== undefined ||
     item.hubRadius !== undefined ||
     item.tireWidth !== undefined ||
@@ -173,8 +185,7 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
     item.frictionCoef !== undefined ||
     item.slidingFrictionCoef !== undefined ||
     item.treadCoef !== undefined ||
-    item.softnessCoef !== undefined
-  );
+    item.softnessCoef !== undefined;
 
   const detectAxleHint = (name) => {
     const s = String(name || '').toLowerCase();
@@ -230,22 +241,44 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
   };
 
   // 1. Collect wheel and tire option settings scoped by group, axle, & part
-  const sharedWheelProps = { global: {}, front: {}, rear: {}, front_2: {}, rear_1: {}, rear_2: {}, pusher: {}, tag: {} };
+  const sharedWheelProps = {
+    global: {},
+    front: {},
+    rear: {},
+    front_2: {},
+    rear_1: {},
+    rear_2: {},
+    pusher: {},
+    tag: {}
+  };
   const slotWheelOffsets = {}; // axleKey -> { x, y, z } from slots/slots2 nodeOffset
   const groupWheelProps = new Map();
   const partWheelProps = new Map();
   const wheelRows = [];
 
   const absorbSlotOffsets = (partName, part) => {
-    const slotTables = [part.slots, part.slots2].filter(t => t && typeof t === 'object');
+    const slotTables = [part.slots, part.slots2].filter((t) => t && typeof t === 'object');
     for (const tbl of slotTables) {
       const entries = Array.isArray(tbl)
-        ? tbl.map(row => (Array.isArray(row) && row.length >= 2 && typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1])
-            ? { slotId: String(row[0] || ''), slotDesc: typeof row[4] === 'string' ? row[4] : '', meta: row[row.length - 1] }
-            : null))
+        ? tbl.map((row) =>
+            Array.isArray(row) &&
+            row.length >= 2 &&
+            typeof row[row.length - 1] === 'object' &&
+            !Array.isArray(row[row.length - 1])
+              ? {
+                  slotId: String(row[0] || ''),
+                  slotDesc: typeof row[4] === 'string' ? row[4] : '',
+                  meta: row[row.length - 1]
+                }
+              : null
+          )
         : Object.entries(tbl)
             .filter(([k, v]) => k !== '__meta' && v && typeof v === 'object')
-            .map(([k, v]) => ({ slotId: String(v.name || v.type || k), slotDesc: typeof v.description === 'string' ? v.description : '', meta: v }));
+            .map(([k, v]) => ({
+              slotId: String(v.name || v.type || k),
+              slotDesc: typeof v.description === 'string' ? v.description : '',
+              meta: v
+            }));
 
       for (const entry of entries) {
         if (!entry || !entry.meta) continue;
@@ -274,7 +307,8 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
       if (ov === false && ok !== 'hasTire') continue;
       // Do not let a bare hub part's `hasTire: false` override an active tire's `hasTire: true`
       if (isBareHubPart && ok === 'hasTire' && ov === false && target.hasTire === true) continue;
-      if (isBareHubPart && (ok === 'hubRadius' || ok === 'hubWidth') && target[ok] !== undefined) continue;
+      if (isBareHubPart && (ok === 'hubRadius' || ok === 'hubWidth') && target[ok] !== undefined)
+        continue;
       target[ok] = ov;
     }
   };
@@ -298,7 +332,11 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
       const rowsToProcess = parseWheelSection(section);
 
       for (const item of rowsToProcess) {
-        const hasNodeFields = item.hasOwnProperty('node1:') || item.hasOwnProperty('node1') || item.hasOwnProperty('node2:') || item.hasOwnProperty('node2');
+        const hasNodeFields =
+          item.hasOwnProperty('node1:') ||
+          item.hasOwnProperty('node1') ||
+          item.hasOwnProperty('node2:') ||
+          item.hasOwnProperty('node2');
         if (!hasNodeFields && isWheelOptionKey(item)) {
           const cleanOpt = { ...item };
           delete cleanOpt.__meta;
@@ -347,12 +385,29 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
       if (!hasOpts && !part.pressureWheels && !part.hubWheels) continue;
 
       const pNodes = part.nodes || {};
-      const findMatchingPair = (idA, idB) => (pNodes[idA] || pNodes[idB]) ? [pNodes[idA] ? idA : idB, pNodes[idB] ? idB : idA] : null;
+      const findMatchingPair = (idA, idB) =>
+        pNodes[idA] || pNodes[idB] ? [pNodes[idA] ? idA : idB, pNodes[idB] ? idB : idA] : null;
       const candidates = [
-        { name: 'FR', dir: 1, pair: findMatchingPair('fw1rr', 'fw1r') || findMatchingPair('fh1r', 'fh5r') },
-        { name: 'FL', dir: -1, pair: findMatchingPair('fw1ll', 'fw1l') || findMatchingPair('fh1l', 'fh5l') },
-        { name: 'RR', dir: 1, pair: findMatchingPair('rw1rr', 'rw1r') || findMatchingPair('rh1r', 'rh6r') },
-        { name: 'RL', dir: -1, pair: findMatchingPair('rw1ll', 'rw1l') || findMatchingPair('rh1l', 'rh6l') }
+        {
+          name: 'FR',
+          dir: 1,
+          pair: findMatchingPair('fw1rr', 'fw1r') || findMatchingPair('fh1r', 'fh5r')
+        },
+        {
+          name: 'FL',
+          dir: -1,
+          pair: findMatchingPair('fw1ll', 'fw1l') || findMatchingPair('fh1l', 'fh5l')
+        },
+        {
+          name: 'RR',
+          dir: 1,
+          pair: findMatchingPair('rw1rr', 'rw1r') || findMatchingPair('rh1r', 'rh6r')
+        },
+        {
+          name: 'RL',
+          dir: -1,
+          pair: findMatchingPair('rw1ll', 'rw1l') || findMatchingPair('rh1l', 'rh6l')
+        }
       ];
       let addedAny = false;
       for (const c of candidates) {
@@ -399,9 +454,13 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
     seenWheelKeys.add(dedupeKey);
 
     const rowAxle = detectAxleHint(`${wheelName}_${partName}_${node1}`);
-    const broadAxle = rowAxle.startsWith('front') ? 'front' : rowAxle.startsWith('rear') ? 'rear' : 'global';
-    const broadAxleProps = broadAxle !== 'global' ? (sharedWheelProps[broadAxle] || {}) : {};
-    const axleProps = rowAxle !== 'global' ? (sharedWheelProps[rowAxle] || {}) : {};
+    const broadAxle = rowAxle.startsWith('front')
+      ? 'front'
+      : rowAxle.startsWith('rear')
+        ? 'rear'
+        : 'global';
+    const broadAxleProps = broadAxle !== 'global' ? sharedWheelProps[broadAxle] || {} : {};
+    const axleProps = rowAxle !== 'global' ? sharedWheelProps[rowAxle] || {} : {};
     const pProps = partWheelProps.get(partName) || {};
     const hubGroupKey = row.hubGroup || `wheel_${wheelName}`;
     const tireGroupKey = row.group || `tire_${wheelName}`;
@@ -426,7 +485,7 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
     const numVal = (v, fallback) => {
       const resolved = resolveWheelVal(v);
       const n = Number(resolved);
-      return Number.isFinite(n) && n !== 0 ? n : (resolved === 0 ? 0 : fallback);
+      return Number.isFinite(n) && n !== 0 ? n : resolved === 0 ? 0 : fallback;
     };
 
     const radius = numVal(merged.radius, 0.33);
@@ -514,7 +573,7 @@ export function generateWheelSkeleton(wheelDef, nodesDict = {}) {
     radius = 0.33,
     hubRadius = 0.21,
     tireWidth = 0.22,
-    hubWidth = 0.20,
+    hubWidth = 0.2,
     wheelOffset = 0,
     numRays = 16,
     hasTire = true,
@@ -537,7 +596,11 @@ export function generateWheelSkeleton(wheelDef, nodesDict = {}) {
   const node1Obj = findNode(n1Id);
   const node2Obj = findNode(n2Id);
   const hasSpindleNodes = Boolean(node1Obj && node2Obj);
-  const isFront = /f/i.test(name) || /^f/i.test(n1Id || '') || /^f/i.test(n2Id || '') || /^f/i.test(wheelDef.nodeArm || '');
+  const isFront =
+    /f/i.test(name) ||
+    /^f/i.test(n1Id || '') ||
+    /^f/i.test(n2Id || '') ||
+    /^f/i.test(wheelDef.nodeArm || '');
 
   // Helper: find nearby suspension hub / nodeArm anchor when external wheel rim nodes (fw1rr/fw1r) live in an unloaded common folder
   const findSuspensionHubAnchor = () => {
@@ -545,7 +608,13 @@ export function generateWheelSkeleton(wheelDef, nodesDict = {}) {
     if (wheelDef.nodeArm) candidateIds.push(wheelDef.nodeArm);
     const sfx = side === 'left' ? 'l' : 'r';
     const prefix = isFront ? 'f' : 'r';
-    candidateIds.push(`${prefix}w2${sfx}`, `${prefix}h1${sfx}`, `${prefix}h3${sfx}`, `${prefix}h4${sfx}`, `${prefix}h5${sfx}`);
+    candidateIds.push(
+      `${prefix}w2${sfx}`,
+      `${prefix}h1${sfx}`,
+      `${prefix}h3${sfx}`,
+      `${prefix}h4${sfx}`,
+      `${prefix}h5${sfx}`
+    );
 
     for (const cid of candidateIds) {
       const found = findNode(cid);
@@ -559,9 +628,12 @@ export function generateWheelSkeleton(wheelDef, nodesDict = {}) {
         if (k === '__meta') continue;
         const n = nodesDict[k];
         if (!n || typeof n !== 'object') continue;
-        const grp = (Array.isArray(n.group)
-          ? n.group.filter(g => typeof g === 'string').join(' ')
-          : (typeof n.group === 'string' ? n.group : '')
+        const grp = (
+          Array.isArray(n.group)
+            ? n.group.filter((g) => typeof g === 'string').join(' ')
+            : typeof n.group === 'string'
+              ? n.group
+              : ''
         ).toLowerCase();
         const vtag = String(n.vkTag || '').toLowerCase();
         if (grp.includes(`hub_${sideTag}`) || vtag === `hub_${sideTag}`) {

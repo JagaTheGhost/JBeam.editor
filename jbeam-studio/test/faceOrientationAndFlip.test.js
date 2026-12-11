@@ -33,15 +33,25 @@ export function runFaceOrientationAndFlipTests() {
     const res1 = flipSurfaceLossless(jbeam, 'body_part', 'triangles', ['fl1', 'fl2', 'fl3']);
     assert.strictEqual(res1.error, null);
     assert.strictEqual(res1.flippedCount, 1);
-    assert.ok(res1.updatedText.includes('["fl3", "fl2", "fl1"]'), 'Winding order must be reversed to [fl3, fl2, fl1]');
+    assert.ok(
+      res1.updatedText.includes('["fl3", "fl2", "fl1"]'),
+      'Winding order must be reversed to [fl3, fl2, fl1]'
+    );
     assert.ok(!res1.updatedText.includes('["fl1", "fl2", "fl3"]'));
 
     // Flip triangle with inline options [rl1, rl2, rl3]
-    const res2 = flipSurfaceLossless(res1.updatedText, 'body_part', 'triangles', ['rl1', 'rl2', 'rl3']);
+    const res2 = flipSurfaceLossless(res1.updatedText, 'body_part', 'triangles', [
+      'rl1',
+      'rl2',
+      'rl3'
+    ]);
     assert.strictEqual(res2.error, null);
     assert.strictEqual(res2.flippedCount, 1);
     assert.ok(res2.updatedText.includes('["rl3", "rl2", "rl1", {"dragCoef":120}]'));
-    assert.ok(res2.updatedText.includes('// aerodynamic wing'), 'Trailing line comments must be 100% preserved');
+    assert.ok(
+      res2.updatedText.includes('// aerodynamic wing'),
+      'Trailing line comments must be 100% preserved'
+    );
 
     console.log('✓ Test 1: Basic triangle normal inversion with inline options & comments passed.');
   }
@@ -62,13 +72,23 @@ export function runFaceOrientationAndFlipTests() {
     const res = flipSurfaceLossless(jbeam, 'hood_part', 'quads', ['h1', 'h2', 'h3', 'h4']);
     assert.strictEqual(res.error, null);
     assert.strictEqual(res.flippedCount, 1);
-    assert.ok(res.updatedText.includes('["h4", "h3", "h2", "h1"]'), 'Quad winding order reversed to [h4, h3, h2, h1]');
+    assert.ok(
+      res.updatedText.includes('["h4", "h3", "h2", "h1"]'),
+      'Quad winding order reversed to [h4, h3, h2, h1]'
+    );
 
     // Flip quad with options
-    const res2 = flipSurfaceLossless(res.updatedText, 'hood_part', 'quads', ['roof1', 'roof2', 'roof3', 'roof4']);
+    const res2 = flipSurfaceLossless(res.updatedText, 'hood_part', 'quads', [
+      'roof1',
+      'roof2',
+      'roof3',
+      'roof4'
+    ]);
     assert.strictEqual(res2.error, null);
     assert.strictEqual(res2.flippedCount, 1);
-    assert.ok(res2.updatedText.includes('["roof4", "roof3", "roof2", "roof1", {"pressureGroup":"cabin"}]'));
+    assert.ok(
+      res2.updatedText.includes('["roof4", "roof3", "roof2", "roof1", {"pressureGroup":"cabin"}]')
+    );
 
     console.log('✓ Test 2: Quad normal inversion passed.');
   }
@@ -86,14 +106,23 @@ export function runFaceOrientationAndFlipTests() {
     }`;
 
     // Flip right door triangle with symmetry: true
-    const res = flipSurfaceLossless(jbeam, 'door_part', 'triangles', ['door_1r', 'door_2r', 'door_3r'], {
-      symmetry: true
-    });
+    const res = flipSurfaceLossless(
+      jbeam,
+      'door_part',
+      'triangles',
+      ['door_1r', 'door_2r', 'door_3r'],
+      {
+        symmetry: true
+      }
+    );
 
     assert.strictEqual(res.error, null);
     assert.strictEqual(res.flippedCount, 2, 'Both mirrored triangles must be flipped in tandem');
     assert.ok(res.updatedText.includes('["door_3r", "door_2r", "door_1r"]'), 'Right door flipped');
-    assert.ok(res.updatedText.includes('["door_3l", "door_2l", "door_1l"]'), 'Left door mirrored flipped');
+    assert.ok(
+      res.updatedText.includes('["door_3l", "door_2l", "door_1l"]'),
+      'Left door mirrored flipped'
+    );
 
     console.log('✓ Test 3: Symmetrical bilateral surface normal inversion passed.');
   }
@@ -126,26 +155,33 @@ export function runFaceOrientationAndFlipTests() {
     });
 
     // Check Blender Face Orientation meshes (front blue, back red)
-    const frontMesh = group.children.find(c => c.name === 'triangles_surface_front');
-    const backMesh = group.children.find(c => c.name === 'triangles_surface_back');
+    const frontMesh = group.children.find((c) => c.name === 'triangles_surface_front');
+    const backMesh = group.children.find((c) => c.name === 'triangles_surface_back');
     assert.ok(frontMesh, 'Must have frontSide mesh for face orientation');
     assert.ok(backMesh, 'Must have backSide mesh for face orientation');
-    assert.strictEqual(frontMesh.material.color.getHex(), 0x1d4ed8, 'Front side must be vibrant royal blue');
+    assert.strictEqual(
+      frontMesh.material.color.getHex(),
+      0x1d4ed8,
+      'Front side must be vibrant royal blue'
+    );
     assert.strictEqual(backMesh.material.color.getHex(), 0xdc2626, 'Back side must be alert red');
 
     // Check normal vector arrows
-    const normalsMesh = group.children.find(c => c.name === 'surfaces_normals');
+    const normalsMesh = group.children.find((c) => c.name === 'surfaces_normals');
     assert.ok(normalsMesh, 'Must render surfaces_normals line segments');
     assert.strictEqual(normalsMesh.material.color.getHex(), 0x00e5ff, 'Normal arrows must be cyan');
 
     // Check selected surface golden highlight
-    const selMesh = group.children.find(c => c.name === 'selected_surface_mesh');
+    const selMesh = group.children.find((c) => c.name === 'selected_surface_mesh');
     assert.ok(selMesh, 'Selected surface must have golden highlight mesh');
     assert.strictEqual(selMesh.material.color.getHex(), 0xffd54f, 'Golden highlight surface');
 
     // Verify surfaceLookup metadata attached to frontMesh for raycasting
     const lookup = frontMesh.userData.surfaceLookup;
-    assert.ok(lookup && lookup.length === 3, '1 tri + 2 quad half-tris = 3 entries in surface lookup');
+    assert.ok(
+      lookup && lookup.length === 3,
+      '1 tri + 2 quad half-tris = 3 entries in surface lookup'
+    );
     assert.strictEqual(lookup[0].type, 'triangle');
     assert.strictEqual(lookup[1].type, 'quad');
     assert.strictEqual(lookup[2].type, 'quad');
@@ -155,4 +191,3 @@ export function runFaceOrientationAndFlipTests() {
 
   console.log('✓ All Face Orientation & Flip Normal Tool tests passed!\n');
 }
-

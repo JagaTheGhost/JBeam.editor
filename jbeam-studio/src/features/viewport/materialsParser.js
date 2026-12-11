@@ -15,11 +15,15 @@ import { stripMetaDeep } from '../../domain/jbeam/elementUtils.js';
  */
 export function parseMaterialsJson(text, file = 'materials.json') {
   if (!text || typeof text !== 'string') return [];
-  const cleanText = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+  const cleanText = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   let obj = null;
   try {
     const bundle = decodeWithMeta(cleanText, file, false);
-    if (bundle?.data && typeof bundle.data === 'object' && (!bundle.errors || bundle.errors.length === 0)) {
+    if (
+      bundle?.data &&
+      typeof bundle.data === 'object' &&
+      (!bundle.errors || bundle.errors.length === 0)
+    ) {
       obj = stripMetaDeep(bundle.data);
     } else {
       try {
@@ -51,7 +55,7 @@ export function parseMaterialsJson(text, file = 'materials.json') {
       mapTo: typeof m.mapTo === 'string' && m.mapTo ? m.mapTo : name,
       file,
       version: typeof m.version === 'number' ? m.version : 0,
-      stages: rawStages.map(x => (x && typeof x === 'object' ? x : {})),
+      stages: rawStages.map((x) => (x && typeof x === 'object' ? x : {})),
       raw: m
     });
   }
@@ -77,12 +81,10 @@ export function indexMaterials(defs) {
 
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const cleanPath = (v) =>
-  typeof v === 'string' && v.trim()
-    ? v.trim().replace(/\\/g, '/').replace(/^\/+/, '')
-    : undefined;
+  typeof v === 'string' && v.trim() ? v.trim().replace(/\\/g, '/').replace(/^\/+/, '') : undefined;
 
 function uvSets(s) {
-  const one = (...keys) => keys.some(k => typeof s[k] === 'number' && s[k] >= 1);
+  const one = (...keys) => keys.some((k) => typeof s[k] === 'number' && s[k] >= 1);
   return {
     map: one('baseColorMapUseUV', 'diffuseMapUseUV', 'colorMapUseUV'),
     normalMap: one('normalMapUseUV'),
@@ -118,7 +120,7 @@ export function pbrOf(d) {
 
   const isPbr =
     d.version >= 1.5 ||
-    st.some(x => 'baseColorMap' in x || 'baseColorFactor' in x || 'metallicFactor' in x);
+    st.some((x) => 'baseColorMap' in x || 'baseColorFactor' in x || 'metallicFactor' in x);
 
   if (isPbr) {
     const bc = Array.isArray(s0.baseColorFactor) ? s0.baseColorFactor : null;
@@ -137,25 +139,33 @@ export function pbrOf(d) {
     }
 
     spec.paint = st.some(
-      x => x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap)
+      (x) =>
+        x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap)
     );
-    spec.clearcoat = Math.max(0, ...st.map(x => num(x.clearCoatFactor, 0)));
-    const ccr = st.map(x => x.clearCoatRoughnessFactor).find(x => typeof x === 'number' && x < 1);
+    spec.clearcoat = Math.max(0, ...st.map((x) => num(x.clearCoatFactor, 0)));
+    const ccr = st
+      .map((x) => x.clearCoatRoughnessFactor)
+      .find((x) => typeof x === 'number' && x < 1);
     if (typeof ccr === 'number') spec.clearcoatRoughness = Math.max(0.02, ccr);
 
     const pi = st.findIndex(
-      x => x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap)
+      (x) =>
+        x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap)
     );
-    const layers = num(raw.activeLayers, st.filter(x => Object.keys(x).length > 0).length);
+    const layers = num(raw.activeLayers, st.filter((x) => Object.keys(x).length > 0).length);
     const paintTex =
-      pi > 0 && pi < layers && Boolean(cleanPath(st[pi].opacityMap)) && Boolean(cleanPath(st[pi].baseColorMap));
+      pi > 0 &&
+      pi < layers &&
+      Boolean(cleanPath(st[pi].opacityMap)) &&
+      Boolean(cleanPath(st[pi].baseColorMap));
 
     if (pi > 0 && pi < layers && cleanPath(st[pi].opacityMap) && !paintTex) {
       spec.paintMask = cleanPath(st[pi].opacityMap);
     }
     if (paintTex) spec.paint = false;
 
-    const isPaint = x => x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap);
+    const isPaint = (x) =>
+      x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap);
     const li = paintTex
       ? pi
       : st.findIndex(
@@ -170,7 +180,7 @@ export function pbrOf(d) {
     if (li > 0) {
       const L = st[li];
       const lbc = Array.isArray(L.baseColorFactor) ? L.baseColorFactor : null;
-      const uv = k => (num(L[k], 0) >= 1 ? 1 : 0);
+      const uv = (k) => (num(L[k], 0) >= 1 ? 1 : 0);
       spec.layer = {
         colorMap: cleanPath(L.baseColorMap),
         colorUv: uv(L.baseColorMapUseUV !== undefined ? 'baseColorMapUseUV' : 'diffuseMapUseUV'),
@@ -187,13 +197,13 @@ export function pbrOf(d) {
       };
     }
   } else {
-    const paintStage = st.find(x => x.instanceDiffuse === true);
-    const colorStage = paintStage ?? st.find(x => x.colorMap || x.diffuseMap || x.baseTexture);
+    const paintStage = st.find((x) => x.instanceDiffuse === true);
+    const colorStage = paintStage ?? st.find((x) => x.colorMap || x.diffuseMap || x.baseTexture);
     const c = colorStage ?? s0;
     spec.baseColorMap = cleanPath(c.colorMap ?? c.diffuseMap ?? c.baseTexture);
     const dc = Array.isArray(c.diffuseColor) ? c.diffuseColor : null;
     if (dc) spec.baseColor = [num(dc[0], 1), num(dc[1], 1), num(dc[2], 1), num(dc[3], 1)];
-    spec.normalMap = cleanPath(st.find(x => x.normalMap)?.normalMap);
+    spec.normalMap = cleanPath(st.find((x) => x.normalMap)?.normalMap);
     spec.roughness = num(c.roughnessFactor ?? s0.roughnessFactor, 0.55);
     spec.paint = Boolean(paintStage);
     if (spec.paint) {
@@ -203,14 +213,16 @@ export function pbrOf(d) {
   }
 
   const blends =
-    raw.translucent === true && String(raw.translucentBlendOp ?? 'LerpAlpha').toLowerCase() !== 'none';
+    raw.translucent === true &&
+    String(raw.translucentBlendOp ?? 'LerpAlpha').toLowerCase() !== 'none';
   if (!blends && !spec.alphaTest) {
     spec.baseColor[3] = 1;
     spec.opacityMap = undefined;
     spec.transparent = false;
   } else if (!blends) {
     spec.transparent = false;
-    if (!spec.opacityMap) spec.alphaTest = Math.min(spec.alphaTest, Math.max(0, spec.baseColor[3] - 0.001));
+    if (!spec.opacityMap)
+      spec.alphaTest = Math.min(spec.alphaTest, Math.max(0, spec.baseColor[3] - 0.001));
   } else {
     spec.transparent = Boolean(spec.opacityMap) || spec.baseColor[3] < 1;
   }

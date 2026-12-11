@@ -13,7 +13,7 @@ import { renameNodeLossless } from './astUpdater.js';
 /**
  * Registers the Rename Provider with Monaco Editor for the JBeam language.
  * Bound to F2, Right Click -> Rename Symbol, and Command Palette.
- * 
+ *
  * @param {object} monacoInstance - Monaco editor global instance
  * @param {Function} [getSymmetryEnabled] - Callback returning current symmetry state (boolean)
  * @returns {object|null} Disposable
@@ -32,7 +32,16 @@ export function registerJBeamRenameProvider(monacoInstance, getSymmetryEnabled =
       }
 
       const { sectionName } = resolveContextAtPosition(model, position.lineNumber);
-      const validSections = new Set(['nodes', 'beams', 'triangles', 'quads', 'hydros', 'torsionbars', 'slidenodes', 'rails']);
+      const validSections = new Set([
+        'nodes',
+        'beams',
+        'triangles',
+        'quads',
+        'hydros',
+        'torsionbars',
+        'slidenodes',
+        'rails'
+      ]);
       if (sectionName && !validSections.has(sectionName.toLowerCase())) {
         return {
           rejectReason: `Cannot rename node inside '${sectionName}' section.`
@@ -45,12 +54,22 @@ export function registerJBeamRenameProvider(monacoInstance, getSymmetryEnabled =
       }
 
       // Check if word is a header token or section keyword
-      if (word.word.endsWith(':') || ['id', 'id:', 'posx', 'posy', 'posz', 'beamspring', 'beamdamp'].includes(word.word.toLowerCase())) {
+      if (
+        word.word.endsWith(':') ||
+        ['id', 'id:', 'posx', 'posy', 'posz', 'beamspring', 'beamdamp'].includes(
+          word.word.toLowerCase()
+        )
+      ) {
         return { rejectReason: 'Cannot rename a table header or parameter keyword.' };
       }
 
       return {
-        range: new monacoInstance.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn),
+        range: new monacoInstance.Range(
+          position.lineNumber,
+          word.startColumn,
+          position.lineNumber,
+          word.endColumn
+        ),
         text: word.word
       };
     },
@@ -77,7 +96,7 @@ export function registerJBeamRenameProvider(monacoInstance, getSymmetryEnabled =
         return null;
       }
 
-      const edits = res.replacements.map(rep => {
+      const edits = res.replacements.map((rep) => {
         const [sLine, sCol, eLine, eCol] = rep.range;
         return {
           resource: model.uri,

@@ -40,21 +40,27 @@ export function useTabManagement({
   const [activeTabId, setActiveTabId] = useState(() => loadActiveTabId());
   const [unsavedModalTab, setUnsavedModalTab] = useState(null);
 
-  const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
+  const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const activeTabRef = useRef(activeTab);
-  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
 
   const tabsRef = useRef(tabs);
-  useEffect(() => { tabsRef.current = tabs; }, [tabs]);
+  useEffect(() => {
+    tabsRef.current = tabs;
+  }, [tabs]);
 
   const activeTabIdRef = useRef(activeTabId);
-  useEffect(() => { activeTabIdRef.current = activeTabId; }, [activeTabId]);
+  useEffect(() => {
+    activeTabIdRef.current = activeTabId;
+  }, [activeTabId]);
 
   // Persist open tabs & active tab to localStorage via sessionStorage boundary
   useEffect(() => {
     const serializableTabs = tabs
-      .filter(t => t.filePath)
-      .map(t => ({
+      .filter((t) => t.filePath)
+      .map((t) => ({
         id: t.id,
         title: t.title,
         filePath: t.filePath,
@@ -72,7 +78,7 @@ export function useTabManagement({
   // Warn user before closing window/tab if any open file has unsaved changes
   useEffect(() => {
     const handleWindowBeforeUnload = (e) => {
-      const hasDirty = tabs.some(t => t.isDirty);
+      const hasDirty = tabs.some((t) => t.isDirty);
       if (hasDirty) {
         e.preventDefault();
         e.returnValue = '';
@@ -82,41 +88,46 @@ export function useTabManagement({
     return () => window.removeEventListener('beforeunload', handleWindowBeforeUnload);
   }, [tabs]);
 
-  const openSpecialTab = useCallback((tabType) => {
-    const meta = {
-      settings: { id: '__tab_settings__', title: 'Settings' },
-      assembly: { id: '__tab_assembly__', title: 'Assembly' },
-      meshes: { id: '__tab_meshes__', title: 'Meshes' }
-    }[tabType];
-    if (!meta) return;
+  const openSpecialTab = useCallback(
+    (tabType) => {
+      const meta = {
+        settings: { id: '__tab_settings__', title: 'Settings' },
+        assembly: { id: '__tab_assembly__', title: 'Assembly' },
+        meshes: { id: '__tab_meshes__', title: 'Meshes' }
+      }[tabType];
+      if (!meta) return;
 
-    setTabs(prev => {
-      const existing = prev.find(t => t.tabType === tabType || t.id === meta.id);
-      if (existing) return prev;
-      return [
-        ...prev,
-        {
-          id: meta.id,
-          title: meta.title,
-          tabType,
-          filePath: null,
-          content: '',
-          isDirty: false
-        }
-      ];
-    });
-    setActiveTabId(meta.id);
+      setTabs((prev) => {
+        const existing = prev.find((t) => t.tabType === tabType || t.id === meta.id);
+        if (existing) return prev;
+        return [
+          ...prev,
+          {
+            id: meta.id,
+            title: meta.title,
+            tabType,
+            filePath: null,
+            content: '',
+            isDirty: false
+          }
+        ];
+      });
+      setActiveTabId(meta.id);
 
-    if (tabType === 'assembly' || tabType === 'meshes') {
-      setLeftTab(tabType);
-      setLeftSidebarOpen(true);
-    }
-  }, [setLeftTab, setLeftSidebarOpen]);
+      if (tabType === 'assembly' || tabType === 'meshes') {
+        setLeftTab(tabType);
+        setLeftSidebarOpen(true);
+      }
+    },
+    [setLeftTab, setLeftSidebarOpen]
+  );
 
   const openContentAsTab = useCallback((title, filePath, content) => {
-    setTabs(prev => {
-      const filtered = prev.filter(t => !(t.id === 'tab-untitled' && !t.isDirty && !t.filePath));
-      const existingTab = filtered.find(t => (filePath && t.filePath === filePath) || t.title === title);
+    setTabs((prev) => {
+      const filtered = prev.filter((t) => !(t.id === 'tab-untitled' && !t.isDirty && !t.filePath));
+      const existingTab = filtered.find(
+        (t) => (filePath && t.filePath === filePath) || t.title === title
+      );
       if (existingTab) {
         setActiveTabId(existingTab.id);
         return filtered;
@@ -133,43 +144,58 @@ export function useTabManagement({
     });
   }, []);
 
-  const doCloseTab = useCallback((tabId) => {
-    setTabs(prev => {
-      const remaining = prev.filter(t => t.id !== tabId);
-      if (remaining.length === 0) {
-        setActiveTabId(null);
-        onClearSelectionOnClose?.();
-        setActiveTool?.('select');
-        return [];
-      }
-      if (activeTabId === tabId) {
-        setActiveTabId(remaining[remaining.length - 1].id);
-        onClearSelectionOnClose?.();
-        setCodeHoveredElement?.(null);
-        setCodeSelectedElements?.(null);
-      }
-      return remaining;
-    });
-    setUnsavedModalTab(null);
-  }, [activeTabId, onClearSelectionOnClose, setActiveTool, setCodeHoveredElement, setCodeSelectedElements]);
+  const doCloseTab = useCallback(
+    (tabId) => {
+      setTabs((prev) => {
+        const remaining = prev.filter((t) => t.id !== tabId);
+        if (remaining.length === 0) {
+          setActiveTabId(null);
+          onClearSelectionOnClose?.();
+          setActiveTool?.('select');
+          return [];
+        }
+        if (activeTabId === tabId) {
+          setActiveTabId(remaining[remaining.length - 1].id);
+          onClearSelectionOnClose?.();
+          setCodeHoveredElement?.(null);
+          setCodeSelectedElements?.(null);
+        }
+        return remaining;
+      });
+      setUnsavedModalTab(null);
+    },
+    [
+      activeTabId,
+      onClearSelectionOnClose,
+      setActiveTool,
+      setCodeHoveredElement,
+      setCodeSelectedElements
+    ]
+  );
 
-  const handleCloseTab = useCallback((tabId) => {
-    const tabToClose = tabs.find(t => t.id === tabId);
-    if (tabToClose && tabToClose.isDirty) {
-      setUnsavedModalTab(tabToClose);
-      return;
-    }
-    doCloseTab(tabId);
-  }, [tabs, doCloseTab]);
+  const handleCloseTab = useCallback(
+    (tabId) => {
+      const tabToClose = tabs.find((t) => t.id === tabId);
+      if (tabToClose && tabToClose.isDirty) {
+        setUnsavedModalTab(tabToClose);
+        return;
+      }
+      doCloseTab(tabId);
+    },
+    [tabs, doCloseTab]
+  );
 
-  const handleCloseOtherTabs = useCallback((tabId) => {
-    tabs.forEach(t => {
-      if (t.id !== tabId && !t.pinned) handleCloseTab(t.id);
-    });
-  }, [tabs, handleCloseTab]);
+  const handleCloseOtherTabs = useCallback(
+    (tabId) => {
+      tabs.forEach((t) => {
+        if (t.id !== tabId && !t.pinned) handleCloseTab(t.id);
+      });
+    },
+    [tabs, handleCloseTab]
+  );
 
   const handleCloseAllTabs = useCallback(() => {
-    tabs.forEach(t => {
+    tabs.forEach((t) => {
       if (!t.pinned) handleCloseTab(t.id);
     });
   }, [tabs, handleCloseTab]);
@@ -204,16 +230,19 @@ export function useTabManagement({
   }, []);
 
   const handleTogglePinTab = useCallback((tabId) => {
-    setTabs(prev => prev.map(t => t.id === tabId ? { ...t, pinned: !t.pinned } : t));
+    setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, pinned: !t.pinned } : t)));
   }, []);
 
-  const handleDoubleClickDocumentTab = useCallback((tab) => {
-    if (isViewportDetached) return;
-    const isJbeam = (tab?.filePath || tab?.title || '').toLowerCase().endsWith('.jbeam');
-    if (isJbeam && layoutMode === 'viewport') {
-      setLayoutMode('hybrid');
-    }
-  }, [isViewportDetached, layoutMode, setLayoutMode]);
+  const handleDoubleClickDocumentTab = useCallback(
+    (tab) => {
+      if (isViewportDetached) return;
+      const isJbeam = (tab?.filePath || tab?.title || '').toLowerCase().endsWith('.jbeam');
+      if (isJbeam && layoutMode === 'viewport') {
+        setLayoutMode('hybrid');
+      }
+    },
+    [isViewportDetached, layoutMode, setLayoutMode]
+  );
 
   return {
     tabs,

@@ -13,7 +13,10 @@ export function BatchRenamerSection({
 }) {
   return (
     <div className="inspector-section">
-      <div className="inspector-section-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        className="inspector-section-title"
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+      >
         <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <TagIcon size={13} />
           Batch Node Renamer
@@ -62,7 +65,10 @@ export function BatchRenamerSection({
       </div>
       <div className="prop-row">
         <span className="prop-label">Next ID</span>
-        <span className="prop-value" style={{ fontFamily: 'monospace', fontWeight: 600, color: '#fff' }}>
+        <span
+          className="prop-value"
+          style={{ fontFamily: 'monospace', fontWeight: 600, color: '#fff' }}
+        >
           {formatBatchNodeName(batchRenamePattern, batchRenameIndex)}
         </span>
       </div>

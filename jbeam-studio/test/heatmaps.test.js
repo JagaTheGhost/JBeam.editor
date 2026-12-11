@@ -19,7 +19,7 @@ export function runHeatmapTests() {
   // -------------------------------------------------------------------------
   const nodesFixture = {
     n_light: { posX: 0, posY: 0, posZ: 0, nodeWeight: 1.5 },
-    n_mid:   { posX: 0, posY: 1, posZ: 0, nodeWeight: 12.0 },
+    n_mid: { posX: 0, posY: 1, posZ: 0, nodeWeight: 12.0 },
     n_heavy: { posX: 0, posY: 2, posZ: 0, nodeWeight: 85.0 }
   };
 
@@ -34,9 +34,9 @@ export function runHeatmapTests() {
   // Test 2: Beam Stiffness Statistics Calculation
   // -------------------------------------------------------------------------
   const beamsFixture = {
-    b_soft:   { 'id1:': 'n_light', 'id2:': 'n_mid', beamSpring: 250000 },
+    b_soft: { 'id1:': 'n_light', 'id2:': 'n_mid', beamSpring: 250000 },
     b_medium: { 'id1:': 'n_mid', 'id2:': 'n_heavy', beamSpring: 2000000 },
-    b_stiff:  { 'id1:': 'n_light', 'id2:': 'n_heavy', beamSpring: 35000000 }
+    b_stiff: { 'id1:': 'n_light', 'id2:': 'n_heavy', beamSpring: 35000000 }
   };
 
   const stiffStats = calculateBeamStiffnessStats(beamsFixture);
@@ -50,12 +50,21 @@ export function runHeatmapTests() {
   // -------------------------------------------------------------------------
   const deformFixture = {
     b_crush: { 'id1:': 'n_light', 'id2:': 'n_mid', beamDeform: 12000 },
-    b_body:  { 'id1:': 'n_mid', 'id2:': 'n_heavy', beamDeform: 45000 },
-    b_rigid: { 'id1:': 'n_light', 'id2:': 'n_heavy', beamDeform: 'FLT_MAX', beamStrength: 'FLT_MAX' }
+    b_body: { 'id1:': 'n_mid', 'id2:': 'n_heavy', beamDeform: 45000 },
+    b_rigid: {
+      'id1:': 'n_light',
+      'id2:': 'n_heavy',
+      beamDeform: 'FLT_MAX',
+      beamStrength: 'FLT_MAX'
+    }
   };
 
   const deformStats = calculateBeamDeformStats(deformFixture);
-  assert.strictEqual(deformStats.count, 2, 'FLT_MAX should be handled as unbreakable rigid reference');
+  assert.strictEqual(
+    deformStats.count,
+    2,
+    'FLT_MAX should be handled as unbreakable rigid reference'
+  );
   assert.strictEqual(deformStats.minDeform, 12000);
   assert.strictEqual(deformStats.maxDeform, 45000);
   console.log('✓ Test 3: Beam deform yield statistics calculation passed.');
@@ -67,14 +76,22 @@ export function runHeatmapTests() {
   assert.strictEqual(nodesGroup.children.length, 3, 'Must render 3 node spheres');
 
   // Verify dynamic sphere scaling proportional to mass
-  const lightMesh = nodesGroup.children.find(c => c.name === 'node_n_light');
-  const heavyMesh = nodesGroup.children.find(c => c.name === 'node_n_heavy');
+  const lightMesh = nodesGroup.children.find((c) => c.name === 'node_n_light');
+  const heavyMesh = nodesGroup.children.find((c) => c.name === 'node_n_heavy');
   assert.ok(lightMesh, 'Light node mesh must exist');
   assert.ok(heavyMesh, 'Heavy node mesh must exist');
 
-  assert.ok(heavyMesh.scale.x > lightMesh.scale.x, `Heavy node (${heavyMesh.scale.x}) must have larger radius than light node (${lightMesh.scale.x})`);
-  assert.ok(heavyMesh.scale.x >= 1.8, 'Heavy anchor node should be scaled up significantly for visual contrast');
-  console.log(`  Dynamic Mass Scaling: Light Node Scale = ${lightMesh.scale.x.toFixed(2)}x, Heavy Node Scale = ${heavyMesh.scale.x.toFixed(2)}x`);
+  assert.ok(
+    heavyMesh.scale.x > lightMesh.scale.x,
+    `Heavy node (${heavyMesh.scale.x}) must have larger radius than light node (${lightMesh.scale.x})`
+  );
+  assert.ok(
+    heavyMesh.scale.x >= 1.8,
+    'Heavy anchor node should be scaled up significantly for visual contrast'
+  );
+  console.log(
+    `  Dynamic Mass Scaling: Light Node Scale = ${lightMesh.scale.x.toFixed(2)}x, Heavy Node Scale = ${heavyMesh.scale.x.toFixed(2)}x`
+  );
   console.log('✓ Test 4: 3D Node mass heatmap construction & dynamic scaling verified.');
 
   // -------------------------------------------------------------------------
@@ -83,7 +100,7 @@ export function runHeatmapTests() {
   const beamsGroupStiff = buildBeamsGroup(beamsFixture, nodesFixture, null, 'stiffness');
   assert.ok(beamsGroupStiff.children.length > 0, 'Must construct beam line segments');
 
-  const lineMesh = beamsGroupStiff.children.find(c => c.isLineSegments);
+  const lineMesh = beamsGroupStiff.children.find((c) => c.isLineSegments);
   assert.ok(lineMesh, 'LineSegments object must exist');
   const colorsAttr = lineMesh.geometry.getAttribute('color');
   assert.ok(colorsAttr, 'Line segments must have vertex color attributes');
@@ -96,7 +113,7 @@ export function runHeatmapTests() {
   const beamsGroupDeform = buildBeamsGroup(deformFixture, nodesFixture, null, 'deform');
   assert.ok(beamsGroupDeform.children.length > 0, 'Must construct deform line segments');
 
-  const deformLineMesh = beamsGroupDeform.children.find(c => c.isLineSegments);
+  const deformLineMesh = beamsGroupDeform.children.find((c) => c.isLineSegments);
   assert.ok(deformLineMesh, 'Deform LineSegments object must exist');
   const deformColorsAttr = deformLineMesh.geometry.getAttribute('color');
   assert.ok(deformColorsAttr, 'Deform line segments must have vertex color attributes');
@@ -104,4 +121,3 @@ export function runHeatmapTests() {
 
   console.log('All 3D Viewport Heatmaps tests passed successfully!\n');
 }
-

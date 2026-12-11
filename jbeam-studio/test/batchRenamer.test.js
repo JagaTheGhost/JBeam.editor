@@ -9,7 +9,11 @@
 */
 
 import assert from 'node:assert';
-import { formatBatchNodeName, validateBatchPattern, previewBatchSequence } from '../src/features/jbeam/batchRenamer.js';
+import {
+  formatBatchNodeName,
+  validateBatchPattern,
+  previewBatchSequence
+} from '../src/features/jbeam/batchRenamer.js';
 import { renameNodeLossless } from '../src/features/jbeam/astUpdater.js';
 import { getSymmetricNodeId } from '../src/features/jbeam/symmetryUtils.js';
 import { decodeWithMeta } from '../src/features/jbeam/sjsonParser.js';
@@ -113,18 +117,21 @@ export function runBatchRenamerTests() {
     // Verify parsed structure contains exactly 1fl, 2fl, 3fl and no old IDs
     const parsed = decodeWithMeta(jbeam, 'test.jbeam', false).data.test_chassis;
     const nodeIds = Object.keys(parsed.nodes)
-      .filter(k => k !== '__meta' && k !== '0')
-      .map(k => parsed.nodes[k][0]);
+      .filter((k) => k !== '__meta' && k !== '0')
+      .map((k) => parsed.nodes[k][0]);
     assert.deepStrictEqual(nodeIds, ['1fl', '2fl', '3fl']);
 
     const beamRows = Object.keys(parsed.beams)
-      .filter(k => k !== '__meta' && k !== '0')
-      .map(k => [parsed.beams[k][0], parsed.beams[k][1]]);
-    assert.deepStrictEqual(beamRows, [['1fl', '2fl'], ['2fl', '3fl']]);
+      .filter((k) => k !== '__meta' && k !== '0')
+      .map((k) => [parsed.beams[k][0], parsed.beams[k][1]]);
+    assert.deepStrictEqual(beamRows, [
+      ['1fl', '2fl'],
+      ['2fl', '3fl']
+    ]);
 
     const triRows = Object.keys(parsed.triangles)
-      .filter(k => k !== '__meta' && k !== '0')
-      .map(k => [parsed.triangles[k][0], parsed.triangles[k][1], parsed.triangles[k][2]]);
+      .filter((k) => k !== '__meta' && k !== '0')
+      .map((k) => [parsed.triangles[k][0], parsed.triangles[k][1], parsed.triangles[k][2]]);
     assert.deepStrictEqual(triRows, [['1fl', '2fl', '3fl']]);
 
     console.log('✓ Test 4: Sequential cascading AST batch renaming passed.');
@@ -153,14 +160,19 @@ export function runBatchRenamerTests() {
 
     const parsed = decodeWithMeta(res.updatedText, 'test.jbeam', false).data.symmetric_part;
     const nodeIds = Object.keys(parsed.nodes)
-      .filter(k => k !== '__meta' && k !== '0')
-      .map(k => parsed.nodes[k][0]);
+      .filter((k) => k !== '__meta' && k !== '0')
+      .map((k) => parsed.nodes[k][0]);
     assert.ok(nodeIds.includes('1fl'), '1fl must exist');
     assert.ok(nodeIds.includes('1fr'), 'Mirrored counterpart 1fr must exist');
 
     // Check beam connection
     const beamRow = parsed.beams['1'];
-    assert.ok(beamRow && (beamRow[0] === '1fl' || beamRow[1] === '1fl') && (beamRow[0] === '1fr' || beamRow[1] === '1fr'), 'Beam should connect [1fl, 1fr]');
+    assert.ok(
+      beamRow &&
+        (beamRow[0] === '1fl' || beamRow[1] === '1fl') &&
+        (beamRow[0] === '1fr' || beamRow[1] === '1fr'),
+      'Beam should connect [1fl, 1fr]'
+    );
 
     console.log('✓ Test 5: Symmetrical bilateral batch renaming (X-Mirror) passed.');
   }

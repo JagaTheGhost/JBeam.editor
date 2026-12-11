@@ -23,29 +23,65 @@ function getFileVisualMeta(fileName) {
 
   switch (ext) {
     case 'jbeam':
-      return { kind: 'jbeam', badge: 'JB', extLabel: 'jbeam', color: '#38bdf8', nameClass: 'jbeam-name' };
+      return {
+        kind: 'jbeam',
+        badge: 'JB',
+        extLabel: 'jbeam',
+        color: '#38bdf8',
+        nameClass: 'jbeam-name'
+      };
     case 'dae':
       return { kind: 'dae', badge: '3D', extLabel: 'dae', color: '#f59e0b', nameClass: 'dae-name' };
     case 'pc':
-      return { kind: 'pc', badge: 'PC', extLabel: 'config', color: '#34d399', nameClass: 'pc-name' };
+      return {
+        kind: 'pc',
+        badge: 'PC',
+        extLabel: 'config',
+        color: '#34d399',
+        nameClass: 'pc-name'
+      };
     case 'json':
-      return { kind: 'json', badge: '{}', extLabel: 'json', color: '#fbbf24', nameClass: 'json-name' };
+      return {
+        kind: 'json',
+        badge: '{}',
+        extLabel: 'json',
+        color: '#fbbf24',
+        nameClass: 'json-name'
+      };
     case 'html':
     case 'htm':
-      return { kind: 'html', badge: '</>', extLabel: 'html', color: '#fb7185', nameClass: 'html-name' };
+      return {
+        kind: 'html',
+        badge: '</>',
+        extLabel: 'html',
+        color: '#fb7185',
+        nameClass: 'html-name'
+      };
     case 'css':
     case 'scss':
       return { kind: 'css', badge: '#', extLabel: ext, color: '#60a5fa', nameClass: 'css-name' };
     case 'js':
     case 'ts':
     case 'lua':
-      return { kind: 'script', badge: ext.toUpperCase(), extLabel: ext, color: '#a78bfa', nameClass: 'script-name' };
+      return {
+        kind: 'script',
+        badge: ext.toUpperCase(),
+        extLabel: ext,
+        color: '#a78bfa',
+        nameClass: 'script-name'
+      };
     case 'dds':
     case 'png':
     case 'jpg':
     case 'jpeg':
     case 'webp':
-      return { kind: 'image', badge: 'IMG', extLabel: ext, color: '#2dd4bf', nameClass: 'image-name' };
+      return {
+        kind: 'image',
+        badge: 'IMG',
+        extLabel: ext,
+        color: '#2dd4bf',
+        nameClass: 'image-name'
+      };
     default:
       return { kind: 'other', badge: null, extLabel: ext || '', color: '#94a3b8', nameClass: '' };
   }
@@ -91,7 +127,17 @@ function renderFileTypeIcon(meta) {
 function FolderGlyph({ isOpen, color }) {
   if (isOpen) {
     return (
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="folder-icon">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={color}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="folder-icon"
+      >
         <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
       </svg>
     );
@@ -106,7 +152,9 @@ function filterFileTree(items, query) {
   for (const item of items) {
     if (item.isDirectory) {
       const folderMatch = item.name.toLowerCase().includes(q);
-      const children = folderMatch ? (item.children || []) : filterFileTree(item.children || [], query);
+      const children = folderMatch
+        ? item.children || []
+        : filterFileTree(item.children || [], query);
       if (folderMatch || children.length > 0) {
         out.push({ ...item, children });
       }
@@ -161,7 +209,11 @@ export function ProjectExplorer({
   const treeRef = useRef(null);
   const pendingStickyCollapseRef = useRef(null);
 
-  const normCmp = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const normCmp = (p) =>
+    String(p || '')
+      .replace(/\\/g, '/')
+      .replace(/\/+$/, '')
+      .toLowerCase();
 
   const getParentDir = (p) => {
     if (!p) return workspacePath || null;
@@ -174,7 +226,9 @@ export function ProjectExplorer({
   useEffect(() => {
     if (!contextMenu) return;
     const closeMenu = () => setContextMenu(null);
-    const onKey = (e) => { if (e.key === 'Escape') setContextMenu(null); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setContextMenu(null);
+    };
     document.addEventListener('pointerdown', closeMenu);
     document.addEventListener('keydown', onKey);
     return () => {
@@ -261,7 +315,7 @@ export function ProjectExplorer({
 
   const toggleFolder = (path, currentExpanded) => {
     setSelectedFolderPath(path);
-    setExpandedFolders(prev => ({ ...prev, [path]: !currentExpanded }));
+    setExpandedFolders((prev) => ({ ...prev, [path]: !currentExpanded }));
   };
 
   const handleCollapseAll = () => {
@@ -280,7 +334,7 @@ export function ProjectExplorer({
     e?.stopPropagation();
     const targetDir = explicitDir || selectedFolderPath || workspacePath || null;
     setCreateTargetDir(targetDir);
-    if (targetDir) setExpandedFolders(prev => ({ ...prev, [targetDir]: true }));
+    if (targetDir) setExpandedFolders((prev) => ({ ...prev, [targetDir]: true }));
     setInlineCreateType('file');
     setNewItemName('');
   };
@@ -289,7 +343,7 @@ export function ProjectExplorer({
     e?.stopPropagation();
     const targetDir = explicitDir || selectedFolderPath || workspacePath || null;
     setCreateTargetDir(targetDir);
-    if (targetDir) setExpandedFolders(prev => ({ ...prev, [targetDir]: true }));
+    if (targetDir) setExpandedFolders((prev) => ({ ...prev, [targetDir]: true }));
     setInlineCreateType('folder');
     setNewItemName('');
   };
@@ -300,7 +354,8 @@ export function ProjectExplorer({
     setNewItemName('');
   };
 
-  const areAllCollapsed = allFolderPaths.length > 0 && allFolderPaths.every(p => expandedFolders[p] === false);
+  const areAllCollapsed =
+    allFolderPaths.length > 0 && allFolderPaths.every((p) => expandedFolders[p] === false);
 
   const folderItemMap = useMemo(() => {
     const map = new Map();
@@ -320,7 +375,7 @@ export function ProjectExplorer({
   const updateStickyFolders = useCallback(() => {
     const treeEl = treeRef.current;
     if (!treeEl || treeEl.scrollTop <= 0) {
-      setStickyFolders(prev => (prev.length === 0 ? prev : []));
+      setStickyFolders((prev) => (prev.length === 0 ? prev : []));
       return;
     }
     const treeRect = treeEl.getBoundingClientRect();
@@ -337,8 +392,11 @@ export function ProjectExplorer({
         if (path) next.push({ path, depth });
       }
     }
-    setStickyFolders(prev => {
-      if (prev.length === next.length && prev.every((item, i) => item.path === next[i].path && item.depth === next[i].depth)) {
+    setStickyFolders((prev) => {
+      if (
+        prev.length === next.length &&
+        prev.every((item, i) => item.path === next[i].path && item.depth === next[i].depth)
+      ) {
         return prev;
       }
       return next;
@@ -393,7 +451,11 @@ export function ProjectExplorer({
   };
 
   const renderInlineCreateBox = () => (
-    <div className="explorer-inline-create-box" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    <div
+      className="explorer-inline-create-box"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
       <div className="explorer-inline-create-row">
         {inlineCreateType === 'folder' ? (
           <FolderIcon size={14} className="folder-icon" />
@@ -467,7 +529,9 @@ export function ProjectExplorer({
             </div>
             {isExpanded && (
               <div className="explorer-subfolder">
-                {inlineCreateType && normCmp(createTargetDir) === normCmp(item.path) && renderInlineCreateBox()}
+                {inlineCreateType &&
+                  normCmp(createTargetDir) === normCmp(item.path) &&
+                  renderInlineCreateBox()}
                 {renderTree(item.children || [], depth + 1)}
               </div>
             )}
@@ -475,8 +539,11 @@ export function ProjectExplorer({
         );
       } else {
         const meta = getFileVisualMeta(item.name);
-        const normPath = String(item.path || '').replace(/\\/g, '/').toLowerCase();
-        const isActive = activeFilePath && String(activeFilePath).replace(/\\/g, '/').toLowerCase() === normPath;
+        const normPath = String(item.path || '')
+          .replace(/\\/g, '/')
+          .toLowerCase();
+        const isActive =
+          activeFilePath && String(activeFilePath).replace(/\\/g, '/').toLowerCase() === normPath;
 
         return (
           <div
@@ -507,7 +574,11 @@ export function ProjectExplorer({
                 onBlur={() => handleCommitRename(true)}
               />
             ) : (
-              <span className={`item-name ${meta.nameClass} ${clipboardItem?.mode === 'cut' && clipboardItem?.path === item.path ? 'is-cut' : ''}`}>{item.name}</span>
+              <span
+                className={`item-name ${meta.nameClass} ${clipboardItem?.mode === 'cut' && clipboardItem?.path === item.path ? 'is-cut' : ''}`}
+              >
+                {item.name}
+              </span>
             )}
           </div>
         );
@@ -521,10 +592,7 @@ export function ProjectExplorer({
     <div className="project-explorer">
       {/* Explorer Header */}
       <div className="explorer-header">
-        <span
-          className="explorer-title"
-          data-tooltip={workspacePath || undefined}
-        >
+        <span className="explorer-title" data-tooltip={workspacePath || undefined}>
           {folderName ? folderName.toUpperCase() : 'NO FOLDER OPENED'}
         </span>
         <div className="explorer-actions">
@@ -560,7 +628,9 @@ export function ProjectExplorer({
                 type="button"
                 onClick={handleToggleCollapseExpandAll}
                 className="action-btn"
-                data-tooltip={areAllCollapsed ? 'Expand All Folders' : 'Collapse Folders in Explorer'}
+                data-tooltip={
+                  areAllCollapsed ? 'Expand All Folders' : 'Collapse Folders in Explorer'
+                }
               >
                 {areAllCollapsed ? <ExpandAllIcon size={15} /> : <CollapseAllIcon size={15} />}
               </button>
@@ -671,42 +741,44 @@ export function ProjectExplorer({
           </div>
         )}
         <div className="explorer-tree" ref={treeRef} onScroll={updateStickyFolders}>
-          {inlineCreateType && (!createTargetDir || normCmp(createTargetDir) === normCmp(workspacePath)) && renderInlineCreateBox()}
+          {inlineCreateType &&
+            (!createTargetDir || normCmp(createTargetDir) === normCmp(workspacePath)) &&
+            renderInlineCreateBox()}
           {filteredFiles && filteredFiles.length > 0 ? (
             renderTree(filteredFiles)
           ) : files && files.length > 0 ? (
-          <div className="explorer-empty">No files matching "{searchQuery}"</div>
-        ) : (
-          <div className="empty-workspace-card">
-            <div className="empty-workspace-icon-wrap">
-              <FolderIcon size={32} />
-            </div>
-            <h4 className="empty-workspace-heading">No Folder Opened</h4>
-            <p className="empty-workspace-sub">
-              Open an existing BeamNG mod directory or scaffold a new vehicle project.
-            </p>
-            <div className="empty-workspace-actions">
-              <button
-                type="button"
-                onClick={onOpenFolderDialog}
-                className="bng-explorer-btn primary"
-              >
-                <FolderIcon size={14} />
-                <span>Open Folder</span>
-              </button>
-              {onNewVehicle && (
+            <div className="explorer-empty">No files matching "{searchQuery}"</div>
+          ) : (
+            <div className="empty-workspace-card">
+              <div className="empty-workspace-icon-wrap">
+                <FolderIcon size={32} />
+              </div>
+              <h4 className="empty-workspace-heading">No Folder Opened</h4>
+              <p className="empty-workspace-sub">
+                Open an existing BeamNG mod directory or scaffold a new vehicle project.
+              </p>
+              <div className="empty-workspace-actions">
                 <button
                   type="button"
-                  onClick={onNewVehicle}
-                  className="bng-explorer-btn secondary"
+                  onClick={onOpenFolderDialog}
+                  className="bng-explorer-btn primary"
                 >
-                  <NewVehicleIcon size={14} />
-                  <span>New Vehicle Mod</span>
+                  <FolderIcon size={14} />
+                  <span>Open Folder</span>
                 </button>
-              )}
+                {onNewVehicle && (
+                  <button
+                    type="button"
+                    onClick={onNewVehicle}
+                    className="bng-explorer-btn secondary"
+                  >
+                    <NewVehicleIcon size={14} />
+                    <span>New Vehicle Mod</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
         </div>
       </div>
 
@@ -726,7 +798,11 @@ export function ProjectExplorer({
                 setContextMenu(null);
               }}
             >
-              <span>{expandedFolders[contextMenu.item.path] !== false ? 'Collapse Folder' : 'Expand Folder'}</span>
+              <span>
+                {expandedFolders[contextMenu.item.path] !== false
+                  ? 'Collapse Folder'
+                  : 'Expand Folder'}
+              </span>
             </div>
           ) : (
             <div
@@ -746,7 +822,9 @@ export function ProjectExplorer({
               <div
                 className="tab-context-item"
                 onClick={() => {
-                  const target = contextMenu.item.isDirectory ? contextMenu.item.path : getParentDir(contextMenu.item.path);
+                  const target = contextMenu.item.isDirectory
+                    ? contextMenu.item.path
+                    : getParentDir(contextMenu.item.path);
                   setContextMenu(null);
                   handleStartCreateFile(null, target);
                 }}
@@ -756,7 +834,9 @@ export function ProjectExplorer({
               <div
                 className="tab-context-item"
                 onClick={() => {
-                  const target = contextMenu.item.isDirectory ? contextMenu.item.path : getParentDir(contextMenu.item.path);
+                  const target = contextMenu.item.isDirectory
+                    ? contextMenu.item.path
+                    : getParentDir(contextMenu.item.path);
                   setContextMenu(null);
                   handleStartCreateFolder(null, target);
                 }}
@@ -767,7 +847,12 @@ export function ProjectExplorer({
               <div
                 className="tab-context-item"
                 onClick={() => {
-                  setClipboardItem({ mode: 'cut', path: contextMenu.item.path, name: contextMenu.item.name, isDirectory: contextMenu.item.isDirectory });
+                  setClipboardItem({
+                    mode: 'cut',
+                    path: contextMenu.item.path,
+                    name: contextMenu.item.name,
+                    isDirectory: contextMenu.item.isDirectory
+                  });
                   setContextMenu(null);
                 }}
               >
@@ -777,7 +862,12 @@ export function ProjectExplorer({
               <div
                 className="tab-context-item"
                 onClick={() => {
-                  setClipboardItem({ mode: 'copy', path: contextMenu.item.path, name: contextMenu.item.name, isDirectory: contextMenu.item.isDirectory });
+                  setClipboardItem({
+                    mode: 'copy',
+                    path: contextMenu.item.path,
+                    name: contextMenu.item.name,
+                    isDirectory: contextMenu.item.isDirectory
+                  });
                   setContextMenu(null);
                 }}
               >
@@ -788,7 +878,9 @@ export function ProjectExplorer({
                 className={`tab-context-item ${!clipboardItem ? 'disabled' : ''}`}
                 onClick={async () => {
                   if (!clipboardItem) return;
-                  const target = contextMenu.item.isDirectory ? contextMenu.item.path : getParentDir(contextMenu.item.path);
+                  const target = contextMenu.item.isDirectory
+                    ? contextMenu.item.path
+                    : getParentDir(contextMenu.item.path);
                   const itemToPaste = clipboardItem;
                   setContextMenu(null);
                   const ok = await onPasteItem?.(itemToPaste, target);

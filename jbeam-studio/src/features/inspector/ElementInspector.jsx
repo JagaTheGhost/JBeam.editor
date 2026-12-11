@@ -86,7 +86,11 @@ export function ElementInspector({
   }, [selectedBeamInfo?.beamKey, selectedBeamInfo?.id1, selectedBeamInfo?.id2]);
 
   // Determine the effective single node being inspected
-  const effectiveNodeId = selectedNodeId || (Array.isArray(multiSelectedNodes) && multiSelectedNodes.length === 1 ? multiSelectedNodes[0] : null);
+  const effectiveNodeId =
+    selectedNodeId ||
+    (Array.isArray(multiSelectedNodes) && multiSelectedNodes.length === 1
+      ? multiSelectedNodes[0]
+      : null);
 
   // Deeply resolve bi-directional flexbody and node group associations
   const flexbodyAssociations = useMemo(() => {
@@ -101,7 +105,7 @@ export function ElementInspector({
     if (!effectiveNodeId || !jbeamParts) return [];
     const list = [];
     const seen = new Set();
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+    const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
     for (const pKey of partKeys) {
       const part = jbeamParts[pKey];
       if (part?.beams) {
@@ -140,7 +144,7 @@ export function ElementInspector({
   let foundPartName = null;
 
   if (effectiveNodeId && jbeamParts) {
-    const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+    const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
     for (const pKey of partKeys) {
       const part = jbeamParts[pKey];
       if (part?.nodes) {
@@ -156,11 +160,13 @@ export function ElementInspector({
         }
         for (const [nk, nd] of Object.entries(part.nodes)) {
           if (nk === '__meta') continue;
-          if (nk === effectiveNodeId ||
-              nd?.id === effectiveNodeId ||
-              nd?.name === effectiveNodeId ||
-              `${pKey}_${nk}` === effectiveNodeId ||
-              nk === effectiveNodeId.replace(`${pKey}_`, '')) {
+          if (
+            nk === effectiveNodeId ||
+            nd?.id === effectiveNodeId ||
+            nd?.name === effectiveNodeId ||
+            `${pKey}_${nk}` === effectiveNodeId ||
+            nk === effectiveNodeId.replace(`${pKey}_`, '')
+          ) {
             foundNode = nd;
             foundPartName = pKey;
             break;
@@ -181,7 +187,7 @@ export function ElementInspector({
       posZ: localCoords.z,
       pos: [localCoords.x, localCoords.y, localCoords.z]
     };
-    foundPartName = jbeamParts ? Object.keys(jbeamParts).filter(k => k !== '__meta')[0] : 'main';
+    foundPartName = jbeamParts ? Object.keys(jbeamParts).filter((k) => k !== '__meta')[0] : 'main';
   }
 
   // Synchronize local coordinate state with selection / live coords
@@ -190,18 +196,39 @@ export function ElementInspector({
       const lx = Number(liveCoords.pos[0] || 0);
       const ly = Number(liveCoords.pos[1] || 0);
       const lz = Number(liveCoords.pos[2] || 0);
-      setLocalCoords(prev => {
+      setLocalCoords((prev) => {
         if (prev.x === lx && prev.y === ly && prev.z === lz) return prev;
         return { x: lx, y: ly, z: lz };
       });
     } else if (foundNode) {
-      const rawX = foundNode.posX !== undefined ? foundNode.posX : (foundNode.pos ? foundNode.pos[0] : (foundNode.rx !== undefined ? foundNode.rx : 0));
-      const rawY = foundNode.posY !== undefined ? foundNode.posY : (foundNode.pos ? foundNode.pos[1] : (foundNode.ry !== undefined ? foundNode.ry : 0));
-      const rawZ = foundNode.posZ !== undefined ? foundNode.posZ : (foundNode.pos ? foundNode.pos[2] : (foundNode.rz !== undefined ? foundNode.rz : 0));
+      const rawX =
+        foundNode.posX !== undefined
+          ? foundNode.posX
+          : foundNode.pos
+            ? foundNode.pos[0]
+            : foundNode.rx !== undefined
+              ? foundNode.rx
+              : 0;
+      const rawY =
+        foundNode.posY !== undefined
+          ? foundNode.posY
+          : foundNode.pos
+            ? foundNode.pos[1]
+            : foundNode.ry !== undefined
+              ? foundNode.ry
+              : 0;
+      const rawZ =
+        foundNode.posZ !== undefined
+          ? foundNode.posZ
+          : foundNode.pos
+            ? foundNode.pos[2]
+            : foundNode.rz !== undefined
+              ? foundNode.rz
+              : 0;
       const px = Number(rawX || 0);
       const py = Number(rawY || 0);
       const pz = Number(rawZ || 0);
-      setLocalCoords(prev => {
+      setLocalCoords((prev) => {
         if (prev.x === px && prev.y === py && prev.z === pz) return prev;
         return { x: px, y: py, z: pz };
       });
@@ -240,7 +267,7 @@ export function ElementInspector({
     const targetId2 = selectedBeamInfo.id2 || selectedBeamInfo.beam?.['id2:'];
 
     if (!inspectedBeam || Object.keys(inspectedBeam).length <= 4) {
-      for (const pKey of Object.keys(jbeamParts).filter(k => k !== '__meta')) {
+      for (const pKey of Object.keys(jbeamParts).filter((k) => k !== '__meta')) {
         const part = jbeamParts[pKey];
         if (part?.beams) {
           if (inspectedBeamKey && part.beams[inspectedBeamKey]) {
@@ -251,7 +278,10 @@ export function ElementInspector({
           if (targetId1 && targetId2) {
             for (const [bk, b] of Object.entries(part.beams)) {
               if (bk === '__meta') continue;
-              if ((b['id1:'] === targetId1 && b['id2:'] === targetId2) || (b['id1:'] === targetId2 && b['id2:'] === targetId1)) {
+              if (
+                (b['id1:'] === targetId1 && b['id2:'] === targetId2) ||
+                (b['id1:'] === targetId2 && b['id2:'] === targetId1)
+              ) {
                 inspectedBeam = b;
                 inspectedBeamKey = bk;
                 inspectedPartName = pKey;
@@ -267,11 +297,24 @@ export function ElementInspector({
 
   // Fallback to selectedBeamInfo if not resolved in jbeamParts, guarding against orphaned cross-tab ghost beams
   if ((!inspectedBeam || !inspectedBeam['id1:']) && selectedBeamInfo) {
-    const partKeys = jbeamParts ? Object.keys(jbeamParts).filter(k => k !== '__meta') : [];
-    const belongsToCurrentParts = partKeys.length === 0 ||
+    const partKeys = jbeamParts ? Object.keys(jbeamParts).filter((k) => k !== '__meta') : [];
+    const belongsToCurrentParts =
+      partKeys.length === 0 ||
       (selectedBeamInfo.partName && jbeamParts[selectedBeamInfo.partName]) ||
-      (selectedBeamInfo.id1 && Object.values(jbeamParts).some(p => p.nodes && (p.nodes[selectedBeamInfo.id1] || p.nodes[`${p.__partName || ''}_${selectedBeamInfo.id1}`]))) ||
-      (selectedBeamInfo.id2 && Object.values(jbeamParts).some(p => p.nodes && (p.nodes[selectedBeamInfo.id2] || p.nodes[`${p.__partName || ''}_${selectedBeamInfo.id2}`])));
+      (selectedBeamInfo.id1 &&
+        Object.values(jbeamParts).some(
+          (p) =>
+            p.nodes &&
+            (p.nodes[selectedBeamInfo.id1] ||
+              p.nodes[`${p.__partName || ''}_${selectedBeamInfo.id1}`])
+        )) ||
+      (selectedBeamInfo.id2 &&
+        Object.values(jbeamParts).some(
+          (p) =>
+            p.nodes &&
+            (p.nodes[selectedBeamInfo.id2] ||
+              p.nodes[`${p.__partName || ''}_${selectedBeamInfo.id2}`])
+        ));
 
     if (belongsToCurrentParts) {
       inspectedBeam = selectedBeamInfo.beam || {
@@ -291,9 +334,13 @@ export function ElementInspector({
       const bs = inspectedBeam.beamSpring !== undefined ? String(inspectedBeam.beamSpring) : '';
       const bd = inspectedBeam.beamDamp !== undefined ? String(inspectedBeam.beamDamp) : '';
       const bdef = inspectedBeam.beamDeform !== undefined ? String(inspectedBeam.beamDeform) : '';
-      const bstr = inspectedBeam.beamStrength !== undefined ? String(inspectedBeam.beamStrength) : '';
-      const bpre = inspectedBeam.beamPrecompression !== undefined ? String(inspectedBeam.beamPrecompression) : '1';
-      setBeamPropsInput(prev => {
+      const bstr =
+        inspectedBeam.beamStrength !== undefined ? String(inspectedBeam.beamStrength) : '';
+      const bpre =
+        inspectedBeam.beamPrecompression !== undefined
+          ? String(inspectedBeam.beamPrecompression)
+          : '1';
+      setBeamPropsInput((prev) => {
         if (
           prev.beamSpring === bs &&
           prev.beamDamp === bd &&
@@ -326,7 +373,7 @@ export function ElementInspector({
     if (foundNode) {
       const nw = foundNode.nodeWeight !== undefined ? String(foundNode.nodeWeight) : '';
       const fc = foundNode.frictionCoef !== undefined ? String(foundNode.frictionCoef) : '';
-      setNodePropsInput(prev => {
+      setNodePropsInput((prev) => {
         if (prev.nodeWeight === nw && prev.frictionCoef === fc) return prev;
         return { nodeWeight: nw, frictionCoef: fc };
       });
@@ -344,21 +391,48 @@ export function ElementInspector({
     onUpdateNodeProperties = null;
   }
 
-
   if (selectedWheelInfo) {
-    return <WheelInspector selectedWheelInfo={selectedWheelInfo} onJumpToCode={onJumpToCode} onSelectNode={onSelectNode} jbeamParts={jbeamParts} />;
+    return (
+      <WheelInspector
+        selectedWheelInfo={selectedWheelInfo}
+        onJumpToCode={onJumpToCode}
+        onSelectNode={onSelectNode}
+        jbeamParts={jbeamParts}
+      />
+    );
   }
 
   if (selectedTorsionBarInfo) {
-    return <TorsionBarInspector selectedTorsionBarInfo={selectedTorsionBarInfo} onJumpToCode={onJumpToCode} onSelectNode={onSelectNode} jbeamParts={jbeamParts} />;
+    return (
+      <TorsionBarInspector
+        selectedTorsionBarInfo={selectedTorsionBarInfo}
+        onJumpToCode={onJumpToCode}
+        onSelectNode={onSelectNode}
+        jbeamParts={jbeamParts}
+      />
+    );
   }
 
   if (selectedSlideNodeInfo) {
-    return <SlideNodeInspector selectedSlideNodeInfo={selectedSlideNodeInfo} onJumpToCode={onJumpToCode} onSelectNode={onSelectNode} jbeamParts={jbeamParts} />;
+    return (
+      <SlideNodeInspector
+        selectedSlideNodeInfo={selectedSlideNodeInfo}
+        onJumpToCode={onJumpToCode}
+        onSelectNode={onSelectNode}
+        jbeamParts={jbeamParts}
+      />
+    );
   }
 
   if (selectedMechanismInfo) {
-    return <MechanismInspector selectedMechanismInfo={selectedMechanismInfo} onJumpToCode={onJumpToCode} onSelectNode={onSelectNode} jbeamParts={jbeamParts} />;
+    return (
+      <MechanismInspector
+        selectedMechanismInfo={selectedMechanismInfo}
+        onJumpToCode={onJumpToCode}
+        onSelectNode={onSelectNode}
+        jbeamParts={jbeamParts}
+      />
+    );
   }
 
   if (inspectedBeam && inspectedBeam['id1:'] && inspectedBeam['id2:']) {

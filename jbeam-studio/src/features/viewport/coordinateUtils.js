@@ -16,22 +16,18 @@
 */
 
 import * as THREE from 'three';
-import { getSymmetricNodeId, getSymmetricCoordinates, isCentralNode } from '../jbeam/symmetryUtils.js';
+import {
+  getSymmetricNodeId,
+  getSymmetricCoordinates,
+  isCentralNode
+} from '../jbeam/symmetryUtils.js';
 
 export function beamngToThree(bx, by, bz) {
-  return new THREE.Vector3(
-    -(Number(bx) || 0),
-    Number(bz) || 0,
-    Number(by) || 0
-  );
+  return new THREE.Vector3(-(Number(bx) || 0), Number(bz) || 0, Number(by) || 0);
 }
 
 export function threeToBeamng(tx, ty, tz) {
-  return [
-    -(Number(tx) || 0),
-    Number(tz) || 0,
-    Number(ty) || 0
-  ];
+  return [-(Number(tx) || 0), Number(tz) || 0, Number(ty) || 0];
 }
 
 export function beamngArrayToThree(pos) {
@@ -49,4 +45,3 @@ export default {
   getSymmetricCoordinates,
   isCentralNode
 };
-

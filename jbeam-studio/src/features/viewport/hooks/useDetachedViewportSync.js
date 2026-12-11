@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { loadAppSettings, saveAppSettings } from '../../../utils/appSettings.js';
-import { createViewportSyncBridge, VIEWPORT_SYNC_CHANNEL } from '../../../infrastructure/viewportSync.js';
+import {
+  createViewportSyncBridge,
+  VIEWPORT_SYNC_CHANNEL
+} from '../../../infrastructure/viewportSync.js';
 
 /**
  * Manages BroadcastChannel + window.opener synchronization, initial SYNC_REQUEST,
@@ -55,7 +58,9 @@ export function useDetachedViewportSync() {
 
   // Set document title & detached favicon
   useEffect(() => {
-    document.title = activeTabTitle ? `3D Viewport — ${activeTabTitle}` : 'JBeam.editor — 3D Viewport';
+    document.title = activeTabTitle
+      ? `3D Viewport — ${activeTabTitle}`
+      : 'JBeam.editor — 3D Viewport';
     try {
       let link = document.querySelector("link[rel~='icon']");
       if (!link) {
@@ -75,11 +80,14 @@ export function useDetachedViewportSync() {
       switch (data.type) {
         case 'SYNC_ALL':
           if (data.parts !== undefined) setJbeamParts(data.parts);
-          if (data.compositeVehicleParts !== undefined) setCompositeVehicleParts(data.compositeVehicleParts);
-          if (data.activeTabTitle !== undefined) setActiveTabTitle(data.activeTabTitle || 'untitled.jbeam');
+          if (data.compositeVehicleParts !== undefined)
+            setCompositeVehicleParts(data.compositeVehicleParts);
+          if (data.activeTabTitle !== undefined)
+            setActiveTabTitle(data.activeTabTitle || 'untitled.jbeam');
           if (data.selectedNodeId !== undefined) setSelectedNodeId(data.selectedNodeId);
           if (data.selectedBeamInfo !== undefined) setSelectedBeamInfo(data.selectedBeamInfo);
-          if (data.selectedSurfaceInfo !== undefined) setSelectedSurfaceInfo(data.selectedSurfaceInfo);
+          if (data.selectedSurfaceInfo !== undefined)
+            setSelectedSurfaceInfo(data.selectedSurfaceInfo);
           if (data.symmetryEnabled !== undefined) setSymmetryEnabled(data.symmetryEnabled);
           if (data.activeTool !== undefined) setActiveTool(data.activeTool);
           if (data.partVisibility !== undefined) setPartVisibility(data.partVisibility);
@@ -90,9 +98,11 @@ export function useDetachedViewportSync() {
           if (data.activeRootPart !== undefined) setActiveRootPart(data.activeRootPart);
           if (data.visualMeshName !== undefined) setVisualMeshName(data.visualMeshName);
           if (data.visualMeshSubnames !== undefined) setVisualMeshSubnames(data.visualMeshSubnames);
-          if (data.visualMeshSubmeshDetails !== undefined) setVisualMeshSubmeshDetails(data.visualMeshSubmeshDetails);
+          if (data.visualMeshSubmeshDetails !== undefined)
+            setVisualMeshSubmeshDetails(data.visualMeshSubmeshDetails);
           if (data.visualMeshDaeText !== undefined) setVisualMeshDaeText(data.visualMeshDaeText);
-          if (data.isolateMatchingMesh !== undefined) setIsolateMatchingMesh(data.isolateMatchingMesh);
+          if (data.isolateMatchingMesh !== undefined)
+            setIsolateMatchingMesh(data.isolateMatchingMesh);
           if (data.highlightedSubmesh !== undefined) setHighlightedSubmesh(data.highlightedSubmesh);
           if (data.viewportSource !== undefined) setViewportSource(data.viewportSource);
           if (data.workspacePath !== undefined) setWorkspacePath(data.workspacePath);
@@ -101,7 +111,13 @@ export function useDetachedViewportSync() {
           if (data.discoveredDaeFiles !== undefined) setDiscoveredDaeFiles(data.discoveredDaeFiles);
           if (data.selectedDaePath !== undefined) setSelectedDaePath(data.selectedDaePath);
           if (data.spawnedMeshNames !== undefined) {
-            setSpawnedMeshNames(new Set(Array.isArray(data.spawnedMeshNames) ? data.spawnedMeshNames : Array.from(data.spawnedMeshNames || [])));
+            setSpawnedMeshNames(
+              new Set(
+                Array.isArray(data.spawnedMeshNames)
+                  ? data.spawnedMeshNames
+                  : Array.from(data.spawnedMeshNames || [])
+              )
+            );
           }
           if (data.meshOpacity !== undefined) setMeshOpacity(data.meshOpacity);
           if (data.meshWireframe !== undefined) setMeshWireframe(data.meshWireframe);
@@ -115,16 +131,26 @@ export function useDetachedViewportSync() {
         case 'SYNC_SELECTION':
           if (data.selectedNodeId !== undefined) setSelectedNodeId(data.selectedNodeId);
           if (data.selectedBeamInfo !== undefined) setSelectedBeamInfo(data.selectedBeamInfo);
-          if (data.selectedSurfaceInfo !== undefined) setSelectedSurfaceInfo(data.selectedSurfaceInfo);
+          if (data.selectedSurfaceInfo !== undefined)
+            setSelectedSurfaceInfo(data.selectedSurfaceInfo);
           if (data.selectedWheelInfo !== undefined) setSelectedWheelInfo(data.selectedWheelInfo);
-          if (data.selectedTorsionBarInfo !== undefined) setSelectedTorsionBarInfo(data.selectedTorsionBarInfo);
-          if (data.selectedSlideNodeInfo !== undefined) setSelectedSlideNodeInfo(data.selectedSlideNodeInfo);
-          if (data.selectedMechanismInfo !== undefined) setSelectedMechanismInfo(data.selectedMechanismInfo);
+          if (data.selectedTorsionBarInfo !== undefined)
+            setSelectedTorsionBarInfo(data.selectedTorsionBarInfo);
+          if (data.selectedSlideNodeInfo !== undefined)
+            setSelectedSlideNodeInfo(data.selectedSlideNodeInfo);
+          if (data.selectedMechanismInfo !== undefined)
+            setSelectedMechanismInfo(data.selectedMechanismInfo);
           break;
 
         case 'SET_SPAWNED_MESH_NAMES':
           if (data.spawnedMeshNames !== undefined) {
-            setSpawnedMeshNames(new Set(Array.isArray(data.spawnedMeshNames) ? data.spawnedMeshNames : Array.from(data.spawnedMeshNames || [])));
+            setSpawnedMeshNames(
+              new Set(
+                Array.isArray(data.spawnedMeshNames)
+                  ? data.spawnedMeshNames
+                  : Array.from(data.spawnedMeshNames || [])
+              )
+            );
           }
           break;
 
@@ -157,136 +183,182 @@ export function useDetachedViewportSync() {
   }, []);
 
   // Viewport Interaction Handlers
-  const handleSelectNode = useCallback((nodeId) => {
-    setSelectedNodeId(nodeId);
-    setSelectedBeamInfo(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedWheelInfo(null);
-    sendMessage({ type: 'SELECT_NODE', nodeId });
-  }, [sendMessage]);
+  const handleSelectNode = useCallback(
+    (nodeId) => {
+      setSelectedNodeId(nodeId);
+      setSelectedBeamInfo(null);
+      setSelectedSurfaceInfo(null);
+      setSelectedWheelInfo(null);
+      sendMessage({ type: 'SELECT_NODE', nodeId });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectBeam = useCallback((partNameOrInfo, maybeBeamKey, maybeBeam) => {
-    let beamInfo = null;
-    if (partNameOrInfo && typeof partNameOrInfo === 'object') {
-      beamInfo = partNameOrInfo;
-    } else if (typeof partNameOrInfo === 'string' && maybeBeamKey !== undefined) {
-      beamInfo = { partName: partNameOrInfo, beamKey: maybeBeamKey, beam: maybeBeam };
-    } else if (typeof partNameOrInfo === 'string') {
-      const parts = partNameOrInfo.split('-');
-      beamInfo = { beamKey: partNameOrInfo, id1: parts[0], id2: parts[1] };
-    }
-    setSelectedBeamInfo(beamInfo);
-    setSelectedNodeId(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedWheelInfo(null);
-    sendMessage({ type: 'SELECT_BEAM', beamInfo });
-  }, [sendMessage]);
+  const handleSelectBeam = useCallback(
+    (partNameOrInfo, maybeBeamKey, maybeBeam) => {
+      let beamInfo = null;
+      if (partNameOrInfo && typeof partNameOrInfo === 'object') {
+        beamInfo = partNameOrInfo;
+      } else if (typeof partNameOrInfo === 'string' && maybeBeamKey !== undefined) {
+        beamInfo = { partName: partNameOrInfo, beamKey: maybeBeamKey, beam: maybeBeam };
+      } else if (typeof partNameOrInfo === 'string') {
+        const parts = partNameOrInfo.split('-');
+        beamInfo = { beamKey: partNameOrInfo, id1: parts[0], id2: parts[1] };
+      }
+      setSelectedBeamInfo(beamInfo);
+      setSelectedNodeId(null);
+      setSelectedSurfaceInfo(null);
+      setSelectedWheelInfo(null);
+      sendMessage({ type: 'SELECT_BEAM', beamInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectSurface = useCallback((surfaceInfo) => {
-    setSelectedSurfaceInfo(surfaceInfo);
-    setSelectedNodeId(null);
-    setSelectedBeamInfo(null);
-    setSelectedWheelInfo(null);
-    sendMessage({ type: 'SELECT_SURFACE', surfaceInfo });
-  }, [sendMessage]);
+  const handleSelectSurface = useCallback(
+    (surfaceInfo) => {
+      setSelectedSurfaceInfo(surfaceInfo);
+      setSelectedNodeId(null);
+      setSelectedBeamInfo(null);
+      setSelectedWheelInfo(null);
+      sendMessage({ type: 'SELECT_SURFACE', surfaceInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectWheel = useCallback((wheelInfo) => {
-    setSelectedWheelInfo(wheelInfo);
-    setSelectedNodeId(null);
-    setSelectedBeamInfo(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedTorsionBarInfo(null);
-    setSelectedSlideNodeInfo(null);
-    sendMessage({ type: 'SELECT_WHEEL', wheelInfo });
-  }, [sendMessage]);
+  const handleSelectWheel = useCallback(
+    (wheelInfo) => {
+      setSelectedWheelInfo(wheelInfo);
+      setSelectedNodeId(null);
+      setSelectedBeamInfo(null);
+      setSelectedSurfaceInfo(null);
+      setSelectedTorsionBarInfo(null);
+      setSelectedSlideNodeInfo(null);
+      sendMessage({ type: 'SELECT_WHEEL', wheelInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectTorsionBar = useCallback((tbInfo) => {
-    setSelectedTorsionBarInfo(tbInfo);
-    setSelectedNodeId(null);
-    setSelectedBeamInfo(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedWheelInfo(null);
-    setSelectedSlideNodeInfo(null);
-    sendMessage({ type: 'SELECT_TORSION_BAR', tbInfo });
-  }, [sendMessage]);
+  const handleSelectTorsionBar = useCallback(
+    (tbInfo) => {
+      setSelectedTorsionBarInfo(tbInfo);
+      setSelectedNodeId(null);
+      setSelectedBeamInfo(null);
+      setSelectedSurfaceInfo(null);
+      setSelectedWheelInfo(null);
+      setSelectedSlideNodeInfo(null);
+      sendMessage({ type: 'SELECT_TORSION_BAR', tbInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectSlideNode = useCallback((snInfo) => {
-    setSelectedSlideNodeInfo(snInfo);
-    setSelectedNodeId(null);
-    setSelectedBeamInfo(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedWheelInfo(null);
-    setSelectedTorsionBarInfo(null);
-    setSelectedMechanismInfo(null);
-    sendMessage({ type: 'SELECT_SLIDENODE', snInfo });
-  }, [sendMessage]);
+  const handleSelectSlideNode = useCallback(
+    (snInfo) => {
+      setSelectedSlideNodeInfo(snInfo);
+      setSelectedNodeId(null);
+      setSelectedBeamInfo(null);
+      setSelectedSurfaceInfo(null);
+      setSelectedWheelInfo(null);
+      setSelectedTorsionBarInfo(null);
+      setSelectedMechanismInfo(null);
+      sendMessage({ type: 'SELECT_SLIDENODE', snInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectMechanism = useCallback((mechInfo) => {
-    setSelectedMechanismInfo(mechInfo);
-    setSelectedNodeId(null);
-    setSelectedBeamInfo(null);
-    setSelectedSurfaceInfo(null);
-    setSelectedWheelInfo(null);
-    setSelectedTorsionBarInfo(null);
-    setSelectedSlideNodeInfo(null);
-    sendMessage({ type: 'SELECT_MECHANISM', mechInfo });
-  }, [sendMessage]);
+  const handleSelectMechanism = useCallback(
+    (mechInfo) => {
+      setSelectedMechanismInfo(mechInfo);
+      setSelectedNodeId(null);
+      setSelectedBeamInfo(null);
+      setSelectedSurfaceInfo(null);
+      setSelectedWheelInfo(null);
+      setSelectedTorsionBarInfo(null);
+      setSelectedSlideNodeInfo(null);
+      sendMessage({ type: 'SELECT_MECHANISM', mechInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleUpdateAppSettings = useCallback((nextSettings) => {
-    const saved = saveAppSettings(nextSettings);
-    setAppSettings(saved);
-    sendMessage({ type: 'UPDATE_APP_SETTINGS', settings: saved });
-  }, [sendMessage]);
+  const handleUpdateAppSettings = useCallback(
+    (nextSettings) => {
+      const saved = saveAppSettings(nextSettings);
+      setAppSettings(saved);
+      sendMessage({ type: 'UPDATE_APP_SETTINGS', settings: saved });
+    },
+    [sendMessage]
+  );
 
-  const handleBatchUpdateNodes = useCallback((nodeIds, updates) => {
-    sendMessage({ type: 'BATCH_UPDATE_NODES', nodeIds, updates });
-  }, [sendMessage]);
+  const handleBatchUpdateNodes = useCallback(
+    (nodeIds, updates) => {
+      sendMessage({ type: 'BATCH_UPDATE_NODES', nodeIds, updates });
+    },
+    [sendMessage]
+  );
 
-  const handleCommitNodeMove = useCallback((nodeId, newPosition, symmetry) => {
-    setLiveCoords(null);
-    sendMessage({ type: 'COMMIT_NODE_MOVE', nodeId, newPosition, symmetry });
-  }, [sendMessage]);
+  const handleCommitNodeMove = useCallback(
+    (nodeId, newPosition, symmetry) => {
+      setLiveCoords(null);
+      sendMessage({ type: 'COMMIT_NODE_MOVE', nodeId, newPosition, symmetry });
+    },
+    [sendMessage]
+  );
 
-  const handleLiveNodeMove = useCallback((nodeId, newPosition) => {
-    setLiveCoords({ nodeId, ...newPosition });
-    sendMessage({ type: 'LIVE_NODE_MOVE', nodeId, newPosition });
-  }, [sendMessage]);
+  const handleLiveNodeMove = useCallback(
+    (nodeId, newPosition) => {
+      setLiveCoords({ nodeId, ...newPosition });
+      sendMessage({ type: 'LIVE_NODE_MOVE', nodeId, newPosition });
+    },
+    [sendMessage]
+  );
 
-  const handleTogglePartVisibility = useCallback((partName) => {
-    setPartVisibility(prev => {
-      const updated = { ...prev, [partName]: prev[partName] === false ? true : false };
-      return updated;
-    });
-    sendMessage({ type: 'TOGGLE_PART_VISIBILITY', partName });
-  }, [sendMessage]);
+  const handleTogglePartVisibility = useCallback(
+    (partName) => {
+      setPartVisibility((prev) => {
+        const updated = { ...prev, [partName]: prev[partName] === false ? true : false };
+        return updated;
+      });
+      sendMessage({ type: 'TOGGLE_PART_VISIBILITY', partName });
+    },
+    [sendMessage]
+  );
 
-  const handleToggleAllVisibility = useCallback((visible) => {
-    setPartVisibility(prev => {
-      const updated = {};
-      Object.keys(prev).forEach(k => { updated[k] = visible; });
-      return updated;
-    });
-    sendMessage({ type: 'TOGGLE_ALL_VISIBILITY', visible });
-  }, [sendMessage]);
+  const handleToggleAllVisibility = useCallback(
+    (visible) => {
+      setPartVisibility((prev) => {
+        const updated = {};
+        Object.keys(prev).forEach((k) => {
+          updated[k] = visible;
+        });
+        return updated;
+      });
+      sendMessage({ type: 'TOGGLE_ALL_VISIBILITY', visible });
+    },
+    [sendMessage]
+  );
 
   // Window Controls State (frameless custom header)
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.jbeamAPI?.isWindowMaximized) {
-      window.jbeamAPI.isWindowMaximized().then(setIsMaximized).catch(() => {});
+      window.jbeamAPI
+        .isWindowMaximized()
+        .then(setIsMaximized)
+        .catch(() => {});
     }
     if (typeof window !== 'undefined' && window.jbeamAPI?.onWindowMaximizedChange) {
       return window.jbeamAPI.onWindowMaximizedChange(setIsMaximized);
     }
   }, []);
 
-
   const handleDockToMainWindow = useCallback(() => {
     try {
       sendMessage({ type: 'REATTACH_REQUESTED' });
       if (window.opener && !window.opener.closed) {
-        window.opener.postMessage({ channel: VIEWPORT_SYNC_CHANNEL, type: 'REATTACH_REQUESTED' }, '*');
+        window.opener.postMessage(
+          { channel: VIEWPORT_SYNC_CHANNEL, type: 'REATTACH_REQUESTED' },
+          '*'
+        );
       }
     } catch (e) {}
     window.close();
@@ -310,7 +382,10 @@ export function useDetachedViewportSync() {
       try {
         sendMessage({ type: 'REATTACH_REQUESTED' });
         if (window.opener && !window.opener.closed) {
-          window.opener.postMessage({ channel: VIEWPORT_SYNC_CHANNEL, type: 'REATTACH_REQUESTED' }, '*');
+          window.opener.postMessage(
+            { channel: VIEWPORT_SYNC_CHANNEL, type: 'REATTACH_REQUESTED' },
+            '*'
+          );
         }
       } catch (e) {}
     };
@@ -318,9 +393,8 @@ export function useDetachedViewportSync() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [sendMessage]);
 
-
   const handleToggleIsolateMesh = useCallback(() => {
-    setIsolateMatchingMesh(prev => {
+    setIsolateMatchingMesh((prev) => {
       const next = !prev;
       sendMessage({ type: 'TOGGLE_ISOLATE_MESH', isolateMatchingMesh: next });
       return next;
@@ -328,75 +402,123 @@ export function useDetachedViewportSync() {
   }, [sendMessage]);
 
   // Viewport Source Switcher
-  const handleChangeViewportSource = useCallback((src) => {
-    setViewportSource(src);
-    sendMessage({ type: 'SET_VIEWPORT_SOURCE', viewportSource: src });
-  }, [sendMessage]);
+  const handleChangeViewportSource = useCallback(
+    (src) => {
+      setViewportSource(src);
+      sendMessage({ type: 'SET_VIEWPORT_SOURCE', viewportSource: src });
+    },
+    [sendMessage]
+  );
 
   // Submesh Highlighting
-  const handleHighlightSubmesh = useCallback((submeshName) => {
-    setHighlightedSubmesh(submeshName);
-    sendMessage({ type: 'HIGHLIGHT_SUBMESH', submeshName });
-  }, [sendMessage]);
+  const handleHighlightSubmesh = useCallback(
+    (submeshName) => {
+      setHighlightedSubmesh(submeshName);
+      sendMessage({ type: 'HIGHLIGHT_SUBMESH', submeshName });
+    },
+    [sendMessage]
+  );
 
   // 3D Visual Authoring Tools (add, delete, extrude, connect, subdivide)
-  const handleAddNode = useCallback((beamngPos) => {
-    sendMessage({ type: 'ADD_NODE', pos: beamngPos });
-  }, [sendMessage]);
+  const handleAddNode = useCallback(
+    (beamngPos) => {
+      sendMessage({ type: 'ADD_NODE', pos: beamngPos });
+    },
+    [sendMessage]
+  );
 
-  const handleAddBeam = useCallback((id1, id2, presetProps, isCrossPart, options) => {
-    sendMessage({ type: 'ADD_BEAM', id1, id2, presetProps, isCrossPart, options });
-  }, [sendMessage]);
+  const handleAddBeam = useCallback(
+    (id1, id2, presetProps, isCrossPart, options) => {
+      sendMessage({ type: 'ADD_BEAM', id1, id2, presetProps, isCrossPart, options });
+    },
+    [sendMessage]
+  );
 
-  const handleAddTriangle = useCallback((n1, n2, n3) => {
-    sendMessage({ type: 'ADD_TRIANGLE', n1, n2, n3 });
-  }, [sendMessage]);
+  const handleAddTriangle = useCallback(
+    (n1, n2, n3) => {
+      sendMessage({ type: 'ADD_TRIANGLE', n1, n2, n3 });
+    },
+    [sendMessage]
+  );
 
-  const handleAddQuad = useCallback((n1, n2, n3, n4) => {
-    sendMessage({ type: 'ADD_QUAD', n1, n2, n3, n4 });
-  }, [sendMessage]);
+  const handleAddQuad = useCallback(
+    (n1, n2, n3, n4) => {
+      sendMessage({ type: 'ADD_QUAD', n1, n2, n3, n4 });
+    },
+    [sendMessage]
+  );
 
-  const handleDeleteSelected = useCallback((type, target) => {
-    sendMessage({ type: 'DELETE_SELECTED', deleteType: type, target });
-  }, [sendMessage]);
+  const handleDeleteSelected = useCallback(
+    (type, target) => {
+      sendMessage({ type: 'DELETE_SELECTED', deleteType: type, target });
+    },
+    [sendMessage]
+  );
 
-  const handleExtrudeNodes = useCallback((nodeIds, offset) => {
-    sendMessage({ type: 'EXTRUDE_NODES', nodeIds, offset });
-  }, [sendMessage]);
+  const handleExtrudeNodes = useCallback(
+    (nodeIds, offset) => {
+      sendMessage({ type: 'EXTRUDE_NODES', nodeIds, offset });
+    },
+    [sendMessage]
+  );
 
-  const handleQuickConnect = useCallback((nodeIds) => {
-    sendMessage({ type: 'QUICK_CONNECT', nodeIds });
-  }, [sendMessage]);
+  const handleQuickConnect = useCallback(
+    (nodeIds) => {
+      sendMessage({ type: 'QUICK_CONNECT', nodeIds });
+    },
+    [sendMessage]
+  );
 
-  const handleSubdivideBeam = useCallback((beamInfo) => {
-    sendMessage({ type: 'SUBDIVIDE_BEAM', beamInfo });
-  }, [sendMessage]);
+  const handleSubdivideBeam = useCallback(
+    (beamInfo) => {
+      sendMessage({ type: 'SUBDIVIDE_BEAM', beamInfo });
+    },
+    [sendMessage]
+  );
 
-  const handleChangeBeamType = useCallback((beamKey, newType) => {
-    sendMessage({ type: 'CHANGE_BEAM_TYPE', beamKey, newType });
-  }, [sendMessage]);
+  const handleChangeBeamType = useCallback(
+    (beamKey, newType) => {
+      sendMessage({ type: 'CHANGE_BEAM_TYPE', beamKey, newType });
+    },
+    [sendMessage]
+  );
 
-  const handleRenameNode = useCallback((oldId, newId) => {
-    sendMessage({ type: 'RENAME_NODE', oldId, newId });
-  }, [sendMessage]);
+  const handleRenameNode = useCallback(
+    (oldId, newId) => {
+      sendMessage({ type: 'RENAME_NODE', oldId, newId });
+    },
+    [sendMessage]
+  );
 
-  const handleBatchRenameNode = useCallback((nodeId, newName) => {
-    sendMessage({ type: 'BATCH_RENAME_NODE', nodeId, newName });
-  }, [sendMessage]);
+  const handleBatchRenameNode = useCallback(
+    (nodeId, newName) => {
+      sendMessage({ type: 'BATCH_RENAME_NODE', nodeId, newName });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectSlotPart = useCallback((slotName, partName) => {
-    sendMessage({ type: 'SELECT_SLOT_PART', slotName, partName });
-  }, [sendMessage]);
+  const handleSelectSlotPart = useCallback(
+    (slotName, partName) => {
+      sendMessage({ type: 'SELECT_SLOT_PART', slotName, partName });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectConfig = useCallback((configName) => {
-    setActiveConfigName(configName);
-    sendMessage({ type: 'SET_CONFIGURATION', configName });
-  }, [sendMessage]);
+  const handleSelectConfig = useCallback(
+    (configName) => {
+      setActiveConfigName(configName);
+      sendMessage({ type: 'SET_CONFIGURATION', configName });
+    },
+    [sendMessage]
+  );
 
-  const handleSelectRootPart = useCallback((rootPartName) => {
-    setActiveRootPart(rootPartName);
-    sendMessage({ type: 'SET_ROOT_PART', rootPartName });
-  }, [sendMessage]);
+  const handleSelectRootPart = useCallback(
+    (rootPartName) => {
+      setActiveRootPart(rootPartName);
+      sendMessage({ type: 'SET_ROOT_PART', rootPartName });
+    },
+    [sendMessage]
+  );
 
   const handleUndo = useCallback(() => {
     sendMessage({ type: 'UNDO' });
@@ -438,16 +560,19 @@ export function useDetachedViewportSync() {
     sendMessage({ type: 'UNLOAD_DAE' });
   }, [sendMessage]);
 
-  const handleLoadDaeContent = useCallback((content, name, fullPath) => {
-    setVisualMeshDaeText(content);
-    setVisualMeshName(name);
-    setSelectedDaePath(fullPath || name);
-    sendMessage({ type: 'LOAD_DAE_CONTENT', content, name, fullPath });
-  }, [sendMessage]);
+  const handleLoadDaeContent = useCallback(
+    (content, name, fullPath) => {
+      setVisualMeshDaeText(content);
+      setVisualMeshName(name);
+      setSelectedDaePath(fullPath || name);
+      sendMessage({ type: 'LOAD_DAE_CONTENT', content, name, fullPath });
+    },
+    [sendMessage]
+  );
 
   const handleUpdateSubmeshNames = useCallback((names) => {
     setVisualMeshSubnames(names);
-    setSpawnedMeshNames(prev => {
+    setSpawnedMeshNames((prev) => {
       // If no submeshes currently spawned or if count changed, default to spawning all
       if (!prev || prev.size === 0 || (names && names.length > 0 && prev.size !== names.length)) {
         return new Set(names);
@@ -456,47 +581,58 @@ export function useDetachedViewportSync() {
     });
   }, []);
 
-  const handleSelectDiscoveredDae = useCallback(async (daePath) => {
-    if (!daePath || daePath === '__none__') {
-      setSelectedDaePath('__none__');
-      handleUnloadDae();
-      return;
-    }
-    setSelectedDaePath(daePath);
-    sendMessage({ type: 'SELECT_DISCOVERED_DAE', daePath });
-
-    try {
-      const fileName = daePath.split(/[\\/]/).pop();
-      const matched = (discoveredDaeFiles || []).find(d => d.path === daePath || d.name === daePath || d.name === fileName);
-      if (matched?.content) {
-        handleLoadDaeContent(matched.content, fileName, daePath);
+  const handleSelectDiscoveredDae = useCallback(
+    async (daePath) => {
+      if (!daePath || daePath === '__none__') {
+        setSelectedDaePath('__none__');
+        handleUnloadDae();
         return;
       }
-      const targetPath = matched?.path || daePath;
-      if (window.jbeamAPI?.readFile) {
-        const res = await window.jbeamAPI.readFile(targetPath);
-        if (res && res.success && res.content) {
-          handleLoadDaeContent(res.content, fileName, targetPath);
+      setSelectedDaePath(daePath);
+      sendMessage({ type: 'SELECT_DISCOVERED_DAE', daePath });
+
+      try {
+        const fileName = daePath.split(/[\\/]/).pop();
+        const matched = (discoveredDaeFiles || []).find(
+          (d) => d.path === daePath || d.name === daePath || d.name === fileName
+        );
+        if (matched?.content) {
+          handleLoadDaeContent(matched.content, fileName, daePath);
+          return;
         }
+        const targetPath = matched?.path || daePath;
+        if (window.jbeamAPI?.readFile) {
+          const res = await window.jbeamAPI.readFile(targetPath);
+          if (res && res.success && res.content) {
+            handleLoadDaeContent(res.content, fileName, targetPath);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load selected DAE in detached window:', err);
       }
-    } catch (err) {
-      console.error('Failed to load selected DAE in detached window:', err);
-    }
-  }, [discoveredDaeFiles, handleLoadDaeContent, handleUnloadDae, sendMessage]);
+    },
+    [discoveredDaeFiles, handleLoadDaeContent, handleUnloadDae, sendMessage]
+  );
 
-  const handleUploadDaeFile = useCallback((fileObj) => {
-    sendMessage({ type: 'UPLOAD_DAE_FILE', fileObj });
-  }, [sendMessage]);
+  const handleUploadDaeFile = useCallback(
+    (fileObj) => {
+      sendMessage({ type: 'UPLOAD_DAE_FILE', fileObj });
+    },
+    [sendMessage]
+  );
 
-  const handleToggleSpawnMesh = useCallback((meshName) => {
-    setSpawnedMeshNames(prev => {
-      const next = new Set(prev);
-      if (next.has(meshName)) next.delete(meshName);
-      else next.add(meshName);
-      sendMessage({ type: 'TOGGLE_SPAWN_MESH', meshName, spawnedMeshNames: Array.from(next) });
-      return next;
-    });
-  }, [sendMessage]);
+  const handleToggleSpawnMesh = useCallback(
+    (meshName) => {
+      setSpawnedMeshNames((prev) => {
+        const next = new Set(prev);
+        if (next.has(meshName)) next.delete(meshName);
+        else next.add(meshName);
+        sendMessage({ type: 'TOGGLE_SPAWN_MESH', meshName, spawnedMeshNames: Array.from(next) });
+        return next;
+      });
+    },
+    [sendMessage]
+  );
 
   const handleSpawnAllMeshes = useCallback(() => {
     const all = new Set(visualMeshSubnames);
@@ -509,25 +645,33 @@ export function useDetachedViewportSync() {
     sendMessage({ type: 'DESPAWN_ALL_MESHES', spawnedMeshNames: [] });
   }, [sendMessage]);
 
-  const handleSetMeshOpacity = useCallback((opacity) => {
-    setMeshOpacity(opacity);
-    sendMessage({ type: 'SET_MESH_OPACITY', opacity });
-  }, [sendMessage]);
+  const handleSetMeshOpacity = useCallback(
+    (opacity) => {
+      setMeshOpacity(opacity);
+      sendMessage({ type: 'SET_MESH_OPACITY', opacity });
+    },
+    [sendMessage]
+  );
 
-  const handleSetMeshWireframe = useCallback((wireframe) => {
-    setMeshWireframe(wireframe);
-    sendMessage({ type: 'SET_MESH_WIREFRAME', wireframe });
-  }, [sendMessage]);
+  const handleSetMeshWireframe = useCallback(
+    (wireframe) => {
+      setMeshWireframe(wireframe);
+      sendMessage({ type: 'SET_MESH_WIREFRAME', wireframe });
+    },
+    [sendMessage]
+  );
 
-  const handleCreateJBeamForMesh = useCallback(async ({ fileName, content, targetMesh, targetMeshes }) => {
-    sendMessage({ type: 'CREATE_JBEAM_FOR_MESH', fileName, content, targetMesh, targetMeshes });
-    const meshesToAdd = (targetMeshes && targetMeshes.length > 0)
-      ? targetMeshes
-      : (targetMesh ? [targetMesh] : []);
-    if (meshesToAdd.length > 0) {
-      setSpawnedMeshNames(prev => new Set([...prev, ...meshesToAdd]));
-    }
-  }, [sendMessage]);
+  const handleCreateJBeamForMesh = useCallback(
+    async ({ fileName, content, targetMesh, targetMeshes }) => {
+      sendMessage({ type: 'CREATE_JBEAM_FOR_MESH', fileName, content, targetMesh, targetMeshes });
+      const meshesToAdd =
+        targetMeshes && targetMeshes.length > 0 ? targetMeshes : targetMesh ? [targetMesh] : [];
+      if (meshesToAdd.length > 0) {
+        setSpawnedMeshNames((prev) => new Set([...prev, ...meshesToAdd]));
+      }
+    },
+    [sendMessage]
+  );
 
   return {
     jbeamParts,

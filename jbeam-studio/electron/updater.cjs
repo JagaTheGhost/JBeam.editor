@@ -20,7 +20,7 @@ function parseVersion(vStr) {
     .replace(/^v/i, '')
     .split('-')[0]
     .replace(/(beta|alpha|rc).*$/i, '');
-  return cleaned.split('.').map(n => parseInt(n, 10) || 0);
+  return cleaned.split('.').map((n) => parseInt(n, 10) || 0);
 }
 
 function isNewer(remoteStr, localStr) {
@@ -62,33 +62,41 @@ function fetchJsonUrl(url, redirectCount = 0) {
     }
     const parsed = new URL(url);
     const client = parsed.protocol === 'https:' ? https : http;
-    const req = client.get(url, {
-      headers: {
-        'User-Agent': 'JBeam.editor-App',
-        'Accept': 'application/vnd.github.v3+json'
-      }
-    }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.resume();
-        const nextUrl = new URL(res.headers.location, url).toString();
-        return fetchJsonUrl(nextUrl, redirectCount + 1).then(resolve).catch(reject);
-      }
-
-      if (res.statusCode !== 200) {
-        res.resume();
-        return reject(new Error(`GitHub API returned status ${res.statusCode}`));
-      }
-
-      let raw = '';
-      res.on('data', chunk => { raw += chunk; });
-      res.on('end', () => {
-        try {
-          resolve(JSON.parse(raw));
-        } catch (e) {
-          reject(e);
+    const req = client.get(
+      url,
+      {
+        headers: {
+          'User-Agent': 'JBeam.editor-App',
+          Accept: 'application/vnd.github.v3+json'
         }
-      });
-    });
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          const nextUrl = new URL(res.headers.location, url).toString();
+          return fetchJsonUrl(nextUrl, redirectCount + 1)
+            .then(resolve)
+            .catch(reject);
+        }
+
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error(`GitHub API returned status ${res.statusCode}`));
+        }
+
+        let raw = '';
+        res.on('data', (chunk) => {
+          raw += chunk;
+        });
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(raw));
+          } catch (e) {
+            reject(e);
+          }
+        });
+      }
+    );
 
     req.on('error', reject);
     req.setTimeout(12000, () => {
@@ -104,28 +112,40 @@ function findReleaseAssets(assets = []) {
   }
 
   // 1. Standalone Portable Zip (.zip) - preferred for seamless in-place self-update
-  const zipAsset = assets.find(a => {
-    const name = (a.name || '').toLowerCase();
-    return name.endsWith('.zip') && (name.includes('win') || name.includes('portable') || name.includes('standalone') || name.includes('studio'));
-  }) || assets.find(a => (a.name || '').toLowerCase().endsWith('.zip'));
+  const zipAsset =
+    assets.find((a) => {
+      const name = (a.name || '').toLowerCase();
+      return (
+        name.endsWith('.zip') &&
+        (name.includes('win') ||
+          name.includes('portable') ||
+          name.includes('standalone') ||
+          name.includes('studio'))
+      );
+    }) || assets.find((a) => (a.name || '').toLowerCase().endsWith('.zip'));
 
   // 2. Setup / Installer Executable (.exe)
-  const setupAsset = assets.find(a => {
-    const name = (a.name || '').toLowerCase();
-    return name.endsWith('.exe') && (name.includes('setup') || name.includes('installer'));
-  }) || assets.find(a => (a.name || '').toLowerCase().endsWith('.exe'));
+  const setupAsset =
+    assets.find((a) => {
+      const name = (a.name || '').toLowerCase();
+      return name.endsWith('.exe') && (name.includes('setup') || name.includes('installer'));
+    }) || assets.find((a) => (a.name || '').toLowerCase().endsWith('.exe'));
 
   return {
-    setupAsset: setupAsset ? {
-      name: setupAsset.name,
-      size: setupAsset.size,
-      downloadUrl: setupAsset.browser_download_url
-    } : null,
-    zipAsset: zipAsset ? {
-      name: zipAsset.name,
-      size: zipAsset.size,
-      downloadUrl: zipAsset.browser_download_url
-    } : null
+    setupAsset: setupAsset
+      ? {
+          name: setupAsset.name,
+          size: setupAsset.size,
+          downloadUrl: setupAsset.browser_download_url
+        }
+      : null,
+    zipAsset: zipAsset
+      ? {
+          name: zipAsset.name,
+          size: zipAsset.size,
+          downloadUrl: zipAsset.browser_download_url
+        }
+      : null
   };
 }
 
@@ -133,11 +153,14 @@ async function fetchLatestRelease(repo = DEFAULT_REPO) {
   try {
     const releases = await fetchJsonUrl(`https://api.github.com/repos/${repo}/releases`);
     if (Array.isArray(releases) && releases.length > 0) {
-      const release = releases.find(r => !r.draft) || releases[0];
+      const release = releases.find((r) => !r.draft) || releases[0];
       if (release) return release;
     }
   } catch (err) {
-    console.warn('Could not query releases list for update check, trying latest endpoint:', err.message);
+    console.warn(
+      'Could not query releases list for update check, trying latest endpoint:',
+      err.message
+    );
   }
 
   return await fetchJsonUrl(`https://api.github.com/repos/${repo}/releases/latest`);
@@ -160,95 +183,104 @@ function downloadFile(url, destPath, onProgress, redirectCount = 0) {
     const parsed = new URL(url);
     const client = parsed.protocol === 'https:' ? https : http;
 
-    const req = client.get(url, {
-      headers: {
-        'User-Agent': 'JBeam.editor-App',
-        'Accept': 'application/octet-stream'
-      }
-    }, (res) => {
-      // Follow redirects (GitHub Release assets redirect to objects.githubusercontent.com / AWS S3)
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        res.resume();
-        const nextUrl = new URL(res.headers.location, url).toString();
-        return downloadFile(nextUrl, destPath, onProgress, redirectCount + 1)
-          .then((p) => { if (!settled) { settled = true; resolve(p); } })
-          .catch(fail);
-      }
-
-      if (res.statusCode !== 200) {
-        res.resume();
-        return fail(new Error(`Download failed with HTTP ${res.statusCode}`));
-      }
-
-      const totalBytes = parseInt(res.headers['content-length'] || '0', 10);
-      let receivedBytes = 0;
-      const startTime = Date.now();
-      let lastReportTime = startTime;
-      let lastReceived = 0;
-
-      const fileStream = fs.createWriteStream(destPath);
-      fileStream.on('error', (err) => {
-        req.destroy();
-        fail(new Error(`Failed to write update file: ${err.message}`));
-      });
-
-      res.on('data', (chunk) => {
-        receivedBytes += chunk.length;
-        fileStream.write(chunk);
-
-        const now = Date.now();
-        if (now - lastReportTime >= 150) {
-          const deltaBytes = receivedBytes - lastReceived;
-          const deltaTime = (now - lastReportTime) / 1000;
-          const speed = deltaTime > 0 ? (deltaBytes / deltaTime) : 0;
-          const percent = totalBytes > 0 ? Math.min(100, (receivedBytes / totalBytes) * 100) : 0;
-          const remainingBytes = Math.max(0, totalBytes - receivedBytes);
-          const eta = speed > 0 ? (remainingBytes / speed) : 0;
-
-          if (onProgress) {
-            onProgress({
-              percent: Math.round(percent),
-              speed: formatSpeed(speed),
-              received: formatBytes(receivedBytes),
-              total: formatBytes(totalBytes),
-              eta: formatETA(eta),
-              bytesReceived: receivedBytes,
-              bytesTotal: totalBytes
-            });
-          }
-
-          lastReportTime = now;
-          lastReceived = receivedBytes;
+    const req = client.get(
+      url,
+      {
+        headers: {
+          'User-Agent': 'JBeam.editor-App',
+          Accept: 'application/octet-stream'
         }
-      });
-
-      res.on('end', () => {
-        if (!res.complete) {
-          fileStream.close(() => fail(new Error('Download interrupted before completion')));
-          return;
+      },
+      (res) => {
+        // Follow redirects (GitHub Release assets redirect to objects.githubusercontent.com / AWS S3)
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          const nextUrl = new URL(res.headers.location, url).toString();
+          return downloadFile(nextUrl, destPath, onProgress, redirectCount + 1)
+            .then((p) => {
+              if (!settled) {
+                settled = true;
+                resolve(p);
+              }
+            })
+            .catch(fail);
         }
-        fileStream.end(() => {
-          if (settled) return;
-          settled = true;
-          if (onProgress) {
-            onProgress({
-              percent: 100,
-              speed: '0.0 MB/s',
-              received: formatBytes(receivedBytes),
-              total: formatBytes(totalBytes || receivedBytes),
-              eta: '0s',
-              bytesReceived: receivedBytes,
-              bytesTotal: totalBytes || receivedBytes
-            });
-          }
-          resolve(destPath);
+
+        if (res.statusCode !== 200) {
+          res.resume();
+          return fail(new Error(`Download failed with HTTP ${res.statusCode}`));
+        }
+
+        const totalBytes = parseInt(res.headers['content-length'] || '0', 10);
+        let receivedBytes = 0;
+        const startTime = Date.now();
+        let lastReportTime = startTime;
+        let lastReceived = 0;
+
+        const fileStream = fs.createWriteStream(destPath);
+        fileStream.on('error', (err) => {
+          req.destroy();
+          fail(new Error(`Failed to write update file: ${err.message}`));
         });
-      });
 
-      res.on('error', (err) => {
-        fileStream.close(() => fail(err));
-      });
-    });
+        res.on('data', (chunk) => {
+          receivedBytes += chunk.length;
+          fileStream.write(chunk);
+
+          const now = Date.now();
+          if (now - lastReportTime >= 150) {
+            const deltaBytes = receivedBytes - lastReceived;
+            const deltaTime = (now - lastReportTime) / 1000;
+            const speed = deltaTime > 0 ? deltaBytes / deltaTime : 0;
+            const percent = totalBytes > 0 ? Math.min(100, (receivedBytes / totalBytes) * 100) : 0;
+            const remainingBytes = Math.max(0, totalBytes - receivedBytes);
+            const eta = speed > 0 ? remainingBytes / speed : 0;
+
+            if (onProgress) {
+              onProgress({
+                percent: Math.round(percent),
+                speed: formatSpeed(speed),
+                received: formatBytes(receivedBytes),
+                total: formatBytes(totalBytes),
+                eta: formatETA(eta),
+                bytesReceived: receivedBytes,
+                bytesTotal: totalBytes
+              });
+            }
+
+            lastReportTime = now;
+            lastReceived = receivedBytes;
+          }
+        });
+
+        res.on('end', () => {
+          if (!res.complete) {
+            fileStream.close(() => fail(new Error('Download interrupted before completion')));
+            return;
+          }
+          fileStream.end(() => {
+            if (settled) return;
+            settled = true;
+            if (onProgress) {
+              onProgress({
+                percent: 100,
+                speed: '0.0 MB/s',
+                received: formatBytes(receivedBytes),
+                total: formatBytes(totalBytes || receivedBytes),
+                eta: '0s',
+                bytesReceived: receivedBytes,
+                bytesTotal: totalBytes || receivedBytes
+              });
+            }
+            resolve(destPath);
+          });
+        });
+
+        res.on('error', (err) => {
+          fileStream.close(() => fail(err));
+        });
+      }
+    );
 
     req.on('error', fail);
 
@@ -291,7 +323,8 @@ async function extractZip(zipPath, targetDir) {
       const escapedTarget = targetDir.replace(/'/g, "''");
       await execFileAsync('powershell.exe', [
         '-NoProfile',
-        '-ExecutionPolicy', 'Bypass',
+        '-ExecutionPolicy',
+        'Bypass',
         '-Command',
         `Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedTarget}' -Force`
       ]);
@@ -466,7 +499,7 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
         zipAsset,
         hasSetup: !!setupAsset,
         hasZip: !!zipAsset,
-        preferredMode: zipAsset ? 'in-place' : (setupAsset ? 'setup' : 'web')
+        preferredMode: zipAsset ? 'in-place' : setupAsset ? 'setup' : 'web'
       };
     } catch (err) {
       return {
@@ -487,88 +520,97 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
   });
 
   // Download & Stage Update (Handles both In-Place .zip and Setup .exe)
-  ipcMain.handle('app-download-update', async (_event, { mode = 'in-place', downloadUrl, assetName }) => {
-    if (process.windowsStore) {
-      return { success: false, error: 'Updates are managed by the Microsoft Store.' };
-    }
-    const win = getMainWindow();
-    try {
-      if (!downloadUrl) throw new Error('No download URL provided');
+  ipcMain.handle(
+    'app-download-update',
+    async (_event, { mode = 'in-place', downloadUrl, assetName }) => {
+      if (process.windowsStore) {
+        return { success: false, error: 'Updates are managed by the Microsoft Store.' };
+      }
+      const win = getMainWindow();
+      try {
+        if (!downloadUrl) throw new Error('No download URL provided');
 
-      const isZip = downloadUrl.toLowerCase().endsWith('.zip') || (assetName && assetName.toLowerCase().endsWith('.zip'));
+        const isZip =
+          downloadUrl.toLowerCase().endsWith('.zip') ||
+          (assetName && assetName.toLowerCase().endsWith('.zip'));
 
-      if (isZip && mode === 'in-place') {
-        // 1. In-Place Update: Download to temp zip, then extract into staging folder
-        const tempZip = path.join(os.tmpdir(), `jbeam-update-${Date.now()}.zip`);
-        const stagingDir = path.join(os.tmpdir(), `jbeam-staging-${Date.now()}`);
+        if (isZip && mode === 'in-place') {
+          // 1. In-Place Update: Download to temp zip, then extract into staging folder
+          const tempZip = path.join(os.tmpdir(), `jbeam-update-${Date.now()}.zip`);
+          const stagingDir = path.join(os.tmpdir(), `jbeam-staging-${Date.now()}`);
 
-        await downloadFile(downloadUrl, tempZip, (prog) => {
-          if (win && !win.isDestroyed()) {
-            win.webContents.send('app-update-progress', prog);
-          }
-        });
+          await downloadFile(downloadUrl, tempZip, (prog) => {
+            if (win && !win.isDestroyed()) {
+              win.webContents.send('app-update-progress', prog);
+            }
+          });
 
-        // Extract to staging (non-blocking)
-        await extractZip(tempZip, stagingDir);
+          // Extract to staging (non-blocking)
+          await extractZip(tempZip, stagingDir);
 
-        // Remove temporary zip file
-        try { fs.unlinkSync(tempZip); } catch (e) {}
+          // Remove temporary zip file
+          try {
+            fs.unlinkSync(tempZip);
+          } catch (e) {}
 
+          return {
+            success: true,
+            mode: 'in-place',
+            stagingDir,
+            isReadyToApply: true
+          };
+        } else if (isZip && mode === 'zip-download') {
+          // 2. Direct download to Downloads folder for portable users who want the raw zip
+          let targetDir = path.join(os.homedir(), 'Downloads');
+          try {
+            targetDir = app.getPath('downloads') || targetDir;
+          } catch (e) {}
+
+          const fileName = assetName || 'JBeam.editor-portable.zip';
+          const destPath = path.join(targetDir, fileName);
+
+          await downloadFile(downloadUrl, destPath, (prog) => {
+            if (win && !win.isDestroyed()) {
+              win.webContents.send('app-update-progress', prog);
+            }
+          });
+
+          return {
+            success: true,
+            mode: 'zip-download',
+            filePath: destPath,
+            fileName,
+            isReadyToApply: false
+          };
+        } else {
+          // 3. Setup Installer (.exe)
+          const targetDir = os.tmpdir();
+          const fileName = assetName || 'JBeam.editor-Setup.exe';
+          const destPath = path.join(targetDir, fileName);
+
+          await downloadFile(downloadUrl, destPath, (prog) => {
+            if (win && !win.isDestroyed()) {
+              win.webContents.send('app-update-progress', prog);
+            }
+          });
+
+          return {
+            success: true,
+            mode: 'setup',
+            filePath: destPath,
+            fileName,
+            isReadyToApply: true
+          };
+        }
+      } catch (err) {
+        console.error('[JBeam Updater] Download/Staging failed:', err);
         return {
-          success: true,
-          mode: 'in-place',
-          stagingDir,
-          isReadyToApply: true
-        };
-      } else if (isZip && mode === 'zip-download') {
-        // 2. Direct download to Downloads folder for portable users who want the raw zip
-        let targetDir = path.join(os.homedir(), 'Downloads');
-        try { targetDir = app.getPath('downloads') || targetDir; } catch (e) {}
-
-        const fileName = assetName || 'JBeam.editor-portable.zip';
-        const destPath = path.join(targetDir, fileName);
-
-        await downloadFile(downloadUrl, destPath, (prog) => {
-          if (win && !win.isDestroyed()) {
-            win.webContents.send('app-update-progress', prog);
-          }
-        });
-
-        return {
-          success: true,
-          mode: 'zip-download',
-          filePath: destPath,
-          fileName,
-          isReadyToApply: false
-        };
-      } else {
-        // 3. Setup Installer (.exe)
-        const targetDir = os.tmpdir();
-        const fileName = assetName || 'JBeam.editor-Setup.exe';
-        const destPath = path.join(targetDir, fileName);
-
-        await downloadFile(downloadUrl, destPath, (prog) => {
-          if (win && !win.isDestroyed()) {
-            win.webContents.send('app-update-progress', prog);
-          }
-        });
-
-        return {
-          success: true,
-          mode: 'setup',
-          filePath: destPath,
-          fileName,
-          isReadyToApply: true
+          success: false,
+          error: err.message
         };
       }
-    } catch (err) {
-      console.error('[JBeam Updater] Download/Staging failed:', err);
-      return {
-        success: false,
-        error: err.message
-      };
     }
-  });
+  );
 
   // Apply update: Universal in-place swap & restart
   ipcMain.handle('app-install-update', async (_event, payload = {}) => {
@@ -586,7 +628,8 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
         // In dev mode, show notification that staging succeeded
         return {
           success: true,
-          devNotice: 'In-place update verified! (Skipped overwriting node_modules/electron/dist because app is in dev mode).'
+          devNotice:
+            'In-place update verified! (Skipped overwriting node_modules/electron/dist because app is in dev mode).'
         };
       }
 
@@ -643,7 +686,7 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
             zipAsset,
             hasSetup: !!setupAsset,
             hasZip: !!zipAsset,
-            preferredMode: zipAsset ? 'in-place' : (setupAsset ? 'setup' : 'web')
+            preferredMode: zipAsset ? 'in-place' : setupAsset ? 'setup' : 'web'
           });
         }
       } catch (e) {}

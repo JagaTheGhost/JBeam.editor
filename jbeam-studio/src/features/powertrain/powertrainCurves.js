@@ -11,8 +11,8 @@ const AV_TO_RPM = 30 / Math.PI;
 const PSI_TO_PA = 6894.757;
 
 export const kW = (torque, rpm) => (torque * rpm) / 9549;
-export const PS = kw => kw * 1.35962;
-export const HP = kw => kw * 1.34102;
+export const PS = (kw) => kw * 1.35962;
+export const HP = (kw) => kw * 1.34102;
 
 export function roadSpeed(rpm, gear, finalDrive, radius) {
   if (!gear || !finalDrive) return 0;
@@ -52,7 +52,10 @@ export function createCurve(points) {
     const span = p2[0] - p1[0] || 1;
     const step = 1 / span;
     let t = 0;
-    const y0 = p0[1], y1 = p1[1], y2 = p2[1], y3 = p3[1];
+    const y0 = p0[1],
+      y1 = p1[1],
+      y2 = p2[1],
+      y3 = p3[1];
     const c1 = 3 * (y1 - y2) + y3 - y0;
     const c2 = 2 * y0 - 5 * y1 + 4 * y2 - y3;
     const c3 = y2 - y0;
@@ -69,7 +72,7 @@ export function extractLutPoints(t, xKey = 'rpm', yKey = 'torque') {
   const rows = getRowsList(t);
   if (!rows.length) return [];
   const first = toJsArray(rows[0]);
-  const head = first && first.every(x => typeof x === 'string') ? first : null;
+  const head = first && first.every((x) => typeof x === 'string') ? first : null;
   const xi = head ? Math.max(0, head.indexOf(xKey)) : 0;
   const yi = head ? (head.indexOf(yKey) >= 0 ? head.indexOf(yKey) : 1) : 1;
   const out = [];
@@ -105,19 +108,26 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
   const mult = eng.torqueModMult ? modCurve(eng.torqueModMult) : null;
   const intake = eng.torqueModIntake ? modCurve(eng.torqueModIntake) : null;
   const exhaust = eng.torqueModExhaust ? modCurve(eng.torqueModExhaust) : null;
-  const lastOf = c => (c && c.length ? at(c, c.length - 1) ?? 0 : 0);
+  const lastOf = (c) => (c && c.length ? (at(c, c.length - 1) ?? 0) : 0);
   const lastIntake = lastOf(intake);
   const lastExhaust = lastOf(exhaust);
 
-  const cb = extractLutPoints(eng.torqueCompressionBrake ?? [['rpm', 'torque'], [0, 0], [1000, 500], [3000, 1500]]);
+  const cb = extractLutPoints(
+    eng.torqueCompressionBrake ?? [
+      ['rpm', 'torque'],
+      [0, 0],
+      [1000, 500],
+      [3000, 1500]
+    ]
+  );
   for (const p of cb) maxAvailable = Math.max(maxAvailable, p[0]);
 
   const raw = new Float64Array(Math.floor(maxAvailable) + 1);
   for (let i = 0; i < raw.length; i++) {
     raw[i] =
       (at(rawBase, i) ?? 0) * (at(mult, i) ?? 1) +
-      (intake ? at(intake, i) ?? lastIntake : 0) +
-      (exhaust ? at(exhaust, i) ?? lastExhaust : 0);
+      (intake ? (at(intake, i) ?? lastIntake) : 0) +
+      (exhaust ? (at(exhaust, i) ?? lastExhaust) : 0);
   }
 
   const jbMax = Number(eng.maxRPM) || maxAvailable;
@@ -132,7 +142,11 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
   for (let i = 0; i <= preRev; i++) pts.push([i, i < raw.length ? raw[i] : 0]);
   const drop = Math.min(Math.max(Number(eng.redlineTorqueDropOffRange ?? 500), 10), preRev);
   const rawMax = Number.isInteger(preRev) && preRev < raw.length ? raw[preRev] : 0;
-  pts.push([preRev + drop * 0.5, rawMax * 0.7], [preRev + drop, rawMax / 5], [preRev + drop * 2, 0]);
+  pts.push(
+    [preRev + drop * 0.5, rawMax * 0.7],
+    [preRev + drop, rawMax / 5],
+    [preRev + drop * 2, 0]
+  );
   if (preRev + drop * 2 < maxRPM) pts.push([maxRPM, 0]);
   const curve = createCurve(pts);
   if (!curve) return null;
@@ -140,7 +154,7 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
   const n = Math.max(0, Math.ceil(maxRPM));
   const friction = Number(eng.friction) || 0;
   const dynFriction = Number(eng.dynamicFriction) || 0;
-  const fr = k => friction + dynFriction * k * RPM_TO_AV;
+  const fr = (k) => friction + dynFriction * k * RPM_TO_AV;
 
   const table = new Float64Array(n).fill(NaN);
   const combined = new Float64Array(n).fill(NaN);
@@ -164,18 +178,28 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
       let maxTurboAV = 1;
       for (const p of pp) maxTurboAV = Math.max(maxTurboAV, p[0] * RPM_TO_AV);
       const pressure = createCurve(pp);
-      const defRows = (Array.isArray(turbo.engineDef) ? turbo.engineDef : Object.values(turbo.engineDef))
-        .map(r => (Array.isArray(r) ? r : r && typeof r === 'object' ? Object.values(r).filter(x => typeof x === 'number') : null))
-        .filter(r => Array.isArray(r) && r.length >= 3 && r.every(x => typeof x === 'number'));
+      const defRows = (
+        Array.isArray(turbo.engineDef) ? turbo.engineDef : Object.values(turbo.engineDef)
+      )
+        .map((r) =>
+          Array.isArray(r)
+            ? r
+            : r && typeof r === 'object'
+              ? Object.values(r).filter((x) => typeof x === 'number')
+              : null
+        )
+        .filter((r) => Array.isArray(r) && r.length >= 3 && r.every((x) => typeof x === 'number'));
       if (defRows.length >= 2) {
-        const exhaustCurve = createCurve(defRows.map(r => [r[0], Math.min(r[2], 1)]));
-        const effCurve = createCurve(defRows.map(r => [r[0], r[1]]));
-        const starts = (Array.isArray(turbo.wastegateStart) ? turbo.wastegateStart : [turbo.wastegateStart ?? 0]).map(x => Number(x) * PSI_TO_PA);
+        const exhaustCurve = createCurve(defRows.map((r) => [r[0], Math.min(r[2], 1)]));
+        const effCurve = createCurve(defRows.map((r) => [r[0], r[1]]));
+        const starts = (
+          Array.isArray(turbo.wastegateStart) ? turbo.wastegateStart : [turbo.wastegateStart ?? 0]
+        ).map((x) => Number(x) * PSI_TO_PA);
         const limits = Array.isArray(turbo.wastegateLimit)
-          ? turbo.wastegateLimit.map(x => Number(x) * PSI_TO_PA)
+          ? turbo.wastegateLimit.map((x) => Number(x) * PSI_TO_PA)
           : typeof turbo.wastegateLimit === 'number'
             ? [turbo.wastegateLimit * PSI_TO_PA]
-            : starts.map(s => s + 0.01 * PSI_TO_PA);
+            : starts.map((s) => s + 0.01 * PSI_TO_PA);
         const maxStart = starts[starts.length - 1] || 0;
         const maxLimit = limits[limits.length - 1] || maxStart;
         const maxRange = (limits[starts.length - 1] ?? maxLimit) - maxStart;
@@ -188,8 +212,11 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
         turboPSI = new Float64Array(n).fill(0);
         for (let k = 0; k < n; k++) {
           let av = Math.sqrt(
-            Math.max(0.9 * k * RPM_TO_AV * invEngMaxAV * (at(exhaustCurve, k) ?? 1) * maxExhaustPower - tFriction, 0) /
-              (backPressure || 0.0005)
+            Math.max(
+              0.9 * k * RPM_TO_AV * invEngMaxAV * (at(exhaustCurve, k) ?? 1) * maxExhaustPower -
+                tFriction,
+              0
+            ) / (backPressure || 0.0005)
           );
           av = Math.min(av, maxTurboAV);
           const p = at(pressure, Math.floor(av * AV_TO_RPM)) ?? 0;
@@ -213,7 +240,14 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
     const disengage = sc.clutchDisengageRPM ?? maxRPM * 2;
     const invDisengage = 1 / (sc.clutchDisengageRange ?? disengage * 0.05);
     const type = String(sc.type ?? '').toLowerCase();
-    const eff = type === 'screws' ? [0.3, 0, 0.7] : type === 'centrifugal' ? [0.6, 0, 0.45] : sc.twistedLobes ? [-0.35, 0, 1] : [-0.55, 0, 1];
+    const eff =
+      type === 'screws'
+        ? [0.3, 0, 0.7]
+        : type === 'centrifugal'
+          ? [0.6, 0, 0.45]
+          : sc.twistedLobes
+            ? [-0.35, 0, 1]
+            : [-0.55, 0, 1];
     const perRpm = sc.pressurePSIPer1kRPM * 0.001;
     const pressure = new Float64Array(maxBlower + 1);
     for (let i = 0; i <= maxBlower; i++) {
@@ -243,7 +277,8 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
     const range = n2o.cutInRange ?? 50;
     nitrous = new Float64Array(n);
     for (let k = 1; k < n; k++) {
-      nitrous[k] = Math.min(Math.max((added * (k - (cutIn - range))) / range, 0), added) / (k * RPM_TO_AV);
+      nitrous[k] =
+        Math.min(Math.max((added * (k - (cutIn - range))) / range, 0), added) / (k * RPM_TO_AV);
     }
   }
 
@@ -279,7 +314,7 @@ export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
   };
 }
 
-export function peakOfCurve(c, fn = v => v) {
+export function peakOfCurve(c, fn = (v) => v) {
   let best = -Infinity;
   let atRpm = 0;
   if (!c) return [0, 0];
@@ -297,7 +332,7 @@ export function peakOfCurve(c, fn = v => v) {
 /**
  * Finds the scale factor on a torque/modifier layer so peak torque or peak power hits `target`.
  */
-export function solveTorqueLayerScale(eng, turbo, sc, n2o, layerKey, target, metric = v => v) {
+export function solveTorqueLayerScale(eng, turbo, sc, n2o, layerKey, target, metric = (v) => v) {
   const curVal = eng?.[layerKey];
   if (!curVal) return null;
   const pts = extractLutPoints(curVal);
@@ -310,16 +345,19 @@ export function solveTorqueLayerScale(eng, turbo, sc, n2o, layerKey, target, met
     return curves ? peakOfCurve(curves.final, metric)[0] : NaN;
   };
 
-  let lo = 0, hi = 10;
-  const flo = evalPeak(lo), fhi = evalPeak(hi);
+  let lo = 0,
+    hi = 10;
+  const flo = evalPeak(lo),
+    fhi = evalPeak(hi);
   if (!Number.isFinite(flo) || !Number.isFinite(fhi)) return null;
   const up = fhi > flo;
-  if ((up && (target < flo || target > fhi)) || (!up && (target > flo || target < fhi))) return null;
+  if ((up && (target < flo || target > fhi)) || (!up && (target > flo || target < fhi)))
+    return null;
 
   for (let k = 0; k < 48; k++) {
     const mid = (lo + hi) / 2;
     const fm = evalPeak(mid);
-    if ((fm < target) === up) lo = mid;
+    if (fm < target === up) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;
@@ -331,9 +369,12 @@ export function solveTorqueLayerScale(eng, turbo, sc, n2o, layerKey, target, met
  */
 export function resolveMechanicalEngineBundle(targetParts) {
   const merged = targetParts?.__mergedDicts;
-  const partEntries = targetParts && typeof targetParts === 'object'
-    ? Object.entries(targetParts).filter(([k, p]) => k !== '__meta' && k !== '__mergedDicts' && p && typeof p === 'object')
-    : [];
+  const partEntries =
+    targetParts && typeof targetParts === 'object'
+      ? Object.entries(targetParts).filter(
+          ([k, p]) => k !== '__meta' && k !== '__mergedDicts' && p && typeof p === 'object'
+        )
+      : [];
 
   let engName = 'mainEngine';
   let ownerPart = null;
@@ -372,7 +413,10 @@ export function resolveMechanicalEngineBundle(targetParts) {
 
   const turboName = typeof eng?.turbocharger === 'string' ? eng.turbocharger : 'turbocharger';
   const scName = typeof eng?.supercharger === 'string' ? eng.supercharger : 'supercharger';
-  const n2oName = typeof eng?.nitrousOxideInjection === 'string' ? eng.nitrousOxideInjection : 'nitrousOxideInjection';
+  const n2oName =
+    typeof eng?.nitrousOxideInjection === 'string'
+      ? eng.nitrousOxideInjection
+      : 'nitrousOxideInjection';
 
   const findSectionOwner = (secName) => {
     for (const [pKey, part] of partEntries) {
@@ -383,7 +427,10 @@ export function resolveMechanicalEngineBundle(targetParts) {
 
   let turbo = eng?.turbocharger && merged?.[eng.turbocharger] ? merged[eng.turbocharger] : null;
   let sc = eng?.supercharger && merged?.[eng.supercharger] ? merged[eng.supercharger] : null;
-  let n2o = eng?.nitrousOxideInjection && merged?.[eng.nitrousOxideInjection] ? merged[eng.nitrousOxideInjection] : null;
+  let n2o =
+    eng?.nitrousOxideInjection && merged?.[eng.nitrousOxideInjection]
+      ? merged[eng.nitrousOxideInjection]
+      : null;
 
   if (!turbo) {
     for (const [, part] of partEntries) {
@@ -454,8 +501,16 @@ export function resolveMechanicalEngineBundle(targetParts) {
 /**
  * Computes per-gear top speed, landing RPM, and upshift RPM drop across forward gears.
  */
-export function calculateGearboxMetrics(ratios = [], finalDrive = 3.73, maxRpm = 6500, tireRadius = 0.33, idleRpm = 800) {
-  const fwd = (Array.isArray(ratios) ? ratios : []).filter(r => Number.isFinite(Number(r)) && Number(r) > 0).map(Number);
+export function calculateGearboxMetrics(
+  ratios = [],
+  finalDrive = 3.73,
+  maxRpm = 6500,
+  tireRadius = 0.33,
+  idleRpm = 800
+) {
+  const fwd = (Array.isArray(ratios) ? ratios : [])
+    .filter((r) => Number.isFinite(Number(r)) && Number(r) > 0)
+    .map(Number);
   return fwd.map((ratio, idx) => {
     const maxSpeedKmh = roadSpeed(maxRpm, ratio, finalDrive, tireRadius);
     const maxSpeedMph = maxSpeedKmh * 0.621371;

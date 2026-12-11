@@ -26,8 +26,14 @@ export function toJsArray(obj) {
 }
 
 const SLOT_META_KEYS = new Set([
-  'name', 'type', 'allowTypes', 'denyTypes', 'default', 'description',
-  'coreSlot', 'maxRecursion'
+  'name',
+  'type',
+  'allowTypes',
+  'denyTypes',
+  'default',
+  'description',
+  'coreSlot',
+  'maxRecursion'
 ]);
 
 function normalizeSlotTypes(rawSlotType) {
@@ -35,7 +41,9 @@ function normalizeSlotTypes(rawSlotType) {
     return rawSlotType ? [rawSlotType] : ['main'];
   }
   if (Array.isArray(rawSlotType) || (rawSlotType && typeof rawSlotType === 'object')) {
-    const arr = toJsArray(rawSlotType).map(v => safeStringVal(v)).filter(Boolean);
+    const arr = toJsArray(rawSlotType)
+      .map((v) => safeStringVal(v))
+      .filter(Boolean);
     return arr.length > 0 ? arr : ['main'];
   }
   return ['main'];
@@ -61,7 +69,7 @@ export function extractPartsFromJBeamText(text, filePath) {
     const bundle = decodeWithMeta(text, filePath, false);
     if (!bundle?.data || typeof bundle.data !== 'object') return [];
 
-    const partNames = Object.keys(bundle.data).filter(k => k !== '__meta');
+    const partNames = Object.keys(bundle.data).filter((k) => k !== '__meta');
     for (const partName of partNames) {
       const part = bundle.data[partName];
       if (!part || typeof part !== 'object') continue;
@@ -69,7 +77,7 @@ export function extractPartsFromJBeamText(text, filePath) {
       const rawSlotType = part.slotType !== undefined ? part.slotType : part.options?.slotType;
       const slotTypes = normalizeSlotTypes(rawSlotType);
       const useSlots2 = hasSlotEntries(part.slots2);
-      const slotsRaw = useSlots2 ? part.slots2 : (hasSlotEntries(part.slots) ? part.slots : null);
+      const slotsRaw = useSlots2 ? part.slots2 : hasSlotEntries(part.slots) ? part.slots : null;
       const slotsList = [];
 
       if (slotsRaw && typeof slotsRaw === 'object') {
@@ -81,7 +89,8 @@ export function extractPartsFromJBeamText(text, filePath) {
         for (let r = 0; r < slotRows.length; r++) {
           const entry = slotRows[r];
           if (!entry || typeof entry !== 'object') continue;
-          const isArrRow = Array.isArray(entry) || entry.__meta?.type === 'array' || entry[0] !== undefined;
+          const isArrRow =
+            Array.isArray(entry) || entry.__meta?.type === 'array' || entry[0] !== undefined;
           if (!isArrRow) {
             for (const [mk, mv] of Object.entries(entry)) {
               if (mk !== '__meta') localModifiers[mk] = mv;
@@ -113,7 +122,8 @@ export function extractPartsFromJBeamText(text, filePath) {
           for (let i = startIdx; i < slotRows.length; i++) {
             const rawRow = slotRows[i];
             if (!rawRow || typeof rawRow !== 'object') continue;
-            const isArrRow = Array.isArray(rawRow) || rawRow.__meta?.type === 'array' || rawRow[0] !== undefined;
+            const isArrRow =
+              Array.isArray(rawRow) || rawRow.__meta?.type === 'array' || rawRow[0] !== undefined;
             if (!isArrRow) {
               for (const [mk, mv] of Object.entries(rawRow)) {
                 if (mk !== '__meta') localModifiers[mk] = mv;
@@ -132,7 +142,12 @@ export function extractPartsFromJBeamText(text, filePath) {
             // Extract inline trailing option dictionary (at header.length or last plain dict cell)
             for (let cellIdx = rowArr.length - 1; cellIdx >= 0; cellIdx--) {
               const item = rowArr[cellIdx];
-              if (item && typeof item === 'object' && !Array.isArray(item) && item.__meta?.type !== 'array') {
+              if (
+                item &&
+                typeof item === 'object' &&
+                !Array.isArray(item) &&
+                item.__meta?.type !== 'array'
+              ) {
                 for (const [ok, ov] of Object.entries(item)) {
                   if (ok !== '__meta') slotObj[ok] = ov;
                 }
@@ -143,14 +158,18 @@ export function extractPartsFromJBeamText(text, filePath) {
             const rawSlotName = slotObj.name || slotObj.type;
             const slotName = safeStringVal(rawSlotName);
             if (slotName) {
-              let allowTypes = toJsArray(slotObj.allowTypes || slotObj.type).map(t => safeStringVal(t)).filter(Boolean);
+              let allowTypes = toJsArray(slotObj.allowTypes || slotObj.type)
+                .map((t) => safeStringVal(t))
+                .filter(Boolean);
               if (allowTypes.length === 0 && typeof slotObj.type === 'string' && slotObj.type) {
                 allowTypes = [slotObj.type];
               } else if (allowTypes.length === 0 && !useSlots2) {
                 allowTypes = [slotName];
               }
 
-              const denyTypes = toJsArray(slotObj.denyTypes).map(t => safeStringVal(t)).filter(Boolean);
+              const denyTypes = toJsArray(slotObj.denyTypes)
+                .map((t) => safeStringVal(t))
+                .filter(Boolean);
 
               const slotOptions = {};
               let hasOptions = false;
@@ -168,7 +187,8 @@ export function extractPartsFromJBeamText(text, filePath) {
                 default: safeStringVal(slotObj.default, ''),
                 description: safeStringVal(slotObj.description, slotName),
                 coreSlot: Boolean(slotObj.coreSlot),
-                maxRecursion: typeof slotObj.maxRecursion === 'number' ? slotObj.maxRecursion : undefined,
+                maxRecursion:
+                  typeof slotObj.maxRecursion === 'number' ? slotObj.maxRecursion : undefined,
                 slotOptions: hasOptions ? slotOptions : null
               });
             }
@@ -200,14 +220,17 @@ export function extractPartsFromJBeamText(text, filePath) {
             }
           }
         }
-        nodeCount = nodeIds.length > 0 ? nodeIds.length : Object.keys(part.nodes).filter(k => k !== '__meta' && k !== '0').length;
+        nodeCount =
+          nodeIds.length > 0
+            ? nodeIds.length
+            : Object.keys(part.nodes).filter((k) => k !== '__meta' && k !== '0').length;
       }
       if (part.beams && (Array.isArray(part.beams) || typeof part.beams === 'object')) {
-        const bKeys = Object.keys(part.beams).filter(k => k !== '__meta' && k !== '0');
+        const bKeys = Object.keys(part.beams).filter((k) => k !== '__meta' && k !== '0');
         beamCount = bKeys.length;
       }
       if (part.triangles && (Array.isArray(part.triangles) || typeof part.triangles === 'object')) {
-        const tKeys = Object.keys(part.triangles).filter(k => k !== '__meta' && k !== '0');
+        const tKeys = Object.keys(part.triangles).filter((k) => k !== '__meta' && k !== '0');
         triCount = tKeys.length;
       }
 
@@ -255,11 +278,16 @@ function normalizePcPaints(pc) {
   if (Array.isArray(pc.paints)) return pc.paints;
   if (Array.isArray(pc.colors)) {
     return pc.colors
-      .filter(c => Array.isArray(c) || (c && typeof c === 'object'))
-      .map(c => {
+      .filter((c) => Array.isArray(c) || (c && typeof c === 'object'))
+      .map((c) => {
         if (Array.isArray(c)) {
           return {
-            baseColor: [Number(c[0]) || 0, Number(c[1]) || 0, Number(c[2]) || 0, c[3] !== undefined ? Number(c[3]) : 1],
+            baseColor: [
+              Number(c[0]) || 0,
+              Number(c[1]) || 0,
+              Number(c[2]) || 0,
+              c[3] !== undefined ? Number(c[3]) : 1
+            ],
             metallic: typeof c[4] === 'number' ? c[4] : undefined,
             roughness: typeof c[5] === 'number' ? c[5] : undefined,
             clearcoat: typeof c[6] === 'number' ? c[6] : undefined,
@@ -283,7 +311,7 @@ function normalizePcPaints(pc) {
 export function parseVehicleConfiguration(text, filePath) {
   if (!text || typeof text !== 'string') return null;
   try {
-    const cleanText = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+    const cleanText = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
     let pc = null;
     try {
       pc = JSON.parse(cleanText);
@@ -321,7 +349,7 @@ export function parseVehicleConfiguration(text, filePath) {
       mainPartName,
       parts,
       partsTree: pc.partsTree || null,
-      vars: (pc.vars && typeof pc.vars === 'object') ? pc.vars : {},
+      vars: pc.vars && typeof pc.vars === 'object' ? pc.vars : {},
       paints: normalizePcPaints(pc),
       licenseName: pc.licenseName || ''
     };
@@ -363,12 +391,12 @@ export function buildWorkspaceIndex(files) {
         const types = p.slotTypes && p.slotTypes.length > 0 ? p.slotTypes : [p.slotType || 'main'];
         for (const st of types) {
           if (!slotTypeMap[st]) slotTypeMap[st] = [];
-          if (!slotTypeMap[st].some(x => x.partName === p.partName)) {
+          if (!slotTypeMap[st].some((x) => x.partName === p.partName)) {
             slotTypeMap[st].push(p);
           }
         }
 
-        if (types.includes('main') && !rootParts.some(x => x.partName === p.partName)) {
+        if (types.includes('main') && !rootParts.some((x) => x.partName === p.partName)) {
           rootParts.push(p);
         }
       }
@@ -377,13 +405,22 @@ export function buildWorkspaceIndex(files) {
       if (config) {
         configurations.push(config);
       }
-    } else if (lowerPath.endsWith('/info.json') || lowerPath === 'info.json' || lowerPath.endsWith('\\info.json')) {
+    } else if (
+      lowerPath.endsWith('/info.json') ||
+      lowerPath === 'info.json' ||
+      lowerPath.endsWith('\\info.json')
+    ) {
       try {
-        const cleanInfo = typeof file.content === 'string' && file.content.charCodeAt(0) === 0xFEFF
-          ? file.content.slice(1)
-          : file.content;
+        const cleanInfo =
+          typeof file.content === 'string' && file.content.charCodeAt(0) === 0xfeff
+            ? file.content.slice(1)
+            : file.content;
         const parsedInfo = decodeWithMeta(cleanInfo, file.path, false)?.data;
-        if (parsedInfo && typeof parsedInfo.default_pc === 'string' && parsedInfo.default_pc.trim()) {
+        if (
+          parsedInfo &&
+          typeof parsedInfo.default_pc === 'string' &&
+          parsedInfo.default_pc.trim()
+        ) {
           defaultPc = parsedInfo.default_pc.trim();
         }
       } catch {

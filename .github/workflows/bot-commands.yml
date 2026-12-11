@@ -1,0 +1,115 @@
+name: Maintainer Bot Commands
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+
+jobs:
+  handle-command:
+    name: Process Maintainer Slash Command
+    if: startsWith(github.event.comment.body, '/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Execute slash command
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const comment = context.payload.comment;
+            const issue = context.payload.issue;
+            const { owner, repo } = context.repo;
+
+            // Restrict commands to repo owner, org members, or collaborators
+            const allowedRoles = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+            if (!allowedRoles.has(comment.author_association)) {
+              return;
+            }
+
+            const body = (comment.body || '').trim();
+            const firstLine = body.split(/\r?\n/)[0].trim();
+
+            // /duplicate #123 or /dup #123
+            const dupMatch = firstLine.match(/^\/(?:duplicate|dup)\s+#?(\d+)/i);
+            if (dupMatch) {
+              const targetNum = dupMatch[1];
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: ['duplicate']
+              });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: `Closing as a duplicate of #${targetNum}. Please follow or add any additional details there!`
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: issue.number,
+                state: 'closed',
+                state_reason: 'not_planned'
+              });
+              return;
+            }
+
+            // /needs-info
+            if (/^\/needs-info\b/i.test(firstLine)) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: ['needs-info']
+              });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: [
+                  'Could you please share a bit more detail so we can reproduce this?',
+                  '- Your JBeam.editor version (e.g. `v0.5` Microsoft Store or Portable `.zip`)',
+                  '- Exact steps to reproduce',
+                  '- A minimal `.jbeam` / `.pc` snippet or console error if applicable'
+                ].join('\n')
+              });
+              return;
+            }
+
+            // /wontfix or /invalid
+            if (/^\/(?:wontfix|invalid)\b/i.test(firstLine)) {
+              const label = /^\/invalid/i.test(firstLine) ? 'invalid' : 'wontfix';
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: [label]
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: issue.number,
+                state: 'closed',
+                state_reason: 'not_planned'
+              });
+              return;
+            }
+
+            // /fixed
+            if (/^\/fixed\b/i.test(firstLine)) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: ['fixed']
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: issue.number,
+                state: 'closed',
+                state_reason: 'completed'
+              });
+            }

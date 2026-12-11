@@ -31,13 +31,22 @@ function extractFromZip(zipRelPath) {
     path.resolve(process.cwd(), '../.references/Blender-JBeam-Editor-main.zip'),
     path.resolve(process.cwd(), '../Blender-JBeam-Editor-main.zip'),
     path.resolve(process.cwd(), '../../Blender-JBeam-Editor-main.zip'),
-    path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1')), '../../.references/Blender-JBeam-Editor-main.zip'),
-    path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1')), '../../Blender-JBeam-Editor-main.zip')
+    path.resolve(
+      path.dirname(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1')),
+      '../../.references/Blender-JBeam-Editor-main.zip'
+    ),
+    path.resolve(
+      path.dirname(new URL(import.meta.url).pathname.replace(/^\/([a-zA-Z]:)/, '$1')),
+      '../../Blender-JBeam-Editor-main.zip'
+    )
   ];
-  const zipPath = candidates.find(c => fs.existsSync(c)) || null;
+  const zipPath = candidates.find((c) => fs.existsSync(c)) || null;
   if (!zipPath) return null;
-  const script = 'import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); sys.stdout.buffer.write(z.read(sys.argv[2]))';
-  const out = execFileSync('python', ['-c', script, zipPath, zipRelPath], { maxBuffer: 10 * 1024 * 1024 });
+  const script =
+    'import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); sys.stdout.buffer.write(z.read(sys.argv[2]))';
+  const out = execFileSync('python', ['-c', script, zipPath, zipRelPath], {
+    maxBuffer: 10 * 1024 * 1024
+  });
   return out.toString('utf-8');
 }
 
@@ -53,24 +62,30 @@ export async function runGoldenVehiclesTests() {
       console.log('  (Skipping golden archive tests - Blender-JBeam-Editor-main.zip not found)');
       return;
     }
-    assert.ok(originalJBeam && originalJBeam.length > 500, 'Should read square_donut.jbeam from archive');
+    assert.ok(
+      originalJBeam && originalJBeam.length > 500,
+      'Should read square_donut.jbeam from archive'
+    );
 
     const bundle = decodeWithMeta(originalJBeam, 'square_donut.jbeam', true);
-    assert.ok(bundle && bundle.data && bundle.data.square_donut, 'SJSON should parse square_donut part');
+    assert.ok(
+      bundle && bundle.data && bundle.data.square_donut,
+      'SJSON should parse square_donut part'
+    );
 
     const [processed, diags] = processAllParts(bundle.data);
     const donut = processed.square_donut;
 
     // Check node count (32 nodes)
-    const nodeKeys = Object.keys(donut.nodes).filter(k => k !== '__meta');
+    const nodeKeys = Object.keys(donut.nodes).filter((k) => k !== '__meta');
     assert.strictEqual(nodeKeys.length, 32, 'Square donut should have 32 nodes');
 
     // Check beam count (132 beams)
-    const beamKeys = Object.keys(donut.beams).filter(k => k !== '__meta');
+    const beamKeys = Object.keys(donut.beams).filter((k) => k !== '__meta');
     assert.strictEqual(beamKeys.length, 132, 'Square donut should have 132 beams');
 
     // Check triangle count (68 triangles)
-    const triKeys = Object.keys(donut.triangles).filter(k => k !== '__meta');
+    const triKeys = Object.keys(donut.triangles).filter((k) => k !== '__meta');
     assert.strictEqual(triKeys.length, 68, 'Square donut should have 68 triangles');
 
     // Check bounded beam options
@@ -105,7 +120,7 @@ export async function runGoldenVehiclesTests() {
     // Verify that the modified JBeam parses cleanly
     const reBundle = decodeWithMeta(modified, 'square_donut_mod.jbeam', true);
     const [reProcessed] = processAllParts(reBundle.data);
-    const reBeams = Object.keys(reProcessed.square_donut.beams).filter(k => k !== '__meta');
+    const reBeams = Object.keys(reProcessed.square_donut.beams).filter((k) => k !== '__meta');
     assert.strictEqual(reBeams.length, 133, 'Beam count should now be 133');
 
     console.log('✓ Test 2: Lossless AST beam addition verified against golden expected output.');
@@ -122,13 +137,19 @@ export async function runGoldenVehiclesTests() {
     const renamed = renameRes.updatedText;
 
     // Verify 'nl18_golden' replaced 'nl18' in nodes definition
-    assert.ok(renamed.includes('["nl18_golden",0.8,0.8,-0.2]') || renamed.includes('"nl18_golden"'));
+    assert.ok(
+      renamed.includes('["nl18_golden",0.8,0.8,-0.2]') || renamed.includes('"nl18_golden"')
+    );
 
     // Verify 'nl18' in beams was replaced
-    assert.ok(renamed.includes('["nl10","nl18_golden"]') || renamed.includes('["nl10", "nl18_golden"]'));
+    assert.ok(
+      renamed.includes('["nl10","nl18_golden"]') || renamed.includes('["nl10", "nl18_golden"]')
+    );
 
     // Verify 'nl18' in triangles was replaced
-    assert.ok(renamed.includes('["nl18_golden","nl24","nl16"]') || renamed.includes('"nl18_golden"'));
+    assert.ok(
+      renamed.includes('["nl18_golden","nl24","nl16"]') || renamed.includes('"nl18_golden"')
+    );
 
     // Verify 'nl18' in refNodes was replaced!
     assert.ok(renamed.includes('"nl18_golden"'));
@@ -140,7 +161,11 @@ export async function runGoldenVehiclesTests() {
     const reBundle = decodeWithMeta(renamed, 'renamed.jbeam', true);
     const [reProcessed] = processAllParts(reBundle.data);
     assert.ok(reProcessed.square_donut.nodes['nl18_golden'], 'nl18_golden must exist in nodes');
-    assert.strictEqual(reProcessed.square_donut.nodes['nl18'], undefined, 'old nl18 must not exist');
+    assert.strictEqual(
+      reProcessed.square_donut.nodes['nl18'],
+      undefined,
+      'old nl18 must not exist'
+    );
 
     console.log('✓ Test 3: Lossless cascading node rename on golden vehicle passed.');
   }
@@ -174,7 +199,7 @@ export async function runGoldenVehiclesTests() {
     assert.strictEqual(tree.partName, 'legotrailer');
 
     // Check default child slot legotrailer_frame
-    const frameSlot = tree.slots.find(s => s.slotName === 'legotrailer_frame');
+    const frameSlot = tree.slots.find((s) => s.slotName === 'legotrailer_frame');
     assert.ok(frameSlot && frameSlot.child, 'Frame slot should be populated with default part');
     assert.strictEqual(frameSlot.child.partName, 'legotrailer_frame');
 
@@ -186,7 +211,7 @@ export async function runGoldenVehiclesTests() {
     const composite = await buildCompositeVehicleData(
       activeParts,
       async (filePath) => fileLookup[filePath],
-      { '$weight': 4 } // User vehicle configuration override
+      { $weight: 4 } // User vehicle configuration override
     );
 
     assert.ok(composite['legotrailer'], 'Composite contains main part');
@@ -197,7 +222,11 @@ export async function runGoldenVehiclesTests() {
     const frameData = composite['legotrailer_frame'];
     const sampleNode = frameData.nodes['trailer_f1l'];
     assert.ok(sampleNode, 'Sample node trailer_f1l must exist');
-    assert.strictEqual(sampleNode.nodeWeight, 2.0, 'nodeWeight should evaluate formula 4 * 0.5 = 2.0');
+    assert.strictEqual(
+      sampleNode.nodeWeight,
+      2.0,
+      'nodeWeight should evaluate formula 4 * 0.5 = 2.0'
+    );
 
     console.log('✓ Test 4: Real multi-part vehicle assembly & variable propagation passed.');
   }

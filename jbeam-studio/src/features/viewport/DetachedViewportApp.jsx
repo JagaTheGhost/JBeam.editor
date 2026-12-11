@@ -123,7 +123,6 @@ export function DetachedViewportApp() {
   const [isResizingRight, setIsResizingRight] = useState(false);
   const [activeRightTab, setActiveRightTab] = useState('inspector'); // 'inspector' | 'structure'
 
-
   const handleMinimize = useCallback(() => {
     if (typeof window !== 'undefined' && window.jbeamAPI?.minimizeWindow) {
       window.jbeamAPI.minimizeWindow();
@@ -136,64 +135,72 @@ export function DetachedViewportApp() {
     }
   }, []);
 
+  const handleStartResizeLeft = useCallback(
+    (startEvent) => {
+      startEvent.preventDefault();
+      setIsResizingLeft(true);
+      const startX = startEvent.clientX;
+      const startW = leftSidebarWidth;
 
-  const handleStartResizeLeft = useCallback((startEvent) => {
-    startEvent.preventDefault();
-    setIsResizingLeft(true);
-    const startX = startEvent.clientX;
-    const startW = leftSidebarWidth;
+      const onPointerMove = (moveEvent) => {
+        const delta = moveEvent.clientX - startX;
+        setLeftSidebarWidth(Math.max(220, Math.min(650, startW + delta)));
+      };
 
-    const onPointerMove = (moveEvent) => {
-      const delta = moveEvent.clientX - startX;
-      setLeftSidebarWidth(Math.max(220, Math.min(650, startW + delta)));
-    };
+      const onPointerUp = () => {
+        setIsResizingLeft(false);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+      };
 
-    const onPointerUp = () => {
-      setIsResizingLeft(false);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-    };
-
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-  }, [leftSidebarWidth]);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    },
+    [leftSidebarWidth]
+  );
 
   // Right Sidebar Drag Resizing
-  const handleStartResizeRight = useCallback((startEvent) => {
-    startEvent.preventDefault();
-    setIsResizingRight(true);
-    const startX = startEvent.clientX;
-    const startW = rightSidebarWidth;
+  const handleStartResizeRight = useCallback(
+    (startEvent) => {
+      startEvent.preventDefault();
+      setIsResizingRight(true);
+      const startX = startEvent.clientX;
+      const startW = rightSidebarWidth;
 
-    const onPointerMove = (moveEvent) => {
-      const delta = startX - moveEvent.clientX;
-      setRightSidebarWidth(Math.max(240, Math.min(650, startW + delta)));
-    };
+      const onPointerMove = (moveEvent) => {
+        const delta = startX - moveEvent.clientX;
+        setRightSidebarWidth(Math.max(240, Math.min(650, startW + delta)));
+      };
 
-    const onPointerUp = () => {
-      setIsResizingRight(false);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-    };
+      const onPointerUp = () => {
+        setIsResizingRight(false);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+      };
 
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-  }, [rightSidebarWidth]);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    },
+    [rightSidebarWidth]
+  );
 
   // Left Tab Switching with automatic Assembly source switch
-  const handleSwitchLeftTab = useCallback((targetTab) => {
-    setActiveLeftTab(prevTab => {
-      if (prevTab === targetTab) return prevTab;
-      return targetTab;
-    });
-    if (targetTab === 'assembly') {
-      setViewportSource('assembly');
-      sendMessage({ type: 'SET_VIEWPORT_SOURCE', viewportSource: 'assembly' });
-    } else {
-      setViewportSource('activeDocument');
-      sendMessage({ type: 'SET_VIEWPORT_SOURCE', viewportSource: 'activeDocument' });
-    }
-  }, [sendMessage]);
+  const handleSwitchLeftTab = useCallback(
+    (targetTab) => {
+      setActiveLeftTab((prevTab) => {
+        if (prevTab === targetTab) return prevTab;
+        return targetTab;
+      });
+      if (targetTab === 'assembly') {
+        setViewportSource('assembly');
+        sendMessage({ type: 'SET_VIEWPORT_SOURCE', viewportSource: 'assembly' });
+      } else {
+        setViewportSource('activeDocument');
+        sendMessage({ type: 'SET_VIEWPORT_SOURCE', viewportSource: 'activeDocument' });
+      }
+    },
+    [sendMessage]
+  );
 
   // Flexbody Mesh Isolation Toggle
 
@@ -203,7 +210,7 @@ export function DetachedViewportApp() {
     let count = 0;
     for (const key of Object.keys(jbeamParts)) {
       if (key === '__meta') continue;
-      count += Object.keys(jbeamParts[key]?.nodes || {}).filter(k => k !== '__meta').length;
+      count += Object.keys(jbeamParts[key]?.nodes || {}).filter((k) => k !== '__meta').length;
     }
     return count;
   }, [jbeamParts]);
@@ -217,7 +224,7 @@ export function DetachedViewportApp() {
       if (Array.isArray(b)) {
         count += b.length;
       } else if (b && typeof b === 'object') {
-        count += Object.keys(b).filter(k => k !== '__meta').length;
+        count += Object.keys(b).filter((k) => k !== '__meta').length;
       }
     }
     return count;
@@ -295,7 +302,9 @@ export function DetachedViewportApp() {
       </header>
 
       {/* Main Detached Workspace Body with Dual Sidebar Layout */}
-      <div className={`detached-workspace-body ${isResizingLeft || isResizingRight ? 'is-resizing' : ''}`}>
+      <div
+        className={`detached-workspace-body ${isResizingLeft || isResizingRight ? 'is-resizing' : ''}`}
+      >
         {/* Left Sidebar: Scene Hierarchy & Visual Models (Assembly & Meshes) */}
         <aside
           className={`left-sidebar ${leftSidebarOpen ? 'is-expanded' : 'is-collapsed'}`}
@@ -353,7 +362,11 @@ export function DetachedViewportApp() {
                   onTogglePartVisibility={handleTogglePartVisibility}
                   onToggleAllVisibility={handleToggleAllVisibility}
                   totalAssembledStats={{
-                    parts: compositeVehicleParts ? Object.keys(compositeVehicleParts).length : (jbeamParts ? Object.keys(jbeamParts).filter(k => k !== '__meta').length : 0),
+                    parts: compositeVehicleParts
+                      ? Object.keys(compositeVehicleParts).length
+                      : jbeamParts
+                        ? Object.keys(jbeamParts).filter((k) => k !== '__meta').length
+                        : 0,
                     nodes: nodeCount,
                     beams: beamCount
                   }}
@@ -465,7 +478,7 @@ export function DetachedViewportApp() {
               onLiveNodeMove={handleLiveNodeMove}
               symmetryEnabled={symmetryEnabled}
               onToggleSymmetry={() => {
-                setSymmetryEnabled(prev => {
+                setSymmetryEnabled((prev) => {
                   const next = !prev;
                   sendMessage({ type: 'TOGGLE_SYMMETRY', symmetryEnabled: next });
                   return next;
@@ -508,7 +521,9 @@ export function DetachedViewportApp() {
               onToggleIsolateMesh={handleToggleIsolateMesh}
               viewportSource={viewportSource}
               onChangeViewportSource={handleChangeViewportSource}
-              hasAssembly={Boolean(compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0)}
+              hasAssembly={Boolean(
+                compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0
+              )}
               workspacePath={workspacePath}
               beamngFolder={beamngFolder}
               activeConfigPaints={activeConfigPaints}
@@ -589,7 +604,7 @@ export function DetachedViewportApp() {
                   liveCoords={liveCoords}
                   symmetryEnabled={symmetryEnabled}
                   onToggleSymmetry={() => {
-                    setSymmetryEnabled(prev => {
+                    setSymmetryEnabled((prev) => {
                       const next = !prev;
                       sendMessage({ type: 'TOGGLE_SYMMETRY', symmetryEnabled: next });
                       return next;
@@ -671,4 +686,3 @@ export function DetachedViewportApp() {
 }
 
 export default DetachedViewportApp;
-

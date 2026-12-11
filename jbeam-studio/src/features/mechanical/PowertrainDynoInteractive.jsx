@@ -43,7 +43,10 @@ export function PowertrainDynoInteractive({
     const rawT = engineBundle.eng.torque;
     const rows = Array.isArray(rawT)
       ? rawT
-      : Object.keys(rawT).filter(k => k !== '__meta' && !isNaN(Number(k))).sort((a, b) => Number(a) - Number(b)).map(k => rawT[k]);
+      : Object.keys(rawT)
+          .filter((k) => k !== '__meta' && !isNaN(Number(k)))
+          .sort((a, b) => Number(a) - Number(b))
+          .map((k) => rawT[k]);
     const hasHead = rows[0] && (typeof rows[0][0] === 'string' || typeof rows[0]['0'] === 'string');
     const offset = hasHead ? 1 : 0;
     const cloned = rows.map((r, ri) => {
@@ -73,8 +76,12 @@ export function PowertrainDynoInteractive({
   const [peakBoost] = curves?.boostPSI ? peakOfCurve(curves.boostPSI) : [0, 0];
 
   // Chart geometry
-  const W = 620, H = 228;
-  const padL = 44, padR = curves?.boostPSI ? 44 : 20, padT = 18, padB = 26;
+  const W = 620,
+    H = 228;
+  const padL = 44,
+    padR = curves?.boostPSI ? 44 : 20,
+    padT = 18,
+    padB = 26;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const maxRpm = Math.max(2000, curves?.maxRPM || 7000);
@@ -87,11 +94,12 @@ export function PowertrainDynoInteractive({
   const maxY = Math.max(100, Math.ceil(Math.max(peakTq, peakPwr, maxGhostTq, 200) / 50) * 50);
   const maxBoost = Math.max(5, Math.ceil(peakBoost / 5) * 5);
 
-  const toX = rpm => padL + (Math.max(0, Math.min(maxRpm, rpm)) / maxRpm) * plotW;
-  const toY = val => padT + plotH - (Math.max(0, Math.min(maxY, val)) / maxY) * plotH;
-  const toYBoost = psi => padT + plotH - (Math.max(0, Math.min(maxBoost, psi)) / maxBoost) * plotH;
+  const toX = (rpm) => padL + (Math.max(0, Math.min(maxRpm, rpm)) / maxRpm) * plotW;
+  const toY = (val) => padT + plotH - (Math.max(0, Math.min(maxY, val)) / maxY) * plotH;
+  const toYBoost = (psi) =>
+    padT + plotH - (Math.max(0, Math.min(maxBoost, psi)) / maxBoost) * plotH;
 
-  const samplePath = (arr, transform = v => v, yMap = toY) => {
+  const samplePath = (arr, transform = (v) => v, yMap = toY) => {
     if (!arr) return '';
     const pts = [];
     const step = Math.max(20, Math.floor(arr.length / 140));
@@ -113,7 +121,10 @@ export function PowertrainDynoInteractive({
       const rect = svg.getBoundingClientRect();
       const sx = ((clientX - rect.left) / rect.width) * W;
       const sy = ((clientY - rect.top) / rect.height) * H;
-      const nextRpm = idx === 0 ? rpm : Math.max(0, Math.min(maxRpm, Math.round(((sx - padL) / plotW) * maxRpm / 50) * 50));
+      const nextRpm =
+        idx === 0
+          ? rpm
+          : Math.max(0, Math.min(maxRpm, Math.round((((sx - padL) / plotW) * maxRpm) / 50) * 50));
       const nextTq = Math.max(0, Math.min(maxY, Math.round(((padT + plotH - sy) / plotH) * maxY)));
       const next = { idx, rpm: nextRpm, torque: nextTq };
       setDragState(next);
@@ -131,7 +142,14 @@ export function PowertrainDynoInteractive({
       window.removeEventListener('pointerup', onUp);
       setDragState(null);
       if (latest) {
-        onCommitTorquePoint(engineBundle.ownerPart, engineBundle.engName, 'torque', latest.idx, latest.rpm, latest.torque);
+        onCommitTorquePoint(
+          engineBundle.ownerPart,
+          engineBundle.engName,
+          'torque',
+          latest.idx,
+          latest.rpm,
+          latest.torque
+        );
       }
     };
     window.addEventListener('pointermove', onMove);
@@ -141,8 +159,16 @@ export function PowertrainDynoInteractive({
   const handleSolveAndScale = () => {
     const target = Number(targetPeakValue);
     if (!Number.isFinite(target) || target <= 0 || !onScaleTorqueLayer) return;
-    const metric = targetMetric === 'torque' ? (v => v) : powerFn;
-    const scale = solveTorqueLayerScale(engineBundle.eng, engineBundle.turbo, engineBundle.sc, engineBundle.n2o, selectedLayer, target, metric);
+    const metric = targetMetric === 'torque' ? (v) => v : powerFn;
+    const scale = solveTorqueLayerScale(
+      engineBundle.eng,
+      engineBundle.turbo,
+      engineBundle.sc,
+      engineBundle.n2o,
+      selectedLayer,
+      target,
+      metric
+    );
     if (scale !== null && Number.isFinite(scale)) {
       onScaleTorqueLayer(engineBundle.ownerPart, engineBundle.engName, selectedLayer, scale);
     }
@@ -171,9 +197,16 @@ export function PowertrainDynoInteractive({
     return { rpm: idx, tq, pwr, psi };
   }, [hoverRpm, curves, powerUnit]);
 
-  const availableLayers = LAYER_OPTIONS.filter(l => Boolean(engineBundle.eng?.[l.key]));
+  const availableLayers = LAYER_OPTIONS.filter((l) => Boolean(engineBundle.eng?.[l.key]));
   const gearRows = useMemo(
-    () => calculateGearboxMetrics(gearboxRatios, finalDrive, maxRpm, tireRadius, engineBundle.eng?.idleRPM || 800),
+    () =>
+      calculateGearboxMetrics(
+        gearboxRatios,
+        finalDrive,
+        maxRpm,
+        tireRadius,
+        engineBundle.eng?.idleRPM || 800
+      ),
     [gearboxRatios, finalDrive, maxRpm, tireRadius, engineBundle.eng?.idleRPM]
   );
 
@@ -183,7 +216,11 @@ export function PowertrainDynoInteractive({
       <div className="dyno-toolbar-row">
         <div className="dyno-badges-row">
           <span className="ws-metric-chip highlight">
-            Peak Power: <strong>{Math.round(peakPwr)} {powerUnit}</strong> @ {peakPwrRpm} RPM
+            Peak Power:{' '}
+            <strong>
+              {Math.round(peakPwr)} {powerUnit}
+            </strong>{' '}
+            @ {peakPwrRpm} RPM
           </span>
           <span className="ws-metric-chip">
             Peak Torque: <strong>{Math.round(peakTq)} Nm</strong> @ {peakTqRpm} RPM
@@ -202,7 +239,7 @@ export function PowertrainDynoInteractive({
         </div>
 
         <div className="dyno-unit-switch">
-          {['HP', 'kW', 'PS'].map(u => (
+          {['HP', 'kW', 'PS'].map((u) => (
             <button
               key={u}
               type="button"
@@ -222,11 +259,16 @@ export function PowertrainDynoInteractive({
             <span>
               {hoverReadout ? (
                 <strong style={{ color: '#e2e8f0' }}>
-                  {hoverReadout.rpm} RPM · {Math.round(hoverReadout.tq)} Nm · {Math.round(hoverReadout.pwr)} {powerUnit}
-                  {hoverReadout.psi !== null && hoverReadout.psi > 0.05 ? ` · +${hoverReadout.psi.toFixed(1)} PSI` : ''}
+                  {hoverReadout.rpm} RPM · {Math.round(hoverReadout.tq)} Nm ·{' '}
+                  {Math.round(hoverReadout.pwr)} {powerUnit}
+                  {hoverReadout.psi !== null && hoverReadout.psi > 0.05
+                    ? ` · +${hoverReadout.psi.toFixed(1)} PSI`
+                    : ''}
                 </strong>
+              ) : onCommitTorquePoint ? (
+                'Hover for RPM readout · Drag points to edit .jbeam'
               ) : (
-                onCommitTorquePoint ? 'Hover for RPM readout · Drag points to edit .jbeam' : 'Engine Dyno Curves'
+                'Engine Dyno Curves'
               )}
             </span>
             <span className="dyno-legend-keys">
@@ -245,7 +287,7 @@ export function PowertrainDynoInteractive({
             onPointerMove={handleSvgPointerMove}
             onPointerLeave={() => setHoverRpm(null)}
           >
-            {[0.25, 0.5, 0.75, 1].map(frac => {
+            {[0.25, 0.5, 0.75, 1].map((frac) => {
               const yVal = frac * maxY;
               const y = toY(yVal);
               return (
@@ -264,13 +306,19 @@ export function PowertrainDynoInteractive({
             })}
             <line x1={padL} y1={padT} x2={padL} y2={H - padB} className="dyno-axis-line" />
             <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} className="dyno-axis-line" />
-            <text x={padL} y={H - 7} className="dyno-axis-text">0 RPM</text>
+            <text x={padL} y={H - 7} className="dyno-axis-text">
+              0 RPM
+            </text>
             <text x={padL + plotW * 0.5} y={H - 7} textAnchor="middle" className="dyno-axis-text">
               {Math.round(maxRpm * 0.5)} RPM
             </text>
-            <text x={W - padR} y={H - 7} textAnchor="end" className="dyno-axis-text">{Math.round(maxRpm)} RPM</text>
+            <text x={W - padR} y={H - 7} textAnchor="end" className="dyno-axis-text">
+              {Math.round(maxRpm)} RPM
+            </text>
             {curves?.boostPSI && (
-              <text x={W - padR + 6} y={padT - 5} className="dyno-axis-boost">PSI</text>
+              <text x={W - padR + 6} y={padT - 5} className="dyno-axis-boost">
+                PSI
+              </text>
             )}
 
             {/* Comparison Ghost Curves */}
@@ -286,17 +334,52 @@ export function PowertrainDynoInteractive({
             ))}
 
             {/* Base Table */}
-            {curves && <polyline fill="none" stroke="rgba(148, 163, 184, 0.35)" strokeWidth="1" points={samplePath(curves.table)} />}
+            {curves && (
+              <polyline
+                fill="none"
+                stroke="rgba(148, 163, 184, 0.35)"
+                strokeWidth="1"
+                points={samplePath(curves.table)}
+              />
+            )}
             {/* NA Curve (dashed) */}
-            {curves && <polyline fill="none" stroke="#94a3b8" strokeWidth="1.4" strokeDasharray="4 3" points={samplePath(curves.na)} />}
+            {curves && (
+              <polyline
+                fill="none"
+                stroke="#94a3b8"
+                strokeWidth="1.4"
+                strokeDasharray="4 3"
+                points={samplePath(curves.na)}
+              />
+            )}
             {/* Boost PSI Curve */}
             {curves?.boostPSI && (
-              <polyline fill="none" stroke="#34d399" strokeWidth="1.5" strokeDasharray="5 3" points={samplePath(curves.boostPSI, v => v, toYBoost)} />
+              <polyline
+                fill="none"
+                stroke="#34d399"
+                strokeWidth="1.5"
+                strokeDasharray="5 3"
+                points={samplePath(curves.boostPSI, (v) => v, toYBoost)}
+              />
             )}
             {/* Final Torque */}
-            {curves && <polyline fill="none" stroke="#38bdf8" strokeWidth="2.3" points={samplePath(curves.final)} />}
+            {curves && (
+              <polyline
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="2.3"
+                points={samplePath(curves.final)}
+              />
+            )}
             {/* Power Curve */}
-            {curves && <polyline fill="none" stroke="#f97316" strokeWidth="2" points={samplePath(curves.final, powerFn)} />}
+            {curves && (
+              <polyline
+                fill="none"
+                stroke="#f97316"
+                strokeWidth="2"
+                points={samplePath(curves.final, powerFn)}
+              />
+            )}
 
             {/* Hover Crosshair */}
             {hoverReadout && (
@@ -310,8 +393,18 @@ export function PowertrainDynoInteractive({
                   strokeWidth="1"
                   strokeDasharray="3 2"
                 />
-                <circle cx={toX(hoverReadout.rpm)} cy={toY(hoverReadout.tq)} r="3.5" fill="#38bdf8" />
-                <circle cx={toX(hoverReadout.rpm)} cy={toY(hoverReadout.pwr)} r="3.5" fill="#f97316" />
+                <circle
+                  cx={toX(hoverReadout.rpm)}
+                  cy={toY(hoverReadout.tq)}
+                  r="3.5"
+                  fill="#38bdf8"
+                />
+                <circle
+                  cx={toX(hoverReadout.rpm)}
+                  cy={toY(hoverReadout.pwr)}
+                  r="3.5"
+                  fill="#f97316"
+                />
               </g>
             )}
 
@@ -325,8 +418,12 @@ export function PowertrainDynoInteractive({
                 fill={dragState?.idx === idx ? '#fde047' : '#38bdf8'}
                 stroke="#11141a"
                 strokeWidth="1.5"
-                style={{ cursor: onCommitTorquePoint && !engineBundle.isFallback ? 'grab' : 'default' }}
-                onPointerDown={e => !engineBundle.isFallback && handlePointPointerDown(e, idx, rpm, tq)}
+                style={{
+                  cursor: onCommitTorquePoint && !engineBundle.isFallback ? 'grab' : 'default'
+                }}
+                onPointerDown={(e) =>
+                  !engineBundle.isFallback && handlePointPointerDown(e, idx, rpm, tq)
+                }
               >
                 <title>{`${rpm} RPM · ${tq} Nm`}</title>
               </circle>
@@ -342,18 +439,16 @@ export function PowertrainDynoInteractive({
               <div className="dyno-scaler-row">
                 <CustomSelect
                   value={selectedLayer}
-                  onChange={val => setSelectedLayer(val)}
+                  onChange={(val) => setSelectedLayer(val)}
                   style={{ flex: '1 1 110px' }}
                 >
-                  {availableLayers.map(l => (
-                    <option key={l.key} value={l.key}>{l.label}</option>
+                  {availableLayers.map((l) => (
+                    <option key={l.key} value={l.key}>
+                      {l.label}
+                    </option>
                   ))}
                 </CustomSelect>
-                <CustomSelect
-                  value={targetMetric}
-                  onChange={val => setTargetMetric(val)}
-                  compact
-                >
+                <CustomSelect value={targetMetric} onChange={(val) => setTargetMetric(val)} compact>
                   <option value="power">Peak {powerUnit}</option>
                   <option value="torque">Peak Nm</option>
                 </CustomSelect>
@@ -361,7 +456,7 @@ export function PowertrainDynoInteractive({
                   type="number"
                   placeholder="Target"
                   value={targetPeakValue}
-                  onChange={e => setTargetPeakValue(e.target.value)}
+                  onChange={(e) => setTargetPeakValue(e.target.value)}
                   className="dyno-input"
                 />
                 <button

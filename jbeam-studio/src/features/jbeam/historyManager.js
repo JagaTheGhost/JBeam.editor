@@ -84,7 +84,12 @@ export class HistoryManager {
     const byTab = new Map();
 
     for (const e of entries) {
-      if (!e?.tabId || e.beforeText === undefined || e.afterText === undefined || e.beforeText === e.afterText) {
+      if (
+        !e?.tabId ||
+        e.beforeText === undefined ||
+        e.afterText === undefined ||
+        e.beforeText === e.afterText
+      ) {
         continue;
       }
       const existing = byTab.get(e.tabId);

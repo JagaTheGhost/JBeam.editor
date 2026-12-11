@@ -7,11 +7,33 @@
  */
 
 export const JBEAM_SECTIONS = [
-  'information', 'slotType', 'slots', 'slots2', 'variables', 'nodes', 'beams',
-  'triangles', 'quads', 'torsionbars', 'rails', 'slidenodes', 'hydros',
-  'thrusters', 'couplers', 'props', 'spotlights', 'lights', 'pressureWheels',
-  'hubWheels', 'flexbodies', 'refNodes', 'camerasInternal', 'powertrain',
-  'controller', 'glowMap', 'soundConfig'
+  'information',
+  'slotType',
+  'slots',
+  'slots2',
+  'variables',
+  'nodes',
+  'beams',
+  'triangles',
+  'quads',
+  'torsionbars',
+  'rails',
+  'slidenodes',
+  'hydros',
+  'thrusters',
+  'couplers',
+  'props',
+  'spotlights',
+  'lights',
+  'pressureWheels',
+  'hubWheels',
+  'flexbodies',
+  'refNodes',
+  'camerasInternal',
+  'powertrain',
+  'controller',
+  'glowMap',
+  'soundConfig'
 ];
 
 export const JBEAM_BEAM_TYPES = [
@@ -26,11 +48,32 @@ export const JBEAM_BEAM_TYPES = [
 ];
 
 export const JBEAM_PROPERTIES = [
-  'beamSpring', 'beamDamp', 'beamDeform', 'beamStrength', 'beamPrecompression',
-  'beamType', 'nodeWeight', 'collision', 'selfCollision', 'fixed', 'group',
-  'breakGroup', 'deformGroup', 'dragCoef', 'liftCoef', 'pressurePSI',
-  'longBoundRange', 'shortBoundRange', 'boundZone', 'dampCutoffHz',
-  'inLimit', 'outLimit', 'inRate', 'outRate', 'inputSource', 'FLT_MAX'
+  'beamSpring',
+  'beamDamp',
+  'beamDeform',
+  'beamStrength',
+  'beamPrecompression',
+  'beamType',
+  'nodeWeight',
+  'collision',
+  'selfCollision',
+  'fixed',
+  'group',
+  'breakGroup',
+  'deformGroup',
+  'dragCoef',
+  'liftCoef',
+  'pressurePSI',
+  'longBoundRange',
+  'shortBoundRange',
+  'boundZone',
+  'dampCutoffHz',
+  'inLimit',
+  'outLimit',
+  'inRate',
+  'outRate',
+  'inputSource',
+  'FLT_MAX'
 ];
 
 /**

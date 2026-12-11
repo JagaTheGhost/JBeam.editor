@@ -147,7 +147,8 @@ function buildApplicationMenu(win, resolveIcon) {
                 type: 'info',
                 title: 'About JBeam.editor',
                 message: 'JBeam.editor — Modding Edition',
-                detail: 'Professional hybrid code editor & 3D development environment for BeamNG.drive vehicle physics.',
+                detail:
+                  'Professional hybrid code editor & 3D development environment for BeamNG.drive vehicle physics.',
                 icon: resolveIcon('logo.ico') || resolveIcon('logo.png')
               });
             }
@@ -162,6 +163,5 @@ function buildApplicationMenu(win, resolveIcon) {
     console.error('[JBeam.editor] Failed to build application menu:', err);
   }
 }
-
 
 module.exports = { buildApplicationMenu };

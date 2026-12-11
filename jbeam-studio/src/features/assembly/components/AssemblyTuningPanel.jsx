@@ -14,7 +14,9 @@ function extractLiveTuningSummary(compositeVehicleParts) {
   const bundle = resolveMechanicalEngineBundle(compositeVehicleParts);
   const curves = computeEngineCurves(bundle.eng, bundle.turbo, bundle.sc, bundle.n2o);
   const [peakTq, peakTqRpm] = curves ? peakOfCurve(curves.final) : [0, 0];
-  const [peakHp, peakHpRpm] = curves ? peakOfCurve(curves.final, (tq, rpm) => HP(kW(tq, rpm))) : [0, 0];
+  const [peakHp, peakHpRpm] = curves
+    ? peakOfCurve(curves.final, (tq, rpm) => HP(kW(tq, rpm)))
+    : [0, 0];
   const [peakBoost] = curves?.boostPSI ? peakOfCurve(curves.boostPSI) : [0];
 
   let finalDrive = null;
@@ -22,7 +24,12 @@ function extractLiveTuningSummary(compositeVehicleParts) {
   for (const [k, part] of Object.entries(compositeVehicleParts)) {
     if (k === '__meta' || !part || typeof part !== 'object') continue;
     for (const [secKey, secVal] of Object.entries(part)) {
-      if (secKey.startsWith('differential') && secVal && typeof secVal === 'object' && Number.isFinite(Number(secVal.gearRatio))) {
+      if (
+        secKey.startsWith('differential') &&
+        secVal &&
+        typeof secVal === 'object' &&
+        Number.isFinite(Number(secVal.gearRatio))
+      ) {
         finalDrive = Number(secVal.gearRatio);
       }
     }
@@ -76,7 +83,12 @@ export function AssemblyTuningPanel({
     for (const def of Object.values(map)) {
       const cat = def.category || 'General';
       const label = (def.title || def.subCategory || def.name || '').toLowerCase();
-      if (q && !def.name.toLowerCase().includes(q) && !label.includes(q) && !cat.toLowerCase().includes(q)) {
+      if (
+        q &&
+        !def.name.toLowerCase().includes(q) &&
+        !label.includes(q) &&
+        !cat.toLowerCase().includes(q)
+      ) {
         continue;
       }
       if (!groups[cat]) groups[cat] = [];
@@ -103,9 +115,7 @@ export function AssemblyTuningPanel({
             </span>
           )}
           {liveSummary.peakBoost > 0.1 && (
-            <span className="tuning-stat-pill">
-              +{liveSummary.peakBoost} PSI
-            </span>
+            <span className="tuning-stat-pill">+{liveSummary.peakBoost} PSI</span>
           )}
           {liveSummary.finalDrive !== null && (
             <span className="tuning-stat-pill">
@@ -113,9 +123,7 @@ export function AssemblyTuningPanel({
             </span>
           )}
           {liveSummary.massKg > 0 && (
-            <span className="tuning-stat-pill">
-              {liveSummary.massKg} kg
-            </span>
+            <span className="tuning-stat-pill">{liveSummary.massKg} kg</span>
           )}
           <span className="tuning-stat-pill" title="Active .pc $variable overrides">
             {overrideCount} tuned
@@ -135,7 +143,7 @@ export function AssemblyTuningPanel({
             <button
               type="button"
               className="action-pill-btn"
-              onClick={() => setShowCopyMenu(prev => !prev)}
+              onClick={() => setShowCopyMenu((prev) => !prev)}
               title="Copy tuning $vars to another open config tab"
             >
               Copy To...
@@ -143,7 +151,7 @@ export function AssemblyTuningPanel({
             {showCopyMenu && (
               <div className="assembly-add-dropdown" style={{ minWidth: 160 }}>
                 <div className="assembly-add-section-label">Copy Tuning To Tab</div>
-                {otherTabs.map(t => (
+                {otherTabs.map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -175,29 +183,41 @@ export function AssemblyTuningPanel({
       {categories.length === 0 ? (
         <div className="assembly-empty">
           <p>No tuning variables found.</p>
-          <p className="subtext">Active parts in this configuration do not declare any JBeam `variables`.</p>
+          <p className="subtext">
+            Active parts in this configuration do not declare any JBeam `variables`.
+          </p>
         </div>
       ) : (
         <div className="assembly-tuning-groups">
-          {categories.map(cat => (
+          {categories.map((cat) => (
             <div key={cat} className="assembly-tuning-group">
               <div className="assembly-tuning-group-title">{cat.toUpperCase()}</div>
-              {groupedVars[cat].map(def => {
+              {groupedVars[cat].map((def) => {
                 const rawOverride = configVars?.[def.name] ?? configVars?.[def.name.slice(1)];
                 const isModified = rawOverride !== undefined;
-                const currentVal = typeof rawOverride === 'number'
-                  ? rawOverride
-                  : (typeof def.default === 'number' ? def.default : 0);
-                const min = typeof def.min === 'number' ? def.min : (currentVal - 1);
-                const max = typeof def.max === 'number' ? def.max : (currentVal + 1);
-                const step = typeof def.step === 'number' && def.step > 0
-                  ? def.step
-                  : Number(((max - min) / 100).toPrecision(2)) || 0.01;
+                const currentVal =
+                  typeof rawOverride === 'number'
+                    ? rawOverride
+                    : typeof def.default === 'number'
+                      ? def.default
+                      : 0;
+                const min = typeof def.min === 'number' ? def.min : currentVal - 1;
+                const max = typeof def.max === 'number' ? def.max : currentVal + 1;
+                const step =
+                  typeof def.step === 'number' && def.step > 0
+                    ? def.step
+                    : Number(((max - min) / 100).toPrecision(2)) || 0.01;
 
                 return (
-                  <div key={def.name} className={`assembly-tuning-row ${isModified ? 'modified' : ''}`}>
+                  <div
+                    key={def.name}
+                    className={`assembly-tuning-row ${isModified ? 'modified' : ''}`}
+                  >
                     <div className="assembly-tuning-row-head">
-                      <span className="tuning-var-name" title={`${def.name} (from ${def.partName})`}>
+                      <span
+                        className="tuning-var-name"
+                        title={`${def.name} (from ${def.partName})`}
+                      >
                         {def.title || def.name}
                         <span className="tuning-var-id"> {def.name}</span>
                       </span>

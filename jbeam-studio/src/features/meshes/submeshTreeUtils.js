@@ -25,14 +25,14 @@ function compareTreeNodes(a, b) {
  */
 function findCommonRootTokens(tokenLists) {
   if (!Array.isArray(tokenLists) || tokenLists.length < 2) return [];
-  const minLen = Math.min(...tokenLists.map(t => t.length));
+  const minLen = Math.min(...tokenLists.map((t) => t.length));
   if (minLen <= 1) return [];
 
   const first = tokenLists[0];
   const common = [];
   for (let i = 0; i < minLen - 1; i++) {
     const tok = first[i];
-    if (tokenLists.every(t => t[i] === tok)) {
+    if (tokenLists.every((t) => t[i] === tok)) {
       common.push(tok);
     } else {
       break;
@@ -100,7 +100,10 @@ function compressTrieNode(node, submeshDetails, pathPrefix = '') {
   items.sort(compareTreeNodes);
 
   const meshNames = collectAll(current, []);
-  const totalTriangles = meshNames.reduce((acc, m) => acc + (submeshDetails?.[m]?.triangles || 0), 0);
+  const totalTriangles = meshNames.reduce(
+    (acc, m) => acc + (submeshDetails?.[m]?.triangles || 0),
+    0
+  );
 
   return {
     type: 'folder',
@@ -125,7 +128,7 @@ export function buildSubmeshPrefixTree(submeshNames = [], submeshDetails = {}) {
     return { rootPrefix: '', nodes: [] };
   }
 
-  const tokenLists = submeshNames.map(name => {
+  const tokenLists = submeshNames.map((name) => {
     const parts = String(name).split('_').filter(Boolean);
     return parts.length > 0 ? parts : [String(name)];
   });

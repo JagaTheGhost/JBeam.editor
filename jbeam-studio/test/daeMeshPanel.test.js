@@ -103,7 +103,7 @@ export function runDaeMeshPanelTests() {
   // Test 1: Submesh extraction from DAE XML
   const submeshes = extractSubmeshesFromDae(TEST_DAE_XML);
   assert.strictEqual(submeshes.length, 3, 'Expected 3 submeshes extracted from DAE XML');
-  const names = submeshes.map(s => s.name);
+  const names = submeshes.map((s) => s.name);
   assert(names.includes('hood'), 'Submeshes should include hood');
   assert(names.includes('door_fl'), 'Submeshes should include door_fl');
   assert(names.includes('chassis'), 'Submeshes should include chassis');
@@ -138,7 +138,7 @@ export function runDaeMeshPanelTests() {
   const spawnedHood = new Set(['hood']);
   const count1 = vmm.filterSubmeshes(spawnedHood, true);
   assert.strictEqual(count1, 1, 'Only 1 mesh should be visible when only hood is spawned');
-  const visibleMeshes1 = vmm.allMeshes.filter(m => m.visible).map(m => m.name);
+  const visibleMeshes1 = vmm.allMeshes.filter((m) => m.visible).map((m) => m.name);
   assert(visibleMeshes1.includes('hood'), 'hood must be visible');
   assert(!visibleMeshes1.includes('door_fl'), 'door_fl must not be visible');
   assert(!visibleMeshes1.includes('chassis'), 'chassis must not be visible');
@@ -148,7 +148,7 @@ export function runDaeMeshPanelTests() {
   const spawnedMulti = new Set(['hood', 'door_fl']);
   const count2 = vmm.filterSubmeshes(spawnedMulti, true);
   assert.strictEqual(count2, 2, '2 meshes should be visible when hood and door_fl are spawned');
-  const visibleMeshes2 = vmm.allMeshes.filter(m => m.visible).map(m => m.name);
+  const visibleMeshes2 = vmm.allMeshes.filter((m) => m.visible).map((m) => m.name);
   assert(visibleMeshes2.includes('hood'), 'hood must be visible');
   assert(visibleMeshes2.includes('door_fl'), 'door_fl must be visible');
   assert(!visibleMeshes2.includes('chassis'), 'chassis must not be visible');
@@ -158,7 +158,7 @@ export function runDaeMeshPanelTests() {
   const spawnedNone = new Set();
   const count0 = vmm.filterSubmeshes(spawnedNone, true);
   assert.strictEqual(count0, 0, '0 meshes should be visible when despawned');
-  const visibleMeshes0 = vmm.allMeshes.filter(m => m.visible);
+  const visibleMeshes0 = vmm.allMeshes.filter((m) => m.visible);
   assert.strictEqual(visibleMeshes0.length, 0, 'No meshes should be visible after Despawn All');
   console.log('✓ Test 3c: Despawn all meshes verified.');
 
@@ -206,7 +206,10 @@ export function runDaeMeshPanelTests() {
     }
   };
 
-  const compBBox = computeCompositeBoundingBox(['percheron_tanker_side_box_BL', 'percheron_tanker_pipes_L'], detailsMap);
+  const compBBox = computeCompositeBoundingBox(
+    ['percheron_tanker_side_box_BL', 'percheron_tanker_pipes_L'],
+    detailsMap
+  );
   assert(compBBox && compBBox.hasBBox, 'Composite BBox must be valid');
   assert.strictEqual(compBBox.min.x, -1.2, 'Composite min X should be -1.2');
   assert.strictEqual(compBBox.max.x, -0.6, 'Composite max X should be -0.6');
@@ -218,16 +221,27 @@ export function runDaeMeshPanelTests() {
 
   // Test 6: deriveMultiMeshPartName logic
   const singleName = deriveMultiMeshPartName('percheron', ['percheron_tanker_side_box_BL']);
-  assert.strictEqual(singleName, 'percheron_tanker_side_box_bl', 'Single mesh name should be cleanly formatted');
+  assert.strictEqual(
+    singleName,
+    'percheron_tanker_side_box_bl',
+    'Single mesh name should be cleanly formatted'
+  );
 
   const multiPrefixName = deriveMultiMeshPartName('percheron', [
     'percheron_tanker_side_box_BL',
     'percheron_tanker_side_box_FL_supports'
   ]);
-  assert(multiPrefixName.includes('tanker_side_box'), `Should extract common prefix: ${multiPrefixName}`);
+  assert(
+    multiPrefixName.includes('tanker_side_box'),
+    `Should extract common prefix: ${multiPrefixName}`
+  );
 
   const disjointName = deriveMultiMeshPartName('percheron', ['hood', 'trunk', 'chassis']);
-  assert.strictEqual(disjointName, 'percheron_assembly', 'Disjoint multi-meshes should fall back to assembly');
+  assert.strictEqual(
+    disjointName,
+    'percheron_assembly',
+    'Disjoint multi-meshes should fall back to assembly'
+  );
   console.log('✓ Test 6: deriveMultiMeshPartName smart part key resolution verified.');
 
   // Test 7: generateMultiMeshJBeam with multiple flexbodies and Bounding Box Cage
@@ -242,12 +256,26 @@ export function runDaeMeshPanelTests() {
 
   const parsed = JSON.parse(multiJBeam);
   assert(parsed.percheron_tanker_bed, 'JBeam must contain part percheron_tanker_bed');
-  assert.strictEqual(parsed.percheron_tanker_bed.flexbodies.length, 3, 'Flexbodies must have 1 header + 2 mesh rows');
+  assert.strictEqual(
+    parsed.percheron_tanker_bed.flexbodies.length,
+    3,
+    'Flexbodies must have 1 header + 2 mesh rows'
+  );
   assert.strictEqual(parsed.percheron_tanker_bed.flexbodies[1][0], 'percheron_tanker_side_box_BL');
   assert.strictEqual(parsed.percheron_tanker_bed.flexbodies[2][0], 'percheron_tanker_pipes_L');
-  assert.strictEqual(parsed.percheron_tanker_bed.nodes.length, 12, 'Cage must have headers + 8 corner nodes');
-  assert.strictEqual(parsed.percheron_tanker_bed.beams.length, 20, 'Cage must have headers + structural beams');
-  console.log('✓ Test 7: Multi-mesh JBeam file generation with all flexbodies & composite cage verified.');
+  assert.strictEqual(
+    parsed.percheron_tanker_bed.nodes.length,
+    12,
+    'Cage must have headers + 8 corner nodes'
+  );
+  assert.strictEqual(
+    parsed.percheron_tanker_bed.beams.length,
+    20,
+    'Cage must have headers + structural beams'
+  );
+  console.log(
+    '✓ Test 7: Multi-mesh JBeam file generation with all flexbodies & composite cage verified.'
+  );
 
   // Test 8: Explicit 'No Visual Mesh' (__none__) completely unloads 3D meshes and prevents auto-reloading
   vmm.clear();
@@ -261,40 +289,54 @@ export function runDaeMeshPanelTests() {
     autoLoaded = true;
   }
   assert.strictEqual(autoLoaded, false, 'Auto-load must NOT trigger when selectedDae is __none__');
-  console.log('✓ Test 8: Explicit "No Visual Mesh" (__none__) unloads 3D models and suppresses auto-reload.');
+  console.log(
+    '✓ Test 8: Explicit "No Visual Mesh" (__none__) unloads 3D models and suppresses auto-reload.'
+  );
 
   // Test 9: Multi-level underscore prefix tree grouping & path compression
-  const tree = buildSubmeshPrefixTree([
-    'bastion_antenna_trunk',
-    'bastion_adcarrier',
-    'bastion_lettering_35luxe_awd',
-    'bastion_lettering_redtail',
-    'bastion_badge_pillar_redtail',
-    'bastion_badge_pillar_battlehawk',
-    'bastion_badge_hood'
-  ], {
-    bastion_antenna_trunk: { triangles: 142 },
-    bastion_adcarrier: { triangles: 510 },
-    bastion_lettering_35luxe_awd: { triangles: 14 },
-    bastion_lettering_redtail: { triangles: 12 },
-    bastion_badge_pillar_redtail: { triangles: 16 },
-    bastion_badge_pillar_battlehawk: { triangles: 16 },
-    bastion_badge_hood: { triangles: 20 }
-  });
+  const tree = buildSubmeshPrefixTree(
+    [
+      'bastion_antenna_trunk',
+      'bastion_adcarrier',
+      'bastion_lettering_35luxe_awd',
+      'bastion_lettering_redtail',
+      'bastion_badge_pillar_redtail',
+      'bastion_badge_pillar_battlehawk',
+      'bastion_badge_hood'
+    ],
+    {
+      bastion_antenna_trunk: { triangles: 142 },
+      bastion_adcarrier: { triangles: 510 },
+      bastion_lettering_35luxe_awd: { triangles: 14 },
+      bastion_lettering_redtail: { triangles: 12 },
+      bastion_badge_pillar_redtail: { triangles: 16 },
+      bastion_badge_pillar_battlehawk: { triangles: 16 },
+      bastion_badge_hood: { triangles: 20 }
+    }
+  );
 
   assert.strictEqual(tree.rootPrefix, 'bastion', 'Shared root prefix must be unwrapped');
-  const adcarrier = tree.nodes.find(n => n.type === 'leaf' && n.name === 'bastion_adcarrier');
-  const antenna = tree.nodes.find(n => n.type === 'leaf' && n.name === 'bastion_antenna_trunk');
-  assert.ok(adcarrier && antenna, 'Single-item meshes must remain flat leaves without redundant 1-item folders');
+  const adcarrier = tree.nodes.find((n) => n.type === 'leaf' && n.name === 'bastion_adcarrier');
+  const antenna = tree.nodes.find((n) => n.type === 'leaf' && n.name === 'bastion_antenna_trunk');
+  assert.ok(
+    adcarrier && antenna,
+    'Single-item meshes must remain flat leaves without redundant 1-item folders'
+  );
   assert.strictEqual(antenna.label, 'antenna_trunk');
 
-  const lettering = tree.nodes.find(n => n.type === 'folder' && n.label === 'lettering');
-  assert.ok(lettering && lettering.meshCount === 2 && lettering.totalTriangles === 26, 'Lettering folder must group 2 meshes and sum triangles');
+  const lettering = tree.nodes.find((n) => n.type === 'folder' && n.label === 'lettering');
+  assert.ok(
+    lettering && lettering.meshCount === 2 && lettering.totalTriangles === 26,
+    'Lettering folder must group 2 meshes and sum triangles'
+  );
 
-  const badge = tree.nodes.find(n => n.type === 'folder' && n.label === 'badge');
+  const badge = tree.nodes.find((n) => n.type === 'folder' && n.label === 'badge');
   assert.ok(badge && badge.meshCount === 3, 'Badge folder must contain hood + pillar subfolder');
-  const pillar = badge.children.find(c => c.type === 'folder' && c.label === 'pillar');
-  assert.ok(pillar && pillar.meshCount === 2, 'Nested pillar level must group redtail and battlehawk');
+  const pillar = badge.children.find((c) => c.type === 'folder' && c.label === 'pillar');
+  assert.ok(
+    pillar && pillar.meshCount === 2,
+    'Nested pillar level must group redtail and battlehawk'
+  );
   console.log('✓ Test 9: Multi-level underscore prefix tree grouping & path compression verified.');
 }
 

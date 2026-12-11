@@ -19,9 +19,23 @@ export function resolveContextAtPosition(model, lineNumber) {
   let partName = '';
 
   const knownSections = new Set([
-    'information', 'slotType', 'slots', 'slots2', 'variables', 'refNodes',
-    'nodes', 'beams', 'triangles', 'quads', 'flexbodies', 'props', 'hydros',
-    'torsionbars', 'controller', 'materials', 'glowMap'
+    'information',
+    'slotType',
+    'slots',
+    'slots2',
+    'variables',
+    'refNodes',
+    'nodes',
+    'beams',
+    'triangles',
+    'quads',
+    'flexbodies',
+    'props',
+    'hydros',
+    'torsionbars',
+    'controller',
+    'materials',
+    'glowMap'
   ]);
 
   let bracketDepth = 0;
@@ -81,7 +95,12 @@ export function provideJBeamHover(model, position, monaco) {
   const markdownText = formatHoverMarkdown(entry.key, entry.doc, context);
 
   const range = monaco
-    ? new monaco.Range(position.lineNumber, wordObj.startColumn, position.lineNumber, wordObj.endColumn)
+    ? new monaco.Range(
+        position.lineNumber,
+        wordObj.startColumn,
+        position.lineNumber,
+        wordObj.endColumn
+      )
     : {
         startLineNumber: position.lineNumber,
         startColumn: wordObj.startColumn,
@@ -120,7 +139,15 @@ export function registerJBeamHoverProvider(monacoInstance) {
  * Resolves an individual line into a JBeam physical element.
  * @private
  */
-export function resolveElementFromLine(lineText, lineNumber, sectionName, partName, validationResult = null, model = null, column = 1) {
+export function resolveElementFromLine(
+  lineText,
+  lineNumber,
+  sectionName,
+  partName,
+  validationResult = null,
+  model = null,
+  column = 1
+) {
   if (!lineText) return null;
   const trimmed = lineText.trim();
   if (!trimmed || trimmed.startsWith('//')) return null;
@@ -132,16 +159,19 @@ export function resolveElementFromLine(lineText, lineNumber, sectionName, partNa
   const parts = validationResult?.parts || {};
   let targetPart = parts[partName];
   if (!targetPart) {
-    const pKeys = Object.keys(parts).filter(k => k !== '__meta');
+    const pKeys = Object.keys(parts).filter((k) => k !== '__meta');
     if (pKeys.length > 0) targetPart = parts[pKeys[0]];
   }
 
   // Extract tokens: quoted strings preferred, fallback to comma-separated inside brackets
-  let tokens = [...lineText.matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  let tokens = [...lineText.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   if (tokens.length === 0) {
     const insideMatch = lineText.match(/\[\s*([^\]]+)\]/);
     if (insideMatch) {
-      tokens = insideMatch[1].split(',').map(s => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+      tokens = insideMatch[1]
+        .split(',')
+        .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+        .filter(Boolean);
     }
   }
   if (tokens.length === 0) return null;
@@ -149,12 +179,16 @@ export function resolveElementFromLine(lineText, lineNumber, sectionName, partNa
   // 1. Nodes Section
   if (sec === 'nodes') {
     const firstToken = tokens[0];
-    if (!firstToken || firstToken.endsWith(':') || ['id', 'id:', 'posx', 'posy', 'posz'].includes(firstToken.toLowerCase())) {
+    if (
+      !firstToken ||
+      firstToken.endsWith(':') ||
+      ['id', 'id:', 'posx', 'posy', 'posz'].includes(firstToken.toLowerCase())
+    ) {
       return null;
     }
 
     if (targetPart?.nodes) {
-      for (const nid of Object.keys(targetPart.nodes).filter(k => k !== '__meta')) {
+      for (const nid of Object.keys(targetPart.nodes).filter((k) => k !== '__meta')) {
         const node = targetPart.nodes[nid];
         if (node.__meta?.range && node.__meta.range[0] + 1 === lineNumber) {
           return { type: 'node', id: nid, nodeData: node, partName, lineNumber };
@@ -162,24 +196,43 @@ export function resolveElementFromLine(lineText, lineNumber, sectionName, partNa
       }
     }
 
-    return { type: 'node', id: firstToken, nodeData: targetPart?.nodes?.[firstToken] || null, partName, lineNumber };
+    return {
+      type: 'node',
+      id: firstToken,
+      nodeData: targetPart?.nodes?.[firstToken] || null,
+      partName,
+      lineNumber
+    };
   }
 
   // 2. Beams Section
   if (sec === 'beams') {
     if (tokens.length < 2) return null;
     const [id1, id2] = tokens;
-    if (id1.endsWith(':') || id2.endsWith(':') || id1.toLowerCase() === 'id1:' || id2.toLowerCase() === 'id2:') {
+    if (
+      id1.endsWith(':') ||
+      id2.endsWith(':') ||
+      id1.toLowerCase() === 'id1:' ||
+      id2.toLowerCase() === 'id2:'
+    ) {
       return null;
     }
 
     if (targetPart?.beams) {
-      for (const bKey of Object.keys(targetPart.beams).filter(k => k !== '__meta')) {
+      for (const bKey of Object.keys(targetPart.beams).filter((k) => k !== '__meta')) {
         const beam = targetPart.beams[bKey];
         if (beam.__meta?.range && beam.__meta.range[0] + 1 === lineNumber) {
           const bId1 = beam['id1:'] || id1;
           const bId2 = beam['id2:'] || id2;
-          return { type: 'beam', id1: bId1, id2: bId2, beamKey: bKey || `${bId1}_${bId2}`, beamData: beam, partName, lineNumber };
+          return {
+            type: 'beam',
+            id1: bId1,
+            id2: bId2,
+            beamKey: bKey || `${bId1}_${bId2}`,
+            beamData: beam,
+            partName,
+            lineNumber
+          };
         }
       }
     }
@@ -204,12 +257,17 @@ export function resolveElementFromLine(lineText, lineNumber, sectionName, partNa
   if (sec === 'triangles') {
     if (tokens.length < 3) return null;
     const [id1, id2, id3] = tokens;
-    if (id1.endsWith(':') || id2.endsWith(':') || id3.endsWith(':') || id1.toLowerCase() === 'id1:') {
+    if (
+      id1.endsWith(':') ||
+      id2.endsWith(':') ||
+      id3.endsWith(':') ||
+      id1.toLowerCase() === 'id1:'
+    ) {
       return null;
     }
 
     if (targetPart?.triangles) {
-      for (const tKey of Object.keys(targetPart.triangles).filter(k => k !== '__meta')) {
+      for (const tKey of Object.keys(targetPart.triangles).filter((k) => k !== '__meta')) {
         const tri = targetPart.triangles[tKey];
         if (tri.__meta?.range && tri.__meta.range[0] + 1 === lineNumber) {
           const nodes = [tri['id1:'] || id1, tri['id2:'] || id2, tri['id3:'] || id3];
@@ -238,15 +296,26 @@ export function resolveElementFromLine(lineText, lineNumber, sectionName, partNa
   if (sec === 'quads') {
     if (tokens.length < 4) return null;
     const [id1, id2, id3, id4] = tokens;
-    if (id1.endsWith(':') || id2.endsWith(':') || id3.endsWith(':') || id4.endsWith(':') || id1.toLowerCase() === 'id1:') {
+    if (
+      id1.endsWith(':') ||
+      id2.endsWith(':') ||
+      id3.endsWith(':') ||
+      id4.endsWith(':') ||
+      id1.toLowerCase() === 'id1:'
+    ) {
       return null;
     }
 
     if (targetPart?.quads) {
-      for (const qKey of Object.keys(targetPart.quads).filter(k => k !== '__meta')) {
+      for (const qKey of Object.keys(targetPart.quads).filter((k) => k !== '__meta')) {
         const quad = targetPart.quads[qKey];
         if (quad.__meta?.range && quad.__meta.range[0] + 1 === lineNumber) {
-          const nodes = [quad['id1:'] || id1, quad['id2:'] || id2, quad['id3:'] || id3, quad['id4:'] || id4];
+          const nodes = [
+            quad['id1:'] || id1,
+            quad['id2:'] || id2,
+            quad['id3:'] || id3,
+            quad['id4:'] || id4
+          ];
           return { type: 'quad', nodes, key: qKey, surfaceData: quad, partName, lineNumber };
         }
       }
@@ -274,7 +343,7 @@ export function resolveElementFromLine(lineText, lineNumber, sectionName, partNa
 /**
  * Resolves the physical JBeam element (node, beam, triangle, quad) at the given editor line/column.
  * Used for live code-hover focus in the 3D viewport.
- * 
+ *
  * @param {object} model - Monaco editor text model
  * @param {number} lineNumber - 1-based line number
  * @param {number} [column] - 1-based column number
@@ -289,13 +358,21 @@ export function resolveHoveredJBeamElement(model, lineNumber, column = 1, valida
   const { partName, sectionName } = resolveContextAtPosition(model, lineNumber);
   if (!sectionName) return null;
 
-  return resolveElementFromLine(lineText, lineNumber, sectionName, partName, validationResult, model, column);
+  return resolveElementFromLine(
+    lineText,
+    lineNumber,
+    sectionName,
+    partName,
+    validationResult,
+    model,
+    column
+  );
 }
 
 /**
  * Resolves all physical JBeam elements (nodes, beams, triangles, quads) within a multi-line range.
  * Used when the user selects multiple lines in Monaco to highlight all corresponding 3D elements simultaneously.
- * 
+ *
  * @param {object} model - Monaco editor text model
  * @param {number} startLine - 1-based start line number
  * @param {number} endLine - 1-based end line number
@@ -323,9 +400,23 @@ export function resolveElementsInLineRange(model, startLine, endLine, validation
   let { partName, sectionName } = resolveContextAtPosition(model, minLine);
 
   const knownSections = new Set([
-    'information', 'slotType', 'slots', 'slots2', 'variables', 'refNodes',
-    'nodes', 'beams', 'triangles', 'quads', 'flexbodies', 'props', 'hydros',
-    'torsionbars', 'controller', 'materials', 'glowMap'
+    'information',
+    'slotType',
+    'slots',
+    'slots2',
+    'variables',
+    'refNodes',
+    'nodes',
+    'beams',
+    'triangles',
+    'quads',
+    'flexbodies',
+    'props',
+    'hydros',
+    'torsionbars',
+    'controller',
+    'materials',
+    'glowMap'
   ]);
 
   for (let ln = minLine; ln <= maxLine; ln++) {
@@ -391,4 +482,3 @@ export default {
   provideJBeamHover,
   registerJBeamHoverProvider
 };
-

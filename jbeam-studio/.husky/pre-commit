@@ -1,0 +1,1 @@
+cd jbeam-studio && npx lint-staged

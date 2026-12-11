@@ -63,7 +63,10 @@ export function runHoverProviderTests() {
   // Test 2: Formatting Markdown with Breadcrumbs & Physics Ranges
   {
     const entry = findDocumentationEntry('beamSpring', 'beams');
-    const md = formatHoverMarkdown(entry.key, entry.doc, { partName: 'pickup_cab', sectionName: 'beams' });
+    const md = formatHoverMarkdown(entry.key, entry.doc, {
+      partName: 'pickup_cab',
+      sectionName: 'beams'
+    });
 
     assert.ok(md.includes('pickup_cab'), 'Breadcrumb must include part name');
     assert.ok(md.includes('beams > beamSpring'), 'Breadcrumb must include parameter key');
@@ -255,7 +258,7 @@ export function runHoverProviderTests() {
       '    "triangles": [',
       '      ["id1:", "id2:", "id3:"],',
       '      ["n1l", "n2r", "n2l"],', // Line 25: Triangle 1 (from user screenshot)
-      '      ["n1l", "n2r", "n1r"]',  // Line 26: Triangle 2 (from user screenshot)
+      '      ["n1l", "n2r", "n1r"]', // Line 26: Triangle 2 (from user screenshot)
       '    ],',
       '    "quads": [',
       '      ["id1:", "id2:", "id3:", "id4:"],',
@@ -289,12 +292,19 @@ export function runHoverProviderTests() {
     const nodeSelection = resolveElementsInLineRange(mockModel, 5, 8, null);
     assert.ok(nodeSelection);
     assert.strictEqual(nodeSelection.nodes.length, 4);
-    assert.deepStrictEqual(nodeSelection.nodes.map(n => n.id), ['n1l', 'n1r', 'n2l', 'n2r']);
+    assert.deepStrictEqual(
+      nodeSelection.nodes.map((n) => n.id),
+      ['n1l', 'n1r', 'n2l', 'n2r']
+    );
 
     // 6d. Select multiple beam lines with interspersed options objects (Lines 14 to 21)
     const beamSelection = resolveElementsInLineRange(mockModel, 14, 21, null);
     assert.ok(beamSelection);
-    assert.strictEqual(beamSelection.beams.length, 4, 'Should cleanly extract the 4 beams while ignoring options objects');
+    assert.strictEqual(
+      beamSelection.beams.length,
+      4,
+      'Should cleanly extract the 4 beams while ignoring options objects'
+    );
     assert.strictEqual(beamSelection.beams[0].id1, 'n1r');
     assert.strictEqual(beamSelection.beams[0].id2, 'n1l');
 
@@ -309,17 +319,29 @@ export function runHoverProviderTests() {
     };
 
     const multiTriGroup = buildCodeHoverGroup({ selected: triSelection }, testNodesDict);
-    assert.strictEqual(multiTriGroup.children.length, 2, 'Should create 1 surface mesh and 1 outline LineSegments for multi-tri selection');
+    assert.strictEqual(
+      multiTriGroup.children.length,
+      2,
+      'Should create 1 surface mesh and 1 outline LineSegments for multi-tri selection'
+    );
 
     // The surface mesh should have 2 triangles * 3 vertices = 6 vertices (18 float values)
-    const surfaceMesh = multiTriGroup.children.find(c => c.isMesh);
+    const surfaceMesh = multiTriGroup.children.find((c) => c.isMesh);
     assert.ok(surfaceMesh, 'Surface mesh must exist');
-    assert.strictEqual(surfaceMesh.geometry.attributes.position.count, 6, '6 vertices for 2 selected triangles');
+    assert.strictEqual(
+      surfaceMesh.geometry.attributes.position.count,
+      6,
+      '6 vertices for 2 selected triangles'
+    );
 
     // The edge lines should have 2 triangles * 3 edges * 2 points = 12 vertices
-    const edgeLines = multiTriGroup.children.find(c => c.isLineSegments);
+    const edgeLines = multiTriGroup.children.find((c) => c.isLineSegments);
     assert.ok(edgeLines, 'Edge lines segments must exist');
-    assert.strictEqual(edgeLines.geometry.attributes.position.count, 12, '12 edge points for 2 selected triangles');
+    assert.strictEqual(
+      edgeLines.geometry.attributes.position.count,
+      12,
+      '12 edge points for 2 selected triangles'
+    );
 
     console.log('✓ Test 6: Multi-line Code Selection Resolution & 3D Highlighting verified.');
   }

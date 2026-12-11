@@ -22,7 +22,8 @@ function scanDirectoryTree(dirPath, maxDepth = 10, currentDepth = 0) {
     const items = [];
 
     for (const entry of entries) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist') continue;
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist')
+        continue;
 
       const fullPath = path.join(resolvedDir, entry.name);
       if (entry.isDirectory()) {
@@ -68,7 +69,6 @@ function scanDirectoryTree(dirPath, maxDepth = 10, currentDepth = 0) {
     return [];
   }
 }
-
 
 function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, getMainWindow }) {
   ipcMain.handle('dialog-open-file', async () => {
@@ -256,7 +256,11 @@ function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, get
       if (destPath === srcResolved || destPath.startsWith(srcResolved + path.sep)) {
         return { success: false, error: 'Cannot copy a folder into itself' };
       }
-      await fs.promises.cp(srcResolved, destPath, { recursive: true, force: false, errorOnExist: true });
+      await fs.promises.cp(srcResolved, destPath, {
+        recursive: true,
+        force: false,
+        errorOnExist: true
+      });
       return { success: true, destPath };
     } catch (err) {
       return { success: false, error: err.message };
@@ -281,7 +285,10 @@ function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, get
         return { success: false, error: 'Cannot move a folder into itself' };
       }
       if (fs.existsSync(destPath)) {
-        return { success: false, error: 'A file or folder with that name already exists in the destination' };
+        return {
+          success: false,
+          error: 'A file or folder with that name already exists in the destination'
+        };
       }
       await fs.promises.rename(srcResolved, destPath);
       return { success: true, srcPath: srcResolved, destPath };
@@ -289,7 +296,6 @@ function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, get
       return { success: false, error: err.message };
     }
   });
-
 
   ipcMain.handle('dialog-save-file', async (_event, { content, defaultPath }) => {
     if (!getMainWindow()) return { canceled: true };
@@ -333,7 +339,7 @@ function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, get
       path.join(path.join(__dirname, '..'), '../dist/docs/index.html'),
       path.resolve(path.join(__dirname, '..'), '../../docs/index.html')
     ];
-    const target = candidates.find(c => fs.existsSync(c));
+    const target = candidates.find((c) => fs.existsSync(c));
     if (target) {
       docsWindow = new BrowserWindow({
         width: 1280,

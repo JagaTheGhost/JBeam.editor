@@ -21,7 +21,7 @@ export function registerJBeamLanguage(monaco) {
 
   // Check if already registered
   const existingLanguages = monaco.languages.getLanguages();
-  if (existingLanguages.some(l => l.id === JBEAM_LANGUAGE_ID)) {
+  if (existingLanguages.some((l) => l.id === JBEAM_LANGUAGE_ID)) {
     return;
   }
 
@@ -63,19 +63,42 @@ export function registerJBeamLanguage(monaco) {
     tokenPostfix: '.jbeam',
 
     keywords: [
-      'information', 'slotType', 'slots', 'slots2', 'variables', 'refNodes',
-      'nodes', 'beams', 'triangles', 'quads', 'hydros', 'torsionbars',
-      'flexbodies', 'props', 'engine', 'transmission', 'materials',
-      'controller', 'soundConfig', 'glowMap', 'mainEngine', 'differential'
+      'information',
+      'slotType',
+      'slots',
+      'slots2',
+      'variables',
+      'refNodes',
+      'nodes',
+      'beams',
+      'triangles',
+      'quads',
+      'hydros',
+      'torsionbars',
+      'flexbodies',
+      'props',
+      'engine',
+      'transmission',
+      'materials',
+      'controller',
+      'soundConfig',
+      'glowMap',
+      'mainEngine',
+      'differential'
     ],
 
-    specialConstants: [
-      'true', 'false', 'null', 'FLT_MAX', 'MINUS_FLT_MAX'
-    ],
+    specialConstants: ['true', 'false', 'null', 'FLT_MAX', 'MINUS_FLT_MAX'],
 
     beamTypes: [
-      '|NORMAL', '|HYDRO', '|ANISOTROPIC', '|BOUNDED', '|SUPPORT',
-      '|PRESSURED', '|LBEAM', '|TIRESIDE', '|BROKEN'
+      '|NORMAL',
+      '|HYDRO',
+      '|ANISOTROPIC',
+      '|BOUNDED',
+      '|SUPPORT',
+      '|PRESSURED',
+      '|LBEAM',
+      '|TIRESIDE',
+      '|BROKEN'
     ],
 
     tokenizer: {
@@ -85,7 +108,10 @@ export function registerJBeamLanguage(monaco) {
         [/\/\*/, 'comment', '@comment'],
 
         // JBeam section identifiers (strings that match keywords or headers)
-        [/"(nodes|beams|triangles|quads|slots|slots2|variables|refNodes|flexbodies|information|props|hydros)"(?=\s*:)/, 'keyword.section'],
+        [
+          /"(nodes|beams|triangles|quads|slots|slots2|variables|refNodes|flexbodies|information|props|hydros)"(?=\s*:)/,
+          'keyword.section'
+        ],
 
         // Strings
         [/"([^"\\]|\\.)*$/, 'string.invalid'],
@@ -102,13 +128,16 @@ export function registerJBeamLanguage(monaco) {
         [/[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?/, 'number'],
 
         // Identifiers / Constants
-        [/[a-zA-Z_]\w*/, {
-          cases: {
-            '@keywords': 'keyword',
-            '@specialConstants': 'constant.language',
-            '@default': 'identifier'
+        [
+          /[a-zA-Z_]\w*/,
+          {
+            cases: {
+              '@keywords': 'keyword',
+              '@specialConstants': 'constant.language',
+              '@default': 'identifier'
+            }
           }
-        }],
+        ],
 
         // Delimiters & punctuation
         [/[{}()\[\]]/, '@brackets'],
@@ -118,9 +147,7 @@ export function registerJBeamLanguage(monaco) {
         { include: '@whitespace' }
       ],
 
-      whitespace: [
-        [/[ \t\r\n]+/, 'white']
-      ],
+      whitespace: [[/[ \t\r\n]+/, 'white']],
 
       comment: [
         [/[^\/*]+/, 'comment'],
@@ -179,4 +206,3 @@ export default {
   JBEAM_LANGUAGE_ID,
   registerJBeamLanguage
 };
-

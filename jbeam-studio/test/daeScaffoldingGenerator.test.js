@@ -65,8 +65,8 @@ export function runDaeScaffoldingTests() {
   // Test 1: Submesh Extraction from Collada XML
   const submeshes = extractSubmeshesFromDae(SAMPLE_COLLADA_DAE);
   assert.strictEqual(submeshes.length, 6, `Expected 6 submeshes, got ${submeshes.length}`);
-  
-  const names = submeshes.map(s => s.name);
+
+  const names = submeshes.map((s) => s.name);
   assert.ok(names.includes('chassis_frame'), 'Should extract chassis_frame');
   assert.ok(names.includes('hood'), 'Should extract hood');
   assert.ok(names.includes('door_FL'), 'Should extract door_FL');
@@ -116,17 +116,32 @@ export function runDaeScaffoldingTests() {
 
   // Verify child part files (neatly placed in parts/ subfolder)
   assert.ok(result.files['parts/hyperion_hood.jbeam'], 'Must generate parts/hyperion_hood.jbeam');
-  assert.ok(result.files['parts/hyperion_door_FL.jbeam'], 'Must generate parts/hyperion_door_FL.jbeam');
-  assert.ok(result.files['parts/hyperion_door_FR.jbeam'], 'Must generate parts/hyperion_door_FR.jbeam');
-  assert.ok(result.files['parts/hyperion_bumper_F.jbeam'], 'Must generate parts/hyperion_bumper_F.jbeam');
-  assert.ok(result.files['parts/hyperion_windshield_glass.jbeam'], 'Must generate parts/hyperion_windshield_glass.jbeam');
+  assert.ok(
+    result.files['parts/hyperion_door_FL.jbeam'],
+    'Must generate parts/hyperion_door_FL.jbeam'
+  );
+  assert.ok(
+    result.files['parts/hyperion_door_FR.jbeam'],
+    'Must generate parts/hyperion_door_FR.jbeam'
+  );
+  assert.ok(
+    result.files['parts/hyperion_bumper_F.jbeam'],
+    'Must generate parts/hyperion_bumper_F.jbeam'
+  );
+  assert.ok(
+    result.files['parts/hyperion_windshield_glass.jbeam'],
+    'Must generate parts/hyperion_windshield_glass.jbeam'
+  );
   console.log('✓ Test 3: Full modular scaffolding file tree generation passed.');
 
   // Test 4: Flexbody Bindings & Parse Cleanliness
   // Verify hood file flexbody binding
   const hoodJBeam = result.files['parts/hyperion_hood.jbeam'];
-  assert.ok(hoodJBeam.includes('["hood", ["hyperion_hood"]]'), 'Hood file must bind exact submesh name "hood"');
-  
+  assert.ok(
+    hoodJBeam.includes('["hood", ["hyperion_hood"]]'),
+    'Hood file must bind exact submesh name "hood"'
+  );
+
   // Parse with official parser
   const rawDecoded = decodeWithMeta(hoodJBeam).data;
   const rawHood = rawDecoded['hyperion_hood'];
@@ -145,7 +160,10 @@ export function runDaeScaffoldingTests() {
   const bodyJBeam = result.files['hyperion_body.jbeam'];
   assert.ok(bodyJBeam.includes('"slots": ['), 'Must use valid "slots" table (not "slots2")');
   assert.ok(!bodyJBeam.includes('"slots2":'), 'Must NOT contain invalid "slots2"');
-  assert.ok(bodyJBeam.includes('["chassis_frame", ["hyperion_body"]]'), 'Body file must bind root submesh');
+  assert.ok(
+    bodyJBeam.includes('["chassis_frame", ["hyperion_body"]]'),
+    'Body file must bind root submesh'
+  );
   const [parsedBodyData, bodyDiag] = processAllParts(decodeWithMeta(bodyJBeam).data);
   assert.ok(parsedBodyData['hyperion_body'], 'Body jbeam must parse into valid AST');
   assert.strictEqual(bodyDiag.length, 0, 'Body JBeam must have 0 TableSchema validation errors');
@@ -187,7 +205,10 @@ export function runDaeScaffoldingTests() {
   const fileKeys = Object.keys(percheronResult.files);
   assert.ok(fileKeys.includes('percheron.jbeam'));
   assert.ok(fileKeys.includes('percheron_body.jbeam'));
-  assert.ok(fileKeys.includes('parts/percheron_percheron_midlift_steering.jbeam') || fileKeys.includes('parts/percheron_midlift_steering.jbeam'));
+  assert.ok(
+    fileKeys.includes('parts/percheron_percheron_midlift_steering.jbeam') ||
+      fileKeys.includes('parts/percheron_midlift_steering.jbeam')
+  );
   assert.ok(fileKeys.length <= 6, `Expected ~5 clean files, got ${fileKeys.length}`);
 
   // Verify all 71 body-bound meshes are listed in percheron_body.jbeam
@@ -196,8 +217,14 @@ export function runDaeScaffoldingTests() {
   assert.ok(bodyText.includes('"Cylinder_0"'));
   assert.ok(!bodyText.includes('"slots2":'));
   const [perchBodyData, perchDiag] = processAllParts(decodeWithMeta(bodyText).data);
-  assert.strictEqual(perchDiag.length, 0, 'Percheron body must have 0 TableSchema validation errors');
-  console.log('✓ Test 6: High-submesh generic fragment consolidation passed (72 meshes consolidated into 1 clean body).');
+  assert.strictEqual(
+    perchDiag.length,
+    0,
+    'Percheron body must have 0 TableSchema validation errors'
+  );
+  console.log(
+    '✓ Test 6: High-submesh generic fragment consolidation passed (72 meshes consolidated into 1 clean body).'
+  );
 
   // Test 7: Categorized Folder Layout & Variant Disambiguation (Pickup test case)
   const syntheticComprehensiveDae = `<?xml version="1.0" encoding="utf-8"?>
@@ -240,52 +267,125 @@ export function runDaeScaffoldingTests() {
   const catFiles = Object.keys(catResult.files);
 
   // 1. Verify Clean Categorized Subfolders
-  assert.ok(catFiles.includes('bumpers/front/pickup_bumper_F.jbeam'), 'Must create bumpers/front/pickup_bumper_F.jbeam');
-  assert.ok(catFiles.includes('bumpers/front/pickup_bumper_F_tube.jbeam'), 'Must create bumpers/front/pickup_bumper_F_tube.jbeam');
-  assert.ok(catFiles.includes('bumpers/front/pickup_bumper_F_offroad.jbeam'), 'Must create bumpers/front/pickup_bumper_F_offroad.jbeam');
-  assert.ok(catFiles.includes('bumpers/rear/pickup_bumper_R.jbeam'), 'Must create bumpers/rear/pickup_bumper_R.jbeam');
-  assert.ok(catFiles.includes('bumpers/rear/pickup_bumper_R_facelift_heavy.jbeam'), 'Rear bumper heavy facelift MUST be in bumpers/rear, NEVER bumpers/front');
-  assert.ok(catFiles.includes('doors/pickup_door_FL.jbeam'), 'Must create doors/pickup_door_FL.jbeam');
-  assert.ok(catFiles.includes('doors/pickup_door_FR.jbeam'), 'Must create doors/pickup_door_FR.jbeam');
-  assert.ok(catFiles.includes('fenders/pickup_fender_FL.jbeam'), 'Must create fenders/pickup_fender_FL.jbeam');
-  assert.ok(catFiles.includes('fenders/pickup_fender_FR.jbeam'), 'Must create fenders/pickup_fender_FR.jbeam');
+  assert.ok(
+    catFiles.includes('bumpers/front/pickup_bumper_F.jbeam'),
+    'Must create bumpers/front/pickup_bumper_F.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('bumpers/front/pickup_bumper_F_tube.jbeam'),
+    'Must create bumpers/front/pickup_bumper_F_tube.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('bumpers/front/pickup_bumper_F_offroad.jbeam'),
+    'Must create bumpers/front/pickup_bumper_F_offroad.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('bumpers/rear/pickup_bumper_R.jbeam'),
+    'Must create bumpers/rear/pickup_bumper_R.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('bumpers/rear/pickup_bumper_R_facelift_heavy.jbeam'),
+    'Rear bumper heavy facelift MUST be in bumpers/rear, NEVER bumpers/front'
+  );
+  assert.ok(
+    catFiles.includes('doors/pickup_door_FL.jbeam'),
+    'Must create doors/pickup_door_FL.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('doors/pickup_door_FR.jbeam'),
+    'Must create doors/pickup_door_FR.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('fenders/pickup_fender_FL.jbeam'),
+    'Must create fenders/pickup_fender_FL.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('fenders/pickup_fender_FR.jbeam'),
+    'Must create fenders/pickup_fender_FR.jbeam'
+  );
   assert.ok(catFiles.includes('hood/pickup_hood.jbeam'), 'Must create hood/pickup_hood.jbeam');
-  assert.ok(catFiles.includes('tailgate/pickup_tailgate.jbeam'), 'Must create tailgate/pickup_tailgate.jbeam');
-  assert.ok(catFiles.includes('lighting/pickup_headlights.jbeam'), 'Must create lighting/pickup_headlights.jbeam');
-  assert.ok(catFiles.includes('lighting/pickup_taillights.jbeam'), 'Must create lighting/pickup_taillights.jbeam');
-  assert.ok(catFiles.includes('mirrors/pickup_mirror_L.jbeam'), 'Must create mirrors/pickup_mirror_L.jbeam');
-  assert.ok(catFiles.includes('mirrors/pickup_mirror_R.jbeam'), 'Must create mirrors/pickup_mirror_R.jbeam');
-  assert.ok(catFiles.includes('suspension/pickup_suspension_F.jbeam'), 'Must create suspension/pickup_suspension_F.jbeam');
-  assert.ok(catFiles.includes('suspension/pickup_suspension_R.jbeam'), 'Must create suspension/pickup_suspension_R.jbeam');
-  assert.ok(catFiles.includes('exhaust/pickup_exhaust.jbeam'), 'Must create exhaust/pickup_exhaust.jbeam');
+  assert.ok(
+    catFiles.includes('tailgate/pickup_tailgate.jbeam'),
+    'Must create tailgate/pickup_tailgate.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('lighting/pickup_headlights.jbeam'),
+    'Must create lighting/pickup_headlights.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('lighting/pickup_taillights.jbeam'),
+    'Must create lighting/pickup_taillights.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('mirrors/pickup_mirror_L.jbeam'),
+    'Must create mirrors/pickup_mirror_L.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('mirrors/pickup_mirror_R.jbeam'),
+    'Must create mirrors/pickup_mirror_R.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('suspension/pickup_suspension_F.jbeam'),
+    'Must create suspension/pickup_suspension_F.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('suspension/pickup_suspension_R.jbeam'),
+    'Must create suspension/pickup_suspension_R.jbeam'
+  );
+  assert.ok(
+    catFiles.includes('exhaust/pickup_exhaust.jbeam'),
+    'Must create exhaust/pickup_exhaust.jbeam'
+  );
   assert.ok(catFiles.includes('bed/pickup_bed.jbeam'), 'Must create bed/pickup_bed.jbeam');
 
   // 2. Verify Shared slotType for Front Bumpers
   const fbTube = catResult.files['bumpers/front/pickup_bumper_F_tube.jbeam'];
-  assert.ok(fbTube.includes('"slotType": "pickup_bumper_F"'), 'Tube bumper must share slotType pickup_bumper_F');
+  assert.ok(
+    fbTube.includes('"slotType": "pickup_bumper_F"'),
+    'Tube bumper must share slotType pickup_bumper_F'
+  );
   const fbOffroad = catResult.files['bumpers/front/pickup_bumper_F_offroad.jbeam'];
-  assert.ok(fbOffroad.includes('"slotType": "pickup_bumper_F"'), 'Offroad bumper must share slotType pickup_bumper_F');
-  assert.ok(fbOffroad.includes('"pickup_plate_bumper_F_shackle_L"'), 'Offroad bumper must include shackle attachment');
+  assert.ok(
+    fbOffroad.includes('"slotType": "pickup_bumper_F"'),
+    'Offroad bumper must share slotType pickup_bumper_F'
+  );
+  assert.ok(
+    fbOffroad.includes('"pickup_plate_bumper_F_shackle_L"'),
+    'Offroad bumper must include shackle attachment'
+  );
 
   // 3. Verify Body Slots Consolidation (Only 1 slot for Front Bumper, not 3!)
   const catBodyJBeam = catResult.files['pickup_body.jbeam'];
   const bumperSlotsCount = (catBodyJBeam.match(/"pickup_bumper_F"/g) || []).length;
-  assert.strictEqual(bumperSlotsCount, 2, 'Body slots must declare pickup_bumper_F once (type and default)');
+  assert.strictEqual(
+    bumperSlotsCount,
+    2,
+    'Body slots must declare pickup_bumper_F once (type and default)'
+  );
 
   // 4. Verify Bilateral Symmetrical Nodes for Doors
   const doorFL = catResult.files['doors/pickup_door_FL.jbeam'];
   const doorFR = catResult.files['doors/pickup_door_FR.jbeam'];
-  assert.ok(doorFL.includes('["d1l", 0.82') || doorFL.includes('["d1l",  0.82'), 'Left door must have positive posX');
+  assert.ok(
+    doorFL.includes('["d1l", 0.82') || doorFL.includes('["d1l",  0.82'),
+    'Left door must have positive posX'
+  );
   assert.ok(doorFR.includes('["d1r", -0.82'), 'Right door must have mirrored negative posX');
 
   // 5. Verify All Generated Files Parse Cleanly with 0 Schema Errors
   for (const [fName, content] of Object.entries(catResult.files)) {
     if (fName.endsWith('.jbeam')) {
       const [parsed, diag] = processAllParts(decodeWithMeta(content).data);
-      assert.strictEqual(diag.length, 0, `File ${fName} must have 0 validation errors: ${JSON.stringify(diag)}`);
+      assert.strictEqual(
+        diag.length,
+        0,
+        `File ${fName} must have 0 validation errors: ${JSON.stringify(diag)}`
+      );
     }
   }
-  console.log('✓ Test 7: Categorized Folder Layout, Variant Disambiguation & Bilateral Symmetry passed.');
+  console.log(
+    '✓ Test 7: Categorized Folder Layout, Variant Disambiguation & Bilateral Symmetry passed.'
+  );
 
   console.log('All DAE Scaffolding Generator tests passed successfully!\n');
 }

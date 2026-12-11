@@ -17,7 +17,23 @@
     "package:store": "vite build && electron-builder --win appx --publish never",
     "package:zip": "electron-builder --win zip",
     "package:dir": "electron-builder --win dir",
-    "test": "node test/runner.js"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:legacy": "node test/runner.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "cd .. && husky jbeam-studio/.husky"
+  },
+  "lint-staged": {
+    "*.{js,jsx,cjs,mjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{css,json,md,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "build": {
     "appId": "com.beamng.jbeameditor",
@@ -63,11 +79,21 @@
     "three": "^0.160.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "electron": "^34.2.0",
     "electron-builder": "^25.1.8",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "vite": "^6.1.1",
+    "vitest": "^5.1.2",
     "wait-on": "^8.0.2"
   }
 }

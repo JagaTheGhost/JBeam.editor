@@ -1,0 +1,87 @@
+name: Issue Triage & Duplicate Finder
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  find-similar-issues:
+    name: Suggest Similar / Duplicate Issues
+    runs-on: ubuntu-latest
+    steps:
+      - name: Search for similar existing issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const { owner, repo } = context.repo;
+
+            // 1. Auto-label Microsoft Store vs Portable builds from issue body
+            const bodyLower = (issue.body || '').toLowerCase();
+            const autoLabels = [];
+            if (bodyLower.includes('microsoft store') || bodyLower.includes('ms store') || bodyLower.includes('appx')) {
+              autoLabels.push('microsoft-store');
+            } else if (bodyLower.includes('portable') || bodyLower.includes('.zip')) {
+              autoLabels.push('portable');
+            }
+            if (autoLabels.length > 0) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: autoLabels
+              });
+            }
+
+            // 2. Search for similar / duplicate issues
+            const rawTitle = (issue.title || '')
+              .replace(/^\[(Bug|Parser|Perf\/Crash|Question|Feature)\]:\s*/i, '')
+              .trim();
+
+            const stopWords = new Set([
+              'the', 'and', 'for', 'with', 'that', 'this', 'from', 'when', 'does',
+              'not', 'cant', 'cannot', 'issue', 'bug', 'error', 'help', 'how', 'why',
+              'what', 'jbeam', 'editor', 'studio', 'app', 'file', 'files'
+            ]);
+
+            const keywords = rawTitle
+              .toLowerCase()
+              .replace(/[^a-z0-9\s]/g, ' ')
+              .split(/\s+/)
+              .filter((w) => w.length >= 3 && !stopWords.has(w))
+              .slice(0, 5);
+
+            if (keywords.length === 0) return;
+
+            const query = `repo:${owner}/${repo} is:issue ${keywords.join(' ')}`;
+
+            const res = await github.rest.search.issuesAndPullRequests({
+              q: query,
+              per_page: 6
+            });
+
+            const matches = (res.data.items || [])
+              .filter((item) => item.number !== issue.number)
+              .slice(0, 5);
+
+            if (matches.length === 0) return;
+
+            const lines = matches.map(
+              (m) => `- #${m.number} (${m.state}) — ${m.title}`
+            );
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: issue.number,
+              body: [
+                'Thanks for opening this issue! Here are some existing issues that may be related or duplicates:',
+                '',
+                ...lines,
+                '',
+                '_If one of these already covers your report, feel free to add your details there and close this issue._'
+              ].join('\n')
+            });

@@ -24,15 +24,27 @@ export function runSimConnectionTests() {
     const expectedLength = Buffer.byteLength(expectedJson, 'utf8') + 1; // +1 for null
     const headerLength = encoded.readUInt32LE(4);
 
-    assert.strictEqual(headerLength, expectedLength, 'Header length field must match JSON byteLength + 1');
-    assert.strictEqual(encoded.length, 8 + expectedLength, 'Total buffer length must be 8 + payload length');
-    
+    assert.strictEqual(
+      headerLength,
+      expectedLength,
+      'Header length field must match JSON byteLength + 1'
+    );
+    assert.strictEqual(
+      encoded.length,
+      8 + expectedLength,
+      'Total buffer length must be 8 + payload length'
+    );
+
     // Check trailing null byte
     assert.strictEqual(encoded[encoded.length - 1], 0, 'Last byte must be null terminator');
 
     // Check payload
     const decodedPayload = encoded.toString('utf8', 8, encoded.length - 1);
-    assert.deepStrictEqual(JSON.parse(decodedPayload), testPayload, 'Decoded JSON payload must match original');
+    assert.deepStrictEqual(
+      JSON.parse(decodedPayload),
+      testPayload,
+      'Decoded JSON payload must match original'
+    );
 
     console.log('✓ Test 1: Wire protocol message encoding (BN01 framing) passed.');
   }
@@ -75,14 +87,26 @@ export function runSimConnectionTests() {
     const chunk3 = combined.slice(buf1.length + 5); // Completes msg2
 
     sim.onRawData(chunk1);
-    assert.strictEqual(receivedMessages.length, 0, 'No complete messages should have been parsed from chunk 1');
+    assert.strictEqual(
+      receivedMessages.length,
+      0,
+      'No complete messages should have been parsed from chunk 1'
+    );
 
     sim.onRawData(chunk2);
-    assert.strictEqual(receivedMessages.length, 1, 'First message should be decoded once chunk 2 arrives');
+    assert.strictEqual(
+      receivedMessages.length,
+      1,
+      'First message should be decoded once chunk 2 arrives'
+    );
     assert.strictEqual(receivedMessages[0].cmd, 'siminfo');
 
     sim.onRawData(chunk3);
-    assert.strictEqual(receivedMessages.length, 2, 'Second message should be decoded when chunk 3 arrives');
+    assert.strictEqual(
+      receivedMessages.length,
+      2,
+      'Second message should be decoded when chunk 3 arrives'
+    );
     assert.strictEqual(receivedMessages[1].cmd, 'playerVehicleInfo');
 
     assert.strictEqual(sim.status, 'connected');
@@ -114,9 +138,23 @@ export function runSimConnectionTests() {
     assert.strictEqual(result.status, 'connected');
 
     // Should have sent direct reload command and Lua fallbacks
-    assert(sentData.some(d => d.cmd === 'reloadVehicle'), 'Should send reloadVehicle command');
-    assert(sentData.some(d => d.cmd === 'exec' && d.code && d.code.includes('extensions.core_vehicle_manager.reloadActiveVehicle')), 'Should send GE Lua reloadActiveVehicle');
-    assert(sentData.some(d => d.cmd === 'exec' && d.code && d.code.includes('be:reloadVehicle')), 'Should send be:reloadVehicle fallback');
+    assert(
+      sentData.some((d) => d.cmd === 'reloadVehicle'),
+      'Should send reloadVehicle command'
+    );
+    assert(
+      sentData.some(
+        (d) =>
+          d.cmd === 'exec' &&
+          d.code &&
+          d.code.includes('extensions.core_vehicle_manager.reloadActiveVehicle')
+      ),
+      'Should send GE Lua reloadActiveVehicle'
+    );
+    assert(
+      sentData.some((d) => d.cmd === 'exec' && d.code && d.code.includes('be:reloadVehicle')),
+      'Should send be:reloadVehicle fallback'
+    );
 
     console.log('✓ Test 3: Active vehicle reload trigger dispatch passed.');
   }

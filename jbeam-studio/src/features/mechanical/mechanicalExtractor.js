@@ -28,13 +28,13 @@ function normalizeBreakGroupText(bg) {
   if (!bg) return null;
   if (typeof bg === 'string') return bg.trim() || null;
   if (Array.isArray(bg)) {
-    const strs = bg.filter(v => typeof v === 'string' && v.trim());
+    const strs = bg.filter((v) => typeof v === 'string' && v.trim());
     return strs.length > 0 ? strs.join(', ') : null;
   }
   if (typeof bg === 'object') {
     const strs = Object.keys(bg)
-      .filter(k => k !== '__meta' && typeof bg[k] === 'string' && bg[k].trim())
-      .map(k => bg[k].trim());
+      .filter((k) => k !== '__meta' && typeof bg[k] === 'string' && bg[k].trim())
+      .map((k) => bg[k].trim());
     return strs.length > 0 ? strs.join(', ') : null;
   }
   return String(bg);
@@ -42,8 +42,12 @@ function normalizeBreakGroupText(bg) {
 
 function detectAxleFromNames(...names) {
   const joined = names.filter(Boolean).join(' ').toLowerCase();
-  if (/(^|[_\s])(f|fa\d*|2fa\d*|sw\d*|2sw\d*)($|[_\s\d])|front|_fl\b|_fr\b|\bf[whx]\d/i.test(joined)) return 'front';
-  if (/(^|[_\s])(r|ra\d*|r1|r2|tag|pusher)($|[_\s\d])|rear|_rl\b|_rr\b|\br[whx]\d/i.test(joined)) return 'rear';
+  if (
+    /(^|[_\s])(f|fa\d*|2fa\d*|sw\d*|2sw\d*)($|[_\s\d])|front|_fl\b|_fr\b|\bf[whx]\d/i.test(joined)
+  )
+    return 'front';
+  if (/(^|[_\s])(r|ra\d*|r1|r2|tag|pusher)($|[_\s\d])|rear|_rl\b|_rr\b|\br[whx]\d/i.test(joined))
+    return 'rear';
   return 'other';
 }
 
@@ -51,13 +55,20 @@ function normalizeBeamTypeStr(bt) {
   if (bt === undefined || bt === null || bt === '') return '|NORMAL';
   if (typeof bt === 'number') {
     switch (bt) {
-      case 1: return '|ANISOTROPIC';
-      case 2: return '|BOUNDED';
-      case 3: return '|PRESSURED';
-      case 4: return '|LBEAM';
-      case 6: return '|HYDRO';
-      case 7: return '|SUPPORT';
-      default: return '|NORMAL';
+      case 1:
+        return '|ANISOTROPIC';
+      case 2:
+        return '|BOUNDED';
+      case 3:
+        return '|PRESSURED';
+      case 4:
+        return '|LBEAM';
+      case 6:
+        return '|HYDRO';
+      case 7:
+        return '|SUPPORT';
+      default:
+        return '|NORMAL';
     }
   }
   return String(bt).trim().toUpperCase();
@@ -96,7 +107,7 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
   // 1. Extract Powertrain DAG
   const graph = parsePowertrainGraph(jbeamParts);
   const devicesList = Object.values(graph.devices || {});
-  const knownDeviceNames = new Set(devicesList.map(d => d.name));
+  const knownDeviceNames = new Set(devicesList.map((d) => d.name));
 
   const hydrosList = [];
   const mountsList = [];
@@ -122,17 +133,21 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     brakes: new Set()
   };
 
-  const POWERTRAIN_PART_RE = /engine|ecu|intake|exhaust|turbo|supercharger|nitrous|n2o|clutch|torqueconverter|trans|gearbox|transfercase|diff|driveshaft|halfshaft|radiator|oilpan|oilcooler|intercooler|fueltank|flywheel|header|engbay/i;
-  const SUSP_PART_RE = /susp|strut|coilover|shock|spring|swaybar|antiroll|subframe|steering|steer|hub|knuckle|spindle|wishbone|controlarm|trailingarm|axle|brake|caliper|rotor|wheel|tire|tyre/i;
+  const POWERTRAIN_PART_RE =
+    /engine|ecu|intake|exhaust|turbo|supercharger|nitrous|n2o|clutch|torqueconverter|trans|gearbox|transfercase|diff|driveshaft|halfshaft|radiator|oilpan|oilcooler|intercooler|fueltank|flywheel|header|engbay/i;
+  const SUSP_PART_RE =
+    /susp|strut|coilover|shock|spring|swaybar|antiroll|subframe|steering|steer|hub|knuckle|spindle|wishbone|controlarm|trailingarm|axle|brake|caliper|rotor|wheel|tire|tyre/i;
   const BRAKE_WHEEL_RE = /brake|caliper|rotor|disc|pad|wheel|tire|tyre|rim|hub/i;
 
-  const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
+  const partKeys = Object.keys(jbeamParts).filter((k) => k !== '__meta');
 
   for (const partKey of partKeys) {
     const part = jbeamParts[partKey];
     if (!part || typeof part !== 'object') continue;
     const filePath = part.__filePath || part.filePath || null;
-    const slotTypeStr = Array.isArray(part.slotType) ? part.slotType.join(' ') : String(part.slotType || '');
+    const slotTypeStr = Array.isArray(part.slotType)
+      ? part.slotType.join(' ')
+      : String(part.slotType || '');
     const partLabel = `${partKey} ${slotTypeStr}`;
 
     const modifiedPtSections = [];
@@ -140,7 +155,9 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       if (secKey === '__meta') continue;
       if (
         knownDeviceNames.has(secKey) ||
-        /^(mainEngine|turbocharger|supercharger|nitrousOxideInjection|vehicleController|gearbox|differential(_.*)?|transfercase(_.*)?|splitter|tCaseRangebox|torsionReactor(_.*)?)$/i.test(secKey)
+        /^(mainEngine|turbocharger|supercharger|nitrousOxideInjection|vehicleController|gearbox|differential(_.*)?|transfercase(_.*)?|splitter|tCaseRangebox|torsionReactor(_.*)?)$/i.test(
+          secKey
+        )
       ) {
         modifiedPtSections.push(secKey);
       }
@@ -148,23 +165,26 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     const hasPtTable = Boolean(part.powertrain && getRowsList(part.powertrain).length > 0);
     const hasEnergy = Boolean(part.energyStorage && getRowsList(part.energyStorage).length > 0);
     const isPowertrainPart = Boolean(
-      hasPtTable ||
-      hasEnergy ||
-      modifiedPtSections.length > 0 ||
-      POWERTRAIN_PART_RE.test(partLabel)
+      hasPtTable || hasEnergy || modifiedPtSections.length > 0 || POWERTRAIN_PART_RE.test(partLabel)
     );
 
     const hasHydros = Boolean(part.hydros && getRowsList(part.hydros).length > 0);
     const hasTorsion = Boolean(part.torsionbars && getRowsList(part.torsionbars).length > 0);
-    const hasRails = Boolean(part.rails && Object.keys(part.rails).some(k => k !== '__meta'));
+    const hasRails = Boolean(part.rails && Object.keys(part.rails).some((k) => k !== '__meta'));
     const hasSlideNodes = Boolean(part.slidenodes && getRowsList(part.slidenodes).length > 0);
     const hasWheels = Boolean(part.pressureWheels || part.hubWheels || part.wheels);
     const isBrakeOrWheelPart = Boolean(hasWheels || BRAKE_WHEEL_RE.test(partLabel));
     const isSuspPart = Boolean(
-      hasHydros || hasTorsion || hasRails || hasSlideNodes ||
-      isBrakeOrWheelPart || SUSP_PART_RE.test(partLabel)
+      hasHydros ||
+      hasTorsion ||
+      hasRails ||
+      hasSlideNodes ||
+      isBrakeOrWheelPart ||
+      SUSP_PART_RE.test(partLabel)
     );
-    const partNodesCount = part.nodes ? Object.keys(part.nodes).filter(k => k !== '__meta').length : 0;
+    const partNodesCount = part.nodes
+      ? Object.keys(part.nodes).filter((k) => k !== '__meta').length
+      : 0;
     const collectSuspArms = Boolean(
       (SUSP_PART_RE.test(partLabel) && !BRAKE_WHEEL_RE.test(partLabel)) ||
       ((hasHydros || hasTorsion || hasSlideNodes) && partNodesCount < 140)
@@ -178,7 +198,9 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
         if (!id1 || !id2) continue;
 
         const opts = Array.isArray(row)
-          ? (typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1]) ? row[row.length - 1] : {})
+          ? typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1])
+            ? row[row.length - 1]
+            : {}
           : row;
 
         mechanicalNodeNames.add(id1);
@@ -187,11 +209,20 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
           id1,
           id2,
           beamName: opts.beamName || `hydro_${id1}_${id2}`,
-          factor: opts.factor !== undefined && !isNaN(Number(opts.factor)) ? Number(opts.factor) : 1.0,
-          inRate: opts.inRate !== undefined && !isNaN(Number(opts.inRate)) ? Number(opts.inRate) : 1.25,
-          outRate: opts.outRate !== undefined && !isNaN(Number(opts.outRate)) ? Number(opts.outRate) : 1.25,
-          inLimit: opts.inLimit !== undefined && !isNaN(Number(opts.inLimit)) ? Number(opts.inLimit) : 0,
-          outLimit: opts.outLimit !== undefined && !isNaN(Number(opts.outLimit)) ? Number(opts.outLimit) : 0,
+          factor:
+            opts.factor !== undefined && !isNaN(Number(opts.factor)) ? Number(opts.factor) : 1.0,
+          inRate:
+            opts.inRate !== undefined && !isNaN(Number(opts.inRate)) ? Number(opts.inRate) : 1.25,
+          outRate:
+            opts.outRate !== undefined && !isNaN(Number(opts.outRate))
+              ? Number(opts.outRate)
+              : 1.25,
+          inLimit:
+            opts.inLimit !== undefined && !isNaN(Number(opts.inLimit)) ? Number(opts.inLimit) : 0,
+          outLimit:
+            opts.outLimit !== undefined && !isNaN(Number(opts.outLimit))
+              ? Number(opts.outLimit)
+              : 0,
           steeringWheelLock: opts.steeringWheelLock || null,
           beamSpring: opts.beamSpring !== undefined ? Number(opts.beamSpring) : null,
           beamDamp: opts.beamDamp !== undefined ? Number(opts.beamDamp) : null,
@@ -220,17 +251,21 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
         if (!id1 || !id2) continue;
 
         const inlineOptions = Array.isArray(row)
-          ? (typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1]) ? row[row.length - 1] : {})
+          ? typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1])
+            ? row[row.length - 1]
+            : {}
           : row;
 
-        const rawBg = inlineOptions.breakGroup !== undefined ? inlineOptions.breakGroup : currentBreakGroup;
+        const rawBg =
+          inlineOptions.breakGroup !== undefined ? inlineOptions.breakGroup : currentBreakGroup;
         const bg = normalizeBreakGroupText(rawBg);
-        const eg = normalizeBreakGroupText(inlineOptions.engineGroup !== undefined ? inlineOptions.engineGroup : currentEngineGroup);
+        const eg = normalizeBreakGroupText(
+          inlineOptions.engineGroup !== undefined ? inlineOptions.engineGroup : currentEngineGroup
+        );
         const normType = normalizeBeamTypeStr(inlineOptions.beamType);
 
         const isMountLike = Boolean(
-          (bg && /mount|engine|trans|subframe_mount|engmount/i.test(bg)) ||
-          (eg && eg.length > 0)
+          (bg && /mount|engine|trans|subframe_mount|engmount/i.test(bg)) || (eg && eg.length > 0)
         );
 
         if (isMountLike) {
@@ -243,7 +278,8 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
             engineGroup: eg || null,
             beamSpring: inlineOptions.beamSpring !== undefined ? inlineOptions.beamSpring : null,
             beamDamp: inlineOptions.beamDamp !== undefined ? inlineOptions.beamDamp : null,
-            beamStrength: inlineOptions.beamStrength !== undefined ? inlineOptions.beamStrength : null,
+            beamStrength:
+              inlineOptions.beamStrength !== undefined ? inlineOptions.beamStrength : null,
             beamDeform: inlineOptions.beamDeform !== undefined ? inlineOptions.beamDeform : null,
             partName: partKey,
             filePath,
@@ -252,26 +288,46 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
         }
 
         if (normType === '|BOUNDED' || normType === '|SUPPORT' || normType === '|ANISOTROPIC') {
-          const beamLabel = inlineOptions.name || inlineOptions.beamName || (
-            normType === '|BOUNDED' ? `Shock/Spring ${id1} ↔ ${id2}` :
-            normType === '|SUPPORT' ? `Bumpstop/Limit ${id1} ↔ ${id2}` :
-            `Aniso ${id1} ↔ ${id2}`
-          );
+          const beamLabel =
+            inlineOptions.name ||
+            inlineOptions.beamName ||
+            (normType === '|BOUNDED'
+              ? `Shock/Spring ${id1} ↔ ${id2}`
+              : normType === '|SUPPORT'
+                ? `Bumpstop/Limit ${id1} ↔ ${id2}`
+                : `Aniso ${id1} ↔ ${id2}`);
           const itemObj = {
-            kind: normType === '|BOUNDED' ? 'bounded' : (normType === '|SUPPORT' ? 'support' : 'aniso'),
+            kind:
+              normType === '|BOUNDED' ? 'bounded' : normType === '|SUPPORT' ? 'support' : 'aniso',
             subType: normType,
             axle: detectAxleFromNames(partKey, id1, id2, beamLabel),
             name: beamLabel,
             id1,
             id2,
             boundNodes: [id1, id2],
-            beamSpring: inlineOptions.beamSpring !== undefined ? Number(inlineOptions.beamSpring) : null,
+            beamSpring:
+              inlineOptions.beamSpring !== undefined ? Number(inlineOptions.beamSpring) : null,
             beamDamp: inlineOptions.beamDamp !== undefined ? Number(inlineOptions.beamDamp) : null,
-            beamLimitSpring: inlineOptions.beamLimitSpring !== undefined ? Number(inlineOptions.beamLimitSpring) : null,
-            beamLimitDamp: inlineOptions.beamLimitDamp !== undefined ? Number(inlineOptions.beamLimitDamp) : null,
-            beamPrecompression: inlineOptions.beamPrecompression !== undefined ? Number(inlineOptions.beamPrecompression) : null,
-            longBoundRange: inlineOptions.longBoundRange !== undefined ? Number(inlineOptions.longBoundRange) : null,
-            shortBoundRange: inlineOptions.shortBoundRange !== undefined ? Number(inlineOptions.shortBoundRange) : null,
+            beamLimitSpring:
+              inlineOptions.beamLimitSpring !== undefined
+                ? Number(inlineOptions.beamLimitSpring)
+                : null,
+            beamLimitDamp:
+              inlineOptions.beamLimitDamp !== undefined
+                ? Number(inlineOptions.beamLimitDamp)
+                : null,
+            beamPrecompression:
+              inlineOptions.beamPrecompression !== undefined
+                ? Number(inlineOptions.beamPrecompression)
+                : null,
+            longBoundRange:
+              inlineOptions.longBoundRange !== undefined
+                ? Number(inlineOptions.longBoundRange)
+                : null,
+            shortBoundRange:
+              inlineOptions.shortBoundRange !== undefined
+                ? Number(inlineOptions.shortBoundRange)
+                : null,
             partName: partKey,
             filePath,
             __meta: row.__meta || null
@@ -331,30 +387,34 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
           const rawGears = devBlock.gearRatios || devBlock.gears;
           let ratios = [];
           if (Array.isArray(rawGears)) {
-            ratios = rawGears.map(Number).filter(n => Number.isFinite(n) && n > 0);
+            ratios = rawGears.map(Number).filter((n) => Number.isFinite(n) && n > 0);
           } else if (rawGears && typeof rawGears === 'object') {
             ratios = Object.keys(rawGears)
-              .filter(k => k !== '__meta')
-              .map(k => Number(rawGears[k]))
-              .filter(n => Number.isFinite(n) && n > 0);
+              .filter((k) => k !== '__meta')
+              .map((k) => Number(rawGears[k]))
+              .filter((n) => Number.isFinite(n) && n > 0);
           }
           // Prefer primary transmission over auxiliary splitters / 2-speed rangeboxes
           const isAuxRatioDevice = /splitter|range/i.test(`${dev.name} ${partKey}`);
           const shouldReplace =
             ratios.length > 0 &&
-            (
-              !gearboxSpecs ||
+            (!gearboxSpecs ||
               dev.name === gearboxSpecs.name ||
-              (!isAuxRatioDevice && (/splitter|range/i.test(gearboxSpecs.name) || dev.name === 'gearbox' || ratios.length > gearboxSpecs.ratios.length))
-            );
+              (!isAuxRatioDevice &&
+                (/splitter|range/i.test(gearboxSpecs.name) ||
+                  dev.name === 'gearbox' ||
+                  ratios.length > gearboxSpecs.ratios.length)));
           if (shouldReplace) {
             gearboxSpecs = {
               name: dev.name,
               type: dev.type,
               ratios,
               allGears: Array.isArray(rawGears)
-                ? rawGears.filter(v => typeof v === 'number')
-                : Object.keys(rawGears || {}).filter(k => k !== '__meta').map(k => Number(rawGears[k])).filter(Number.isFinite),
+                ? rawGears.filter((v) => typeof v === 'number')
+                : Object.keys(rawGears || {})
+                    .filter((k) => k !== '__meta')
+                    .map((k) => Number(rawGears[k]))
+                    .filter(Number.isFinite),
               partName: partKey
             };
           }
@@ -362,13 +422,23 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
         if (dev.category === 'differential') {
           const ratio = Number(devBlock.gearRatio);
           if (dev.partName === partKey || (Number.isFinite(ratio) && ratio > 0)) {
-            const existingIdx = diffSpecs.findIndex(d => d.name === dev.name);
+            const existingIdx = diffSpecs.findIndex((d) => d.name === dev.name);
             const nextDiff = {
               name: dev.name,
-              diffType: devBlock.diffType || (existingIdx >= 0 ? diffSpecs[existingIdx].diffType : 'open'),
-              gearRatio: Number.isFinite(ratio) && ratio > 0 ? ratio : (existingIdx >= 0 ? diffSpecs[existingIdx].gearRatio : null),
-              lsdPreload: devBlock.lsdPreload ?? (existingIdx >= 0 ? diffSpecs[existingIdx].lsdPreload : undefined),
-              lsdLockCoef: devBlock.lsdLockCoef ?? (existingIdx >= 0 ? diffSpecs[existingIdx].lsdLockCoef : undefined),
+              diffType:
+                devBlock.diffType || (existingIdx >= 0 ? diffSpecs[existingIdx].diffType : 'open'),
+              gearRatio:
+                Number.isFinite(ratio) && ratio > 0
+                  ? ratio
+                  : existingIdx >= 0
+                    ? diffSpecs[existingIdx].gearRatio
+                    : null,
+              lsdPreload:
+                devBlock.lsdPreload ??
+                (existingIdx >= 0 ? diffSpecs[existingIdx].lsdPreload : undefined),
+              lsdLockCoef:
+                devBlock.lsdLockCoef ??
+                (existingIdx >= 0 ? diffSpecs[existingIdx].lsdLockCoef : undefined),
               partName: partKey
             };
             if (existingIdx >= 0) diffSpecs[existingIdx] = nextDiff;
@@ -383,15 +453,21 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       for (const row of getRowsList(part.variables)) {
         if (!row || typeof row !== 'object') continue;
         const varName = Array.isArray(row) ? row[0] : row.name;
-        if (!varName || varName === 'name' || typeof varName !== 'string' || !varName.startsWith('$')) continue;
-        const category = Array.isArray(row) ? (row[3] || 'General') : (row.category || 'General');
+        if (
+          !varName ||
+          varName === 'name' ||
+          typeof varName !== 'string' ||
+          !varName.startsWith('$')
+        )
+          continue;
+        const category = Array.isArray(row) ? row[3] || 'General' : row.category || 'General';
         const defVal = Array.isArray(row) ? Number(row[4]) : Number(row.default);
         const minVal = Array.isArray(row) ? Number(row[5]) : Number(row.min);
         const maxVal = Array.isArray(row) ? Number(row[6]) : Number(row.max);
         variablesList.push({
           name: varName,
-          title: Array.isArray(row) ? (row[7] || varName) : (row.title || varName),
-          unit: Array.isArray(row) ? (row[2] || '') : (row.unit || ''),
+          title: Array.isArray(row) ? row[7] || varName : row.title || varName,
+          unit: Array.isArray(row) ? row[2] || '' : row.unit || '',
           category: String(category),
           defaultVal: Number.isFinite(defVal) ? defVal : 0,
           minVal: Number.isFinite(minVal) ? minVal : 0,
@@ -409,7 +485,7 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       if (!sec || typeof sec !== 'object') return;
       for (const row of getRowsList(sec)) {
         if (!row) continue;
-        const meshName = Array.isArray(row) ? row[0] : (row.mesh || row[0]);
+        const meshName = Array.isArray(row) ? row[0] : row.mesh || row[0];
         if (typeof meshName === 'string' && meshName.trim() && meshName.toLowerCase() !== 'mesh') {
           partFlexbodyMeshes.push(meshName.trim());
         }
@@ -421,7 +497,10 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     for (const meshName of partFlexbodyMeshes) {
       const lower = meshName.toLowerCase();
       const nameIsPow = POWERTRAIN_PART_RE.test(lower);
-      const nameIsSusp = /susp|steering|strut|spring|shock|swaybar|subframe|arm|knuckle|rack|coilover|stabilizer|wishbone/i.test(lower);
+      const nameIsSusp =
+        /susp|steering|strut|spring|shock|swaybar|subframe|arm|knuckle|rack|coilover|stabilizer|wishbone/i.test(
+          lower
+        );
       const nameIsBrakeWheel = BRAKE_WHEEL_RE.test(lower);
 
       if (isPowertrainPart || nameIsPow) {
@@ -465,7 +544,7 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     if (part.nodes && typeof part.nodes === 'object') {
       for (const row of getRowsList(part.nodes)) {
         if (!row || typeof row !== 'object') continue;
-        const id = Array.isArray(row) ? row[0] : (row.id || row.name);
+        const id = Array.isArray(row) ? row[0] : row.id || row.name;
         if (typeof id === 'string' && id !== 'id' && id !== 'id:') {
           const nw = Number(Array.isArray(row) ? undefined : row.nodeWeight);
           const py = Number(Array.isArray(row) ? row[2] : (row.posY ?? row.y ?? row.ry ?? 0));
@@ -476,11 +555,17 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
           }
           const lower = id.toLowerCase();
           if (
-            /^e\d+[lr]?$/i.test(lower) || lower.startsWith('eng') ||
+            /^e\d+[lr]?$/i.test(lower) ||
+            lower.startsWith('eng') ||
             lower.startsWith('tra') ||
-            lower.startsWith('rdiff') || lower.startsWith('fdiff') || lower.includes('diff') ||
-            /^s\d+[lr]?$/i.test(lower) || lower.startsWith('fh') || lower.startsWith('rh') ||
-            lower.startsWith('fx') || lower.startsWith('rx')
+            lower.startsWith('rdiff') ||
+            lower.startsWith('fdiff') ||
+            lower.includes('diff') ||
+            /^s\d+[lr]?$/i.test(lower) ||
+            lower.startsWith('fh') ||
+            lower.startsWith('rh') ||
+            lower.startsWith('fx') ||
+            lower.startsWith('rx')
           ) {
             mechanicalNodeNames.add(id);
           }
@@ -581,11 +666,20 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     const boundNodes = [];
     for (const nodeName of mechanicalNodeNames) {
       const lowerNode = nodeName.toLowerCase();
-      if (dev.category === 'engine' && (/^e\d+[lr]?$/i.test(lowerNode) || lowerNode.includes('eng'))) {
+      if (
+        dev.category === 'engine' &&
+        (/^e\d+[lr]?$/i.test(lowerNode) || lowerNode.includes('eng'))
+      ) {
         boundNodes.push(nodeName);
-      } else if (dev.category === 'gearbox' && (lowerNode.startsWith('tra') || lowerNode.includes('trans'))) {
+      } else if (
+        dev.category === 'gearbox' &&
+        (lowerNode.startsWith('tra') || lowerNode.includes('trans'))
+      ) {
         boundNodes.push(nodeName);
-      } else if (dev.category === 'differential' && (lowerNode.startsWith('rd') || lowerNode.startsWith('fd') || lowerNode.includes('diff'))) {
+      } else if (
+        dev.category === 'differential' &&
+        (lowerNode.startsWith('rd') || lowerNode.startsWith('fd') || lowerNode.includes('diff'))
+      ) {
         boundNodes.push(nodeName);
       }
     }
@@ -596,7 +690,7 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       if (pObj.nodes && typeof pObj.nodes === 'object') {
         for (const r of getRowsList(pObj.nodes)) {
           if (!r) continue;
-          const nid = Array.isArray(r) ? r[0] : (r.id || r.name);
+          const nid = Array.isArray(r) ? r[0] : r.id || r.name;
           if (nid && nid !== 'id:' && nid !== 'id' && typeof nid === 'string') {
             boundNodes.push(nid);
           }
@@ -613,7 +707,11 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     }
 
     dev.boundNodes = Array.from(new Set(boundNodes));
-    dev.filePath = dev.filePath || jbeamParts[dev.partName]?.__filePath || jbeamParts[dev.partName]?.filePath || null;
+    dev.filePath =
+      dev.filePath ||
+      jbeamParts[dev.partName]?.__filePath ||
+      jbeamParts[dev.partName]?.filePath ||
+      null;
 
     // Bound submesh
     const boundMeshes = [];
@@ -621,11 +719,17 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       const lowerMesh = mesh.toLowerCase();
       if (dev.category === 'engine' && lowerMesh.includes('engine')) {
         boundMeshes.push(mesh);
-      } else if (dev.category === 'gearbox' && (lowerMesh.includes('trans') || lowerMesh.includes('gearbox'))) {
+      } else if (
+        dev.category === 'gearbox' &&
+        (lowerMesh.includes('trans') || lowerMesh.includes('gearbox'))
+      ) {
         boundMeshes.push(mesh);
       } else if (dev.category === 'differential' && lowerMesh.includes('diff')) {
         boundMeshes.push(mesh);
-      } else if (dev.category === 'shaft' && (lowerMesh.includes('shaft') || lowerMesh.includes('axle'))) {
+      } else if (
+        dev.category === 'shaft' &&
+        (lowerMesh.includes('shaft') || lowerMesh.includes('axle'))
+      ) {
         boundMeshes.push(mesh);
       }
     }
@@ -640,20 +744,30 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
   let rearBrakeTorque = 0;
   for (const b of brakesList) {
     const lbl = `${b.name || ''} ${b.partName || ''}`;
-    if (/^(f|fa|2fa)/i.test(b.name || '') || /_f(?:[lr\d]|\b)|front/i.test(lbl)) frontBrakeTorque += b.brakeTorque || 0;
-    else if (/^(r|ra|tag|pusher)/i.test(b.name || '') || /_r(?:[lr\d]|\b)|rear/i.test(lbl)) rearBrakeTorque += b.brakeTorque || 0;
+    if (/^(f|fa|2fa)/i.test(b.name || '') || /_f(?:[lr\d]|\b)|front/i.test(lbl))
+      frontBrakeTorque += b.brakeTorque || 0;
+    else if (/^(r|ra|tag|pusher)/i.test(b.name || '') || /_r(?:[lr\d]|\b)|rear/i.test(lbl))
+      rearBrakeTorque += b.brakeTorque || 0;
   }
   const totalBrakeTorque = frontBrakeTorque + rearBrakeTorque;
-  const frontBrakePct = totalBrakeTorque > 0 ? Math.round((frontBrakeTorque / totalBrakeTorque) * 1000) / 10 : null;
+  const frontBrakePct =
+    totalBrakeTorque > 0 ? Math.round((frontBrakeTorque / totalBrakeTorque) * 1000) / 10 : null;
   const rearBrakePct = totalBrakeTorque > 0 ? Math.round((100 - frontBrakePct) * 10) / 10 : null;
 
   const calcAxleDynamics = (axleKey, axleMassKg) => {
     const cornerMass = axleMassKg > 10 ? axleMassKg / 2 : 350;
-    const bounded = suspensionList.filter(s => s.kind === 'bounded' && s.axle === axleKey && Number.isFinite(s.beamSpring) && s.beamSpring > 0);
+    const bounded = suspensionList.filter(
+      (s) =>
+        s.kind === 'bounded' &&
+        s.axle === axleKey &&
+        Number.isFinite(s.beamSpring) &&
+        s.beamSpring > 0
+    );
     if (bounded.length === 0) return null;
     const avgK = bounded.reduce((acc, s) => acc + s.beamSpring, 0) / bounded.length;
-    const damped = bounded.filter(s => Number.isFinite(s.beamDamp) && s.beamDamp > 0);
-    const avgC = damped.length > 0 ? damped.reduce((acc, s) => acc + s.beamDamp, 0) / damped.length : 0;
+    const damped = bounded.filter((s) => Number.isFinite(s.beamDamp) && s.beamDamp > 0);
+    const avgC =
+      damped.length > 0 ? damped.reduce((acc, s) => acc + s.beamDamp, 0) / damped.length : 0;
     const freqHz = (1 / (2 * Math.PI)) * Math.sqrt(avgK / cornerMass);
     const zeta = avgC > 0 ? avgC / (2 * Math.sqrt(avgK * cornerMass)) : 0;
     return {
@@ -691,7 +805,7 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       }
     }
   }
-  if (devicesList.length > 0 && !devicesList.some(d => d.category === 'engine')) {
+  if (devicesList.length > 0 && !devicesList.some((d) => d.category === 'engine')) {
     powertrainIssues.push({
       severity: 'info',
       device: null,

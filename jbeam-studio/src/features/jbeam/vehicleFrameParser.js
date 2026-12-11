@@ -88,8 +88,11 @@ export function extractRefNodes(partOrParts, nodesDict = {}) {
     for (const item of rawRefNodes) {
       if (!item) continue;
       if (Array.isArray(item)) {
-        if (!header && item.some(c => typeof c === 'string' && /^(ref|back|left|up)/i.test(stripColon(c)))) {
-          header = item.map(c => stripColon(String(c).toLowerCase().trim()));
+        if (
+          !header &&
+          item.some((c) => typeof c === 'string' && /^(ref|back|left|up)/i.test(stripColon(c)))
+        ) {
+          header = item.map((c) => stripColon(String(c).toLowerCase().trim()));
         } else if (header) {
           const rowObj = {};
           header.forEach((h, idx) => {
@@ -136,7 +139,12 @@ export function extractRefNodes(partOrParts, nodesDict = {}) {
     }
   }
 
-  if (typeof ref !== 'string' || typeof back !== 'string' || typeof left !== 'string' || typeof up !== 'string') {
+  if (
+    typeof ref !== 'string' ||
+    typeof back !== 'string' ||
+    typeof left !== 'string' ||
+    typeof up !== 'string'
+  ) {
     return result;
   }
 
@@ -237,8 +245,11 @@ export function extractCamerasInternal(partOrParts, nodesDict = {}) {
       if (!item) return;
 
       if (Array.isArray(item)) {
-        if (!header && item.some(c => typeof c === 'string' && /^(type|fov|id1)/i.test(stripColon(c)))) {
-          header = item.map(c => stripColon(String(c).toLowerCase().trim()));
+        if (
+          !header &&
+          item.some((c) => typeof c === 'string' && /^(type|fov|id1)/i.test(stripColon(c)))
+        ) {
+          header = item.map((c) => stripColon(String(c).toLowerCase().trim()));
           return;
         }
         if (header) {
@@ -281,10 +292,14 @@ export function extractCamerasInternal(partOrParts, nodesDict = {}) {
       let fov = Number(obj.fov);
       if (isNaN(fov)) fov = 65;
 
-      const anchorIds = [obj.id1, obj.id2, obj.id3, obj.id4, obj.id5, obj.id6].filter(id => typeof id === 'string' && id.trim().length > 0);
+      const anchorIds = [obj.id1, obj.id2, obj.id3, obj.id4, obj.id5, obj.id6].filter(
+        (id) => typeof id === 'string' && id.trim().length > 0
+      );
 
       // Compute anchor centroids
-      let avgX = 0, avgY = 0, avgZ = 0;
+      let avgX = 0,
+        avgY = 0,
+        avgZ = 0;
       let resolvedCount = 0;
       const anchorCoords = [];
 
@@ -301,11 +316,7 @@ export function extractCamerasInternal(partOrParts, nodesDict = {}) {
 
       let worldPos;
       if (resolvedCount > 0) {
-        worldPos = [
-          avgX / resolvedCount + x,
-          avgY / resolvedCount + y,
-          avgZ / resolvedCount + z
-        ];
+        worldPos = [avgX / resolvedCount + x, avgY / resolvedCount + y, avgZ / resolvedCount + z];
       } else {
         worldPos = [x, y, z];
       }

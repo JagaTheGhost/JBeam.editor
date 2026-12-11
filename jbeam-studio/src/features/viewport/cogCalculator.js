@@ -80,8 +80,10 @@ export function calculateMassProperties(nodesDict) {
   const cogZ = weightedZ / totalWeight;
 
   // Calculate longitudinal & lateral bounds to compute statics weight distribution
-  let minY = Infinity, maxY = -Infinity;
-  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity,
+    maxY = -Infinity;
+  let minX = Infinity,
+    maxX = -Infinity;
 
   for (const n of validNodes) {
     if (n.by < minY) minY = n.by;
@@ -201,10 +203,7 @@ export function buildCogMarkerGroup(massProps, visible = false) {
 
   // 3. Subtle Vertical Drop-Line to Ground Plane (y = 0)
   const dropLineGeom = new THREE.BufferGeometry();
-  const dropPositions = new Float32Array([
-    cogPos.x, cogPos.y, cogPos.z,
-    cogPos.x, 0.005, cogPos.z
-  ]);
+  const dropPositions = new Float32Array([cogPos.x, cogPos.y, cogPos.z, cogPos.x, 0.005, cogPos.z]);
   dropLineGeom.setAttribute('position', new THREE.BufferAttribute(dropPositions, 3));
   const dropLineMat = new THREE.LineDashedMaterial({
     color: 0xff6600,
@@ -243,10 +242,7 @@ export function buildCogMarkerGroup(massProps, visible = false) {
 
   // Target Crosshair Axis Lines (+)
   const chGeom = new THREE.BufferGeometry();
-  const chPositions = new Float32Array([
-    -0.20, 0, 0,    0.20, 0, 0,
-    0, 0, -0.20,    0, 0, 0.20
-  ]);
+  const chPositions = new Float32Array([-0.2, 0, 0, 0.2, 0, 0, 0, 0, -0.2, 0, 0, 0.2]);
   chGeom.setAttribute('position', new THREE.BufferAttribute(chPositions, 3));
   const chMat = new THREE.LineBasicMaterial({
     color: 0xff6600,
@@ -385,7 +381,11 @@ export function buildCogMarkerGroup(massProps, visible = false) {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#94a3b8';
       ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-      ctx.fillText(`Lateral: ${massProps.leftWeightPercent}% L / ${100 - massProps.leftWeightPercent}% R`, 300, 118);
+      ctx.fillText(
+        `Lateral: ${massProps.leftWeightPercent}% L / ${100 - massProps.leftWeightPercent}% R`,
+        300,
+        118
+      );
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#fb923c';
@@ -399,7 +399,11 @@ export function buildCogMarkerGroup(massProps, visible = false) {
       const beamngX = -cogPos.x;
       const beamngY = cogPos.z;
       const beamngZ = cogPos.y;
-      ctx.fillText(`CoG Pos: [X: ${beamngX.toFixed(2)}m, Y: ${beamngY.toFixed(2)}m, Z: ${beamngZ.toFixed(2)}m]`, 24, 148);
+      ctx.fillText(
+        `CoG Pos: [X: ${beamngX.toFixed(2)}m, Y: ${beamngY.toFixed(2)}m, Z: ${beamngZ.toFixed(2)}m]`,
+        24,
+        148
+      );
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#33ADFF';

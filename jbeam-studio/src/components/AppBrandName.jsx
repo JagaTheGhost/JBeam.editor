@@ -15,4 +15,3 @@ export function AppBrandName({ className = '', fontSize, style = {} }) {
 }
 
 export default AppBrandName;
-

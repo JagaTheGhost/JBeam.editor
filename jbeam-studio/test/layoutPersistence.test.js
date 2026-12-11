@@ -11,9 +11,15 @@ import {
 function createMemoryStorage() {
   const map = new Map();
   return {
-    getItem(k) { return map.has(k) ? map.get(k) : null; },
-    setItem(k, v) { map.set(k, String(v)); },
-    removeItem(k) { map.delete(k); }
+    getItem(k) {
+      return map.has(k) ? map.get(k) : null;
+    },
+    setItem(k, v) {
+      map.set(k, String(v));
+    },
+    removeItem(k) {
+      map.delete(k);
+    }
   };
 }
 
@@ -26,18 +32,21 @@ export function runLayoutPersistenceTests() {
   assert.deepEqual(initial, DEFAULT_LAYOUT_PREFS);
 
   // 2. Round-trip save and load
-  const saved = saveLayoutPrefs({
-    leftTab: 'assembly',
-    rightTab: 'structure',
-    leftSidebarOpen: false,
-    rightSidebarOpen: true,
-    bottomPanelOpen: false,
-    leftSidebarWidth: 420,
-    rightSidebarWidth: 380,
-    bottomPanelHeight: 240,
-    layoutMode: 'viewport',
-    splitRatio: 62
-  }, storage);
+  const saved = saveLayoutPrefs(
+    {
+      leftTab: 'assembly',
+      rightTab: 'structure',
+      leftSidebarOpen: false,
+      rightSidebarOpen: true,
+      bottomPanelOpen: false,
+      leftSidebarWidth: 420,
+      rightSidebarWidth: 380,
+      bottomPanelHeight: 240,
+      layoutMode: 'viewport',
+      splitRatio: 62
+    },
+    storage
+  );
 
   assert.equal(saved.version, LAYOUT_PREFS_VERSION);
   const loaded = loadLayoutPrefs(storage);
@@ -56,16 +65,16 @@ export function runLayoutPersistenceTests() {
   // 4. Sanitizes invalid enums and clamps out-of-range dimensions
   const clamped = sanitizeLayoutPrefs({
     version: LAYOUT_PREFS_VERSION,
-    leftTab: 'code',         // deprecated in left sidebar -> falls back to 'files'
-    rightTab: 'unknown',     // invalid -> falls back to 'inspector'
-    leftSidebarOpen: 'yes',  // non-boolean -> falls back to true
+    leftTab: 'code', // deprecated in left sidebar -> falls back to 'files'
+    rightTab: 'unknown', // invalid -> falls back to 'inspector'
+    leftSidebarOpen: 'yes', // non-boolean -> falls back to true
     rightSidebarOpen: false,
     bottomPanelOpen: true,
-    leftSidebarWidth: 50,    // below min 180 -> clamped to 180
+    leftSidebarWidth: 50, // below min 180 -> clamped to 180
     rightSidebarWidth: 9999, // above max 520 -> clamped to 520
-    bottomPanelHeight: NaN,  // NaN -> fallback 170
-    layoutMode: 'invalid',   // invalid -> fallback 'hybrid'
-    splitRatio: 99           // above max 85 -> clamped to 85
+    bottomPanelHeight: NaN, // NaN -> fallback 170
+    layoutMode: 'invalid', // invalid -> fallback 'hybrid'
+    splitRatio: 99 // above max 85 -> clamped to 85
   });
 
   assert.equal(clamped.leftTab, 'files');

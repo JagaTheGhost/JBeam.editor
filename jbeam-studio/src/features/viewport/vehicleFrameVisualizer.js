@@ -160,7 +160,7 @@ export function buildCameraFrustumGroup(cameras, options = {}) {
     // 2. Frustum Pyramid
     // In BeamNG, forward is -Y. In Three.js, beamngToThree maps BeamNG -Y to Three.js -Z!
     const frustumDepth = 0.75; // 75cm cone depth
-    const fovVal = (cam.fov && cam.fov > 0 && cam.fov < 175) ? cam.fov : 65;
+    const fovVal = cam.fov && cam.fov > 0 && cam.fov < 175 ? cam.fov : 65;
     const fovRad = (fovVal * Math.PI) / 180;
     const halfHeight = frustumDepth * Math.tan(fovRad / 2);
     const halfWidth = halfHeight * (16 / 9); // standard 16:9 aspect ratio
@@ -169,7 +169,7 @@ export function buildCameraFrustumGroup(cameras, options = {}) {
     // Forward is along -Z in Three.js
     const corners = [
       new THREE.Vector3(-halfWidth, halfHeight, -frustumDepth), // top-left
-      new THREE.Vector3(halfWidth, halfHeight, -frustumDepth),  // top-right
+      new THREE.Vector3(halfWidth, halfHeight, -frustumDepth), // top-right
       new THREE.Vector3(halfWidth, -halfHeight, -frustumDepth), // bottom-right
       new THREE.Vector3(-halfWidth, -halfHeight, -frustumDepth) // bottom-left
     ];
@@ -194,8 +194,14 @@ export function buildCameraFrustumGroup(cameras, options = {}) {
     linePoints.push(corners[3], corners[0]);
 
     // Center crosshair in far plane
-    linePoints.push(new THREE.Vector3(-0.04, 0, -frustumDepth), new THREE.Vector3(0.04, 0, -frustumDepth));
-    linePoints.push(new THREE.Vector3(0, -0.04, -frustumDepth), new THREE.Vector3(0, 0.04, -frustumDepth));
+    linePoints.push(
+      new THREE.Vector3(-0.04, 0, -frustumDepth),
+      new THREE.Vector3(0.04, 0, -frustumDepth)
+    );
+    linePoints.push(
+      new THREE.Vector3(0, -0.04, -frustumDepth),
+      new THREE.Vector3(0, 0.04, -frustumDepth)
+    );
 
     const frustumGeo = new THREE.BufferGeometry().setFromPoints(linePoints);
     const frustumLines = new THREE.LineSegments(frustumGeo, frustumLineMat);

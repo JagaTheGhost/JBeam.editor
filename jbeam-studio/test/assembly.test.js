@@ -126,29 +126,41 @@ export function runAssemblyTests() {
   assert.strictEqual(assemblyTree.partName, 'truck_root');
   assert.strictEqual(assemblyTree.slots.length, 2, 'truck_root should have 2 slots');
 
-  const frameSlot = assemblyTree.slots.find(s => s.slotName === 'truck_frame');
+  const frameSlot = assemblyTree.slots.find((s) => s.slotName === 'truck_frame');
   assert.ok(frameSlot, 'truck_frame slot present');
   assert.strictEqual(frameSlot.chosenPart, 'frame_long');
-  assert.strictEqual(frameSlot.availableParts.length, 2, '2 frame parts compatible (frame_long & frame_short)');
+  assert.strictEqual(
+    frameSlot.availableParts.length,
+    2,
+    '2 frame parts compatible (frame_long & frame_short)'
+  );
 
   assert.ok(frameSlot.child, 'frame_long child resolved');
-  const cabSlot = frameSlot.child.slots.find(s => s.slotName === 'truck_cab');
+  const cabSlot = frameSlot.child.slots.find((s) => s.slotName === 'truck_cab');
   assert.ok(cabSlot, 'truck_cab slot present under frame_long');
   assert.strictEqual(cabSlot.chosenPart, 'cab_sleeper');
 
   // Test 4: Active Assembled Parts List
   const activeParts = getActiveAssembledParts(assemblyTree, {});
-  assert.strictEqual(activeParts.length, 3, 'Active parts should be truck_root, frame_long, cab_sleeper');
+  assert.strictEqual(
+    activeParts.length,
+    3,
+    'Active parts should be truck_root, frame_long, cab_sleeper'
+  );
   assert.deepStrictEqual(
-    activeParts.map(p => p.partName),
+    activeParts.map((p) => p.partName),
     ['truck_root', 'frame_long', 'cab_sleeper']
   );
 
   // Test 5: Part Visibility Overrides (Independent per-part visibility for isolation)
   const activeWithHidden = getActiveAssembledParts(assemblyTree, { frame_long: false });
-  assert.strictEqual(activeWithHidden.length, 2, 'Frame is hidden, while root and cab remain independently visible');
+  assert.strictEqual(
+    activeWithHidden.length,
+    2,
+    'Frame is hidden, while root and cab remain independently visible'
+  );
   assert.deepStrictEqual(
-    activeWithHidden.map(p => p.partName),
+    activeWithHidden.map((p) => p.partName),
     ['truck_root', 'cab_sleeper']
   );
 
@@ -160,7 +172,7 @@ export function runAssemblyTests() {
   };
   const mockReader = async (p) => mockFileContents[p];
 
-  return buildCompositeVehicleData(activeParts, mockReader).then(composite => {
+  return buildCompositeVehicleData(activeParts, mockReader).then((composite) => {
     assert.ok(composite.frame_long, 'frame_long present in composite');
     assert.ok(composite.cab_sleeper, 'cab_sleeper present in composite');
 
@@ -185,14 +197,14 @@ export function runAssemblyTests() {
     // totalOffsetX = -1 * 0.15 + 0.05 = -0.10 => new posX = -0.6 + (-0.10) = -0.70
     // totalOffsetY = 0.50 => new posY = 1.2 + 0.5 = 1.70
     // totalOffsetZ = -0.10 + 0.02 = -0.08 => new posZ = 0.4 + (-0.08) = 0.32
-    assert.strictEqual(Math.round(rightNode.pos[0] * 100) / 100, -0.70);
-    assert.strictEqual(Math.round(rightNode.pos[1] * 100) / 100, 1.70);
+    assert.strictEqual(Math.round(rightNode.pos[0] * 100) / 100, -0.7);
+    assert.strictEqual(Math.round(rightNode.pos[1] * 100) / 100, 1.7);
     assert.strictEqual(Math.round(rightNode.pos[2] * 100) / 100, 0.32);
 
     // Left node: posX = 0.6 >= 0 => signX = +1
     // totalOffsetX = +1 * 0.15 + 0.05 = +0.20 => new posX = 0.6 + 0.20 = 0.80
-    assert.strictEqual(Math.round(leftNode.pos[0] * 100) / 100, 0.80);
-    assert.strictEqual(Math.round(leftNode.pos[1] * 100) / 100, 1.70);
+    assert.strictEqual(Math.round(leftNode.pos[0] * 100) / 100, 0.8);
+    assert.strictEqual(Math.round(leftNode.pos[1] * 100) / 100, 1.7);
     assert.strictEqual(Math.round(leftNode.pos[2] * 100) / 100, 0.32);
 
     // Test 8: Assembly .pc Configuration Flexbody Mesh Filtering in 3D
@@ -208,7 +220,12 @@ export function runAssemblyTests() {
       filterSubmeshes(allowedNames) {
         const normalizedTargets = new Set();
         for (const n of allowedNames || []) {
-          const clean = String(n).trim().toLowerCase().replace(/^['"]|['"]$/g, '').replace(/\.\d+$/, '').replace(/_lod\d+$/i, '');
+          const clean = String(n)
+            .trim()
+            .toLowerCase()
+            .replace(/^['"]|['"]$/g, '')
+            .replace(/\.\d+$/, '')
+            .replace(/_lod\d+$/i, '');
           if (clean) normalizedTargets.add(clean);
         }
         let matchCount = 0;
@@ -235,11 +252,23 @@ export function runAssemblyTests() {
     const declaredConfigMeshes = new Set(['frame_long_mesh', 'cab_sleeper_mesh']);
     const visibleCount = mockMeshManager.filterSubmeshes(declaredConfigMeshes);
 
-    assert.strictEqual(visibleCount, 3, 'Should match frame_long_mesh, cab_sleeper_mesh, cab_sleeper_mesh.001');
+    assert.strictEqual(
+      visibleCount,
+      3,
+      'Should match frame_long_mesh, cab_sleeper_mesh, cab_sleeper_mesh.001'
+    );
     assert.strictEqual(mockMeshManager.submeshMap.get('cab_sleeper_mesh').visible, true);
     assert.strictEqual(mockMeshManager.submeshMap.get('cab_sleeper_mesh.001').visible, true);
-    assert.strictEqual(mockMeshManager.submeshMap.get('cab_day_mesh').visible, false, 'Alternative day cab must be hidden');
-    assert.strictEqual(mockMeshManager.submeshMap.get('frame_short_mesh').visible, false, 'Alternative short frame must be hidden');
+    assert.strictEqual(
+      mockMeshManager.submeshMap.get('cab_day_mesh').visible,
+      false,
+      'Alternative day cab must be hidden'
+    );
+    assert.strictEqual(
+      mockMeshManager.submeshMap.get('frame_short_mesh').visible,
+      false,
+      'Alternative short frame must be hidden'
+    );
 
     console.log('✓ Multi-Part Vehicle Assembly & Slot Manager tests passed!');
   });

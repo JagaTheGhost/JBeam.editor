@@ -1,8 +1,14 @@
 import assert from 'assert';
 import { calculateAerodynamics } from '../src/features/viewport/aeroCalculator.js';
 import { calculateBeamStrengthStats } from '../src/features/viewport/visualizers.js';
-import { extractRefNodes, extractCamerasInternal } from '../src/features/jbeam/vehicleFrameParser.js';
-import { buildRefNodesGroup, buildCameraFrustumGroup } from '../src/features/viewport/vehicleFrameVisualizer.js';
+import {
+  extractRefNodes,
+  extractCamerasInternal
+} from '../src/features/jbeam/vehicleFrameParser.js';
+import {
+  buildRefNodesGroup,
+  buildCameraFrustumGroup
+} from '../src/features/viewport/vehicleFrameVisualizer.js';
 import { validateJBeamDocument } from '../src/features/jbeam/jbeamValidator.js';
 
 export function runAeroAndFrameAnalyticsTests() {
@@ -50,7 +56,9 @@ export function runAeroAndFrameAnalyticsTests() {
     assert(aero.frontalAreaM2 > 0, 'Frontal area should be positive');
     assert(aero.copBeamng !== null, 'Should compute 3D Center of Pressure (CoP)');
     assert(typeof aero.stabilityRating === 'string', 'Should assign stability rating');
-    console.log(`  ✓ calculateAerodynamics computes frontal area (${aero.frontalAreaM2.toFixed(3)} m²) & CoP [${aero.copBeamng.map(v => v.toFixed(2)).join(', ')}]`);
+    console.log(
+      `  ✓ calculateAerodynamics computes frontal area (${aero.frontalAreaM2.toFixed(3)} m²) & CoP [${aero.copBeamng.map((v) => v.toFixed(2)).join(', ')}]`
+    );
   }
 
   console.log('\n=== Testing Vehicle Frame & Interior Cameras (Domain 3) ===');
@@ -153,16 +161,20 @@ export function runAeroAndFrameAnalyticsTests() {
     assert(refGroup && refGroup.isGroup, 'Should construct Three.js group for refNodes');
     assert(refGroup.children.length >= 4, 'Should contain origin mesh and 3 axis arrows');
 
-    const camData = [{
-      type: 'dash',
-      fov: 65,
-      worldPos: [0.38, 0.62, 1.15],
-      anchorCoords: [{ id: 'seat_fl', coords: [0.35, 0.2, 0.6] }]
-    }];
+    const camData = [
+      {
+        type: 'dash',
+        fov: 65,
+        worldPos: [0.38, 0.62, 1.15],
+        anchorCoords: [{ id: 'seat_fl', coords: [0.35, 0.2, 0.6] }]
+      }
+    ];
     const camGroup = buildCameraFrustumGroup(camData, { showLabels: false });
     assert(camGroup && camGroup.isGroup, 'Should construct Three.js group for camerasInternal');
     assert(camGroup.children.length >= 2, 'Should contain camera eye mesh and frustum wireframe');
-    console.log('  ✓ buildRefNodesGroup and buildCameraFrustumGroup render headless-safe 3D entities');
+    console.log(
+      '  ✓ buildRefNodesGroup and buildCameraFrustumGroup render headless-safe 3D entities'
+    );
   }
 
   // Test 7: jbeamValidator catches invalid refNodes & cameras
@@ -185,21 +197,33 @@ export function runAeroAndFrameAnalyticsTests() {
       }
     }`;
 
-    const report = validateJBeamDocument(brokenJBeam, 'test_chassis.jbeam', { strictReferences: true });
+    const report = validateJBeamDocument(brokenJBeam, 'test_chassis.jbeam', {
+      strictReferences: true
+    });
     assert.strictEqual(report.isValid, false, 'Validation should fail on broken refNodes');
 
-    const duplicateRefError = report.problems.find(p => p.source === 'RefNodes' && p.message.includes('Duplicate or coincident nodes'));
+    const duplicateRefError = report.problems.find(
+      (p) => p.source === 'RefNodes' && p.message.includes('Duplicate or coincident nodes')
+    );
     assert(duplicateRefError, 'Should catch duplicate ref node (fx1r == fx1r)');
 
-    const missingRefWarning = report.problems.find(p => p.source === 'RefNodes' && p.message.includes('missing_node'));
+    const missingRefWarning = report.problems.find(
+      (p) => p.source === 'RefNodes' && p.message.includes('missing_node')
+    );
     assert(missingRefWarning, 'Should catch non-existent reference node');
 
-    const fovWarning = report.problems.find(p => p.source === 'CamerasInternal' && p.message.includes('unusual FOV'));
+    const fovWarning = report.problems.find(
+      (p) => p.source === 'CamerasInternal' && p.message.includes('unusual FOV')
+    );
     assert(fovWarning, 'Should catch negative FOV');
 
-    const anchorError = report.problems.find(p => p.source === 'CamerasInternal' && p.message.includes('nonexistent_anchor'));
+    const anchorError = report.problems.find(
+      (p) => p.source === 'CamerasInternal' && p.message.includes('nonexistent_anchor')
+    );
     assert(anchorError, 'Should catch missing camera anchor');
 
-    console.log('  ✓ jbeamValidator reliably diagnoses duplicate refNodes, non-existent anchors, and invalid FOV');
+    console.log(
+      '  ✓ jbeamValidator reliably diagnoses duplicate refNodes, non-existent anchors, and invalid FOV'
+    );
   }
 }

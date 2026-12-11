@@ -23,7 +23,13 @@ export const BEAM_PRESETS = [
   {
     name: 'Support',
     tooltip: 'Anti-inversion contact support (3.5 MN/m, precompression 0.95)',
-    properties: { beamSpring: 3501000, beamDamp: 100, beamDeform: 65000, beamStrength: 'FLT_MAX', beamPrecompression: 0.95 },
+    properties: {
+      beamSpring: 3501000,
+      beamDamp: 100,
+      beamDeform: 65000,
+      beamStrength: 'FLT_MAX',
+      beamPrecompression: 0.95
+    },
     beamType: '|SUPPORT'
   },
   {

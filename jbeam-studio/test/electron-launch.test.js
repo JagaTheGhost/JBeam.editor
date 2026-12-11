@@ -11,7 +11,17 @@ console.log('Electron binary:', electronPath);
 
 const env = { ...process.env, ELECTRON_LOAD_DIST: '1', NODE_ENV: 'production' };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(electronPath, [mainPath, '--no-sandbox', '--disable-gpu', '--disable-software-rasterizer', '--disable-dev-shm-usage'], { env });
+const child = spawn(
+  electronPath,
+  [
+    mainPath,
+    '--no-sandbox',
+    '--disable-gpu',
+    '--disable-software-rasterizer',
+    '--disable-dev-shm-usage'
+  ],
+  { env }
+);
 
 let hasOutput = false;
 let exited = false;

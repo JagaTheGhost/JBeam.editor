@@ -122,7 +122,9 @@ export function MechanicalCodeViewer({
   const matchingTab = useMemo(() => {
     if (!effectiveFilePath) return null;
     const norm = effectiveFilePath.replace(/\\/g, '/').toLowerCase();
-    return tabs.find(t => t.filePath && t.filePath.replace(/\\/g, '/').toLowerCase() === norm) || null;
+    return (
+      tabs.find((t) => t.filePath && t.filePath.replace(/\\/g, '/').toLowerCase() === norm) || null
+    );
   }, [effectiveFilePath, tabs]);
 
   // Load file text from disk if not already in open tabs
@@ -137,13 +139,15 @@ export function MechanicalCodeViewer({
       .then((content) => {
         if (!mounted) return;
         if (typeof content === 'string') {
-          setDiskTextCache(prev => ({ ...prev, [norm]: content }));
+          setDiskTextCache((prev) => ({ ...prev, [norm]: content }));
         }
       })
       .finally(() => {
         if (mounted) setIsLoadingFile(false);
       });
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [effectiveFilePath, matchingTab, readPartFileContent, diskTextCache]);
 
   const activeText = useMemo(() => {
@@ -185,29 +189,35 @@ export function MechanicalCodeViewer({
         if (ed.__mechHighlightIds) {
           ed.__mechHighlightIds = ed.deltaDecorations(ed.__mechHighlightIds, []);
         }
-        ed.__mechHighlightIds = ed.deltaDecorations([], [
-          {
-            range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
-            options: {
-              isWholeLine: true,
-              className: 'mech-revealed-line-highlight'
+        ed.__mechHighlightIds = ed.deltaDecorations(
+          [],
+          [
+            {
+              range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
+              options: {
+                isWholeLine: true,
+                className: 'mech-revealed-line-highlight'
+              }
             }
-          }
-        ]);
+          ]
+        );
       });
     }
   }, [revealTarget, activeText, effectiveFilePath]);
 
-  const editorOptions = useMemo(() => ({
-    minimap: { enabled: false },
-    fontSize: 12,
-    lineNumbers: 'on',
-    scrollBeyondLastLine: false,
-    wordWrap: 'off',
-    automaticLayout: true,
-    tabSize: 2,
-    renderWhitespace: 'none'
-  }), []);
+  const editorOptions = useMemo(
+    () => ({
+      minimap: { enabled: false },
+      fontSize: 12,
+      lineNumbers: 'on',
+      scrollBeyondLastLine: false,
+      wordWrap: 'off',
+      automaticLayout: true,
+      tabSize: 2,
+      renderWhitespace: 'none'
+    }),
+    []
+  );
 
   return (
     <div className="mech-code-viewer-root">
@@ -236,7 +246,9 @@ export function MechanicalCodeViewer({
 
         <div className="mech-code-actions">
           {matchingTab?.isDirty && (
-            <span className="mech-code-dirty-pill" title="Modified in memory">Unsaved</span>
+            <span className="mech-code-dirty-pill" title="Modified in memory">
+              Unsaved
+            </span>
           )}
           {effectiveFilePath && onSaveFilePath && (
             <button
@@ -277,7 +289,7 @@ export function MechanicalCodeViewer({
             onChange={(val) => {
               if (val === undefined || !effectiveFilePath) return;
               const norm = effectiveFilePath.replace(/\\/g, '/').toLowerCase();
-              setDiskTextCache(prev => ({ ...prev, [norm]: val }));
+              setDiskTextCache((prev) => ({ ...prev, [norm]: val }));
               onChangeFileText?.(effectiveFilePath, val);
             }}
             options={editorOptions}
