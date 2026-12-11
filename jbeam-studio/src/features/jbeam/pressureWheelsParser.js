@@ -55,7 +55,7 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
   const toPartsList = (input) => {
     const list = [];
     if (!input || typeof input !== 'object') return list;
-    if (input.pressureWheels || input.hubWheels) {
+    if (input.pressureWheels || input.hubWheels || input.wheels || input.monoHubWheels || input.hubWheelsTSV || input.hubWheelsTSI) {
       const pName = input.__partName || Object.keys(input.information || {})[0] || 'active_part';
       list.push([pName, input]);
     } else {
@@ -79,6 +79,11 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
     const pVars = extractPartVariables(p);
     for (const [vk, vv] of Object.entries(pVars)) {
       evalVars[vk] = vv.default;
+    }
+    if (p.__activeVars && typeof p.__activeVars === 'object') {
+      for (const [vk, vv] of Object.entries(p.__activeVars)) {
+        if (vk !== '$components' && vk !== '__meta') evalVars[vk] = vv;
+      }
     }
     if (p.components && typeof p.components === 'object') {
       for (const [ck, cv] of Object.entries(p.components)) {
@@ -143,9 +148,9 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
       const keys = Object.keys(section).filter(k => k !== '__meta');
       for (const k of keys) {
         const item = section[k];
-        if (item && typeof item === 'object') {
-          rowsToProcess.push(item);
-        }
+        if (!item || typeof item !== 'object') continue;
+        if (item.disable !== undefined && isLuaTruthy(resolveWheelVal(item.disable))) continue;
+        rowsToProcess.push(item);
       }
     }
     return rowsToProcess;
@@ -189,6 +194,18 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
       for (const fb of part.flexbodies) {
         if (!Array.isArray(fb)) continue;
         const gCol = fb[1];
+        if (Array.isArray(gCol)) {
+          for (const g of gCol) {
+            if (typeof g === 'string' && g.trim()) groups.add(g.trim());
+          }
+        } else if (typeof gCol === 'string' && gCol.trim()) {
+          groups.add(gCol.trim());
+        }
+      }
+    } else if (part.flexbodies && typeof part.flexbodies === 'object') {
+      for (const [fk, fb] of Object.entries(part.flexbodies)) {
+        if (fk === '__meta' || !fb || typeof fb !== 'object') continue;
+        const gCol = fb['[group]:'] ?? fb.group ?? fb.groups;
         if (Array.isArray(gCol)) {
           for (const g of gCol) {
             if (typeof g === 'string' && g.trim()) groups.add(g.trim());
@@ -263,7 +280,14 @@ export function extractPressureWheels(partsDictOrPart, extraContextParts = null)
   };
 
   const absorbOptionsFromPart = (partName, part, collectRows) => {
-    const wheelSections = [part.pressureWheels, part.hubWheels].filter(Boolean);
+    const wheelSections = [
+      part.pressureWheels,
+      part.hubWheels,
+      part.wheels,
+      part.monoHubWheels,
+      part.hubWheelsTSV,
+      part.hubWheelsTSI
+    ].filter(Boolean);
     const axle = detectAxleHint(partName);
     const pProps = partWheelProps.get(partName) || {};
     const groupHints = extractPartGroupHints(part);

@@ -1,7 +1,6 @@
 /*
   JBeam Studio - Inline Lua Expression Parser & Evaluator
-  Ported and adapted from BeamNG's official expression parser (lua/common/jbeam/expressionParser.lua)
-  and Blender-JBeam-Editor's safe expression evaluator.
+  JBeam expression parser and safe expression evaluator for Lua-style expressions.
 
   Evaluates inline BeamNG expressions beginning with "$=" (e.g. "$=$toe_FR - $steer_center_F")
   as well as simple variable substitutions ("$brakestrength").
@@ -14,11 +13,11 @@ export class ExpressionError extends Error {
   }
 }
 
-const nameRegex = /^[a-zA-Z_][a-zA-Z0-9_]*/;
-const numberRegex = /^(?:0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/;
+const nameRegex = /[a-zA-Z_][a-zA-Z0-9_]*/y;
+const numberRegex = /(?:0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
 const operators = [
-  '..', '==', '~=', '!=', '<=', '>=', '<', '>',
-  '+', '-', '*', '/', '%', '^', '(', ')', '[', ']', ',', '.', '#'
+  '..', '==', '~=', '!=', '<=', '>=', '//', '<', '>', '=',
+  '+', '-', '*', '/', '%', '^', '(', ')', '[', ']', '{', '}', ',', '.', '#'
 ];
 const escapes = { n: '\n', t: '\t', r: '\r', '\\': '\\', '"': '"', "'": "'" };
 
@@ -28,7 +27,7 @@ const binaryOperators = {
   '<': 3, '>': 3, '<=': 3, '>=': 3, '~=': 3, '!=': 3, '==': 3,
   '..': 4,
   '+': 5, '-': 5,
-  '*': 6, '/': 6, '%': 6,
+  '*': 6, '/': 6, '//': 6, '%': 6,
   '^': 8,
 };
 const unaryPrecedence = 7;
@@ -96,7 +95,7 @@ function variableValue(value) {
  */
 export function createEnvironment(source, vars = {}) {
   const random = createRandom(source);
-  return {
+  const env = {
     pi: Math.PI,
     huge: Infinity,
     abs: Math.abs,
@@ -107,14 +106,18 @@ export function createEnvironment(source, vars = {}) {
     sin: Math.sin,
     cos: Math.cos,
     tan: Math.tan,
+    sinh: Math.sinh,
+    cosh: Math.cosh,
+    tanh: Math.tanh,
     asin: Math.asin,
     acos: Math.acos,
     atan: (y, x) => (x === undefined ? Math.atan(y) : Math.atan2(y, x)),
     atan2: Math.atan2,
-    log: Math.log,
+    log: (x, base) => (base === undefined ? Math.log(x) : Math.log(x) / Math.log(base)),
     log10: Math.log10,
     pow: Math.pow,
     fmod: (a, b) => a % b,
+    modf: x => Math.trunc(x),
     deg: a => (a * 180) / Math.PI,
     rad: a => (a * Math.PI) / 180,
     max: (...args) => Math.max(...args),
@@ -138,8 +141,8 @@ export function createEnvironment(source, vars = {}) {
       return v * v * v * (v * (v * 6 - 15) + 10);
     },
     smoothmin: (a, b, k = 0.1) => {
-      const h = clamp(0.5 + (b - a) / k, 0, 1);
-      return h * a + (1 - h) * (b - h * k * 0.5);
+      const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1);
+      return b + (a - b) * h - k * h * (1 - h);
     },
     case: (selector, ...args) => {
       let index = 0;
@@ -153,12 +156,13 @@ export function createEnvironment(source, vars = {}) {
       const value = args[index - 1];
       return isLuaTruthy(value) ? value : args[args.length - 1];
     },
-    concat: table => {
+    concat: (table, sep = '') => {
       if (!table || typeof table !== 'object') return '';
+      if (Array.isArray(table)) return table.join(sep);
       return Object.keys(table)
         .filter(key => key !== '__meta')
         .map(key => table[key])
-        .join('');
+        .join(sep);
     },
     vec3: (x = 0, y = 0, z = 0) => ({ x, y, z }),
     quat: (x = 0, y = 0, z = 0, w = 1) => ({ x, y, z, w }),
@@ -172,6 +176,8 @@ export function createEnvironment(source, vars = {}) {
     var_var_: '$',
     print: (...args) => args[0]
   };
+  env.math = env;
+  return env;
 }
 
 /**
@@ -206,7 +212,8 @@ export function tokenize(src) {
     }
 
     if (/\d/.test(char) || (char === '.' && /\d/.test(src[i + 1]))) {
-      const match = numberRegex.exec(src.slice(i));
+      numberRegex.lastIndex = i;
+      const match = numberRegex.exec(src);
       if (!match) throw new ExpressionError(`invalid number at position ${i}`);
       tokens.push({ type: 'value', value: Number(match[0]) });
       i += match[0].length;
@@ -219,13 +226,15 @@ export function tokenize(src) {
         i++;
         continue;
       }
-      const match = nameRegex.exec(src.slice(i + 1));
+      nameRegex.lastIndex = i + 1;
+      const match = nameRegex.exec(src);
       tokens.push(match ? { type: 'variable', name: '$' + match[0] } : { type: 'value', value: '$' });
       i += match ? match[0].length + 1 : 1;
       continue;
     }
 
-    const nameMatch = nameRegex.exec(src.slice(i));
+    nameRegex.lastIndex = i;
+    const nameMatch = nameRegex.exec(src);
     if (nameMatch) {
       tokens.push({ type: 'name', name: nameMatch[0] });
       i += nameMatch[0].length;
@@ -280,11 +289,32 @@ export function parse(source) {
         values.push(expression(0));
         while (peek().name === ',') {
           pos++;
+          if (peek().name === ']') break;
           values.push(expression(0));
         }
       }
       expect(']');
       return { kind: 'array', values };
+    }
+    if (token.type === 'operator' && token.name === '{') {
+      const items = [];
+      while (!(peek().type === 'operator' && peek().name === '}')) {
+        const t0 = peek();
+        const t1 = tokens[pos + 1];
+        if (t0.type === 'name' && t1?.type === 'operator' && t1.name === '=') {
+          pos += 2;
+          items.push({ key: t0.name, val: expression(0) });
+        } else {
+          items.push({ val: expression(0) });
+        }
+        if (peek().type === 'operator' && peek().name === ',') {
+          pos++;
+        } else {
+          break;
+        }
+      }
+      expect('}');
+      return { kind: 'table', items };
     }
     if (token.type === 'operator' && token.name === '(') {
       const node = expression(0);
@@ -396,6 +426,20 @@ function compare(operator, left, right) {
 function evaluateAstNode(node, ctx) {
   if (node.kind === 'const') return node.value;
   if (node.kind === 'array') return node.values.map(val => evaluateAstNode(val, ctx));
+  if (node.kind === 'table') {
+    const arr = [];
+    const obj = {};
+    let hasKeys = false;
+    for (const it of node.items) {
+      if (it.key !== undefined) {
+        hasKeys = true;
+        obj[it.key] = evaluateAstNode(it.val, ctx);
+      } else {
+        arr.push(evaluateAstNode(it.val, ctx));
+      }
+    }
+    return hasKeys ? obj : arr;
+  }
 
   if (node.kind === 'variable') {
     let value = ctx.vars[node.name];
@@ -419,6 +463,10 @@ function evaluateAstNode(node, ctx) {
       throw new ExpressionError(`cannot read a field of ${object === null ? 'nil' : typeof object}`);
     }
     const key = evaluateAstNode(node.key, ctx);
+    // Lua arrays are 1-based
+    if (Array.isArray(object) && typeof key === 'number') {
+      return object[key - 1] ?? null;
+    }
     return object[key] ?? null;
   }
 
@@ -467,6 +515,7 @@ function evaluateAstNode(node, ctx) {
   if (operator === '-') return toNumber(left, '-') - toNumber(right, '-');
   if (operator === '*') return toNumber(left, '*') * toNumber(right, '*');
   if (operator === '/') return toNumber(left, '/') / toNumber(right, '/');
+  if (operator === '//') return Math.floor(toNumber(left, '//') / toNumber(right, '//'));
   if (operator === '%') {
     const a = toNumber(left, '%');
     const b = toNumber(right, '%');
@@ -477,6 +526,8 @@ function evaluateAstNode(node, ctx) {
 
   return compare(operator, left, right);
 }
+
+const astCache = new Map();
 
 /**
  * Safely evaluates a BeamNG Lua expression with variable environment.
@@ -491,8 +542,22 @@ export function evaluateExpression(source, vars = {}) {
   const ctx = { vars, missing: [], env: createEnvironment(body, vars) };
 
   try {
-    const ast = parse(body);
-    const value = evaluateAstNode(ast, ctx);
+    let cached = astCache.get(body);
+    if (cached === undefined) {
+      try {
+        cached = { ast: parse(body) };
+      } catch (err) {
+        if (err instanceof ExpressionError) {
+          cached = { error: err };
+        } else {
+          throw err;
+        }
+      }
+      if (astCache.size >= 2000) astCache.clear();
+      astCache.set(body, cached);
+    }
+    if (cached.error) throw cached.error;
+    const value = evaluateAstNode(cached.ast, ctx);
     return { value: value === null ? undefined : value, missing: ctx.missing };
   } catch (error) {
     if (error instanceof ExpressionError || error instanceof RangeError) {
@@ -503,7 +568,7 @@ export function evaluateExpression(source, vars = {}) {
 }
 
 /**
- * Safe expression evaluation conforming to BeamNG / Blender-JBeam-Editor returns:
+ * Safe expression evaluation returning:
  * [resCode (0 for success, 1 for error), res (evaluated value or null), missing]
  *
  * @param {string} expr - Expression string
@@ -533,10 +598,15 @@ export function evaluateJBeamValue(val, vars = {}) {
       const [resCode, res] = parseSafe(val, vars);
       return resCode === 0 && res !== undefined ? res : val;
     }
+    if (val.startsWith('$.')) {
+      const prefix = typeof vars.$prefix === 'string' ? vars.$prefix : (typeof vars.prefix === 'string' ? vars.prefix : '');
+      const suffix = typeof vars.$suffix === 'string' ? vars.$suffix : (typeof vars.suffix === 'string' ? vars.suffix : '');
+      return prefix + val.slice(2) + suffix;
+    }
     // Simple variable reference (e.g. "$track", "$spring")
     if (val.length >= 2 && val[0] === '$') {
       const secondChar = val[1];
-      if (secondChar !== '+' && secondChar !== '<' && secondChar !== '>') {
+      if (secondChar !== '+' && secondChar !== '*' && secondChar !== '<' && secondChar !== '>') {
         const direct = vars[val] !== undefined ? vars[val] : vars[val.slice(1)];
         if (direct !== undefined) {
           return variableValue(direct);
@@ -548,6 +618,18 @@ export function evaluateJBeamValue(val, vars = {}) {
 
   if (Array.isArray(val)) {
     return val.map(item => evaluateJBeamValue(item, vars));
+  }
+
+  if (typeof val === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (k === '__meta') {
+        out[k] = v;
+      } else {
+        out[k] = evaluateJBeamValue(v, vars);
+      }
+    }
+    return out;
   }
 
   return val;

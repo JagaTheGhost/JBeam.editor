@@ -2,6 +2,9 @@
   Three.js Beam Geometry & Material Visualizer for JBeam Structures.
 */
 import * as THREE from 'three';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { beamngToThree } from '../coordinateUtils.js';
 import { getCrashGroupColor, normalizeGroupList } from '../../jbeam/crashZonesParser.js';
 import {
@@ -610,8 +613,18 @@ export function buildBeamsGroup(
 
   const beamShapeMode = options?.beamShapeMode || '2d';
   const beamThickness = Number(options?.beamThickness) > 0 ? Number(options.beamThickness) : 1.0;
+  const xray = Boolean(options?.xray);
+  const vpRes = options?.viewportResolution;
+  const useWide2DLines = Boolean(
+    beamShapeMode !== '3d' &&
+    typeof document !== 'undefined' &&
+    vpRes &&
+    Number(vpRes[0]) > 0 &&
+    Number(vpRes[1]) > 0
+  );
+  const resVec = useWide2DLines ? new THREE.Vector2(Number(vpRes[0]), Number(vpRes[1])) : null;
 
-  // 1. Regular beams (3D InstancedMesh tubes OR 2D classic LineSegments)
+  // 1. Regular beams (3D InstancedMesh tubes OR scalable 2D LineSegments2 / headless LineSegments)
   if (positions.length > 0) {
     const geometry = new THREE.BufferGeometry();
     const posAttr = new THREE.Float32BufferAttribute(positions, 3);
@@ -660,6 +673,23 @@ export function buildBeamsGroup(
       instanced.instanceMatrix.needsUpdate = true;
       if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true;
       group.add(instanced);
+    } else if (useWide2DLines) {
+      const wideGeom = new LineSegmentsGeometry();
+      wideGeom.setPositions(posAttr.array);
+      wideGeom.setColors(colors);
+      const wideMat = new LineMaterial({
+        vertexColors: true,
+        linewidth: 1.5 * beamThickness,
+        worldUnits: false,
+        transparent: true,
+        opacity: isMultiPartSubduedMode ? 0.22 : (nonActiveStyle === 'cadWire' ? 0.88 : (isTypeMode ? 0.95 : 0.62)),
+        resolution: resVec
+      });
+      const wideLines = new LineSegments2(wideGeom, wideMat);
+      wideLines.name = 'beams_lines';
+      group.add(wideLines);
+      group.userData.wideBeamsGeom = wideGeom;
+      group.userData.wideBeamsMat = wideMat;
     } else {
       const material = new THREE.LineBasicMaterial({
         vertexColors: true,
@@ -674,7 +704,7 @@ export function buildBeamsGroup(
     }
   }
 
-  // 2. Support Beams (3D Segmented Dashed Blocks OR 2D LineDashedMaterial)
+  // 2. Support Beams (3D Segmented Dashed Blocks OR scalable 2D dashed lines)
   if (supportPositions.length > 0) {
     const supportGeometry = new THREE.BufferGeometry();
     const supportPosAttr = new THREE.Float32BufferAttribute(supportPositions, 3);
@@ -728,6 +758,28 @@ export function buildBeamsGroup(
       instancedDashes.instanceMatrix.needsUpdate = true;
       if (instancedDashes.instanceColor) instancedDashes.instanceColor.needsUpdate = true;
       group.add(instancedDashes);
+    } else if (useWide2DLines) {
+      const wideSupGeom = new LineSegmentsGeometry();
+      wideSupGeom.setPositions(supportPosAttr.array);
+      wideSupGeom.setColors(supportColors);
+      const wideSupMat = new LineMaterial({
+        vertexColors: true,
+        dashed: true,
+        dashSize: 0.04,
+        gapSize: 0.025,
+        dashScale: 1,
+        linewidth: 1.5 * beamThickness,
+        worldUnits: false,
+        transparent: true,
+        opacity: isMultiPartSubduedMode ? 0.22 : (isTypeMode ? 0.94 : 0.58),
+        resolution: resVec
+      });
+      const wideSupLines = new LineSegments2(wideSupGeom, wideSupMat);
+      wideSupLines.computeLineDistances();
+      wideSupLines.name = 'support_beams_lines';
+      group.add(wideSupLines);
+      group.userData.wideSupportGeom = wideSupGeom;
+      group.userData.wideSupportLines = wideSupLines;
     } else {
       const dashedMat = new THREE.LineDashedMaterial({
         vertexColors: true,
@@ -753,19 +805,38 @@ export function buildBeamsGroup(
     virtualGeometry.setAttribute('position', virtualPosAttr);
     virtualGeometry.setAttribute('color', new THREE.Float32BufferAttribute(virtualColors, 3));
 
-    const virtualMat = new THREE.LineBasicMaterial({
-      vertexColors: true,
-      linewidth: isMultiPartSubduedMode ? 2.5 : 2,
-      transparent: true,
-      opacity: (isMultiPartSubduedMode || isTypeMode) ? 1.0 : 0.78
-    });
+    if (useWide2DLines) {
+      const wideVirtGeom = new LineSegmentsGeometry();
+      wideVirtGeom.setPositions(virtualPosAttr.array);
+      wideVirtGeom.setColors(virtualColors);
+      const wideVirtMat = new LineMaterial({
+        vertexColors: true,
+        linewidth: (isMultiPartSubduedMode ? 2.5 : 2) * beamThickness,
+        worldUnits: false,
+        transparent: true,
+        opacity: (isMultiPartSubduedMode || isTypeMode) ? 1.0 : 0.82,
+        resolution: resVec
+      });
+      const wideVirtLines = new LineSegments2(wideVirtGeom, wideVirtMat);
+      wideVirtLines.name = 'virtual_beams_lines';
+      group.add(wideVirtLines);
+      group.userData.wideVirtualGeom = wideVirtGeom;
+      group.userData.virtualPosAttr = virtualPosAttr;
+    } else {
+      const virtualMat = new THREE.LineBasicMaterial({
+        vertexColors: true,
+        linewidth: isMultiPartSubduedMode ? 2.5 : 2,
+        transparent: true,
+        opacity: (isMultiPartSubduedMode || isTypeMode) ? 1.0 : 0.78
+      });
 
-    const virtualLines = new THREE.LineSegments(virtualGeometry, virtualMat);
-    virtualLines.name = 'virtual_beams_lines';
-    group.add(virtualLines);
+      const virtualLines = new THREE.LineSegments(virtualGeometry, virtualMat);
+      virtualLines.name = 'virtual_beams_lines';
+      group.add(virtualLines);
 
-    group.userData.virtualPosAttr = virtualPosAttr;
-    group.userData.virtualLines = virtualLines;
+      group.userData.virtualPosAttr = virtualPosAttr;
+      group.userData.virtualLines = virtualLines;
+    }
   }
   group.userData.crossEndpointKeys = crossEndpointKeys;
 
@@ -1044,6 +1115,20 @@ export function buildBeamsGroup(
     cylGroup.add(end2);
 
     group.add(cylGroup);
+  }
+
+  if (xray) {
+    group.renderOrder = 500;
+    group.traverse((obj) => {
+      if (!obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        m.depthTest = false;
+      }
+      if (!obj.renderOrder || obj.renderOrder < 500) {
+        obj.renderOrder = 500;
+      }
+    });
   }
 
   return group;

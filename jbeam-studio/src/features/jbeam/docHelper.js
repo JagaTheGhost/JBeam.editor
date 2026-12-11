@@ -2,7 +2,6 @@
   JBeam Studio - Documentation Helper & Parameter Reference
   Comprehensive BeamNG.drive parameter definitions, types, defaults, valid ranges,
   physics recommendations, and official documentation links.
-  Matches and extends vscode-jbeam-editor's docHelper.
 */
 
 export const JBEAM_DOCUMENTATION = {

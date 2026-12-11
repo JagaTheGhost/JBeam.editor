@@ -55,8 +55,11 @@ function formatETA(seconds) {
   return `${mins}m ${secs}s`;
 }
 
-function fetchJsonUrl(url) {
+function fetchJsonUrl(url, redirectCount = 0) {
   return new Promise((resolve, reject) => {
+    if (redirectCount > 5) {
+      return reject(new Error('Too many redirects'));
+    }
     const parsed = new URL(url);
     const client = parsed.protocol === 'https:' ? https : http;
     const req = client.get(url, {
@@ -66,10 +69,13 @@ function fetchJsonUrl(url) {
       }
     }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        return fetchJsonUrl(res.headers.location).then(resolve).catch(reject);
+        res.resume();
+        const nextUrl = new URL(res.headers.location, url).toString();
+        return fetchJsonUrl(nextUrl, redirectCount + 1).then(resolve).catch(reject);
       }
 
       if (res.statusCode !== 200) {
+        res.resume();
         return reject(new Error(`GitHub API returned status ${res.statusCode}`));
       }
 
@@ -431,6 +437,14 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
   } catch (e) {}
 
   ipcMain.handle('app-check-for-updates', async (_event, customRepo) => {
+    if (process.windowsStore) {
+      return {
+        success: true,
+        updateAvailable: false,
+        currentVersion: pkgVersion,
+        managedByStore: true
+      };
+    }
     try {
       const repo = customRepo || DEFAULT_REPO;
       const release = await fetchLatestRelease(repo);
@@ -474,6 +488,9 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
 
   // Download & Stage Update (Handles both In-Place .zip and Setup .exe)
   ipcMain.handle('app-download-update', async (_event, { mode = 'in-place', downloadUrl, assetName }) => {
+    if (process.windowsStore) {
+      return { success: false, error: 'Updates are managed by the Microsoft Store.' };
+    }
     const win = getMainWindow();
     try {
       if (!downloadUrl) throw new Error('No download URL provided');
@@ -555,6 +572,9 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
 
   // Apply update: Universal in-place swap & restart
   ipcMain.handle('app-install-update', async (_event, payload = {}) => {
+    if (process.windowsStore) {
+      return { success: false, error: 'Updates are managed by the Microsoft Store.' };
+    }
     const { mode, stagingDir, filePath } = payload;
 
     if (mode === 'in-place' && stagingDir) {
@@ -601,32 +621,34 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
     return { success: false, error: 'Unknown update mode' };
   });
 
-  // Auto-check on launch
-  setTimeout(async () => {
-    try {
-      const win = getMainWindow();
-      if (!win || win.isDestroyed()) return;
+  // Auto-check on launch (disabled for Microsoft Store builds; Store manages updates)
+  if (!process.windowsStore) {
+    setTimeout(async () => {
+      try {
+        const win = getMainWindow();
+        if (!win || win.isDestroyed()) return;
 
-      const release = await fetchLatestRelease(DEFAULT_REPO);
-      const latestTag = release.tag_name || release.name || '';
-      if (isNewer(latestTag, pkgVersion)) {
-        const { setupAsset, zipAsset } = findReleaseAssets(release.assets);
-        win.webContents.send('app-update-available', {
-          currentVersion: pkgVersion,
-          latestVersion: latestTag.replace(/^v/i, ''),
-          tag: latestTag,
-          name: release.name || latestTag,
-          notes: release.body || '',
-          htmlUrl: release.html_url,
-          setupAsset,
-          zipAsset,
-          hasSetup: !!setupAsset,
-          hasZip: !!zipAsset,
-          preferredMode: zipAsset ? 'in-place' : (setupAsset ? 'setup' : 'web')
-        });
-      }
-    } catch (e) {}
-  }, 3500);
+        const release = await fetchLatestRelease(DEFAULT_REPO);
+        const latestTag = release.tag_name || release.name || '';
+        if (isNewer(latestTag, pkgVersion)) {
+          const { setupAsset, zipAsset } = findReleaseAssets(release.assets);
+          win.webContents.send('app-update-available', {
+            currentVersion: pkgVersion,
+            latestVersion: latestTag.replace(/^v/i, ''),
+            tag: latestTag,
+            name: release.name || latestTag,
+            notes: release.body || '',
+            htmlUrl: release.html_url,
+            setupAsset,
+            zipAsset,
+            hasSetup: !!setupAsset,
+            hasZip: !!zipAsset,
+            preferredMode: zipAsset ? 'in-place' : (setupAsset ? 'setup' : 'web')
+          });
+        }
+      } catch (e) {}
+    }, 3500);
+  }
 }
 
 module.exports = {

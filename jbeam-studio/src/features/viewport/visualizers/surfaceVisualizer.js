@@ -20,7 +20,7 @@ function calcTriNormalAndArea(p1, p2, p3) {
 
 /**
  * Creates translucent meshes for aerodynamic / collision triangles and quads.
- * Supports Blender-style Face Orientation (Blue = Outward/Front, Red = Inward/Back),
+ * Supports Face Orientation mode (Blue = Outward/Front, Red = Inward/Back),
  * normal vector arrows, and selected surface highlighting.
  */
 export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, options = {}) {
@@ -36,8 +36,13 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
     nonActiveViewType = 'ghost',
     colorMode = 'default',
     typeFilters = null,
-    focusConnected = null
+    focusConnected = null,
+    triangleOpacity = null
   } = options;
+  const hasCustomTriOpacity = triangleOpacity !== null && triangleOpacity !== undefined;
+  const clampedTriOpacity = hasCustomTriOpacity
+    ? Math.max(0.02, Math.min(0.95, Number(triangleOpacity) || 0.32))
+    : 0.32;
 
   const isFocusActive = Boolean(focusConnected?.enabled);
 
@@ -420,7 +425,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         metalness: 0.1,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.22, // Translucent glass tint so internal beams remain fully visible
+        opacity: hasCustomTriOpacity ? Math.max(0.02, clampedTriOpacity * 0.7) : 0.22, // Translucent glass tint so internal beams remain fully visible
         depthWrite: false
       });
       const m = new THREE.Mesh(geom, mat);
@@ -450,7 +455,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         metalness: 0.1,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.20,
+        opacity: hasCustomTriOpacity ? Math.max(0.02, clampedTriOpacity * 0.65) : 0.20,
         depthWrite: false
       });
       const m = new THREE.Mesh(geom, mat);
@@ -480,7 +485,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         metalness: 0.1,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.22,
+        opacity: hasCustomTriOpacity ? Math.max(0.02, clampedTriOpacity * 0.7) : 0.22,
         depthWrite: false
       });
       const m = new THREE.Mesh(geom, mat);
@@ -518,7 +523,7 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
     geometry.computeBoundingSphere();
 
     if (faceOrientation) {
-      // Blender-style Face Orientation: Blue = FrontSide (Outward), Red = BackSide (Inward)
+      // Face Orientation: Blue = FrontSide (Outward), Red = BackSide (Inward)
       const frontMaterial = new THREE.MeshStandardMaterial({
         color: 0x1d4ed8, // Vibrant Blue
         roughness: 0.35,
@@ -526,7 +531,10 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         side: THREE.FrontSide,
         transparent: true,
         opacity: 0.65,
-        depthWrite: false
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -4
       });
       const frontMesh = new THREE.Mesh(geometry, frontMaterial);
       frontMesh.name = 'triangles_surface_front';
@@ -540,7 +548,10 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         side: THREE.BackSide,
         transparent: true,
         opacity: 0.65,
-        depthWrite: false
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -4
       });
       const backMesh = new THREE.Mesh(geometry, backMaterial);
       backMesh.name = 'triangles_surface_back';
@@ -554,8 +565,11 @@ export function buildTrianglesGroup(trianglesDict, nodesDict, quadsDict = null, 
         metalness: 0.18,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: isFocusActive ? 0.08 : 0.32,
-        depthWrite: false
+        opacity: isFocusActive ? Math.min(0.12, clampedTriOpacity * 0.35) : clampedTriOpacity,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -4
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = 'triangles_surface';

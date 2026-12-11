@@ -24,6 +24,8 @@ export function useDetachedViewportSync() {
 
   // Visual Mesh Overlay (.dae)
   const [workspacePath, setWorkspacePath] = useState('');
+  const [beamngFolder, setBeamngFolder] = useState('');
+  const [activeConfigPaints, setActiveConfigPaints] = useState(null);
   const [discoveredDaeFiles, setDiscoveredDaeFiles] = useState([]);
   const [selectedDaePath, setSelectedDaePath] = useState('');
   const [spawnedMeshNames, setSpawnedMeshNames] = useState(new Set());
@@ -94,6 +96,8 @@ export function useDetachedViewportSync() {
           if (data.highlightedSubmesh !== undefined) setHighlightedSubmesh(data.highlightedSubmesh);
           if (data.viewportSource !== undefined) setViewportSource(data.viewportSource);
           if (data.workspacePath !== undefined) setWorkspacePath(data.workspacePath);
+          if (data.beamngFolder !== undefined) setBeamngFolder(data.beamngFolder);
+          if (data.activeConfigPaints !== undefined) setActiveConfigPaints(data.activeConfigPaints);
           if (data.discoveredDaeFiles !== undefined) setDiscoveredDaeFiles(data.discoveredDaeFiles);
           if (data.selectedDaePath !== undefined) setSelectedDaePath(data.selectedDaePath);
           if (data.spawnedMeshNames !== undefined) {
@@ -543,6 +547,8 @@ export function useDetachedViewportSync() {
     setActiveTool,
     liveCoords,
     workspacePath,
+    beamngFolder,
+    activeConfigPaints,
     discoveredDaeFiles,
     selectedDaePath,
     spawnedMeshNames,

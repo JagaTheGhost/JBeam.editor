@@ -7,7 +7,7 @@ import { WarningIcon } from './Icons.jsx';
  */
 export function BetaCautionModal({
   isOpen,
-  version = 'v0.4Beta',
+  version = 'v0.5',
   onAcknowledge
 }) {
   const [dontShowAgain, setDontShowAgain] = useState(false);

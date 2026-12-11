@@ -85,6 +85,26 @@ export async function runVehicleTemplateAndScopingTests() {
   });
   assert.ok(propMod['traffic_cone.jbeam'], 'Expected prop main .jbeam');
   assert.ok(propMod['traffic_cone.dae'], 'Expected prop starter .dae');
+  assert.ok(propMod['traffic_cone.jbeam'].includes('"breakGroup": "beacon_mount"'), 'Expected breakable beacon on prop');
+
+  // Verify No Preset ('none') generates minimal scaffold + starter .dae
+  const noneMod = generateVehicleModFiles({
+    vehicleId: 'scratch_car',
+    vehicleName: 'Scratch Car',
+    author: 'TestDriver',
+    archetype: 'none',
+    useModFolderLayout: false,
+    includeStarterDae: true
+  });
+  assert.ok(noneMod['scratch_car.jbeam'], 'Expected minimal root .jbeam for No Preset');
+  assert.ok(noneMod['scratch_car.dae'], 'Expected starter .dae for No Preset when includeStarterDae is true');
+  assert.ok(!noneMod['scratch_car_body.jbeam'], 'No Preset must not generate full body jbeam');
+
+  // Verify breakable + interactable parts & wheel/brake fixes on vehicle presets
+  assert.ok(modFiles['thunder_v8_bodyparts.jbeam'].includes('"triggers2"'), 'Expected interactive triggers2 in bodyparts');
+  assert.ok(modFiles['thunder_v8_bodyparts.jbeam'].includes('"door_FR"'), 'Expected front right door in bodyparts');
+  assert.ok(modFiles['thunder_v8_suspension_F.jbeam'].includes('"y": 0, "z": 0'), 'Expected wheel_F_5 nodeOffset y=0, z=0');
+  assert.ok(!modFiles['thunder_v8_suspension_F.jbeam'].split('"thunder_v8_brake_F"')[1].includes('"wheelhub_FR"'), 'Brake part must not duplicate wheel rows');
   console.log('✓ Test 2: Standard BeamNG Vehicle Mod Bundle Generation passed.');
 
   // Test 3: Generated JBeam Files Parse Cleanly with SJSON Parser & Validate with 0 Errors

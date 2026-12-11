@@ -41,6 +41,10 @@ import { runCrashZonesTests } from './crashZones.test.js';
 import { runComponentFamilyExplorerTests } from './componentFamilyExplorer.test.js';
 import { runLayoutPersistenceTests } from './layoutPersistence.test.js';
 import { runFoundationBoundariesTests } from './foundationBoundaries.test.js';
+import { runEngineParityFixesTests } from './engineParityFixes.test.js';
+import { runEditorngFeaturesTests } from './editorngFeatures.test.js';
+import { runWorkspacesTests } from './workspaces.test.js';
+import { runOverhaulParityTests } from './overhaulParity.test.js';
 
 console.log('============================================');
 console.log('       JBEAM STUDIO AUTOMATED TEST SUITE    ');
@@ -133,6 +137,14 @@ async function runAll() {
     runLayoutPersistenceTests();
     console.log('');
     runFoundationBoundariesTests();
+    console.log('');
+    await runEngineParityFixesTests();
+    console.log('');
+    await runEditorngFeaturesTests();
+    console.log('');
+    await runWorkspacesTests();
+    console.log('');
+    await runOverhaulParityTests();
     console.log('');
     console.log('============================================');
     console.log('  ALL AUTOMATED TESTS PASSED SUCCESSFULLY!  ');

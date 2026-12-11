@@ -3,6 +3,7 @@ import {
   CubeIcon,
   FolderIcon
 } from '../../components/Icons.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import { sanitizeVehicleId } from '../templates/vehicleTemplateGenerator.js';
 import {
   computeCompositeBoundingBox,
@@ -356,19 +357,10 @@ export function DaeMeshPanel({
         {discoveredDaeFiles && discoveredDaeFiles.length > 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <label style={{ fontSize: '11px', color: '#94a3b8', whiteSpace: 'nowrap' }}>Model:</label>
-            <select
+            <CustomSelect
               value={selectedDaePath || ''}
-              onChange={(e) => onSelectDaePath && onSelectDaePath(e.target.value)}
-              className="dae-select-input"
-              style={{
-                flex: 1,
-                background: '#181b20',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                color: '#f8fafc',
-                fontSize: '11px',
-                padding: '4px 8px',
-                borderRadius: '4px'
-              }}
+              onChange={(val) => onSelectDaePath && onSelectDaePath(val)}
+              style={{ flex: 1 }}
             >
               <option value="__none__">-- No Visual Mesh --</option>
               {discoveredDaeFiles.map(d => (
@@ -379,7 +371,7 @@ export function DaeMeshPanel({
               {discoveredDaeFiles.length > 1 && (
                 <option value="__all__">All Project Models ({discoveredDaeFiles.length})</option>
               )}
-            </select>
+            </CustomSelect>
           </div>
         ) : (
           <div style={{ fontSize: '11px', color: '#64748b', fontStyle: 'italic' }}>

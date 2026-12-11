@@ -90,6 +90,14 @@ npm install
 npm start
 ```
 
+### Pre-Built Release (Windows)
+
+#### Microsoft Store (Recommended)
+[![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9pcd44k9gsbq?mode=direct)
+
+#### Portable ZIP (GitHub Releases)
+Download the latest portable ZIP from [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases), extract it, and run `JBeam.editor.exe`. In-app updates are handled automatically by the built-in self-updater.
+
 ### Running the Custom Installer
 From the project root:
 ```bat

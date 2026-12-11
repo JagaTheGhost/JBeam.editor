@@ -1,6 +1,51 @@
 import React, { useState, useMemo } from 'react';
 import { SlidersIcon, ReloadIcon, EditIcon } from '../../../components/Icons.jsx';
 import { safeFormatStr, cleanLocalizationString } from '../assemblyTreeUtils.js';
+import {
+  resolveMechanicalEngineBundle,
+  computeEngineCurves,
+  peakOfCurve,
+  HP,
+  kW
+} from '../../powertrain/powertrainCurves.js';
+
+function extractLiveTuningSummary(compositeVehicleParts) {
+  if (!compositeVehicleParts) return null;
+  const bundle = resolveMechanicalEngineBundle(compositeVehicleParts);
+  const curves = computeEngineCurves(bundle.eng, bundle.turbo, bundle.sc, bundle.n2o);
+  const [peakTq, peakTqRpm] = curves ? peakOfCurve(curves.final) : [0, 0];
+  const [peakHp, peakHpRpm] = curves ? peakOfCurve(curves.final, (tq, rpm) => HP(kW(tq, rpm))) : [0, 0];
+  const [peakBoost] = curves?.boostPSI ? peakOfCurve(curves.boostPSI) : [0];
+
+  let finalDrive = null;
+  let totalMass = 0;
+  for (const [k, part] of Object.entries(compositeVehicleParts)) {
+    if (k === '__meta' || !part || typeof part !== 'object') continue;
+    for (const [secKey, secVal] of Object.entries(part)) {
+      if (secKey.startsWith('differential') && secVal && typeof secVal === 'object' && Number.isFinite(Number(secVal.gearRatio))) {
+        finalDrive = Number(secVal.gearRatio);
+      }
+    }
+    if (part.nodes) {
+      const rows = Array.isArray(part.nodes) ? part.nodes : Object.values(part.nodes);
+      for (const n of rows) {
+        const w = Number(n?.nodeWeight);
+        if (Number.isFinite(w) && w > 0) totalMass += w;
+      }
+    }
+  }
+
+  return {
+    hasEngine: !bundle.isFallback,
+    peakHp: Math.round(peakHp),
+    peakHpRpm,
+    peakTq: Math.round(peakTq),
+    peakTqRpm,
+    peakBoost: Math.round(peakBoost * 10) / 10,
+    finalDrive,
+    massKg: Math.round(totalMass)
+  };
+}
 
 export function AssemblyTuningPanel({
   compositeVehicleParts,
@@ -41,10 +86,42 @@ export function AssemblyTuningPanel({
   }, [compositeVehicleParts, varFilter]);
 
   const categories = Object.keys(groupedVars).sort();
-  const hasAnyOverride = Object.keys(configVars || {}).length > 0;
+  const overrideCount = Object.keys(configVars || {}).length;
+  const hasAnyOverride = overrideCount > 0;
+  const liveSummary = useMemo(
+    () => extractLiveTuningSummary(compositeVehicleParts),
+    [compositeVehicleParts]
+  );
 
   return (
     <div className="assembly-tuning-panel">
+      {liveSummary && (
+        <div className="assembly-tuning-summary-strip">
+          {liveSummary.hasEngine && (
+            <span className="tuning-stat-pill accent">
+              <strong>{liveSummary.peakHp} HP</strong> · <strong>{liveSummary.peakTq} Nm</strong>
+            </span>
+          )}
+          {liveSummary.peakBoost > 0.1 && (
+            <span className="tuning-stat-pill">
+              +{liveSummary.peakBoost} PSI
+            </span>
+          )}
+          {liveSummary.finalDrive !== null && (
+            <span className="tuning-stat-pill">
+              FD <strong>{liveSummary.finalDrive}:1</strong>
+            </span>
+          )}
+          {liveSummary.massKg > 0 && (
+            <span className="tuning-stat-pill">
+              {liveSummary.massKg} kg
+            </span>
+          )}
+          <span className="tuning-stat-pill" title="Active .pc $variable overrides">
+            {overrideCount} tuned
+          </span>
+        </div>
+      )}
       <div className="assembly-tuning-toolbar">
         <input
           type="text"

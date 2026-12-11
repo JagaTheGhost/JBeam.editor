@@ -146,7 +146,7 @@ export function NewVehicleModal({
     }
   };
 
-  const isProp = archetype === 'prop';
+  const isMinimal = archetype === 'prop' || archetype === 'none';
   const cleanIdPreview = sanitizeVehicleId(vehicleId) || 'new_vehicle';
   const basePath = customFolder || currentWorkspacePath;
   const destinationPreview = basePath
@@ -227,13 +227,15 @@ export function NewVehicleModal({
                   const selected = archetype === preset.id;
                   const badgeText = preset.id === 'prop'
                     ? 'Static / Rigid'
-                    : `${preset.wheelbase.toFixed(2)}m · ${preset.drivetrain.toUpperCase()}`;
+                    : preset.id === 'none'
+                      ? 'Empty'
+                      : `${preset.wheelbase.toFixed(2)}m · ${preset.drivetrain.toUpperCase()}`;
                   return (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => handleArchetypeChange(preset.id)}
-                      className={`wizard-preset-card ${selected ? 'selected' : ''} ${preset.id === 'prop' ? 'full-span' : ''}`}
+                      className={`wizard-preset-card ${selected ? 'selected' : ''}`}
                     >
                       <div className="wizard-preset-top">
                         <span className="wizard-preset-title">
@@ -252,10 +254,10 @@ export function NewVehicleModal({
             {/* Section 3: Chassis Specs & Output Options */}
             <div className="wizard-section">
               <div className="wizard-section-label">
-                {isProp ? 'PROJECT OPTIONS' : 'CHASSIS SPECS & OPTIONS'}
+                {isMinimal ? 'PROJECT OPTIONS' : 'CHASSIS SPECS & OPTIONS'}
               </div>
 
-              {!isProp && (
+              {!isMinimal && (
                 <div className="wizard-specs-grid">
                   <div className="wizard-form-group">
                     <label>Drivetrain</label>
@@ -345,11 +347,11 @@ export function NewVehicleModal({
               </div>
 
               <div className="wizard-output-pills">
-                <span className="wizard-out-pill">{isProp ? '1× .jbeam' : '6× .jbeam'}</span>
+                <span className="wizard-out-pill">{isMinimal ? '1× .jbeam' : '6× .jbeam'}</span>
                 {includeStarterDae && <span className="wizard-out-pill">1× .dae</span>}
-                <span className="wizard-out-pill">{isProp ? '1× .pc (v2)' : '2× .pc (v2)'}</span>
+                <span className="wizard-out-pill">{isMinimal ? '1× .pc (v2)' : '2× .pc (v2)'}</span>
                 <span className="wizard-out-pill">info.json</span>
-                {!isProp && <span className="wizard-out-pill">slots2 + $vars</span>}
+                {!isMinimal && <span className="wizard-out-pill">slots2 + $vars</span>}
               </div>
             </div>
           </div>

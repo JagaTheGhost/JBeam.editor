@@ -5,9 +5,17 @@
 */
 
 import { decodeWithMeta } from '../jbeam/sjsonParser.js';
-import { processAllParts } from '../jbeam/tableSchema.js';
+import { processPart } from '../jbeam/tableSchema.js';
 import { evaluateJBeamValue } from '../jbeam/expressionParser.js';
-import { sanitizeVariables, resolveSlotVariables, resolvePartNodesAndBeams } from '../jbeam/variables.js';
+import {
+  sanitizeVariables,
+  resolveSlotVariables,
+  resolvePartNodesAndBeams,
+  mergePartComponents,
+  mergeDictSection
+} from '../jbeam/variables.js';
+import { getNodeXform, applyNodeXform, flexbodyXform } from '../jbeam/nodeTransform.js';
+import { detectModifierLeaks } from '../jbeam/modifierLeaks.js';
 
 export const PART_PALETTE = [
   '#00e5ff', // Vibrant Cyan
@@ -57,9 +65,12 @@ export function resolveAssemblyTree(
   activeSelections = {},
   visited = new Set(),
   depth = 0,
-  accumulatedOptions = null
+  accumulatedOptions = null,
+  configVars = null,
+  slotPathPrefix = '/',
+  slotRecursion = new Map()
 ) {
-  if (!rootPartName || visited.has(rootPartName) || depth > 12) return null;
+  if (!rootPartName || visited.has(rootPartName) || depth > 50) return null;
   visited.add(rootPartName);
 
   const partInfo = partsMap[rootPartName];
@@ -79,23 +90,44 @@ export function resolveAssemblyTree(
   };
 
   for (const slot of partInfo.slots || []) {
-    // Determine compatible parts for this slot
+    const nextRecursion = (slotRecursion.get(slot.name) || 0) + 1;
+    if (typeof slot.maxRecursion === 'number' && nextRecursion > slot.maxRecursion) {
+      continue;
+    }
+
+    // Determine compatible parts for this slot (denyTypes matches candidate slotTypes, not partName)
     const compatibleParts = [];
     for (const allowedType of slot.allowTypes || []) {
       const candidates = slotTypeMap[allowedType] || [];
       for (const cand of candidates) {
-        if (!slot.denyTypes || !slot.denyTypes.includes(cand.partName)) {
-          if (!compatibleParts.includes(cand.partName)) {
-            compatibleParts.push(cand.partName);
-          }
+        const candTypes = cand.slotTypes && cand.slotTypes.length > 0
+          ? cand.slotTypes
+          : (cand.slotType ? [cand.slotType] : []);
+        const isDenied = Array.isArray(slot.denyTypes) && slot.denyTypes.length > 0 &&
+          candTypes.some(t => slot.denyTypes.includes(t));
+        if (!isDenied && !compatibleParts.includes(cand.partName)) {
+          compatibleParts.push(cand.partName);
         }
       }
     }
 
-    // Determine chosen part
-    let chosenPartName = activeSelections[slot.name];
+    const currentSlotPath = `${slotPathPrefix}${slot.name}/`;
+    // Support full slot-path overrides first, then flat slot-name keys
+    let chosenPartName = activeSelections[currentSlotPath];
+    if (chosenPartName === undefined) {
+      chosenPartName = activeSelections[slot.name];
+    }
     if (chosenPartName === undefined) {
       chosenPartName = slot.default;
+    }
+    if (typeof chosenPartName === 'string' && chosenPartName.startsWith('$=')) {
+      if (configVars) {
+        const evalVars = { ...(accumulatedOptions?.variables || {}), ...configVars, ...(slot.slotOptions?.variables || {}) };
+        const evaluated = evaluateJBeamValue(chosenPartName, evalVars);
+        chosenPartName = (typeof evaluated === 'string' && !evaluated.startsWith('$=')) ? evaluated : '';
+      } else {
+        chosenPartName = '';
+      }
     }
 
     // If an empty string or "none" was chosen
@@ -103,19 +135,18 @@ export function resolveAssemblyTree(
 
     let childSubtree = null;
     if (!isNone && chosenPartName && partsMap[chosenPartName]) {
-      // Accumulate slot options (e.g. nodeOffset, nodeMove) down the tree
+      // BeamNG overwrite semantics: child slotOptions override parent slotOptions, while variables merge
       const childAccumulated = {
         ...(accumulatedOptions || {}),
         ...(slot.slotOptions || {})
       };
 
-      if (accumulatedOptions?.nodeOffset && slot.slotOptions?.nodeOffset) {
-        childAccumulated.nodeOffset = {
-          x: (accumulatedOptions.nodeOffset.x || 0) + (slot.slotOptions.nodeOffset.x || 0),
-          y: (accumulatedOptions.nodeOffset.y || 0) + (slot.slotOptions.nodeOffset.y || 0),
-          z: (accumulatedOptions.nodeOffset.z || 0) + (slot.slotOptions.nodeOffset.z || 0)
-        };
+      if (accumulatedOptions?.variables && slot.slotOptions?.variables) {
+        childAccumulated.variables = { ...accumulatedOptions.variables, ...slot.slotOptions.variables };
       }
+
+      const nextSlotRecursion = new Map(slotRecursion);
+      nextSlotRecursion.set(slot.name, nextRecursion);
 
       childSubtree = resolveAssemblyTree(
         chosenPartName,
@@ -124,12 +155,16 @@ export function resolveAssemblyTree(
         activeSelections,
         new Set(visited),
         depth + 1,
-        childAccumulated
+        childAccumulated,
+        configVars,
+        currentSlotPath,
+        nextSlotRecursion
       );
     }
 
     resolvedNode.slots.push({
       slotName: slot.name,
+      slotPath: currentSlotPath,
       description: slot.description || slot.name,
       allowTypes: slot.allowTypes,
       coreSlot: slot.coreSlot,
@@ -143,6 +178,36 @@ export function resolveAssemblyTree(
   }
 
   return resolvedNode;
+}
+
+/**
+ * Traverses an assembly tree and collects all chosen parts (including hidden parts marked via `hidden: true`)
+ * so full vehicle physics, cross-part beams, modifiers, and $components stay intact when parts are visually hidden.
+ */
+export function getAssembledPartsWithVisibility(treeNode, partVisibility = {}) {
+  const result = [];
+  if (!treeNode) return result;
+
+  function traverse(node) {
+    if (!node) return;
+    const isVisible = partVisibility[node.partName] !== false; // default visible
+    result.push({
+      partName: node.partName,
+      filePath: node.filePath,
+      color: node.color,
+      slotOptions: node.slotOptions || null,
+      hidden: !isVisible
+    });
+
+    for (const s of node.slots || []) {
+      if (s.child) {
+        traverse(s.child);
+      }
+    }
+  }
+
+  traverse(treeNode);
+  return result;
 }
 
 /**
@@ -180,8 +245,9 @@ export function getActiveAssembledParts(treeNode, partVisibility = {}) {
 }
 
 /**
- * Applies BeamNG nodeOffset and nodeMove formulas to a node.
- * Uses official bilateral sign reflection across the X centerline: sign(posX) * offset.x
+ * Applies BeamNG nodeRotate / nodeOffset / nodeMove formulas to a node.
+ * Supports numbered suffixes (nodeRotate1, nodeOffset2, nodeMove2), pivot points (px/py/pz),
+ * ignoreNodeOffset, bilateral X-sign reflection, and "$var" / "$=" expressions.
  */
 export function applyNodeOffsets(node, slotOptions = null, variables = {}) {
   if (!node) return;
@@ -189,73 +255,68 @@ export function applyNodeOffsets(node, slotOptions = null, variables = {}) {
   const py = Number(node.posY !== undefined ? node.posY : (node.pos && node.pos[1] !== undefined ? node.pos[1] : (node.ry !== undefined ? node.ry : 0))) || 0;
   const pz = Number(node.posZ !== undefined ? node.posZ : (node.pos && node.pos[2] !== undefined ? node.pos[2] : (node.rz !== undefined ? node.rz : 0))) || 0;
 
-  let totalOffsetX = 0.0;
-  let totalOffsetY = 0.0;
-  let totalOffsetZ = 0.0;
+  const transformSource = {};
+  const collectXformKeys = (src) => {
+    if (!src || typeof src !== 'object') return;
+    for (const [k, v] of Object.entries(src)) {
+      if (k === 'ignoreNodeOffset' || /^node(Offset|Move|Rotate)\d*$/.test(k)) {
+        transformSource[k] = v;
+      }
+    }
+  };
+  collectXformKeys(slotOptions);
+  collectXformKeys(node);
 
-  const nodeOffset = node.nodeOffset || slotOptions?.nodeOffset;
-  if (nodeOffset && typeof nodeOffset === 'object') {
-    // Bilateral X sign reflection: sign(px) * offset.x (matching BeamNG engine)
-    const signX = px >= 0 ? 1 : -1;
-    const offX = evaluateJBeamValue(nodeOffset.x, variables);
-    const offY = evaluateJBeamValue(nodeOffset.y, variables);
-    const offZ = evaluateJBeamValue(nodeOffset.z, variables);
-    totalOffsetX += signX * (Number(offX) || 0);
-    totalOffsetY += (Number(offY) || 0);
-    totalOffsetZ += (Number(offZ) || 0);
-  }
+  const evalNum = (v) => {
+    if (typeof v === 'number') return v;
+    const ev = evaluateJBeamValue(v, variables);
+    const n = Number(ev);
+    return Number.isFinite(n) ? n : NaN;
+  };
 
-  const nodeMove = node.nodeMove || slotOptions?.nodeMove;
-  if (nodeMove && typeof nodeMove === 'object') {
-    const movX = evaluateJBeamValue(nodeMove.x, variables);
-    const movY = evaluateJBeamValue(nodeMove.y, variables);
-    const movZ = evaluateJBeamValue(nodeMove.z, variables);
-    totalOffsetX += (Number(movX) || 0);
-    totalOffsetY += (Number(movY) || 0);
-    totalOffsetZ += (Number(movZ) || 0);
-  }
-
-  const finalX = px + totalOffsetX;
-  const finalY = py + totalOffsetY;
-  const finalZ = pz + totalOffsetZ;
+  const xf = getNodeXform(transformSource, evalNum);
+  const finalPos = applyNodeXform(xf, px, py, pz);
 
   node.posNoOffset = [px, py, pz];
-  node.totalOffset = [totalOffsetX, totalOffsetY, totalOffsetZ];
-  node.pos = [finalX, finalY, finalZ];
-  node.posX = finalX;
-  node.posY = finalY;
-  node.posZ = finalZ;
+  node.totalOffset = [finalPos.x - px, finalPos.y - py, finalPos.z - pz];
+  node.__nodeXform = xf;
+  node.pos = [finalPos.x, finalPos.y, finalPos.z];
+  node.posX = finalPos.x;
+  node.posY = finalPos.y;
+  node.posZ = finalPos.z;
 }
 
-// Bounded cross-call cache of decoded & table-processed JBeam files (keyed by filePath, validated by exact text)
-const parsedBundleCache = new Map();
+// Bounded cross-call cache of raw decoded AST bundles (keyed by filePath, validated by exact text)
+const rawBundleCache = new Map();
 const MAX_PARSED_BUNDLE_CACHE = 200;
 
-function cloneSectionDict(dict) {
-  if (!dict || typeof dict !== 'object') return dict;
-  if (Array.isArray(dict)) return dict.map(item => (item && typeof item === 'object' ? { ...item } : item));
-  const out = {};
-  for (const k of Object.keys(dict)) {
-    const val = dict[k];
-    if (val && typeof val === 'object') {
-      out[k] = Array.isArray(val) ? [...val] : { ...val };
+function cloneRawWithMeta(val) {
+  if (val === null || typeof val !== 'object') return val;
+  const out = Array.isArray(val) ? [] : {};
+  for (const k of Object.keys(val)) {
+    if (k === '__meta') continue;
+    out[k] = cloneRawWithMeta(val[k]);
+  }
+  if (val.__meta) {
+    const metaCopy = { ...val.__meta };
+    if (Array.isArray(out)) {
+      Object.defineProperty(out, '__meta', {
+        value: metaCopy,
+        enumerable: false,
+        writable: true,
+        configurable: true
+      });
     } else {
-      out[k] = val;
+      out.__meta = metaCopy;
     }
   }
   return out;
 }
 
-function clonePartTemplate(part) {
-  if (!part || typeof part !== 'object') return part;
-  return {
-    ...part,
-    nodes: cloneSectionDict(part.nodes),
-    beams: cloneSectionDict(part.beams),
-    triangles: cloneSectionDict(part.triangles),
-    quads: cloneSectionDict(part.quads)
-  };
-}
+const SKIP_DICT_SECTIONS = new Set([
+  '__meta', 'options', 'variables', 'information', 'slotType',
+  'slots', 'slots2', 'maxIDs', 'validTables', 'variablesMap', 'components'
+]);
 
 /**
  * Loads, parses, and merges full structural data for all active assembled parts.
@@ -269,35 +330,40 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
   const compositeParts = {};
   const loadedEntries = [];
   const vehicleDefaultVars = {};
-  const callParsedCache = new Map(); // filePath -> parsedParts within this call
+  const callRawCache = new Map(); // filePath -> raw bundle.data within this call
+  const modifierCarryOver = {}; // sectionName -> { local, origins } carried in assembly order
 
-  // Pass 1: Load, decode (with per-file & cross-call caching), and collect vehicle-wide default variables
+  // Pass 1: Load, decode, and run tableSchema in assembly tree order (preserving modifier carry-over)
   for (const item of activeParts) {
     try {
-      let parsedParts = callParsedCache.get(item.filePath);
-      if (!parsedParts) {
+      let rawFileData = callRawCache.get(item.filePath);
+      if (!rawFileData) {
         const text = await readFileFn(item.filePath);
         if (!text) continue;
 
-        const cached = parsedBundleCache.get(item.filePath);
+        const cached = rawBundleCache.get(item.filePath);
         if (cached && cached.text === text) {
-          parsedParts = cached.parsedParts;
+          rawFileData = cached.data;
         } else {
           const bundle = decodeWithMeta(text, item.filePath, true);
           if (!bundle?.data) continue;
-          const [processed] = processAllParts(bundle.data);
-          parsedParts = processed;
-          if (parsedBundleCache.size >= MAX_PARSED_BUNDLE_CACHE) {
-            const oldestKey = parsedBundleCache.keys().next().value;
-            parsedBundleCache.delete(oldestKey);
+          rawFileData = bundle.data;
+          if (rawBundleCache.size >= MAX_PARSED_BUNDLE_CACHE) {
+            const oldestKey = rawBundleCache.keys().next().value;
+            rawBundleCache.delete(oldestKey);
           }
-          parsedBundleCache.set(item.filePath, { text, parsedParts });
+          rawBundleCache.set(item.filePath, { text, data: rawFileData });
         }
-        callParsedCache.set(item.filePath, parsedParts);
+        callRawCache.set(item.filePath, rawFileData);
       }
 
-      if (parsedParts && parsedParts[item.partName]) {
-        const partData = clonePartTemplate(parsedParts[item.partName]);
+      if (rawFileData && rawFileData[item.partName]) {
+        const partData = cloneRawWithMeta(rawFileData[item.partName]);
+        processPart(item.partName, partData, [], {
+          deferDisable: true,
+          modifierCarryOver,
+          filePath: item.filePath
+        });
         if (partData.variablesMap) {
           for (const [vName, vDef] of Object.entries(partData.variablesMap)) {
             if (vehicleDefaultVars[vName] === undefined && vDef?.default !== undefined) {
@@ -312,17 +378,35 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
     }
   }
 
-  // Pass 2: Resolve variables, expressions, and node offsets with full vehicle context
+  // Merge $components across assembled parts before resolving expressions (include slot-level variables)
+  const preComponentVars = {
+    ...vehicleDefaultVars,
+    ...(configVars || {})
+  };
+  for (const { item } of loadedEntries) {
+    if (item.slotOptions?.variables && typeof item.slotOptions.variables === 'object') {
+      Object.assign(preComponentVars, resolveSlotVariables(item.slotOptions.variables, preComponentVars));
+    }
+  }
+  const mergedComponents = mergePartComponents(
+    loadedEntries.map(e => e.partData),
+    preComponentVars
+  );
+  const mergedDicts = {};
+
+  // Pass 2: Resolve variables, $components, expressions, dynamic disable flags, and node/flexbody/prop transforms
   for (const { item, partData } of loadedEntries) {
     try {
       partData.__color = item.color;
       partData.__filePath = item.filePath;
       partData.__partName = item.partName;
+      partData.__hidden = Boolean(item.hidden);
       partData.__slotOptions = item.slotOptions || null;
 
       const baseVars = {
         ...vehicleDefaultVars,
-        ...(configVars || {})
+        ...(configVars || {}),
+        $components: mergedComponents
       };
       const slotVars = item.slotOptions?.variables || {};
       const combinedVars = {
@@ -330,10 +414,38 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
         ...resolveSlotVariables(slotVars, baseVars)
       };
       const activeVars = sanitizeVariables(partData.variablesMap || {}, combinedVars);
+      activeVars.$components = mergedComponents;
       partData.__activeVars = activeVars;
+
+      const resolvedSlotOptions = item.slotOptions
+        ? evaluateJBeamValue(item.slotOptions, activeVars)
+        : null;
+      partData.__slotOptions = resolvedSlotOptions;
+
       resolvePartNodesAndBeams(partData, activeVars);
 
-      // Tag all nodes with owning part info & color, and apply BeamNG node offsets
+      // Merge dictionary sections (engine, turbocharger, etc.) with $+, $*, $<, $> support
+      for (const [secName, secVal] of Object.entries(partData)) {
+        if (SKIP_DICT_SECTIONS.has(secName) || secName.startsWith('__')) continue;
+        if (partData.validTables?.[secName]) continue;
+        if (secVal && typeof secVal === 'object' && !Array.isArray(secVal)) {
+          if (!mergedDicts[secName]) mergedDicts[secName] = {};
+          mergeDictSection(mergedDicts[secName], secVal, activeVars);
+        }
+      }
+
+      // If the slot itself has disable === true, suppress emitted table rows of this part
+      if (resolvedSlotOptions?.disable === true) {
+        for (const secName of Object.keys(partData)) {
+          if (partData.validTables?.[secName] && partData[secName] && typeof partData[secName] === 'object') {
+            for (const rk of Object.keys(partData[secName])) {
+              if (rk !== '__meta') delete partData[secName][rk];
+            }
+          }
+        }
+      }
+
+      // Tag all nodes with owning part info & color, and apply BeamNG nodeRotate/nodeOffset/nodeMove
       if (partData.nodes) {
         for (const nKey of Object.keys(partData.nodes)) {
           if (nKey === '__meta') continue;
@@ -341,7 +453,61 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
           node.__partName = item.partName;
           node.__partColor = item.color;
           node.__filePath = item.filePath;
-          applyNodeOffsets(node, item.slotOptions, activeVars);
+          applyNodeOffsets(node, resolvedSlotOptions, activeVars);
+        }
+      }
+
+      // Transform flexbody pos/rot with nodeRotate/nodeOffset/nodeMove (meshs.lua parity)
+      if (partData.flexbodies) {
+        const evalNum = (v) => {
+          const ev = evaluateJBeamValue(v, activeVars);
+          const n = Number(ev);
+          return Number.isFinite(n) ? n : NaN;
+        };
+        for (const fKey of Object.keys(partData.flexbodies)) {
+          if (fKey === '__meta') continue;
+          const fb = partData.flexbodies[fKey];
+          if (!fb || typeof fb !== 'object') continue;
+          const fbSource = { ...(resolvedSlotOptions || {}), ...fb };
+          const fbXf = getNodeXform(fbSource, evalNum);
+          if (!fbXf.identity) {
+            const p = fb.pos || {};
+            const r = fb.rot || {};
+            const res = flexbodyXform(
+              fbXf,
+              Number(p.x) || 0, Number(p.y) || 0, Number(p.z) || 0,
+              Number(r.x) || 0, Number(r.y) || 0, Number(r.z) || 0
+            );
+            if (res) {
+              fb.pos = res.pos;
+              if (res.rot) fb.rot = res.rot;
+            }
+          }
+        }
+      }
+
+      // Transform props baseTranslationGlobal* with nodeRotate/nodeOffset/nodeMove
+      if (partData.props) {
+        const evalNum = (v) => {
+          const ev = evaluateJBeamValue(v, activeVars);
+          const n = Number(ev);
+          return Number.isFinite(n) ? n : NaN;
+        };
+        for (const pKey of Object.keys(partData.props)) {
+          if (pKey === '__meta') continue;
+          const pr = partData.props[pKey];
+          if (!pr || typeof pr !== 'object') continue;
+          const pSource = { ...(resolvedSlotOptions || {}), ...pr };
+          const pXf = getNodeXform(pSource, evalNum);
+          if (!pXf.identity) {
+            for (const gk of ['baseTranslationGlobal', 'baseTranslationGlobalElastic', 'baseTranslationGlobalRigid']) {
+              if (pr[gk] && typeof pr[gk] === 'object') {
+                const g = pr[gk];
+                const q = applyNodeXform(pXf, Number(g.x) || 0, Number(g.y) || 0, Number(g.z) || 0);
+                pr[gk] = q;
+              }
+            }
+          }
         }
       }
 
@@ -381,6 +547,17 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
     }
   }
 
+  Object.defineProperty(compositeParts, '__mergedDicts', {
+    value: mergedDicts,
+    enumerable: false,
+    configurable: true
+  });
+  Object.defineProperty(compositeParts, '__modifierLeaks', {
+    value: detectModifierLeaks(compositeParts),
+    enumerable: false,
+    configurable: true
+  });
+
   return compositeParts;
 }
 
@@ -389,6 +566,7 @@ export default {
   getPartColor,
   resolveAssemblyTree,
   getActiveAssembledParts,
+  getAssembledPartsWithVisibility,
   buildCompositeVehicleData,
   applyNodeOffsets
 };

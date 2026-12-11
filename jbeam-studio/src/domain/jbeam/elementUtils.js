@@ -6,6 +6,67 @@
 import { BEAM_TYPE_COLORS } from './constants.js';
 
 /**
+ * Converts a decoded SJSON array (native JS Array or legacy indexed object) into a plain JS Array,
+ * or returns null when the input is not an array-like container.
+ */
+export function toJsArray(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  if (Array.isArray(obj)) return obj;
+  if (Object.prototype.hasOwnProperty.call(obj, '0')) {
+    const arr = [];
+    for (let i = 0; obj[i] !== undefined; i++) arr.push(obj[i]);
+    return arr;
+  }
+  if (obj.__meta?.type === 'array' && Object.keys(obj).length === 1) {
+    return [];
+  }
+  const numKeys = Object.keys(obj).filter(k => k !== '__meta' && /^\d+$/.test(k));
+  if (numKeys.length > 0) {
+    return numKeys.sort((a, b) => Number(a) - Number(b)).map(k => obj[k]);
+  }
+  return null;
+}
+
+/**
+ * Extracts ordered rows from either a native JS Array or a post-tableSchema object dictionary.
+ */
+export function getRowsList(section) {
+  if (!section || typeof section !== 'object') return [];
+  if (Array.isArray(section)) return section;
+  return Object.entries(section)
+    .filter(([k, v]) => k !== '__meta' && v !== undefined && v !== null)
+    .sort(([a], [b]) => {
+      const na = /^\d+$/.test(a);
+      const nb = /^\d+$/.test(b);
+      if (na && nb) return Number(a) - Number(b);
+      if (na) return -1;
+      if (nb) return 1;
+      return 0;
+    })
+    .map(([, v]) => v);
+}
+
+/**
+ * Recursively clones an AST object/array while stripping all `__meta` metadata properties.
+ */
+export function stripMetaDeep(val) {
+  if (val === null || typeof val !== 'object') return val;
+  if (val.__meta?.type === 'array' || Array.isArray(val)) {
+    if (Array.isArray(val)) return val.map(stripMetaDeep);
+    const keys = Object.keys(val)
+      .filter(k => k !== '__meta' && !isNaN(Number(k)))
+      .sort((a, b) => Number(a) - Number(b));
+    return keys.map(k => stripMetaDeep(val[k]));
+  }
+  const out = {};
+  for (const k of Object.keys(val)) {
+    if (k === '__meta') continue;
+    out[k] = stripMetaDeep(val[k]);
+  }
+  return out;
+}
+
+/**
  * Safely extracts [x, y, z] coordinates from a node object, handling posX/posY/posZ,
  * pos array, rx/ry/rz, and preventing any undefined property access crashes.
  */

@@ -1,6 +1,6 @@
 /**
  * JBeam Studio - BeamNG.drive Live Simulation Socket Connection (Main Process)
- * Matches and extends vscode-jbeam-editor's simConnection.
+ * Manages BeamNG.drive WebSocket / TCP telemetry and live-reload bridge in Electron main process.
  * Connects via Windows named pipe & TCP socket to BeamNG.drive:
  * - Sends 'beamng:v1/startToolchainServer' wakeup trigger to \\\\.\\pipe\\BEAMNGCOMMANDLISTENER
  * - Connects to TCP 127.0.0.1:7000 using 'BN01' little-endian wire protocol
@@ -68,8 +68,14 @@ class SimConnectionMain {
   }
 
   onRawData(data) {
+    const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
     const dataBuffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
-    this.buffer = Buffer.concat([this.buffer, dataBuffer]);
+    if (this.buffer.length + dataBuffer.length > MAX_MESSAGE_BYTES) {
+      console.error('[SimConnection] Incoming buffer exceeded maximum limit, resetting');
+      this.buffer = Buffer.alloc(0);
+      return;
+    }
+    this.buffer = this.buffer.length === 0 ? dataBuffer : Buffer.concat([this.buffer, dataBuffer]);
 
     while (this.buffer.length >= 8) {
       const messageIdentifier = this.buffer.toString('ascii', 0, 4);
@@ -80,10 +86,19 @@ class SimConnectionMain {
       }
 
       const messageLength = this.buffer.readUInt32LE(4);
+      if (messageLength < 1 || messageLength > MAX_MESSAGE_BYTES) {
+        console.error('[SimConnection] Invalid message length:', messageLength);
+        this.buffer = Buffer.alloc(0);
+        return;
+      }
       if (this.buffer.length < 8 + messageLength) break;
 
       const message = this.buffer.toString('utf8', 8, 8 + messageLength - 1);
-      this.buffer = this.buffer.slice(8 + messageLength);
+      const consumed = 8 + messageLength;
+      // Copy remaining bytes into a fresh buffer (or reset empty) so old buffer slabs can be GC'd
+      this.buffer = consumed >= this.buffer.length
+        ? Buffer.alloc(0)
+        : Buffer.from(this.buffer.subarray(consumed));
 
       try {
         const parsed = JSON.parse(message);

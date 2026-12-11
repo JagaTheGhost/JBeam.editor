@@ -1,30 +1,45 @@
 const path = require('path');
 const fs = require('fs');
+const fsp = fs.promises;
 const { resolveWorkspacePath, scanDirectoryTree } = require('./fileHandlers.cjs');
+const {
+  decodeUtf8Clean,
+  pathExists,
+  isDir,
+  isFile,
+  sanitizeRelSegments,
+  getZipIndexAsync,
+  readZipEntriesByPredicateAsync,
+  readSingleZipEntryBufferAsync,
+  detectBeamngInstallAsync,
+  resolveCommonSourceAsync,
+  collectVfsMountsAsync,
+  getDaeMeshIndexAsync,
+  walkFilesAsync
+} = require('./beamngVfs.cjs');
 
 function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
   ipcMain.handle('workspace-scan-vehicle', async (_event, folderPath) => {
     const resolved = resolveWorkspacePath(folderPath);
-    if (!resolved || !fs.existsSync(resolved)) return [];
+    if (!resolved || !(await pathExists(resolved))) return [];
 
     try {
-      const entries = fs.readdirSync(resolved, { withFileTypes: true });
-      const hasTopLevelJBeam = entries.some(e => !e.isDirectory() && e.name.endsWith('.jbeam'));
+      const entries = await fsp.readdir(resolved, { withFileTypes: true });
+      const hasTopLevelJBeam = entries.some(e => !e.isDirectory() && e.name.toLowerCase().endsWith('.jbeam'));
       const hasVehiclesFolder = entries.some(e => e.isDirectory() && e.name.toLowerCase() === 'vehicles');
+      const hasJbeamsSubfolder = entries.some(e => e.isDirectory() && /^(jbeam|jbeams|parts|configs)$/i.test(e.name));
+      const parentIsVehicles = path.basename(path.dirname(resolved)).toLowerCase() === 'vehicles';
 
-      let searchRoots = [];
-      if (hasTopLevelJBeam) {
-        // The opened folder itself is the vehicle mod directory
+      const searchRoots = [];
+      if (hasTopLevelJBeam || hasJbeamsSubfolder || parentIsVehicles) {
         searchRoots.push(resolved);
-        // Also scan sibling BeamNG 'common' vehicle resources folder (shared wheels, tires, brakes) if present
         const siblingCommon = path.join(path.dirname(resolved), 'common');
-        if (fs.existsSync(siblingCommon)) {
+        if (await isDir(siblingCommon)) {
           searchRoots.push(siblingCommon);
         }
       } else if (hasVehiclesFolder) {
-        // Standard BeamNG mod structure with vehicles/<vehicle_name>/
         const vehiclesDir = path.join(resolved, 'vehicles');
-        const vEntries = fs.readdirSync(vehiclesDir, { withFileTypes: true });
+        const vEntries = await fsp.readdir(vehiclesDir, { withFileTypes: true });
         for (const ve of vEntries) {
           if (ve.isDirectory()) {
             searchRoots.push(path.join(vehiclesDir, ve.name));
@@ -32,55 +47,37 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
         }
         if (searchRoots.length === 0) searchRoots.push(vehiclesDir);
       } else {
-        // Generic directory: only scan direct files or immediate subfolders (depth <= 2)
         searchRoots.push(resolved);
       }
 
-      function findVehicleFiles(dir, depth = 0, maxDepth = 4) {
-        if (depth > maxDepth || !fs.existsSync(dir)) return [];
-        let results = [];
-        const dirEntries = fs.readdirSync(dir, { withFileTypes: true });
-        for (const entry of dirEntries) {
-          if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'docs' || entry.name === 'jbeam-studio') continue;
-          const full = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-            // If we are at the root of a generic non-vehicle directory (e.g. root repo workspace),
-            // don't scan deep into sibling sub-repositories
-            if (!hasTopLevelJBeam && !hasVehiclesFolder && depth >= 1) {
-              continue;
-            }
-            results = results.concat(findVehicleFiles(full, depth + 1, maxDepth));
-          } else if (entry.name.endsWith('.jbeam') || entry.name.endsWith('.pc')) {
-            results.push(full);
-          }
-        }
-        return results;
-      }
+      const allowDeepModScan = hasTopLevelJBeam || hasVehiclesFolder || hasJbeamsSubfolder || parentIsVehicles;
+      const maxDepth = allowDeepModScan ? 12 : 2;
+      const isVehicleMetaFile = (name) => {
+        const lower = name.toLowerCase();
+        return lower.endsWith('.jbeam') || lower.endsWith('.pc') || lower === 'info.json';
+      };
 
-      let files = [];
-      for (const root of searchRoots) {
-        files = files.concat(findVehicleFiles(root, 0, hasVehiclesFolder ? 4 : 3));
-      }
-
-      // Deduplicate file paths
       const seen = new Set();
       const uniqueFiles = [];
-      for (const f of files) {
-        if (!seen.has(f)) {
-          seen.add(f);
-          uniqueFiles.push(f);
+      for (const root of searchRoots) {
+        const found = await walkFilesAsync(root, (name) => isVehicleMetaFile(name), 0, maxDepth);
+        for (const f of found) {
+          if (!seen.has(f)) {
+            seen.add(f);
+            uniqueFiles.push(f);
+          }
         }
       }
 
       const filePayloads = [];
-      for (const f of uniqueFiles) {
+      await Promise.all(uniqueFiles.map(async (f) => {
         try {
-          const content = fs.readFileSync(f, 'utf-8');
-          filePayloads.push({ path: f, content });
-        } catch (e) {
-          // ignore unreadable
+          const buf = await fsp.readFile(f);
+          filePayloads.push({ path: f, content: decodeUtf8Clean(buf) });
+        } catch {
+          /* ignore unreadable */
         }
-      }
+      }));
 
       return filePayloads;
     } catch (err) {
@@ -89,166 +86,16 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
     }
   });
 
-  // Helper: Streaming ZIP & ZIP64 reader (handles >4GB archives) with entry filter predicate
-  function readZipEntriesByPredicate(zipPath, shouldReadEntry) {
-    const zlib = require('zlib');
-    const stat = fs.statSync(zipPath);
-    const fileSize = stat.size;
-    const fd = fs.openSync(zipPath, 'r');
-
+  ipcMain.handle('beamng-detect-install', async () => {
     try {
-      const tailSize = Math.min(fileSize, 65557);
-      const tailOffset = fileSize - tailSize;
-      const tailBuf = Buffer.allocUnsafe(tailSize);
-      fs.readSync(fd, tailBuf, 0, tailSize, tailOffset);
-
-      // Find End of Central Directory (EOCD) signature 0x06054b50
-      let eocdPos = -1;
-      for (let i = tailBuf.length - 22; i >= 0; i--) {
-        if (tailBuf.readUInt32LE(i) === 0x06054b50) {
-          eocdPos = i;
-          break;
-        }
-      }
-      if (eocdPos === -1) return [];
-
-      let totalEntries = tailBuf.readUInt16LE(eocdPos + 10);
-      let cdSize = tailBuf.readUInt32LE(eocdPos + 12);
-      let cdOffset = tailBuf.readUInt32LE(eocdPos + 16);
-
-      // Check for ZIP64 EOCD Locator (0x07064b50) 20 bytes before EOCD
-      if (eocdPos >= 20 && tailBuf.readUInt32LE(eocdPos - 20) === 0x07064b50) {
-        const zip64EocdOffset = Number(tailBuf.readBigUInt64LE(eocdPos - 20 + 8));
-        const z64Buf = Buffer.allocUnsafe(56);
-        fs.readSync(fd, z64Buf, 0, 56, zip64EocdOffset);
-        if (z64Buf.readUInt32LE(0) === 0x06064b50) {
-          totalEntries = Number(z64Buf.readBigUInt64LE(32));
-          cdSize = Number(z64Buf.readBigUInt64LE(40));
-          cdOffset = Number(z64Buf.readBigUInt64LE(48));
-        }
-      }
-
-      if (cdSize <= 0 || cdOffset < 0 || cdOffset + cdSize > fileSize) return [];
-
-      const cdBuf = Buffer.allocUnsafe(cdSize);
-      fs.readSync(fd, cdBuf, 0, cdSize, cdOffset);
-
-      const results = [];
-      const lhBuf = Buffer.allocUnsafe(30);
-      let p = 0;
-
-      for (let i = 0; i < totalEntries && p + 46 <= cdBuf.length; i++) {
-        if (cdBuf.readUInt32LE(p) !== 0x02014b50) break;
-
-        const compressionMethod = cdBuf.readUInt16LE(p + 10);
-        let compressedSize = cdBuf.readUInt32LE(p + 20);
-        let uncompressedSize = cdBuf.readUInt32LE(p + 24);
-        const fileNameLen = cdBuf.readUInt16LE(p + 28);
-        const extraLen = cdBuf.readUInt16LE(p + 30);
-        const commentLen = cdBuf.readUInt16LE(p + 32);
-        let localHeaderOffset = cdBuf.readUInt32LE(p + 42);
-
-        const entryName = cdBuf.toString('utf8', p + 46, p + 46 + fileNameLen);
-
-        // Parse ZIP64 extra field (0x0001) if any 32-bit field is 0xFFFFFFFF
-        if (compressedSize === 0xFFFFFFFF || uncompressedSize === 0xFFFFFFFF || localHeaderOffset === 0xFFFFFFFF) {
-          let ex = p + 46 + fileNameLen;
-          const exEnd = Math.min(cdBuf.length, ex + extraLen);
-          while (ex + 4 <= exEnd) {
-            const headerId = cdBuf.readUInt16LE(ex);
-            const dataSize = cdBuf.readUInt16LE(ex + 2);
-            if (headerId === 0x0001) {
-              let zOff = ex + 4;
-              if (uncompressedSize === 0xFFFFFFFF && zOff + 8 <= exEnd) {
-                uncompressedSize = Number(cdBuf.readBigUInt64LE(zOff));
-                zOff += 8;
-              }
-              if (compressedSize === 0xFFFFFFFF && zOff + 8 <= exEnd) {
-                compressedSize = Number(cdBuf.readBigUInt64LE(zOff));
-                zOff += 8;
-              }
-              if (localHeaderOffset === 0xFFFFFFFF && zOff + 8 <= exEnd) {
-                localHeaderOffset = Number(cdBuf.readBigUInt64LE(zOff));
-              }
-              break;
-            }
-            ex += 4 + dataSize;
-          }
-        }
-
-        p += 46 + fileNameLen + extraLen + commentLen;
-
-        if (!shouldReadEntry(entryName)) continue;
-        if (compressedSize < 0 || localHeaderOffset + 30 > fileSize) continue;
-
-        fs.readSync(fd, lhBuf, 0, 30, localHeaderOffset);
-        if (lhBuf.readUInt32LE(0) !== 0x04034b50) continue;
-
-        const lhNameLen = lhBuf.readUInt16LE(26);
-        const lhExtraLen = lhBuf.readUInt16LE(28);
-        const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
-        if (dataStart + compressedSize > fileSize) continue;
-
-        try {
-          const compBuf = Buffer.allocUnsafe(compressedSize);
-          fs.readSync(fd, compBuf, 0, compressedSize, dataStart);
-          let contentBuf = null;
-          if (compressionMethod === 0) {
-            contentBuf = compBuf;
-          } else if (compressionMethod === 8) {
-            contentBuf = zlib.inflateRawSync(compBuf);
-          }
-          if (contentBuf) {
-            results.push({
-              path: `beamng-common://${entryName}`,
-              fileName: entryName.split('/').pop(),
-              content: contentBuf.toString('utf8')
-            });
-          }
-        } catch {
-          // Skip corrupt/unsupported entry
-        }
-      }
-      return results;
-    } finally {
-      fs.closeSync(fd);
+      const detected = await detectBeamngInstallAsync();
+      return detected.gamePath
+        ? { found: true, gamePath: detected.gamePath, userDir: detected.userDir || null }
+        : { found: false, gamePath: null, userDir: detected.userDir || null };
+    } catch (err) {
+      return { found: false, gamePath: null, error: err.message };
     }
-  }
-
-  function readJBeamFilesFromZip(zipPath) {
-    return readZipEntriesByPredicate(zipPath, (name) => name.toLowerCase().endsWith('.jbeam'));
-  }
-
-  function resolveCommonSource(inputPath) {
-    if (!inputPath || typeof inputPath !== 'string') return null;
-    const p = path.resolve(inputPath);
-    if (!fs.existsSync(p)) return null;
-
-    const stat = fs.statSync(p);
-    if (stat.isFile() && p.toLowerCase().endsWith('.zip')) {
-      return { sourcePath: p, kind: 'zip' };
-    }
-
-    const candidates = [
-      { target: path.join(p, 'content', 'vehicles', 'common.zip'), kind: 'zip' },
-      { target: path.join(p, 'content', 'vehicles', 'common'), kind: 'folder' },
-      { target: path.join(p, 'vehicles', 'common.zip'), kind: 'zip' },
-      { target: path.join(p, 'vehicles', 'common'), kind: 'folder' },
-      { target: path.join(p, 'common.zip'), kind: 'zip' },
-      { target: path.join(p, 'common'), kind: 'folder' }
-    ];
-
-    if (path.basename(p).toLowerCase() === 'common' && stat.isDirectory()) {
-      return { sourcePath: p, kind: 'folder' };
-    }
-
-    for (const c of candidates) {
-      if (fs.existsSync(c.target)) {
-        return { sourcePath: c.target, kind: c.kind };
-      }
-    }
-    return null;
-  }
+  });
 
   ipcMain.handle('beamng-pick-folder', async () => {
     if (!getMainWindow()) return { canceled: true };
@@ -264,34 +111,25 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
 
   ipcMain.handle('beamng-scan-common', async (_event, gameOrCommonPath) => {
     try {
-      const resolved = resolveCommonSource(gameOrCommonPath);
+      const resolved = await resolveCommonSourceAsync(gameOrCommonPath);
       if (!resolved) {
         return { success: false, error: 'Could not locate vehicles/common or common.zip in the selected folder.', files: [] };
       }
 
       if (resolved.kind === 'zip') {
-        const files = readJBeamFilesFromZip(resolved.sourcePath);
+        const files = await readZipEntriesByPredicateAsync(resolved.sourcePath, (_name, low) => low.endsWith('.jbeam'));
         return { success: true, sourcePath: resolved.sourcePath, kind: 'zip', files };
       }
 
-      // Folder scan
+      const filePaths = await walkFilesAsync(resolved.sourcePath, (name) => name.toLowerCase().endsWith('.jbeam'), 0, 4);
       const files = [];
-      function walkCommon(dir, depth = 0) {
-        if (depth > 4 || !fs.existsSync(dir)) return;
-        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-          const full = path.join(dir, entry.name);
-          if (entry.isDirectory()) {
-            walkCommon(full, depth + 1);
-          } else if (entry.name.toLowerCase().endsWith('.jbeam')) {
-            try {
-              files.push({ path: full, content: fs.readFileSync(full, 'utf8') });
-            } catch {
-              // ignore unreadable
-            }
-          }
+      await Promise.all(filePaths.map(async (full) => {
+        try {
+          files.push({ path: full, content: decodeUtf8Clean(await fsp.readFile(full)) });
+        } catch {
+          /* ignore unreadable */
         }
-      }
-      walkCommon(resolved.sourcePath);
+      }));
       return { success: true, sourcePath: resolved.sourcePath, kind: 'folder', files };
     } catch (err) {
       console.error('Error scanning BeamNG common parts:', err);
@@ -301,27 +139,27 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
 
   ipcMain.handle('beamng-read-common-files', async (_event, gameOrCommonPath, targetPaths = []) => {
     try {
-      const resolved = resolveCommonSource(gameOrCommonPath);
+      const resolved = await resolveCommonSourceAsync(gameOrCommonPath);
       if (!resolved || !Array.isArray(targetPaths) || targetPaths.length === 0) {
         return { success: true, files: [] };
       }
 
       if (resolved.kind === 'zip') {
         const wanted = new Set(targetPaths.map(p => String(p || '').replace(/^beamng-common:\/\//, '').toLowerCase()));
-        const files = readZipEntriesByPredicate(resolved.sourcePath, (entryName) => wanted.has(entryName.toLowerCase()));
+        const files = await readZipEntriesByPredicateAsync(resolved.sourcePath, (_entryName, low) => wanted.has(low));
         return { success: true, files };
       }
 
       const files = [];
-      for (const fp of targetPaths) {
-        if (fp && !fp.startsWith('beamng-common://') && fs.existsSync(fp)) {
+      await Promise.all(targetPaths.map(async (fp) => {
+        if (fp && !fp.startsWith('beamng-common://') && (await isFile(fp))) {
           try {
-            files.push({ path: fp, content: fs.readFileSync(fp, 'utf8') });
+            files.push({ path: fp, content: decodeUtf8Clean(await fsp.readFile(fp)) });
           } catch {
-            // ignore
+            /* ignore */
           }
         }
-      }
+      }));
       return { success: true, files };
     } catch (err) {
       console.warn('Error reading BeamNG common files:', err);
@@ -329,25 +167,41 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
     }
   });
 
-  ipcMain.handle('beamng-read-common-daes-exact', async (_event, gameOrCommonPath, targetDirs = []) => {
+  ipcMain.handle('beamng-read-common-daes-exact', async (_event, gameOrCommonPath, targetDirs = [], neededMeshNames = []) => {
     try {
-      const resolved = resolveCommonSource(gameOrCommonPath);
-      if (!resolved || !Array.isArray(targetDirs) || targetDirs.length === 0) {
-        return { success: true, files: [] };
+      const resolved = await resolveCommonSourceAsync(gameOrCommonPath);
+      if (!resolved) return { success: true, files: [] };
+
+      const wantedEntries = new Set();
+      const meshList = Array.isArray(neededMeshNames) ? neededMeshNames.filter(Boolean) : [];
+      if (meshList.length > 0) {
+        const idx = await getDaeMeshIndexAsync(resolved);
+        for (const rawName of meshList) {
+          const low = String(rawName).trim().toLowerCase().replace(/^['"]|['"]$/g, '').replace(/\.\d+$/, '');
+          const hits = idx.get(low);
+          if (hits) {
+            for (const f of hits) wantedEntries.add(f);
+          }
+        }
       }
 
-      // Strict exact-directory match only (never recursive) to avoid loading hundreds of unrelated DAEs
       const normDirs = new Set(
-        targetDirs
+        (Array.isArray(targetDirs) ? targetDirs : [])
           .map(d => String(d || '').replace(/^beamng-common:\/\//, '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase())
           .filter(d => d && d !== 'vehicles' && d !== 'vehicles/common' && d !== 'vehicles/common/wheels' && d !== 'vehicles/common/tires')
       );
-      if (normDirs.size === 0) return { success: true, files: [] };
+
+      if (wantedEntries.size === 0 && normDirs.size === 0) {
+        return { success: true, files: [] };
+      }
 
       if (resolved.kind === 'zip') {
-        const files = readZipEntriesByPredicate(resolved.sourcePath, (entryName) => {
-          const lower = entryName.toLowerCase();
+        const wantedZipRel = new Set(
+          [...wantedEntries].map(p => p.replace(/^beamng-common:\/\//, '').toLowerCase())
+        );
+        const files = await readZipEntriesByPredicateAsync(resolved.sourcePath, (_entryName, lower) => {
           if (!lower.endsWith('.dae')) return false;
+          if (wantedZipRel.has(lower)) return true;
           const entryDir = lower.includes('/') ? lower.slice(0, lower.lastIndexOf('/')) : '';
           return normDirs.has(entryDir);
         });
@@ -356,20 +210,32 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
 
       const files = [];
       const seen = new Set();
-      for (const td of targetDirs) {
-        if (!td || td.startsWith('beamng-common://') || !fs.existsSync(td)) continue;
+      for (const fp of wantedEntries) {
+        if (!fp || fp.startsWith('beamng-common://') || seen.has(fp)) continue;
+        if (!(await isFile(fp))) continue;
+        seen.add(fp);
         try {
-          for (const entry of fs.readdirSync(td, { withFileTypes: true })) {
+          files.push({ path: fp, fileName: path.basename(fp), content: decodeUtf8Clean(await fsp.readFile(fp)) });
+        } catch {
+          /* ignore */
+        }
+      }
+      for (const td of Array.isArray(targetDirs) ? targetDirs : []) {
+        if (!td || td.startsWith('beamng-common://') || !(await isDir(td))) continue;
+        const normTd = String(td).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+        if (normTd.endsWith('/wheels') || normTd.endsWith('/tires')) continue;
+        try {
+          for (const entry of await fsp.readdir(td, { withFileTypes: true })) {
             if (!entry.isDirectory() && entry.name.toLowerCase().endsWith('.dae')) {
               const full = path.join(td, entry.name);
               if (!seen.has(full)) {
                 seen.add(full);
-                files.push({ path: full, fileName: entry.name, content: fs.readFileSync(full, 'utf8') });
+                files.push({ path: full, fileName: entry.name, content: decodeUtf8Clean(await fsp.readFile(full)) });
               }
             }
           }
         } catch {
-          // ignore
+          /* ignore */
         }
       }
       return { success: true, files };
@@ -387,17 +253,14 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
         return { success: false, error: 'Invalid vehicle creation payload' };
       }
       const resolvedDir = resolveWorkspacePath(targetDir) || targetDir;
-      if (!fs.existsSync(resolvedDir)) {
-        fs.mkdirSync(resolvedDir, { recursive: true });
-      }
+      await fsp.mkdir(resolvedDir, { recursive: true });
 
       for (const [relPath, content] of Object.entries(files)) {
-        const fullPath = path.join(resolvedDir, relPath);
-        const parentDir = path.dirname(fullPath);
-        if (!fs.existsSync(parentDir)) {
-          fs.mkdirSync(parentDir, { recursive: true });
-        }
-        await fs.promises.writeFile(fullPath, content, 'utf-8');
+        const segs = sanitizeRelSegments(relPath);
+        if (segs.length === 0) continue;
+        const fullPath = path.join(resolvedDir, ...segs);
+        await fsp.mkdir(path.dirname(fullPath), { recursive: true });
+        await fsp.writeFile(fullPath, content, 'utf-8');
       }
 
       const tree = scanDirectoryTree(resolvedDir);
@@ -413,6 +276,183 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
     }
   });
 
+  // Read all *.materials.json files across 4-tier BeamNG VFS (lowest priority first so mod/workspace overrides win)
+  ipcMain.handle('workspace-read-materials', async (_event, workspacePath, beamngFolder) => {
+    const out = [];
+    const seen = new Set();
+
+    const walkMaterialsAsync = async (dir, depth = 0) => {
+      if (depth > 5 || !dir || !(await isDir(dir))) return;
+      const matFiles = await walkFilesAsync(dir, (name) => /materials\.json$/i.test(name), 0, 5);
+      await Promise.all(matFiles.map(async (full) => {
+        const norm = full.toLowerCase();
+        if (seen.has(norm)) return;
+        seen.add(norm);
+        try {
+          out.push({ path: full, content: decodeUtf8Clean(await fsp.readFile(full)) });
+        } catch {
+          /* ignore unreadable */
+        }
+      }));
+    };
+
+    const resolvedWs = resolveWorkspacePath(workspacePath);
+    const { mounts, commonSource, vehiclesDirs } = await collectVfsMountsAsync(resolvedWs, beamngFolder);
+
+    // Infer vehicle model names from workspace path segments & .dae stems
+    const modelNames = new Set();
+    if (resolvedWs && (await isDir(resolvedWs))) {
+      let cur = resolvedWs;
+      for (let up = 0; up < 3; up++) {
+        const bn = path.basename(cur).toLowerCase();
+        if (bn && bn !== 'vehicles') modelNames.add(bn);
+        const parent = path.dirname(cur);
+        if (!parent || parent === cur || path.basename(parent).toLowerCase() === 'vehicles') break;
+        cur = parent;
+      }
+      const daes = await walkFilesAsync(resolvedWs, (name) => name.toLowerCase().endsWith('.dae'), 0, 3);
+      for (const d of daes) {
+        const stem = path.basename(d, '.dae').toLowerCase();
+        modelNames.add(stem);
+        if (stem.includes('_')) modelNames.add(stem.split('_')[0]);
+      }
+    }
+
+    // 1. Common materials (lowest priority)
+    if (commonSource) {
+      if (commonSource.kind === 'zip') {
+        const zipMats = await readZipEntriesByPredicateAsync(commonSource.sourcePath, (_n, low) => /materials\.json$/i.test(low));
+        for (const m of zipMats) out.push({ path: m.path, content: m.content });
+      } else {
+        await walkMaterialsAsync(commonSource.sourcePath, 0);
+      }
+    }
+
+    // 2. Game base vehicle materials (<game>/content/vehicles/<model>.zip or folder)
+    for (const vDir of vehiclesDirs) {
+      for (const model of modelNames) {
+        if (!model || model === 'common' || model === 'vehicles') continue;
+        const zipPath = path.join(vDir, `${model}.zip`);
+        if (await isFile(zipPath)) {
+          const zipMats = await readZipEntriesByPredicateAsync(zipPath, (_n, low) => /materials\.json$/i.test(low));
+          for (const m of zipMats) out.push({ path: m.path, content: m.content });
+        }
+        const folderPath = path.join(vDir, model);
+        if (await isDir(folderPath)) {
+          await walkMaterialsAsync(folderPath, 0);
+        }
+      }
+    }
+
+    // 3. Mod zips & unpacked mods & userDir/vehicles (lower to higher priority, matching BeamNG overlay)
+    const modZips = mounts.filter(m => m.kind === 'modzip');
+    for (const mz of modZips) {
+      const idx = await getZipIndexAsync(mz.root);
+      if (!idx) continue;
+      const matchesModel = idx.models.has('common') || [...modelNames].some(mn => idx.models.has(mn));
+      if (!matchesModel) continue;
+      const zipMats = await readZipEntriesByPredicateAsync(mz.root, (_n, low) => /materials\.json$/i.test(low));
+      for (const m of zipMats) out.push({ path: m.path, content: m.content });
+    }
+    const unpackedAndUser = mounts.filter(m => m.kind === 'unpacked' || m.kind === 'user').reverse();
+    for (const um of unpackedAndUser) {
+      for (const model of ['common', ...modelNames]) {
+        if (!model) continue;
+        await walkMaterialsAsync(path.join(um.root, 'vehicles', model), 0);
+      }
+    }
+
+    // 4. Sibling common & active workspace materials last (highest priority overrides win)
+    if (resolvedWs && (await isDir(resolvedWs))) {
+      const siblingCommon = path.join(path.dirname(resolvedWs), 'common');
+      if (await isDir(siblingCommon)) await walkMaterialsAsync(siblingCommon, 0);
+      await walkMaterialsAsync(resolvedWs, 0);
+    }
+
+    return out;
+  });
+
+  // Resolve texture/asset binary by relative BeamNG path across 4-tier VFS mounts (workspace > user > mods > game)
+  ipcMain.handle('beamng-resolve-asset', async (_event, candidates = [], workspacePath = null, beamngFolder = null) => {
+    try {
+      const list = Array.isArray(candidates) ? candidates : [candidates];
+      const resolvedWs = resolveWorkspacePath(workspacePath);
+      const { mounts, commonSource, vehiclesDirs } = await collectVfsMountsAsync(resolvedWs, beamngFolder);
+
+      const dirRoots = mounts.filter(m => !m.isZip).map(m => m.root);
+
+      for (const rawCand of list) {
+        const parts = sanitizeRelSegments(rawCand);
+        if (parts.length === 0) continue;
+        for (const root of dirRoots) {
+          const direct = path.join(root, ...parts);
+          if (await isFile(direct)) {
+            return { found: true, resolvedPath: direct, data: new Uint8Array(await fsp.readFile(direct)) };
+          }
+          // Strip leading vehicles/<model>/ when root IS vehicles/<model>
+          if (parts[0].toLowerCase() === 'vehicles' && parts.length > 2) {
+            const sub = path.join(root, ...parts.slice(2));
+            if (await isFile(sub)) {
+              return { found: true, resolvedPath: sub, data: new Uint8Array(await fsp.readFile(sub)) };
+            }
+          }
+          // Only allow basename fallback inside workspace roots to avoid cross-vehicle filename collisions in game roots
+          if (resolvedWs && root.toLowerCase().startsWith(resolvedWs.toLowerCase())) {
+            const baseOnly = path.join(root, parts[parts.length - 1]);
+            if (await isFile(baseOnly)) {
+              return { found: true, resolvedPath: baseOnly, data: new Uint8Array(await fsp.readFile(baseOnly)) };
+            }
+          }
+        }
+      }
+
+      const candLowerList = list
+        .map(c => sanitizeRelSegments(c).join('/').toLowerCase())
+        .filter(Boolean);
+      if (candLowerList.length === 0) return { found: false };
+
+      const candModels = new Set();
+      for (const c of candLowerList) {
+        const segs = c.split('/');
+        if (segs[0] === 'vehicles' && segs[1]) candModels.add(segs[1]);
+      }
+
+      // Check mod zips first, then matching game zips (<model>.zip) & common.zip
+      const zipPathsToCheck = [];
+      const seenZips = new Set();
+      const pushZip = (zp) => {
+        const k = zp.toLowerCase();
+        if (!seenZips.has(k)) {
+          seenZips.add(k);
+          zipPathsToCheck.push(zp);
+        }
+      };
+
+      for (const m of mounts) {
+        if (m.kind === 'modzip') pushZip(m.root);
+      }
+      for (const vDir of vehiclesDirs) {
+        for (const model of candModels) {
+          const zp = path.join(vDir, `${model}.zip`);
+          if (await isFile(zp)) pushZip(zp);
+        }
+      }
+      if (commonSource?.kind === 'zip') {
+        pushZip(commonSource.sourcePath);
+      }
+
+      for (const zp of zipPathsToCheck) {
+        const hit = await readSingleZipEntryBufferAsync(zp, candLowerList);
+        if (hit) {
+          return { found: true, resolvedPath: hit.entryName, data: new Uint8Array(hit.buf) };
+        }
+      }
+
+      return { found: false };
+    } catch (err) {
+      return { found: false, error: err.message };
+    }
+  });
 }
 
 module.exports = { registerBeamngHandlers };

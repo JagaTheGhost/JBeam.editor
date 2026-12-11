@@ -1,8 +1,8 @@
 {
   "name": "jbeam-studio",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "JBeam Studio - Hybrid 3D & Source Development Environment for BeamNG.drive",
+  "description": "JBeam Studio - Hybrid 3D and Source Development Environment for BeamNG.drive",
   "author": "JBeam Studio Team",
   "license": "MIT",
   "main": "electron/main.cjs",
@@ -14,6 +14,7 @@
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
     "electron:start": "electron .",
     "package:win": "vite build && electron-builder --win zip --publish never",
+    "package:store": "vite build && electron-builder --win appx --publish never",
     "package:zip": "electron-builder --win zip",
     "package:dir": "electron-builder --win dir",
     "test": "node test/runner.js"
@@ -40,6 +41,18 @@
         }
       ],
       "icon": "public/icons/logo.ico"
+    },
+    "appx": {
+      "applicationId": "JBeamEditor",
+      "displayName": "JBeam.editor",
+      "backgroundColor": "#1e2127",
+      "identityName": "JagaTheGhost.JBeam.editor",
+      "publisher": "CN=7AE21154-979B-4E69-9988-D6637D22836A",
+      "publisherDisplayName": "JagaTheGhost",
+      "languages": [
+        "en-US"
+      ],
+      "showNameOnTiles": true
     }
   },
   "dependencies": {

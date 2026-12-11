@@ -1,0 +1,135 @@
+Jbeam.editor 
+
+Here is a complete, **text-driven (no voiceover)** video script package for **JBeam.editor** (`v0.5.0`), designed around on-screen titles, callout badges, and shortcut pills.
+
+---
+
+## Text-Only Video Guidelines (No Voiceover)
+- **Reading rule:** Keep on-screen callouts under **6–8 words** so viewers can read them without pausing.
+- **Hierarchy:** Use 3 visual text styles consistently:
+  - **`[TITLE]`** — Full-screen or top-center chapter header.
+  - **`[CALLOUT]`** — Floating badge pointing to a UI panel or 3D element.
+  - **`[KEY]`** — Keyboard shortcut pill (e.g., `Alt + F`, `F2`).
+- **Audio:** Use a steady, upbeat synth/electronic instrumental track (~115–125 BPM) and cut on the beat.
+
+---
+
+## 1. Main Showcase Video — *"JBeam.editor in 2 Minutes 45 Seconds"*
+**Target Runtime:** `02:45` (leaves a 5-second buffer under your `02:50` max)  
+**Goal:** Hook BeamNG modders immediately, prove lossless Code ↔ 3D sync, and tour the biggest time-savers.
+
+| Time | Visual / Screen Action | On-Screen Text |
+| :--- | :--- | :--- |
+| **0:00 – 0:08** | Dark screen fades into a full assembled vehicle in the 3D Viewport, orbiting smoothly with `.dae` mesh + JBeam skeleton overlaid. | **`[TITLE]`** Stop Editing JBeam Blindly.<br>**`[SUBTITLE]`** Meet **JBeam.editor** — Hybrid 3D & Code IDE for BeamNG.drive. |
+| **0:08 – 0:22** | Split view: Monaco Editor on the left, 3D Viewport on the right. Drag a node with the 3D gizmo; highlight the exact coordinate numbers updating live in the `.jbeam` file while `// comments` and formatting stay untouched. | **`[TITLE]`** Lossless Bidirectional Sync<br>**`[CALLOUT]`** Drag in 3D → Updates exact source<br>**`[CALLOUT]`** Comments & formatting preserved |
+| **0:22 – 0:34** | Type in Monaco: trigger autocomplete on a node ID, `$variable`, and `beamType` (`\|HYDRO`, `\|SUPPORT`). Hover over a property to show inline BeamNG documentation. | **`[CALLOUT]`** Smart JBeam Autocomplete<br>**`[CALLOUT]`** Inline Hover Docs |
+| **0:34 – 0:48** | Select a node, press `F2`, and rename it. Show the node, connected beams, triangles, and quads updating across the file at once. | **`[KEY]`** `F2` Batch Rename<br>**`[CALLOUT]`** Updates nodes, beams & faces together |
+| **0:48 – 1:05** | Toggle `X-Mirror` symmetry ON. Move a node on `+X` and watch `-X` mirror in real time. Press `Alt + F` to isolate connected topology. | **`[CALLOUT]`** `X-Mirror` Symmetry Editing<br>**`[KEY]`** `Alt + F` Topology Focus |
+| **1:05 – 1:22** | Cycle through the View Modes HUD: `Parts` → `Type` → `Crash` → `Heat`. Briefly hover a section in the Structure Tree to dim unrelated geometry. | **`[TITLE]`** Instant Structural Clarity<br>**`[CALLOUT]`** `Parts` • `Type` • `Crash` • `Heat` Modes |
+| **1:22 – 1:42** | Switch from `Part` to `Multi-Part`, then `Assembly` mode. Toggle `CAD Wire \| Joints \| Cross` background style, trigger `Auto-Mount`, and open `Clash Inspector` to highlight overlapping nodes. | **`[TITLE]`** Multi-Part & Full Assembly<br>**`[CALLOUT]`** Auto-Mount Cross-Part Beams<br>**`[CALLOUT]`** Clash Inspector catches overlapping nodes |
+| **1:42 – 2:05** | Open the `Physics` dropdown: enable `PressureWheels Skeleton` + `Ghost Wheels & Tires` (show both truck duals/10-lug hub and car 6-spoke + rotor). Toggle TorsionBars, CoG, and Aero/CoP overlays. | **`[TITLE]`** Built-In Physics Diagnostics<br>**`[CALLOUT]`** Parametric PressureWheels & Ghost Tires<br>**`[CALLOUT]`** CoG • CoP • TorsionBars • SlideNodes |
+| **2:05 – 2:22** | Click a warning in the `Problems` panel to jump straight to the offending line in Monaco. Briefly show `SimConnection` / BeamNG Game Log panel and the Detached Viewport window on a second monitor/side-by-side. | **`[CALLOUT]`** Live Validation & Problem Jump<br>**`[CALLOUT]`** Detached Multi-Monitor Viewport<br>**`[CALLOUT]`** SimConnection & Game Log |
+| **2:22 – 2:35** | Quick montage: `Project Explorer` (`Pin` mode, `.dae`/`.jbeam`/`.pc` badges), `New Vehicle` wizard, `OBJ Converter`, and `Settings` modal. | **`[CALLOUT]`** New Vehicle Wizard • Blueprints • OBJ Import |
+| **2:35 – 2:45** | Pull back to full vehicle orbit in the dark UI. Fade to JBeam.editor logo + download/GitHub link. | **`[TITLE]`** Build Better Mods, Faster.<br>**`[SUBTITLE]`** **JBeam.editor** — Free & Open Source |
+
+---
+
+## 2. Feature Deep-Dive Video Scripts (Flexible Length)
+
+Each script below is structured in self-contained chapters so it can run **3–6 minutes** depending on how much live demo you show.
+
+---
+
+### Video A: Lossless 3D ↔ Code Editing & Monaco IDE
+**Suggested Runtime:** ~3:30–4:30  
+**Goal:** Convince skeptical text-first modders that 3D editing won't wreck their hand-crafted `.jbeam` files.
+
+1. **Intro (`0:00 – 0:15`)**
+   - *Visual:* Open a heavily commented `.jbeam` file (`//` section headers, aligned columns, inline comments).
+   - *Text:* `[TITLE]` Why "Lossless AST Sync" Matters / `[SUBTITLE]` Edit visually without destroying your formatting.
+2. **Code → 3D Live Updates (`0:15 – 0:55`)**
+   - *Visual:* Edit a node's X/Y/Z coordinates in Monaco; show the 3D node moving immediately. Change a beam's `beamType` to `|HYDRO` or `|SUPPORT` and show the 3D color/type update.
+   - *Text:* `[CALLOUT]` Edit text → 3D updates live.
+3. **3D → Code Targeted Writes (`0:55 – 1:45`)**
+   - *Visual:* Drag a node gizmo in 3D, add a beam between two nodes, and flip a triangle/quad face normal. Show a side-by-side diff or scroll through Monaco to prove only those exact values changed—comments and table headers remain intact.
+   - *Text:* `[CALLOUT]` Only targeted values are rewritten / `[CALLOUT]` Zero reformatted headers or lost comments.
+4. **Monaco JBeam Intelligence (`1:45 – 2:40`)**
+   - *Visual:* Type a new beam row: show autocomplete suggesting existing node IDs, `$variables`, section names, and `beamType` enums. Hover over a physics property to display inline documentation.
+   - *Text:* `[TITLE]` Smart JBeam Autocomplete / `[CALLOUT]` Node IDs • `$variables` • `beamType` Enums / `[CALLOUT]` Hover any property for BeamNG docs.
+5. **Safe Batch Rename (`2:40 – 3:20`)**
+   - *Visual:* Click a node in 3D or Monaco, press `F2`, type a new ID. Scroll through `beams`, `triangles`, and `quads` showing every reference updated cleanly.
+   - *Text:* `[KEY]` `F2` Batch Rename / `[CALLOUT]` Updates every beam, tri & quad reference.
+6. **Outro (`3:20 – 3:35`)**
+   - *Visual:* Save (`Ctrl + S`) and show clean Project Explorer tree.
+   - *Text:* `[TITLE]` Code Precision. 3D Speed.
+
+---
+
+### Video B: 3D Modeling, Selection & Symmetry Workflow
+**Suggested Runtime:** ~4:00–5:00  
+**Goal:** Teach users how to build and refine geometry quickly using the Left Tool Shelf and viewport helpers.
+
+1. **Intro (`0:00 – 0:12`)**
+   - *Visual:* Hover over the Left Tool Shelf icons and the BeamNG coordinate gizmo (`+X` Left, `-Y` Front, `+Z` Up).
+   - *Text:* `[TITLE]` 3D Modeling & Selection Tools / `[CALLOUT]` Native BeamNG Coordinate System (`+X` Left, `-Y` Front, `+Z` Up).
+2. **Cluster Gizmos & Multi-Selection (`0:12 – 1:05`)**
+   - *Visual:* Box-select a group of nodes, translate/rotate/scale with the cluster gizmo, and show the Element Inspector displaying shared/mixed properties.
+   - *Text:* `[CALLOUT]` Box & Multi-Select / `[CALLOUT]` Cluster Transform Gizmos.
+3. **X-Mirror Symmetry (`1:05 – 1:50`)**
+   - *Visual:* Enable `X-Mirror`. Move a suspension or frame node on the driver side (`+X`) and show the passenger side (`-X`) mirroring automatically. Create a mirrored beam.
+   - *Text:* `[CALLOUT]` `X-Mirror` Symmetry / `[CALLOUT]` Edit one side — mirror the other automatically.
+4. **Topology Focus (`Alt + F`) (`1:50 – 2:35`)**
+   - *Visual:* Select a dense inner node inside a full chassis, press `Alt + F` to isolate only the connected nodes and beams, make an edit, then exit focus.
+   - *Text:* `[KEY]` `Alt + F` Connected Topology Focus / `[CALLOUT]` Isolate connected nodes in dense frames.
+5. **Blueprints, `.dae` Meshes & OBJ Import (`2:35 – 3:55`)**
+   - *Visual:* Load a reference blueprint image or toggle `.dae` flexbody meshes in the `DAE Meshes` panel. Then open the OBJ Converter to convert a simple `.obj` mesh into JBeam nodes/beams/triangles.
+   - *Text:* `[TITLE]` Reference & Scaffolding / `[CALLOUT]` Align JBeam to `.dae` Meshes & Blueprints / `[CALLOUT]` Convert `.obj` geometry straight to JBeam.
+6. **Outro (`3:55 – 4:10`)**
+   - *Text:* `[TITLE]` From Blueprint to Working Structure.
+
+---
+
+### Video C: Multi-Part Assembly, View Modes & Clash Inspector
+**Suggested Runtime:** ~4:00–5:00  
+**Goal:** Show how to work on a whole vehicle—not just one `.jbeam` file at a time.
+
+1. **Intro (`0:00 – 0:12`)**
+   - *Visual:* Open a multi-file vehicle project in `Project Explorer` (show `Pin` mode and `+` background tab open).
+   - *Text:* `[TITLE]` Multi-Part & Vehicle Assembly / `[CALLOUT]` Open & inspect multiple `.jbeam` files together.
+2. **Part vs. Multi-Part vs. Assembly (`0:12 – 1:15`)**
+   - *Visual:* Switch tabs between `Part`, `Multi-Part`, and `Assembly` modes. In `Multi-Part`, switch background tab styles (`CAD Wire | Joints | Cross`).
+   - *Text:* `[CALLOUT]` `Part` — Single active part / `[CALLOUT]` `Multi-Part` — Compare open tabs (`CAD Wire | Joints | Cross`) / `[CALLOUT]` `Assembly` — Full slot hierarchy.
+3. **View Modes HUD (`1:15 – 2:20`)**
+   - *Visual:* Cycle `Parts`, `Type`, `Crash`, and `Heat` in the View Modes HUD. Hover items in the Structure Tree to demonstrate 3D hover isolation/dimming.
+   - *Text:* `[TITLE]` 4 Diagnostic View Modes / `[CALLOUT]` `Parts` — Color by part / `[CALLOUT]` `Type` — Beam types at a glance / `[CALLOUT]` `Crash` — Crash zones / `[CALLOUT]` `Heat` — Stiffness & damping heatmaps.
+4. **Auto-Mount & Clash Inspector (`2:20 – 3:30`)**
+   - *Visual:* Enable `Auto-Mount` to preview virtual cross-part beams. Open `Clash Inspector` to spot overlapping nodes across open tabs and click a clash to jump to it.
+   - *Text:* `[CALLOUT]` `Auto-Mount` virtual cross-part beams / `[CALLOUT]` `Clash Inspector` detects overlapping nodes.
+5. **Detached Viewport (`3:30 – 4:10`)**
+   - *Visual:* Pop out the Detached Viewport window alongside the main editor (code on one screen, full 3D on the other).
+   - *Text:* `[CALLOUT]` Detached Multi-Monitor Viewport / `[CALLOUT]` Full-screen 3D while coding.
+
+---
+
+### Video D: Physics Diagnostics, PressureWheels & Live SimConnection
+**Suggested Runtime:** ~4:30–5:30  
+**Goal:** Highlight the BeamNG-specific physics tools that generic 3D editors don't have.
+
+1. **Intro (`0:00 – 0:12`)**
+   - *Visual:* Open the `Physics` dropdown in the 3D Viewport.
+   - *Text:* `[TITLE]` BeamNG Physics Diagnostics / `[SUBTITLE]` Catch setup bugs before launching the game.
+2. **PressureWheels & Ghost Wheels (`0:12 – 1:35`)**
+   - *Visual:* Enable `PressureWheels Skeleton`, then enable nested `Ghost Wheels & Tires`. Show a passenger car wheel (6-spoke face + brake rotor) and switch to a heavy truck wheel (10-lug hub, planetary dome, duals). Adjust `$tirepressure_*` or `$trackoffset_*` / `nodeOffset` and watch the wheel update live.
+   - *Text:* `[TITLE]` Parametric PressureWheels / `[CALLOUT]` Live tire carcass, tread rings & rim barrel / `[CALLOUT]` Evaluates `$variables` & `slots` `nodeOffset`.
+3. **Suspension, Chassis & Aero Overlays (`1:35 – 2:55`)**
+   - *Visual:* Toggle `TorsionBars`, `SlideNodes`, `Center of Gravity (CoG)`, `Aerodynamics & CoP`, `Frame Triad (refNodes)`, and `Cockpit Cameras (camerasInternal)` one by one, orbiting the vehicle.
+   - *Text:* `[CALLOUT]` TorsionBars & SlideNodes / `[CALLOUT]` Live CoG & Center of Pressure (CoP) / `[CALLOUT]` `refNodes` Triad & Cockpit Cameras.
+4. **Problems Panel, Game Log & SimConnection (`2:55 – 4:25`)**
+   - *Visual:* Open `Problems` and filter by `Errors`, `Warnings`, and `Notices`; click an issue to jump to the line. Open `BeamNG Game Log` parser and `SimConnection` panel to show live connection status.
+   - *Text:* `[TITLE]` Instant Error Triage / `[CALLOUT]` Filter Errors • Warnings • Notices / `[CALLOUT]` BeamNG Game Log & Live SimConnection.
+5. **Outro (`4:25 – 4:40`)**
+   - *Text:* `[TITLE]` Validate in Editor. Drive with Confidence.
+
+---
+
+If you'd like, I can also export these as a `.md` or `.srt`-style cue sheet in your workspace, or tailor any of the scripts to a specific vehicle/mod you're using for the recording.

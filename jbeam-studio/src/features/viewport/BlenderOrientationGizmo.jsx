@@ -1,16 +1,79 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useId } from 'react';
 import * as THREE from 'three';
 
 /**
- * BlenderOrientationGizmo
- * 
- * Authentic Blender 3D Viewport Navigation & Orientation Gizmo
+ * Interactive 3D Viewport Navigation & Orientation Gizmo
  * - Rotates synchronously in real-time with the Three.js viewport camera
- * - 6 Color-coded axes (X, Y, Z, -X, -Y, -Z) with authentic depth-sorting
+ * - 6 Color-coded axes (X, Y, Z, -X, -Y, -Z) with depth-sorting
  * - Interactive: Click any bubble to smoothly snap camera to that principal view
  * - Drag anywhere on gizmo / center hub to fluidly orbit the 3D camera
- * - Integrated Blender navigation controls: Smooth Zoom, Screen Pan, Perspective/Ortho, and Fit
+ * - Integrated viewport navigation controls: Smooth Zoom, Screen Pan, Perspective/Ortho, and Fit
  */
+const GIZMO_CENTER = 50;
+const GIZMO_RADIUS = 34;
+
+// Axis definitions in Three.js coordinates
+// BeamNG Coordinate Mapping:
+//   X Lateral: Driver side (+X BeamNG) = (-1, 0, 0) Three.js; Passenger side (-X BeamNG) = (1, 0, 0) Three.js
+//   Y Longitudinal: Front (-Y BeamNG) = (0, 0, -1) Three.js; Rear (+Y BeamNG) = (0, 0, 1) Three.js
+//   Z Vertical: Up (+Z BeamNG) = (0, 1, 0) Three.js; Down (-Z BeamNG) = (0, -1, 0) Three.js
+const AXES_DEF = [
+  {
+    id: 'x-pos',
+    label: 'X',
+    color: '#ea384c',
+    vec: new THREE.Vector3(1, 0, 0),
+    preset: 'side-right',
+    title: 'Right Side View (+X Passenger)',
+    isPositive: true
+  },
+  {
+    id: 'x-neg',
+    label: '-X',
+    color: '#ea384c',
+    vec: new THREE.Vector3(-1, 0, 0),
+    preset: 'side',
+    title: 'Left Side View (-X Driver)',
+    isPositive: false
+  },
+  {
+    id: 'z-pos',
+    label: 'Z',
+    color: '#388bfd',
+    vec: new THREE.Vector3(0, 1, 0),
+    preset: 'top',
+    title: 'Top View (+Z Vertical)',
+    isPositive: true
+  },
+  {
+    id: 'z-neg',
+    label: '-Z',
+    color: '#388bfd',
+    vec: new THREE.Vector3(0, -1, 0),
+    preset: 'bottom',
+    title: 'Bottom View (-Z Vertical)',
+    isPositive: false
+  },
+  {
+    id: 'y-front',
+    label: 'Y',
+    color: '#38d39f',
+    vec: new THREE.Vector3(0, 0, -1),
+    preset: 'front',
+    title: 'Front View (-Y Forward)',
+    isPositive: true
+  },
+  {
+    id: 'y-rear',
+    label: '-Y',
+    color: '#38d39f',
+    vec: new THREE.Vector3(0, 0, 1),
+    preset: 'rear',
+    title: 'Rear View (+Y Backward)',
+    isPositive: false
+  }
+];
+
 export function BlenderOrientationGizmo({
   cameraRef,
   orbitControlsRef,
@@ -20,8 +83,17 @@ export function BlenderOrientationGizmo({
   isPanMode = false,
   onTogglePan
 }) {
+  const uid = useId().replace(/:/g, '');
+  const gradXId = `gizmo-grad-x-${uid}`;
+  const gradYId = `gizmo-grad-y-${uid}`;
+  const gradZId = `gizmo-grad-z-${uid}`;
   const containerRef = useRef(null);
   const svgRef = useRef(null);
+  const axesContainerRef = useRef(null);
+  const axisDomRefs = useRef({});
+  const lastOrderRef = useRef('');
+  const scratchQuatRef = useRef(new THREE.Quaternion());
+  const scratchVecRef = useRef(new THREE.Vector3());
   const [hoveredAxis, setHoveredAxis] = useState(null);
   const [isDraggingGizmo, setIsDraggingGizmo] = useState(false);
 
@@ -37,110 +109,146 @@ export function BlenderOrientationGizmo({
     targetPreset: null
   });
 
-  // Camera Quat state for 60fps SVG projection
-  const [, setTick] = useState(0);
+  const hoveredAxisRef = useRef(hoveredAxis);
+  hoveredAxisRef.current = hoveredAxis;
+  const viewPresetRef = useRef(viewPreset);
+  viewPresetRef.current = viewPreset;
 
-  // Axis definitions in Three.js coordinates
-  // BeamNG Coordinate Mapping:
-  //   X Lateral: Driver side (+X BeamNG) = (-1, 0, 0) Three.js; Passenger side (-X BeamNG) = (1, 0, 0) Three.js
-  //   Y Longitudinal: Front (-Y BeamNG) = (0, 0, -1) Three.js; Rear (+Y BeamNG) = (0, 0, 1) Three.js
-  //   Z Vertical: Up (+Z BeamNG) = (0, 1, 0) Three.js; Down (-Z BeamNG) = (0, -1, 0) Three.js
-  const axesDef = [
-    {
-      id: 'x-pos',
-      label: 'X',
-      color: '#ea384c', // Red
-      vec: new THREE.Vector3(1, 0, 0),
-      preset: 'side-right',
-      title: 'Right Side View (+X Passenger)',
-      isPositive: true
-    },
-    {
-      id: 'x-neg',
-      label: '-X',
-      color: '#ea384c',
-      vec: new THREE.Vector3(-1, 0, 0),
-      preset: 'side',
-      title: 'Left Side View (-X Driver)',
-      isPositive: false
-    },
-    {
-      id: 'z-pos',
-      label: 'Z',
-      color: '#388bfd', // Blue
-      vec: new THREE.Vector3(0, 1, 0),
-      preset: 'top',
-      title: 'Top View (+Z Vertical)',
-      isPositive: true
-    },
-    {
-      id: 'z-neg',
-      label: '-Z',
-      color: '#388bfd',
-      vec: new THREE.Vector3(0, -1, 0),
-      preset: 'bottom',
-      title: 'Bottom View (-Z Vertical)',
-      isPositive: false
-    },
-    {
-      id: 'y-front',
-      label: 'Y',
-      color: '#38d39f', // Green
-      vec: new THREE.Vector3(0, 0, -1),
-      preset: 'front',
-      title: 'Front View (-Y Forward)',
-      isPositive: true
-    },
-    {
-      id: 'y-rear',
-      label: '-Y',
-      color: '#38d39f',
-      vec: new THREE.Vector3(0, 0, 1),
-      preset: 'rear',
-      title: 'Rear View (+Y Backward)',
-      isPositive: false
+  const updateGizmoDom = useCallback(() => {
+    const cam = cameraRef?.current;
+    const container = axesContainerRef.current;
+    if (!container) return;
+
+    const invQuat = scratchQuatRef.current;
+    if (cam) {
+      invQuat.copy(cam.quaternion).invert();
+    } else {
+      invQuat.identity();
     }
-  ];
+    const tmp = scratchVecRef.current;
+    const projected = [];
 
-  // Animation loop to keep gizmo in sync with camera rotations
+    for (let i = 0; i < AXES_DEF.length; i++) {
+      const axis = AXES_DEF[i];
+      tmp.copy(axis.vec).applyQuaternion(invQuat);
+      projected.push({
+        axis,
+        x: GIZMO_CENTER + tmp.x * GIZMO_RADIUS,
+        y: GIZMO_CENTER - tmp.y * GIZMO_RADIUS,
+        depth: tmp.z
+      });
+    }
+
+    projected.sort((a, b) => a.depth - b.depth);
+
+    const orderKey = projected.map(p => p.axis.id).join(',');
+    if (lastOrderRef.current !== orderKey) {
+      lastOrderRef.current = orderKey;
+      for (const item of projected) {
+        const refs = axisDomRefs.current[item.axis.id];
+        if (refs?.group && refs.group.parentNode === container) {
+          container.appendChild(refs.group);
+        }
+      }
+    }
+
+    const curHover = hoveredAxisRef.current;
+    const curPreset = viewPresetRef.current;
+
+    for (const item of projected) {
+      const { axis, x, y, depth } = item;
+      const refs = axisDomRefs.current[axis.id];
+      if (!refs) continue;
+
+      const isHovered = curHover === axis.id;
+      const isActive = curPreset === axis.preset;
+      const depthAlpha = Math.max(0.42, Math.min(1, 0.72 + (Number.isFinite(depth) ? depth : 0) * 0.28));
+      const xStr = x.toFixed(2);
+      const yStr = y.toFixed(2);
+
+      if (refs.group) {
+        refs.group.style.opacity = isHovered || isActive ? '1' : String(depthAlpha);
+      }
+      if (refs.line) {
+        refs.line.setAttribute('x2', xStr);
+        refs.line.setAttribute('y2', yStr);
+      }
+      if (refs.activeRing) {
+        refs.activeRing.setAttribute('cx', xStr);
+        refs.activeRing.setAttribute('cy', yStr);
+      }
+      if (refs.hoverRing) {
+        refs.hoverRing.setAttribute('cx', xStr);
+        refs.hoverRing.setAttribute('cy', yStr);
+      }
+      if (refs.bubble) {
+        refs.bubble.setAttribute('cx', xStr);
+        refs.bubble.setAttribute('cy', yStr);
+      }
+      if (refs.label) {
+        refs.label.setAttribute('x', xStr);
+        refs.label.setAttribute('y', (y + 3.2).toFixed(2));
+      }
+      if (refs.hit) {
+        refs.hit.setAttribute('cx', xStr);
+        refs.hit.setAttribute('cy', yStr);
+      }
+    }
+  }, [cameraRef]);
+
+  // Keep gizmo synced in real-time with camera rotations (rAF + OrbitControls 'change', zero React re-renders)
   useEffect(() => {
-    let animId;
     const lastQuat = new THREE.Quaternion();
+    let hasSynced = false;
+    let disposed = false;
+    let rafId = 0;
 
-    const checkCamera = () => {
-      animId = requestAnimationFrame(checkCamera);
+    const syncIfChanged = () => {
       const cam = cameraRef?.current;
       if (!cam) return;
-
-      if (!cam.quaternion.equals(lastQuat)) {
+      if (!hasSynced || !cam.quaternion.equals(lastQuat)) {
+        hasSynced = true;
         lastQuat.copy(cam.quaternion);
-        // Trigger React re-render of SVG projection
-        setTick(t => (t + 1) % 1000000);
+        updateGizmoDom();
       }
     };
 
-    animId = requestAnimationFrame(checkCamera);
-    return () => cancelAnimationFrame(animId);
-  }, [cameraRef]);
-
-  // Project 3D axes onto 2D Gizmo circle
-  const center = 50;
-  const radius = 34; // Radius of outer bubbles
-  const cam = cameraRef?.current;
-  const invQuat = cam ? cam.quaternion.clone().invert() : new THREE.Quaternion();
-
-  const projectedAxes = axesDef.map(axis => {
-    const p = axis.vec.clone().applyQuaternion(invQuat);
-    return {
-      ...axis,
-      x: center + p.x * radius,
-      y: center - p.y * radius, // Invert Y for screen coordinates
-      depth: p.z // Depth along camera view axis (-1 = into screen, +1 = toward viewer)
+    const tick = () => {
+      if (disposed) return;
+      syncIfChanged();
+      rafId = requestAnimationFrame(tick);
     };
-  });
+    rafId = requestAnimationFrame(tick);
 
-  // Depth sorting: Back axes first, then center pivot, then front axes
-  projectedAxes.sort((a, b) => a.depth - b.depth);
+    let boundControls = null;
+    let pollTimer = null;
+    const attach = () => {
+      if (disposed) return;
+      const oc = orbitControlsRef?.current;
+      if (oc) {
+        boundControls = oc;
+        oc.addEventListener('change', syncIfChanged);
+        syncIfChanged();
+      } else {
+        pollTimer = setTimeout(attach, 50);
+      }
+    };
+    attach();
+
+    return () => {
+      disposed = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      if (pollTimer) clearTimeout(pollTimer);
+      if (boundControls) boundControls.removeEventListener('change', syncIfChanged);
+    };
+  }, [cameraRef, orbitControlsRef, updateGizmoDom]);
+
+  useEffect(() => {
+    updateGizmoDom();
+  }, [hoveredAxis, viewPreset, updateGizmoDom]);
+
+  const center = GIZMO_CENTER;
+  const axesDef = AXES_DEF;
 
   // Orbit camera via Gizmo drag or Click to snap
   const handlePointerDownGizmo = (e, dragType = 'orbit') => {
@@ -198,12 +306,20 @@ export function BlenderOrientationGizmo({
       offset.setFromSpherical(spherical);
       cam.position.copy(target).add(offset);
       cam.lookAt(target);
+      const wasDamping = controls.enableDamping;
+      controls.enableDamping = false;
       controls.update();
+      controls.enableDamping = wasDamping;
+      updateGizmoDom();
     } else if (drag.dragType === 'zoom') {
       const factor = 1 - dy * 0.015;
       offset.multiplyScalar(Math.max(0.1, factor));
       cam.position.copy(target).add(offset);
+      const wasDamping = controls.enableDamping;
+      controls.enableDamping = false;
       controls.update();
+      controls.enableDamping = wasDamping;
+      updateGizmoDom();
     } else if (drag.dragType === 'pan') {
       const dir = new THREE.Vector3();
       cam.getWorldDirection(dir);
@@ -214,7 +330,11 @@ export function BlenderOrientationGizmo({
       cam.position.add(pan);
       target.add(pan);
       controls.target.copy(target);
+      const wasDamping = controls.enableDamping;
+      controls.enableDamping = false;
       controls.update();
+      controls.enableDamping = wasDamping;
+      updateGizmoDom();
     }
   };
 
@@ -270,17 +390,17 @@ export function BlenderOrientationGizmo({
         >
           {/* Authentic 3D Radial Gradients for Spheres */}
           <defs>
-            <radialGradient id="gizmo-grad-x" cx="35%" cy="35%" r="65%">
+            <radialGradient id={gradXId} cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#ff7b89" />
               <stop offset="55%" stopColor="#ea384c" />
               <stop offset="100%" stopColor="#991b1b" />
             </radialGradient>
-            <radialGradient id="gizmo-grad-y" cx="35%" cy="35%" r="65%">
+            <radialGradient id={gradYId} cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#6ee7b7" />
               <stop offset="55%" stopColor="#10b981" />
               <stop offset="100%" stopColor="#047857" />
             </radialGradient>
-            <radialGradient id="gizmo-grad-z" cx="35%" cy="35%" r="65%">
+            <radialGradient id={gradZId} cx="35%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#93c5fd" />
               <stop offset="55%" stopColor="#3b82f6" />
               <stop offset="100%" stopColor="#1d4ed8" />
@@ -306,27 +426,33 @@ export function BlenderOrientationGizmo({
             strokeDasharray="2 3"
           />
 
-          {/* Render axes sorted by depth */}
-          {projectedAxes.map((axis) => {
+          {/* Render axes sorted by depth (mutated directly via refs for zero-lag 60fps sync) */}
+          <g ref={axesContainerRef}>
+          {axesDef.map((axis) => {
             const isHovered = hoveredAxis === axis.id;
             const isActive = viewPreset === axis.preset;
-            const depthAlpha = Math.max(0.42, Math.min(1, 0.72 + (Number.isFinite(axis.depth) ? axis.depth : 0) * 0.28));
             const bubbleRadius = axis.isPositive ? 9 : (isHovered ? 7.5 : 5.5);
 
             const getFill = () => {
               if (axis.isPositive) {
-                if (axis.id === 'x-pos') return 'url(#gizmo-grad-x)';
-                if (axis.id === 'y-front') return 'url(#gizmo-grad-y)';
-                return 'url(#gizmo-grad-z)';
+                if (axis.id === 'x-pos') return `url(#${gradXId})`;
+                if (axis.id === 'y-front') return `url(#${gradYId})`;
+                return `url(#${gradZId})`;
               }
               return isHovered ? axis.color : 'rgba(24, 30, 39, 0.92)';
+            };
+
+            const ensureRef = (key, el) => {
+              if (!axisDomRefs.current[axis.id]) axisDomRefs.current[axis.id] = {};
+              axisDomRefs.current[axis.id][key] = el;
             };
 
             return (
               <g
                 key={axis.id}
+                ref={(el) => ensureRef('group', el)}
                 className={`gizmo-axis-group ${isHovered ? 'hovered' : ''} ${isActive ? 'active-axis' : ''}`}
-                style={{ cursor: 'pointer', opacity: isHovered || isActive ? 1 : depthAlpha }}
+                style={{ cursor: 'pointer' }}
                 onPointerEnter={() => setHoveredAxis(axis.id)}
                 onPointerLeave={() => setHoveredAxis(null)}
                 onPointerDown={(e) => {
@@ -339,10 +465,11 @@ export function BlenderOrientationGizmo({
               >
                 {/* Connecting stem line */}
                 <line
+                  ref={(el) => ensureRef('line', el)}
                   x1={center}
                   y1={center}
-                  x2={axis.x}
-                  y2={axis.y}
+                  x2={center}
+                  y2={center}
                   stroke={axis.color}
                   strokeWidth={axis.isPositive ? 2 : 1.2}
                   strokeDasharray={axis.isPositive ? 'none' : '2 2'}
@@ -353,8 +480,9 @@ export function BlenderOrientationGizmo({
                 {/* Active Axis Snapped Ring */}
                 {isActive && (
                   <circle
-                    cx={axis.x}
-                    cy={axis.y}
+                    ref={(el) => ensureRef('activeRing', el)}
+                    cx={center}
+                    cy={center}
                     r={bubbleRadius + 3}
                     fill="none"
                     stroke="#38bdf8"
@@ -366,8 +494,9 @@ export function BlenderOrientationGizmo({
                 {/* Hover Halo */}
                 {isHovered && !isActive && (
                   <circle
-                    cx={axis.x}
-                    cy={axis.y}
+                    ref={(el) => ensureRef('hoverRing', el)}
+                    cx={center}
+                    cy={center}
                     r={bubbleRadius + 3}
                     fill="none"
                     stroke={axis.color}
@@ -378,8 +507,9 @@ export function BlenderOrientationGizmo({
 
                 {/* Axis Bubble / Dot */}
                 <circle
-                  cx={axis.x}
-                  cy={axis.y}
+                  ref={(el) => ensureRef('bubble', el)}
+                  cx={center}
+                  cy={center}
                   r={bubbleRadius}
                   fill={getFill()}
                   stroke={axis.isPositive ? 'rgba(255,255,255,0.22)' : axis.color}
@@ -390,8 +520,9 @@ export function BlenderOrientationGizmo({
                 {/* Axis Letter Label */}
                 {(axis.isPositive || isHovered) && (
                   <text
-                    x={axis.x}
-                    y={axis.y + 3.2}
+                    ref={(el) => ensureRef('label', el)}
+                    x={center}
+                    y={center + 3.2}
                     textAnchor="middle"
                     fill="#ffffff"
                     fontSize={axis.isPositive ? '9' : '7.5'}
@@ -405,8 +536,9 @@ export function BlenderOrientationGizmo({
 
                 {/* Generous Hit Area for easy clicking on small dots */}
                 <circle
-                  cx={axis.x}
-                  cy={axis.y}
+                  ref={(el) => ensureRef('hit', el)}
+                  cx={center}
+                  cy={center}
                   r={bubbleRadius + 5}
                   fill="transparent"
                   style={{ cursor: 'pointer' }}
@@ -414,6 +546,7 @@ export function BlenderOrientationGizmo({
               </g>
             );
           })}
+          </g>
 
           {/* Central Pivot Hub */}
           <circle

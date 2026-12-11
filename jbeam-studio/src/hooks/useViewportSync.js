@@ -17,30 +17,21 @@ export function useViewportSync({
   syncState,
   actionHandlers
 }) {
-  const viewportChannelRef = useRef(null);
+  const viewportBridgeRef = useRef(null);
+  const winTimerRef = useRef(null);
   const syncStateRef = useRef({});
   const actionHandlersRef = useRef({});
 
   syncStateRef.current = syncState;
   actionHandlersRef.current = actionHandlers;
 
-  // Setup BroadcastChannel in Main Window for Multi-Window Real-Time Live Sync (Mount Once)
+  // Setup BroadcastChannel + window.postMessage bridge in Main Window (Mount Once)
   useEffect(() => {
-    let bc = null;
-    try {
-      bc = new BroadcastChannel('jbeam-studio-viewport-sync');
-      viewportChannelRef.current = bc;
-    } catch (e) {
-      console.warn('[App] BroadcastChannel error:', e);
-    }
-
     const sendSyncAll = () => {
-      try {
-        bc?.postMessage({
-          type: 'SYNC_ALL',
-          ...syncStateRef.current
-        });
-      } catch (e) {}
+      viewportBridgeRef.current?.send({
+        type: 'SYNC_ALL',
+        ...syncStateRef.current
+      });
     };
 
     const handleChannelMessage = (data) => {
@@ -199,34 +190,28 @@ export function useViewportSync({
       }
     };
 
-    if (bc) {
-      bc.onmessage = (e) => handleChannelMessage(e.data);
-    }
-
-    const handleWindowMsg = (e) => {
-      if (e.data && e.data.channel === 'jbeam-studio-viewport-sync') {
-        handleChannelMessage(e.data);
-      }
-    };
-    window.addEventListener('message', handleWindowMsg);
+    const bridge = createViewportSyncBridge({
+      onMessage: handleChannelMessage
+    });
+    viewportBridgeRef.current = bridge;
 
     return () => {
-      window.removeEventListener('message', handleWindowMsg);
-      try {
-        bc?.close();
-      } catch (e) {}
+      if (winTimerRef.current) {
+        clearInterval(winTimerRef.current);
+        winTimerRef.current = null;
+      }
+      bridge.close();
+      viewportBridgeRef.current = null;
     };
   }, []); // Run ONCE on mount! Stable lifecycle.
 
-  // Live broadcast updates to detached window
+  // Live broadcast structural/scene updates to detached window (selection clicks use lightweight SYNC_SELECTION below)
   useEffect(() => {
-    if (!isViewportDetached || !viewportChannelRef.current) return;
-    try {
-      viewportChannelRef.current.postMessage({
-        type: 'SYNC_ALL',
-        ...syncState
-      });
-    } catch (e) {}
+    if (!isViewportDetached || !viewportBridgeRef.current) return;
+    viewportBridgeRef.current.send({
+      type: 'SYNC_ALL',
+      ...syncState
+    });
   }, [
     isViewportDetached,
     syncState.viewportSource,
@@ -234,9 +219,8 @@ export function useViewportSync({
     syncState.compositeVehicleParts,
     syncState.activeTabTitle,
     syncState.workspacePath,
-    syncState.selectedNodeId,
-    syncState.selectedBeamInfo,
-    syncState.selectedSurfaceInfo,
+    syncState.beamngFolder,
+    syncState.activeConfigPaints,
     syncState.symmetryEnabled,
     syncState.activeTool,
     syncState.partVisibility,
@@ -261,19 +245,17 @@ export function useViewportSync({
 
   // Live broadcast cursor / selection changes to detached window
   useEffect(() => {
-    if (!isViewportDetached || !viewportChannelRef.current) return;
-    try {
-      viewportChannelRef.current.postMessage({
-        type: 'SYNC_SELECTION',
-        selectedNodeId: syncState.selectedNodeId,
-        selectedBeamInfo: syncState.selectedBeamInfo,
-        selectedSurfaceInfo: syncState.selectedSurfaceInfo,
-        selectedWheelInfo: syncState.selectedWheelInfo,
-        selectedTorsionBarInfo: syncState.selectedTorsionBarInfo,
-        selectedSlideNodeInfo: syncState.selectedSlideNodeInfo,
-        selectedMechanismInfo: syncState.selectedMechanismInfo
-      });
-    } catch (e) {}
+    if (!isViewportDetached || !viewportBridgeRef.current) return;
+    viewportBridgeRef.current.send({
+      type: 'SYNC_SELECTION',
+      selectedNodeId: syncState.selectedNodeId,
+      selectedBeamInfo: syncState.selectedBeamInfo,
+      selectedSurfaceInfo: syncState.selectedSurfaceInfo,
+      selectedWheelInfo: syncState.selectedWheelInfo,
+      selectedTorsionBarInfo: syncState.selectedTorsionBarInfo,
+      selectedSlideNodeInfo: syncState.selectedSlideNodeInfo,
+      selectedMechanismInfo: syncState.selectedMechanismInfo
+    });
   }, [
     isViewportDetached,
     syncState.selectedNodeId,
@@ -287,9 +269,11 @@ export function useViewportSync({
 
   // Viewport Detach / Reattach Handlers
   const handleReattachViewport = useCallback(() => {
-    try {
-      viewportChannelRef.current?.postMessage({ type: 'REATTACH' });
-    } catch (e) {}
+    if (winTimerRef.current) {
+      clearInterval(winTimerRef.current);
+      winTimerRef.current = null;
+    }
+    viewportBridgeRef.current?.send({ type: 'REATTACH' });
     if (detachedWindow && !detachedWindow.closed) {
       try {
         detachedWindow.close();
@@ -323,15 +307,18 @@ export function useViewportSync({
         setLeftTab('files');
         setRightSidebarOpen(false);
 
+        if (winTimerRef.current) clearInterval(winTimerRef.current);
         // Check window.closed to detect when detached window is closed by browser or OS
-        const winTimer = setInterval(() => {
+        winTimerRef.current = setInterval(() => {
           try {
             if (newWin.closed) {
-              clearInterval(winTimer);
+              clearInterval(winTimerRef.current);
+              winTimerRef.current = null;
               handleReattachViewport();
             }
           } catch (e) {
-            clearInterval(winTimer);
+            clearInterval(winTimerRef.current);
+            winTimerRef.current = null;
             handleReattachViewport();
           }
         }, 350);

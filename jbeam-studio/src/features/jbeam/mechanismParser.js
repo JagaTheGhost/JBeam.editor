@@ -26,9 +26,10 @@ export function extractMechanisms(partsDictOrPart) {
   const couplers = [];
   const props = [];
   const lights = [];
+  const triggers = [];
 
   if (!partsDictOrPart || typeof partsDictOrPart !== 'object') {
-    return { thrusters, couplers, props, lights };
+    return { thrusters, couplers, props, lights, triggers };
   }
 
   const isSinglePart =
@@ -37,6 +38,8 @@ export function extractMechanisms(partsDictOrPart) {
     partsDictOrPart.props !== undefined ||
     partsDictOrPart.spotlights !== undefined ||
     partsDictOrPart.lights !== undefined ||
+    partsDictOrPart.triggers2 !== undefined ||
+    partsDictOrPart.triggers !== undefined ||
     partsDictOrPart.nodes !== undefined;
 
   const parts = isSinglePart ? { _single: partsDictOrPart } : partsDictOrPart;
@@ -244,7 +247,78 @@ export function extractMechanisms(partsDictOrPart) {
         }
       }
     }
+
+    // 5. Triggers2 & legacy Triggers
+    for (const trigSecName of ['triggers2', 'triggers']) {
+      if (!part[trigSecName]) continue;
+      let header = null;
+      for (const row of normalizeArrayOrDictRows(part[trigSecName])) {
+        if (Array.isArray(row)) {
+          if (typeof row[0] === 'string' && (row[0] === 'id' || row[0] === 'name')) {
+            header = row.map(c => String(c).replace(/:/g, '').trim());
+            continue;
+          }
+          const rec = {};
+          if (header) {
+            for (let ci = 0; ci < header.length && ci < row.length; ci++) {
+              rec[header[ci]] = row[ci];
+            }
+            const last = row[row.length - 1];
+            if (row.length > header.length && last && typeof last === 'object' && !Array.isArray(last)) {
+              Object.assign(rec, last);
+            }
+          } else {
+            const isLegacy = trigSecName === 'triggers';
+            rec.id = row[0];
+            if (isLegacy) {
+              rec.label = row[1];
+              rec.idRef = row[2];
+              rec.idX = row[3];
+              rec.idY = row[4];
+              rec.type = row[5];
+              rec.size = row[6];
+              rec.baseRotation = row[7];
+              rec.baseTranslation = row[10];
+            } else {
+              rec.idRef = row[1];
+              rec.idX = row[2];
+              rec.idY = row[3];
+              rec.type = row[4];
+              rec.size = row[5];
+              rec.baseRotation = row[6];
+              rec.baseTranslation = row[9];
+            }
+            const last = row[row.length - 1];
+            if (last && typeof last === 'object' && !Array.isArray(last)) {
+              Object.assign(rec, last);
+            }
+          }
+          if (rec.id && (rec.idRef || rec['idRef:'])) {
+            triggers.push({
+              ...rec,
+              'idRef:': rec['idRef:'] || rec.idRef,
+              'idX:': rec['idX:'] || rec.idX,
+              'idY:': rec['idY:'] || rec.idY,
+              lineRange: row.__meta?.range || null,
+              partOrigin
+            });
+          }
+        } else if (row && typeof row === 'object') {
+          const idRef = row['idRef:'] || row.idRef;
+          if (row.id && idRef) {
+            triggers.push({
+              ...row,
+              'idRef:': idRef,
+              'idX:': row['idX:'] || row.idX,
+              'idY:': row['idY:'] || row.idY,
+              lineRange: row.__meta?.range || null,
+              partOrigin
+            });
+          }
+        }
+      }
+    }
   }
 
-  return { thrusters, couplers, props, lights };
+  return { thrusters, couplers, props, lights, triggers };
 }

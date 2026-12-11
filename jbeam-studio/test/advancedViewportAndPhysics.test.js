@@ -1,26 +1,11 @@
 import assert from 'assert';
-import { calculateWheelDimensions, detectWheelHubs, buildGhostWheelsGroup } from '../src/features/viewport/wheelVisualizer.js';
 import { calculateMassProperties, buildCogMarkerGroup } from '../src/features/viewport/cogCalculator.js';
 import { getSymmetricNodeId } from '../src/features/jbeam/symmetryUtils.js';
-import { buildCodeHoverGroup, buildTrianglesGroup, buildNodesGroup } from '../src/features/viewport/visualizers.js';
+import { buildCodeHoverGroup, buildTrianglesGroup } from '../src/features/viewport/visualizers.js';
 
 export async function runAdvancedViewportAndPhysicsTests() {
-  console.log('--- Running Ghost Wheels, CoG Calculator, and Assembly Surface Tests ---');
+  console.log('--- Running CoG Calculator, Symmetry, and Assembly Surface Tests ---');
 
-  // Test 1: Wheel & Tire Dimensions
-  const dims = calculateWheelDimensions({
-    rimDiameterInch: 18,
-    tireWidthMm: 255,
-    aspectRatio: 40
-  });
-
-  const expectedRimM = 18 * 0.0254 / 2;
-  assert.strictEqual(dims.innerRadius, expectedRimM, 'Inner rim radius calculation mismatch');
-  assert.strictEqual(dims.tireWidth, 0.255, 'Tire width mismatch');
-  assert.strictEqual(dims.outerRadius, expectedRimM + 0.255 * 0.4, 'Outer tire radius mismatch');
-  console.log('✓ Test 1: Wheel & Tire Dimensions calculation passed.');
-
-  // Test 2: Hub Node Discovery
   const mockNodes = {
     fw1l: { posX: 0.85, posY: -1.4, posZ: 0.32, nodeWeight: 12 },
     fw1r: { posX: -0.85, posY: -1.4, posZ: 0.32, nodeWeight: 12 },
@@ -28,25 +13,6 @@ export async function runAdvancedViewportAndPhysicsTests() {
     rw1r: { posX: -0.85, posY: 1.4, posZ: 0.32, nodeWeight: 12 },
     chassis_1: { posX: 0, posY: 0, posZ: 0.5, nodeWeight: 200 }
   };
-
-  const hubs = detectWheelHubs(mockNodes);
-  assert.strictEqual(hubs.length, 4, `Expected 4 wheel hubs detected, got ${hubs.length}`);
-  const axles = hubs.map(h => `${h.axle}_${h.side}`);
-  assert.ok(axles.includes('front_left'), 'Must detect front left hub');
-  assert.ok(axles.includes('front_right'), 'Must detect front right hub');
-  assert.ok(axles.includes('rear_left'), 'Must detect rear left hub');
-  assert.ok(axles.includes('rear_right'), 'Must detect rear right hub');
-  console.log('✓ Test 2: Hub Node Discovery passed.');
-
-  // Test 3: Ghost Wheels 3D Group Construction
-  const wheelGroup = buildGhostWheelsGroup(mockNodes, {
-    rimDiameterInch: 17,
-    tireWidthMm: 245,
-    aspectRatio: 45,
-    visible: true
-  });
-  assert.strictEqual(wheelGroup.children.length, 4, 'Wheel group must contain 4 ghost wheel meshes');
-  console.log('✓ Test 3: Ghost Wheels 3D Group Construction passed.');
 
   // Test 4: Center of Gravity & Mass Properties Calculator
   const massProps = calculateMassProperties(mockNodes);
@@ -137,5 +103,5 @@ export async function runAdvancedViewportAndPhysicsTests() {
     console.log('✓ Test 8: Non-Active Open Files Ghost & Multi-Tab Surfaces passed.');
   }
 
-  console.log('All Ghost Wheels, CoG Calculator, and Assembly Surface tests passed!');
+  console.log('All CoG Calculator, Symmetry, and Assembly Surface tests passed!');
 }

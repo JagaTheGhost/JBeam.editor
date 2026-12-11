@@ -100,7 +100,6 @@ export function isCentralNode(nodeId, pos) {
 
 // ============================================================================
 // PCA-BASED ARBITRARY MIRROR PLANE DETECTION
-// Ported & Enhanced from BeamNG VS Code Extension (webview/nodeMirrorPlanes.js)
 // Calculates mirror planes from 3D nodes using Principal Component Analysis
 // ============================================================================
 
@@ -336,7 +335,7 @@ export function detectAllMirrorPlanes(nodesList, tolerance = 0.02) {
   const { eigenvectors } = eigenDecomposition(cov);
 
   for (let i = 0; i < 3; i++) {
-    const pcaNormal = { x: eigenvectors[0][i], y: eigenvectors[1][i], eigenvectors: eigenvectors[2][i], z: eigenvectors[2][i] };
+    const pcaNormal = { x: eigenvectors[0][i], y: eigenvectors[1][i], z: eigenvectors[2][i] };
     const plane = {
       label: `PCA Eigen-Plane #${i + 1}`,
       normal: pcaNormal,

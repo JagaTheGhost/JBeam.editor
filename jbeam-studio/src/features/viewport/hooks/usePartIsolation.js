@@ -260,6 +260,7 @@ export function usePartIsolation({
 
   // Check if a part is visible under active file, family, part, or flexbody isolation
   const isPartVisible = useCallback((pk) => {
+    if (jbeamParts?.[pk]?.__hidden) return false;
     if (soloPartKey) return pk === soloPartKey;
     if (soloFileGroupKey) {
       const fgKey = partsAndFlexbodiesData?.partFileGroupMap?.get(pk);
@@ -433,6 +434,7 @@ export function usePartIsolation({
     const partKeys = Object.keys(jbeamParts).filter(k => k !== '__meta');
 
     for (const pKey of partKeys) {
+      if (jbeamParts[pKey]?.__hidden) continue;
       if (hasActiveIsolation && !isPartVisible(pKey)) continue;
 
       const part = jbeamParts[pKey];

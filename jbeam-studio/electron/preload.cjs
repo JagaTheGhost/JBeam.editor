@@ -35,9 +35,12 @@ contextBridge.exposeInMainWorld('jbeamAPI', {
   readDirectory: (folderPath) => ipcRenderer.invoke('workspace-read-tree', folderPath),
   scanVehicle: (folderPath) => ipcRenderer.invoke('workspace-scan-vehicle', folderPath),
   pickBeamngFolder: () => ipcRenderer.invoke('beamng-pick-folder'),
+  detectBeamngInstall: () => ipcRenderer.invoke('beamng-detect-install'),
   scanBeamngCommon: (gameOrCommonPath) => ipcRenderer.invoke('beamng-scan-common', gameOrCommonPath),
   readBeamngCommonFiles: (gameOrCommonPath, targetPaths) => ipcRenderer.invoke('beamng-read-common-files', gameOrCommonPath, targetPaths),
-  readBeamngCommonDaesExact: (gameOrCommonPath, targetDirs) => ipcRenderer.invoke('beamng-read-common-daes-exact', gameOrCommonPath, targetDirs),
+  readBeamngCommonDaesExact: (gameOrCommonPath, targetDirs, neededMeshNames) => ipcRenderer.invoke('beamng-read-common-daes-exact', gameOrCommonPath, targetDirs, neededMeshNames),
+  readWorkspaceMaterials: (workspacePath, beamngFolder) => ipcRenderer.invoke('workspace-read-materials', workspacePath, beamngFolder),
+  resolveBeamngAsset: (candidates, workspacePath, beamngFolder) => ipcRenderer.invoke('beamng-resolve-asset', candidates, workspacePath, beamngFolder),
   createVehicleProject: (payload) => ipcRenderer.invoke('workspace-create-vehicle', payload),
 
   // BeamNG Live Simulation Socket Bridge
@@ -82,11 +85,11 @@ contextBridge.exposeInMainWorld('jbeamAPI', {
       'menu-unload-dae',
       'menu-save',
       'menu-save-as',
-      'menu-load-sample',
       'menu-toggle-left-sidebar',
       'menu-toggle-right-sidebar',
       'menu-toggle-bottom-panel',
       'menu-set-layout',
+      'menu-set-viewport-source',
       'detached-viewport-closed'
     ];
     if (validChannels.includes(channel)) {

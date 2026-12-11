@@ -1,2 +1,2 @@
 ---
-**JBeam.editor (`v0.4Beta`)** — Hybrid 3D & Source Development Environment for BeamNG.drive · Developed under an **Agentic Workflow** · [Repository](https://github.com/JagaTheGhost/JBeam.editor) · [Releases](https://github.com/JagaTheGhost/JBeam.editor/releases) · [MIT License](https://github.com/JagaTheGhost/JBeam.editor/blob/main/LICENSE)
+**JBeam.editor (`v0.5.0`)** — Hybrid 3D & Source Development Environment for BeamNG.drive · Developed under an **Agentic Workflow** · [Repository](https://github.com/JagaTheGhost/JBeam.editor) · [Microsoft Store](https://apps.microsoft.com/detail/9pcd44k9gsbq?mode=direct) · [Releases](https://github.com/JagaTheGhost/JBeam.editor/releases) · [MIT License](https://github.com/JagaTheGhost/JBeam.editor/blob/main/LICENSE)

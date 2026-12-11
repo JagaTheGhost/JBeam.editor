@@ -10,6 +10,7 @@ import {
 } from '../coordinateUtils.js';
 import { buildEnvironmentGroup, buildFrontIndicatorGroup } from '../visualizers.js';
 import ColladaMeshManager from '../ColladaMeshManager.js';
+import { disposeObject3D } from '../disposeUtils.js';
 import { VIEWPORT_BG_PRESETS } from '../viewportConstants.js';
 import { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS } from '../../../domain/jbeam/constants.js';
 
@@ -91,6 +92,10 @@ export function useViewportScene({
   slideNodesGroupRef,
   mechanismsGroupRef,
   envGroupRef,
+  lightsRef = null,
+  viewportSizeRef = null,
+  requestRenderRef = null,
+  selectableFilterRef = null,
   setFocusConnectedTopology,
   setViewportWidth,
   viewportBg,
@@ -124,6 +129,9 @@ export function useViewportScene({
 
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 600;
+    if (viewportSizeRef) {
+      viewportSizeRef.current = { width, height };
+    }
 
     // Scene
     const scene = new THREE.Scene();
@@ -147,6 +155,9 @@ export function useViewportScene({
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = false;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.0;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -164,17 +175,21 @@ export function useViewportScene({
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false);
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-    scene.add(ambientLight);
+    // Studio PBR Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x404850, 1.35);
+    scene.add(hemiLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.35);
     dirLight1.position.set(5, 10, 7);
     scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0x90caf9, 0.4);
-    dirLight2.position.set(-5, -5, -5);
+    const dirLight2 = new THREE.DirectionalLight(0x90caf9, 0.55);
+    dirLight2.position.set(-5, 4, -5);
     scene.add(dirLight2);
+
+    if (lightsRef) {
+      lightsRef.current = { hemiLight, dirLight1, dirLight2 };
+    }
 
     // Environment (Ground grid & Origin axes)
     const envGroup = buildEnvironmentGroup();
@@ -301,27 +316,53 @@ export function useViewportScene({
     orbitControls.mouseButtons.LEFT = isPanModeRef.current ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     orbitControlsRef.current = orbitControls;
 
+    // On-demand render scheduler (avoids burning GPU/CPU at 60fps when scene and camera are idle)
+    let isDisposed = false;
+    let animationFrameId = 0;
+    let renderPending = false;
+    const renderFrame = () => {
+      animationFrameId = 0;
+      if (isDisposed) return;
+      const moved = orbitControls.update();
+      renderer.render(scene, camera);
+      if (moved || transformControls.dragging) {
+        renderPending = true;
+        animationFrameId = requestAnimationFrame(renderFrame);
+      } else {
+        renderPending = false;
+      }
+    };
+    const requestRender = () => {
+      if (isDisposed || renderPending) return;
+      renderPending = true;
+      animationFrameId = requestAnimationFrame(renderFrame);
+    };
+    if (requestRenderRef) {
+      requestRenderRef.current = requestRender;
+    }
+
     // Detect when user rotates away from a snapped view (side/front/top) and automatically switch to iso mode
+    const _orbitDirScratch = new THREE.Vector3();
     const handleOrbitChange = () => {
+      requestRender();
       const currentPreset = viewPresetRef.current;
       if (!currentPreset || currentPreset === 'iso') return;
 
-      const dir = new THREE.Vector3();
-      camera.getWorldDirection(dir);
+      camera.getWorldDirection(_orbitDirScratch);
 
       let isAligned = false;
       if (currentPreset === 'side' || currentPreset === 'side-left') {
-        isAligned = dir.x > 0.996;
+        isAligned = _orbitDirScratch.x > 0.996;
       } else if (currentPreset === 'side-right') {
-        isAligned = dir.x < -0.996;
+        isAligned = _orbitDirScratch.x < -0.996;
       } else if (currentPreset === 'front') {
-        isAligned = dir.z > 0.996;
+        isAligned = _orbitDirScratch.z > 0.996;
       } else if (currentPreset === 'rear') {
-        isAligned = dir.z < -0.996;
+        isAligned = _orbitDirScratch.z < -0.996;
       } else if (currentPreset === 'top') {
-        isAligned = dir.y < -0.996;
+        isAligned = _orbitDirScratch.y < -0.996;
       } else if (currentPreset === 'bottom') {
-        isAligned = dir.y > 0.996;
+        isAligned = _orbitDirScratch.y > 0.996;
       }
 
       if (!isAligned) {
@@ -330,14 +371,26 @@ export function useViewportScene({
       }
     };
     orbitControls.addEventListener('change', handleOrbitChange);
+    orbitControls.addEventListener('start', requestRender);
 
     // TransformControls for node manipulation
     const transformControls = new TransformControls(camera, renderer.domElement);
     transformControls.size = 0.85;
     transformControls.setTranslationSnap(0.001); // 1mm snapping
     transformControlsRef.current = transformControls;
+    transformControls.addEventListener('change', requestRender);
     scene.add(transformControls);
     scene.add(multiSelectPivotRef.current);
+
+    // Reusable scratch math objects for beam drag updates & hover raycasts
+    const _dummyObj = new THREE.Object3D();
+    const _pAScratch = new THREE.Vector3();
+    const _pBScratch = new THREE.Vector3();
+    const _dirScratch = new THREE.Vector3();
+    const _upScratch = new THREE.Vector3(0, 1, 0);
+    const _projScratch1 = new THREE.Vector3();
+    const _projScratch2 = new THREE.Vector3();
+    const _lerpScratch = new THREE.Vector3();
 
     // Helper to live update beam line vertices for moved nodes during gizmo drag
     const updateBeamsForMovedNodes = (movedNodeIdSet) => {
@@ -375,30 +428,28 @@ export function useViewportScene({
       }
       if (beamModified && posAttr) {
         posAttr.needsUpdate = true;
+        if (beamsGroup.userData.wideBeamsGeom) {
+          beamsGroup.userData.wideBeamsGeom.setPositions(posAttr.array);
+        }
         const instBeams = beamsGroup.userData.instancedBeams;
         if (instBeams) {
-          const dummy = new THREE.Object3D();
-          const pA = new THREE.Vector3();
-          const pB = new THREE.Vector3();
-          const dir = new THREE.Vector3();
-          const up = new THREE.Vector3(0, 1, 0);
           for (const seg of segments) {
             if (seg.isVirtual || seg.isSupport) continue;
             if (!nodeMeshMap.has(seg.id1) && !nodeMeshMap.has(seg.id2)) continue;
             const instIdx = Math.floor(seg.vertexIdx1 / 2);
-            pA.fromBufferAttribute(posAttr, seg.vertexIdx1);
-            pB.fromBufferAttribute(posAttr, seg.vertexIdx2);
-            dir.subVectors(pB, pA);
-            const len = dir.length();
-            dummy.position.addVectors(pA, pB).multiplyScalar(0.5);
+            _pAScratch.fromBufferAttribute(posAttr, seg.vertexIdx1);
+            _pBScratch.fromBufferAttribute(posAttr, seg.vertexIdx2);
+            _dirScratch.subVectors(_pBScratch, _pAScratch);
+            const len = _dirScratch.length();
+            _dummyObj.position.addVectors(_pAScratch, _pBScratch).multiplyScalar(0.5);
             if (len > 0.0001) {
-              dummy.quaternion.setFromUnitVectors(up, dir.divideScalar(len));
-              dummy.scale.set(1, len, 1);
+              _dummyObj.quaternion.setFromUnitVectors(_upScratch, _dirScratch.divideScalar(len));
+              _dummyObj.scale.set(1, len, 1);
             } else {
-              dummy.scale.set(0, 0, 0);
+              _dummyObj.scale.set(0, 0, 0);
             }
-            dummy.updateMatrix();
-            instBeams.setMatrixAt(instIdx, dummy.matrix);
+            _dummyObj.updateMatrix();
+            instBeams.setMatrixAt(instIdx, _dummyObj.matrix);
           }
           instBeams.instanceMatrix.needsUpdate = true;
         }
@@ -406,31 +457,30 @@ export function useViewportScene({
       if (supportModified && supportPosAttr) {
         supportPosAttr.needsUpdate = true;
         beamsGroup.userData.supportLines?.computeLineDistances();
+        if (beamsGroup.userData.wideSupportGeom) {
+          beamsGroup.userData.wideSupportGeom.setPositions(supportPosAttr.array);
+          beamsGroup.userData.wideSupportLines?.computeLineDistances();
+        }
         const instDashes = beamsGroup.userData.instancedSupportDashes;
         if (instDashes) {
           const dashesPerSeg = 4;
-          const dummy = new THREE.Object3D();
-          const pA = new THREE.Vector3();
-          const pB = new THREE.Vector3();
-          const dir = new THREE.Vector3();
-          const up = new THREE.Vector3(0, 1, 0);
           for (const seg of segments) {
             if (!seg.isSupport) continue;
             if (!nodeMeshMap.has(seg.id1) && !nodeMeshMap.has(seg.id2)) continue;
             const segIdx = Math.floor(seg.vertexIdx1 / 2);
-            pA.fromBufferAttribute(supportPosAttr, seg.vertexIdx1);
-            pB.fromBufferAttribute(supportPosAttr, seg.vertexIdx2);
-            dir.subVectors(pB, pA);
-            const len = dir.length();
+            _pAScratch.fromBufferAttribute(supportPosAttr, seg.vertexIdx1);
+            _pBScratch.fromBufferAttribute(supportPosAttr, seg.vertexIdx2);
+            _dirScratch.subVectors(_pBScratch, _pAScratch);
+            const len = _dirScratch.length();
             const dashLen = len > 0.001 ? (len / (dashesPerSeg * 2)) : 0;
             if (len > 0.001) {
-              dummy.quaternion.setFromUnitVectors(up, dir.divideScalar(len));
+              _dummyObj.quaternion.setFromUnitVectors(_upScratch, _dirScratch.divideScalar(len));
             }
             for (let d = 0; d < dashesPerSeg; d++) {
-              dummy.position.lerpVectors(pA, pB, (d + 0.5) / dashesPerSeg);
-              dummy.scale.set(1, dashLen, 1);
-              dummy.updateMatrix();
-              instDashes.setMatrixAt(segIdx * dashesPerSeg + d, dummy.matrix);
+              _dummyObj.position.lerpVectors(_pAScratch, _pBScratch, (d + 0.5) / dashesPerSeg);
+              _dummyObj.scale.set(1, dashLen, 1);
+              _dummyObj.updateMatrix();
+              instDashes.setMatrixAt(segIdx * dashesPerSeg + d, _dummyObj.matrix);
             }
           }
           instDashes.instanceMatrix.needsUpdate = true;
@@ -439,6 +489,9 @@ export function useViewportScene({
       if (virtualModified && virtualPosAttr) {
         virtualPosAttr.needsUpdate = true;
         beamsGroup.userData.virtualLines?.computeLineDistances();
+        if (beamsGroup.userData.wideVirtualGeom) {
+          beamsGroup.userData.wideVirtualGeom.setPositions(virtualPosAttr.array);
+        }
       }
     };
 
@@ -626,10 +679,10 @@ export function useViewportScene({
 
       for (const child of nodesGroupRef.current.children) {
         if (!child.visible || !child.userData?.id) continue;
-        const screenPos = child.position.clone().project(camera);
-        if (screenPos.z > 1) continue; // Behind camera
-        const sx = ((screenPos.x + 1) / 2) * rect.width;
-        const sy = ((-screenPos.y + 1) / 2) * rect.height;
+        _projScratch1.copy(child.position).project(camera);
+        if (_projScratch1.z > 1) continue; // Behind camera
+        const sx = ((_projScratch1.x + 1) / 2) * rect.width;
+        const sy = ((-_projScratch1.y + 1) / 2) * rect.height;
         const distSq = (clientX - rect.left - sx) ** 2 + (clientY - rect.top - sy) ** 2;
         if (distSq < minDistanceSq) {
           minDistanceSq = distSq;
@@ -668,22 +721,22 @@ export function useViewportScene({
 
       for (const seg of segments) {
         if (!seg.pos1 || !seg.pos2) continue;
-        const p1Proj = seg.pos1.clone().project(camera);
-        const p2Proj = seg.pos2.clone().project(camera);
+        _projScratch1.copy(seg.pos1).project(camera);
+        _projScratch2.copy(seg.pos2).project(camera);
 
         // Skip if both points are behind the camera (z > 1 or z < -1 in NDC)
-        if (p1Proj.z > 1 && p2Proj.z > 1) continue;
-        if (p1Proj.z < -1 && p2Proj.z < -1) continue;
+        if (_projScratch1.z > 1 && _projScratch2.z > 1) continue;
+        if (_projScratch1.z < -1 && _projScratch2.z < -1) continue;
 
-        const x1 = ((p1Proj.x + 1) / 2) * rect.width;
-        const y1 = ((-p1Proj.y + 1) / 2) * rect.height;
-        const x2 = ((p2Proj.x + 1) / 2) * rect.width;
-        const y2 = ((-p2Proj.y + 1) / 2) * rect.height;
+        const x1 = ((_projScratch1.x + 1) / 2) * rect.width;
+        const y1 = ((-_projScratch1.y + 1) / 2) * rect.height;
+        const x2 = ((_projScratch2.x + 1) / 2) * rect.width;
+        const y2 = ((-_projScratch2.y + 1) / 2) * rect.height;
 
         const { distSq, t } = distToSegmentSq2D(mx, my, x1, y1, x2, y2);
         if (distSq < minScreenDistSq) {
-          const ptOnBeam = new THREE.Vector3().lerpVectors(seg.pos1, seg.pos2, t);
-          const camDist = camera.position.distanceTo(ptOnBeam);
+          _lerpScratch.lerpVectors(seg.pos1, seg.pos2, t);
+          const camDist = camera.position.distanceTo(_lerpScratch);
 
           const isSignificantlyCloserOnScreen = distSq < minScreenDistSq - 16;
           const isComparableScreenDist = Math.abs(distSq - minScreenDistSq) <= 16;
@@ -694,7 +747,7 @@ export function useViewportScene({
             closestCamDist = camDist;
             bestSeg = {
               ...seg,
-              pointOnBeam: ptOnBeam,
+              pointOnBeam: _lerpScratch.clone(),
               screenDist: Math.sqrt(distSq),
               t
             };
@@ -859,25 +912,29 @@ export function useViewportScene({
         return;
       }
 
-      const hitNode = findHoveredOrNearNode(e.clientX, e.clientY);
+      const selFilter = selectableFilterRef?.current || { nodes: true, beams: true, triangles: true, wheels: true };
+      const allowNodeHover = curTool !== 'select' || selFilter.nodes !== false;
+      const hitNode = allowNodeHover ? findHoveredOrNearNode(e.clientX, e.clientY) : null;
 
       if (hitNode) {
         const nid = hitNode.userData.id;
         const nPart = hitNode.userData.partName;
         const nTab = hitNode.userData.tabTitle || nPart || '';
         const isNonActive = Boolean(hitNode.userData.isNonActive);
-        hoveredNodeIdRef.current = nid;
-        setHoveredNodeId(nid);
-        const hInfo = {
-          id: nid,
-          partName: nPart,
-          tabTitle: nTab,
-          isNonActive,
-          mesh: hitNode
-        };
-        hoveredNodeInfoRef.current = hInfo;
-        setHoveredNodeInfo(hInfo);
-      } else {
+        if (hoveredNodeIdRef.current !== nid || hoveredNodeInfoRef.current?.partName !== nPart) {
+          hoveredNodeIdRef.current = nid;
+          setHoveredNodeId(nid);
+          const hInfo = {
+            id: nid,
+            partName: nPart,
+            tabTitle: nTab,
+            isNonActive,
+            mesh: hitNode
+          };
+          hoveredNodeInfoRef.current = hInfo;
+          setHoveredNodeInfo(hInfo);
+        }
+      } else if (hoveredNodeIdRef.current !== null || hoveredNodeInfoRef.current !== null) {
         hoveredNodeIdRef.current = null;
         setHoveredNodeId(null);
         hoveredNodeInfoRef.current = null;
@@ -1180,7 +1237,9 @@ export function useViewportScene({
         return;
       }
 
-      const hitNode = findHoveredOrNearNode(e.clientX, e.clientY);
+      const selFilter = selectableFilterRef?.current || { nodes: true, beams: true, triangles: true, wheels: true };
+      const allowNodeHover = curTool !== 'select' || selFilter.nodes !== false;
+      const hitNode = allowNodeHover ? findHoveredOrNearNode(e.clientX, e.clientY) : null;
 
       if (curTool === 'addNode') {
         if (distMoved <= 16) {
@@ -1373,7 +1432,7 @@ export function useViewportScene({
 
           const rect = renderer.domElement.getBoundingClientRect();
           const newlySelected = [];
-          if (nodesGroupRef.current) {
+          if (selFilter.nodes !== false && nodesGroupRef.current) {
             for (const child of nodesGroupRef.current.children) {
               if (!child.userData?.id) continue;
               const screenPos = child.position.clone().project(camera);
@@ -1410,6 +1469,7 @@ export function useViewportScene({
       }
 
       // Default: Select Tool (Single Click)
+
       // 1. Direct Node Mesh Intersection & Screen-Space Proximity Snapping
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1419,7 +1479,7 @@ export function useViewportScene({
       let nearestNode = null;
       let minNodeDist = 18; // 18px snapping radius for nodes
 
-      if (nodesGroupRef.current && camera) {
+      if (selFilter.nodes !== false && nodesGroupRef.current && camera) {
         // Direct raycast hit takes absolute precedence (screenDist = 0)
         const directNodeHits = raycaster.intersectObjects(nodesGroupRef.current.children || [], false);
         if (directNodeHits.length > 0 && directNodeHits[0].object.userData?.id) {
@@ -1442,12 +1502,12 @@ export function useViewportScene({
       }
 
       // 2. Screen-Space Beam Proximity (16px tolerance)
-      const hitBeam = findHoveredBeamSegment(e.clientX, e.clientY, 16);
+      const hitBeam = selFilter.beams !== false ? findHoveredBeamSegment(e.clientX, e.clientY, 16) : null;
 
       // 3. 3D Surface Face Raycasting (Triangles & Quads)
       const surfacesGroup = surfacesGroupRef.current;
       let surfaceHitMeta = null;
-      if (surfacesGroup && surfacesGroup.children.length > 0) {
+      if (selFilter.triangles !== false && surfacesGroup && surfacesGroup.children.length > 0) {
         const surfaceMeshes = surfacesGroup.children.filter(c => c.userData?.type === 'surface_mesh');
         if (surfaceMeshes.length > 0) {
           const sHits = raycaster.intersectObjects(surfaceMeshes, false);
@@ -1536,7 +1596,7 @@ export function useViewportScene({
 
       // Check Pressure Wheels 3D raycasting
       let hitWheel = null;
-      if (pressureWheelsGroupRef.current && pressureWheelsGroupRef.current.children.length > 0) {
+      if (selFilter.wheels !== false && pressureWheelsGroupRef.current && pressureWheelsGroupRef.current.children.length > 0) {
         const wheelHits = raycaster.intersectObjects(pressureWheelsGroupRef.current.children, true);
         if (wheelHits.length > 0) {
           let curr = wheelHits[0].object;
@@ -1562,7 +1622,7 @@ export function useViewportScene({
 
       // Check Torsion Bars 3D raycasting
       let hitTorsionBar = null;
-      if (torsionBarsGroupRef.current && torsionBarsGroupRef.current.children.length > 0) {
+      if (selFilter.wheels !== false && torsionBarsGroupRef.current && torsionBarsGroupRef.current.children.length > 0) {
         const tbHits = raycaster.intersectObjects(torsionBarsGroupRef.current.children, true);
         if (tbHits.length > 0) {
           let curr = tbHits[0].object;
@@ -1588,7 +1648,7 @@ export function useViewportScene({
 
       // Check SlideNodes & Rails 3D raycasting
       let hitSlideNodeOrRail = null;
-      if (slideNodesGroupRef.current && slideNodesGroupRef.current.children.length > 0) {
+      if (selFilter.wheels !== false && slideNodesGroupRef.current && slideNodesGroupRef.current.children.length > 0) {
         const snHits = raycaster.intersectObjects(slideNodesGroupRef.current.children, true);
         if (snHits.length > 0) {
           let curr = snHits[0].object;
@@ -1614,7 +1674,7 @@ export function useViewportScene({
 
       // Check Mechanisms (Thrusters, Couplers, Props, Lights) 3D raycasting
       let hitMechanism = null;
-      if (mechanismsGroupRef.current && mechanismsGroupRef.current.children.length > 0) {
+      if (selFilter.wheels !== false && mechanismsGroupRef.current && mechanismsGroupRef.current.children.length > 0) {
         const mechHits = raycaster.intersectObjects(mechanismsGroupRef.current.children, true);
         if (mechHits.length > 0) {
           let curr = mechHits[0].object;
@@ -1741,7 +1801,26 @@ export function useViewportScene({
       }
     };
 
-    renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    let pointerMoveRafId = 0;
+    let pendingPointerEvent = null;
+    const throttledPointerMove = (e) => {
+      if (isBoxSelectingRef.current) {
+        handlePointerMove(e);
+        return;
+      }
+      pendingPointerEvent = { clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, altKey: e.altKey, ctrlKey: e.ctrlKey };
+      if (pointerMoveRafId) return;
+      pointerMoveRafId = requestAnimationFrame(() => {
+        pointerMoveRafId = 0;
+        if (isDisposed || !pendingPointerEvent) return;
+        const ev = pendingPointerEvent;
+        pendingPointerEvent = null;
+        handlePointerMove(ev);
+        if (activeToolRef.current !== 'select') requestRender();
+      });
+    };
+
+    renderer.domElement.addEventListener('pointermove', throttledPointerMove);
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('contextmenu', handleContextMenu);
@@ -1749,16 +1828,8 @@ export function useViewportScene({
     const currentWindow = container.ownerDocument?.defaultView || window;
     currentWindow.addEventListener('keydown', handleKeyDown);
 
-    // Animation Loop with disposal guard
-    let animationFrameId;
-    let isDisposed = false;
-    const animate = () => {
-      if (isDisposed) return;
-      animationFrameId = requestAnimationFrame(animate);
-      orbitControls.update();
-      renderer.render(scene, camera);
-    };
-    animate();
+    // Initial render
+    requestRender();
 
     // Resize Observer to keep Three.js drawing buffer and aspect ratio in sync
     let resizeTimer = null;
@@ -1771,6 +1842,16 @@ export function useViewportScene({
         if (newW > 0 && newH > 0 && (Math.abs(newW - lastW) > 1 || Math.abs(newH - lastH) > 1)) {
           lastW = newW;
           lastH = newH;
+          if (viewportSizeRef) {
+            viewportSizeRef.current = { width: newW, height: newH };
+          }
+          if (beamsGroupRef.current) {
+            beamsGroupRef.current.traverse((obj) => {
+              if (obj.material && obj.material.isLineMaterial && obj.material.resolution) {
+                obj.material.resolution.set(newW, newH);
+              }
+            });
+          }
           setViewportWidth(Math.round(newW));
           // Immediately update camera aspect per frame without clearing the GPU buffer
           camera.aspect = newW / newH;
@@ -1786,7 +1867,7 @@ export function useViewportScene({
               renderer.setSize(newW, newH, false);
               renderer.domElement.style.width = '100%';
               renderer.domElement.style.height = '100%';
-              renderer.render(scene, camera);
+              requestRender();
             });
           }, 100);
         }
@@ -1796,20 +1877,25 @@ export function useViewportScene({
 
     return () => {
       isDisposed = true;
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      if (pointerMoveRafId) cancelAnimationFrame(pointerMoveRafId);
       if (resizeTimer) clearTimeout(resizeTimer);
       if (resizeRafId) cancelAnimationFrame(resizeRafId);
+      if (requestRenderRef) requestRenderRef.current = null;
       resizeObserver.disconnect();
-      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointermove', throttledPointerMove);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('contextmenu', handleContextMenu);
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
       currentWindow.removeEventListener('keydown', handleKeyDown);
+      transformControls.removeEventListener('change', requestRender);
       transformControls.dispose();
       orbitControls.removeEventListener('change', handleOrbitChange);
+      orbitControls.removeEventListener('start', requestRender);
       orbitControls.dispose();
+      disposeObject3D(scene);
       if (typeof renderer.forceContextLoss === 'function') {
         renderer.forceContextLoss();
       }

@@ -1,6 +1,6 @@
 /*
   JBeam Studio - Monaco Editor Hover Provider
-  Matches and extends vscode-jbeam-editor's hover documentation & breadcrumbs.
+  Provides hover documentation, breadcrumbs, and parameter metadata.
   Displays parameter definitions, types, defaults, units, valid ranges,
   physics advice, and official BeamNG documentation when hovering in Monaco.
 */

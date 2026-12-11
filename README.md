@@ -2,7 +2,7 @@
 
 **A Hybrid 3D & Source Development Environment for BeamNG.drive Vehicle Creators**
 
-[![GitHub Release](https://img.shields.io/github/v/release/JagaTheGhost/JBeam.editor?color=0099FF&label=Release)](https://github.com/JagaTheGhost/JBeam.editor/releases)
+[![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9pcd44k9gsbq?mode=direct)
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 
 **JBeam.editor** is a dedicated desktop IDE engineered for BeamNG.drive modders, vehicle designers, and physics engineers. It pairs a **Monaco Source Code Editor** with a real-time **Three.js / WebGL 3D Physics Viewport**, **lossless bidirectional AST synchronization**, multi-part vehicle assembly, Collada (`.dae`) mesh integration, and deep BeamNG physics diagnostics.
@@ -65,9 +65,6 @@ cd jbeam-studio
 npm install
 npm start
 ```
-
-### Pre-Built Release (Windows)
-Download the latest portable ZIP from [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases), extract it, and run `JBeam.editor.exe`. In-app updates are handled automatically by the built-in self-updater.
 
 ### Running Tests & Production Build
 ```bash

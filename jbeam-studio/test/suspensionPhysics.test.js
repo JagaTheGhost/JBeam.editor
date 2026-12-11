@@ -261,8 +261,8 @@ export function runSuspensionPhysicsTests() {
   // --------------------------------------------------------------------------
   {
     const defaults = loadAppSettings();
-    assert.strictEqual(defaults.nodeShapeMode, '3d', 'Default nodeShapeMode should be 3d');
-    assert.strictEqual(defaults.beamShapeMode, '3d', 'Default beamShapeMode should be 3d');
+    assert.strictEqual(defaults.nodeShapeMode, '2d', 'Default nodeShapeMode should be 2d clean spheres');
+    assert.strictEqual(defaults.beamShapeMode, '2d', 'Default beamShapeMode should be 2d scalable lines');
     assert.strictEqual(DEFAULT_APP_SETTINGS.editorTabSize, 2, 'Default editorTabSize should be 2');
 
     const typedNodes = {
@@ -280,9 +280,11 @@ export function runSuspensionPhysicsTests() {
     assert.ok(g3d.getObjectByName('node_em1').geometry instanceof THREE.TetrahedronGeometry, 'mount 3D node should use TetrahedronGeometry');
     assert.ok(g3d.getObjectByName('node_fx1').geometry instanceof THREE.BoxGeometry, 'fixed 3D node should use BoxGeometry');
 
-    const g2d = buildNodesGroup(typedNodes, null, 'type', null, null, 'ghost', null, { nodeShapeMode: '2d' });
-    assert.ok(g2d.getObjectByName('node_sc1').geometry instanceof THREE.SphereGeometry, '2D mode should use uniform SphereGeometry');
-    assert.ok(g2d.getObjectByName('node_fw1r').geometry instanceof THREE.SphereGeometry, '2D mode should use uniform SphereGeometry for hubs');
+    const g2dXray = buildNodesGroup(typedNodes, null, 'type', null, null, 'ghost', null, { nodeShapeMode: '2d', nodeScale: 1.8, xray: true });
+    assert.ok(g2dXray.getObjectByName('node_sc1').geometry instanceof THREE.SphereGeometry, '2D mode should use uniform SphereGeometry');
+    assert.ok(g2dXray.getObjectByName('node_fw1r').geometry instanceof THREE.SphereGeometry, '2D mode should use uniform SphereGeometry for hubs');
+    assert.strictEqual(g2dXray.getObjectByName('node_sc1').scale.x, 1.8, '2D node should honor nodeScale slider');
+    assert.strictEqual(g2dXray.getObjectByName('node_sc1').material.depthTest, false, 'X-Ray nodes should disable depthTest');
 
     const typedBeams = {
       b1: { 'id1:': 'c1', 'id2:': 'sc1', beamType: '|NORMAL' },
@@ -292,11 +294,12 @@ export function runSuspensionPhysicsTests() {
     assert.ok(b3d.getObjectByName('3d_beams_instanced') instanceof THREE.InstancedMesh, '3D beam mode should render InstancedMesh rods');
     assert.ok(b3d.getObjectByName('3d_support_dashes_instanced') instanceof THREE.InstancedMesh, '3D beam mode should render InstancedMesh support dashes');
 
-    const b2d = buildBeamsGroup(typedBeams, typedNodes, null, 'type', null, 'ghost', null, null, { beamShapeMode: '2d' });
-    assert.ok(b2d.getObjectByName('beams_lines') instanceof THREE.LineSegments, '2D beam mode should render LineSegments');
-    assert.ok(b2d.getObjectByName('support_beams_lines') instanceof THREE.LineSegments, '2D beam mode should render dashed support LineSegments');
+    const b2d = buildBeamsGroup(typedBeams, typedNodes, null, 'type', null, 'ghost', null, null, { beamShapeMode: '2d', xray: true });
+    assert.ok(b2d.getObjectByName('beams_lines') instanceof THREE.LineSegments, 'Headless 2D beam mode should render LineSegments');
+    assert.ok(b2d.getObjectByName('support_beams_lines') instanceof THREE.LineSegments, 'Headless 2D beam mode should render dashed support LineSegments');
+    assert.strictEqual(b2d.getObjectByName('beams_lines').material.depthTest, false, 'X-Ray beams should disable depthTest');
 
-    console.log('✓ Test 6: 3D vs 2D Node/Beam shapes & App Settings store passed.');
+    console.log('✓ Test 6: Scalable 2D Node/Beam Shapes, X-Ray & App Settings store passed.');
   }
 
   console.log('All Suspension Physics tests passed successfully!\n');

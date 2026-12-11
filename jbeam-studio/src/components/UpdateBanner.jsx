@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import AppBrandName from './AppBrandName.jsx';
 import { CloseIcon } from './Icons.jsx';
+import CustomSelect from './CustomSelect.jsx';
 
 /**
  * Universal BeamNG In-App Self-Updater
@@ -176,16 +177,16 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
         {downloadState === 'idle' && (
           <>
             {hasZip && hasSetup && (
-              <select
+              <CustomSelect
                 className="bng-update-format-select"
                 value={selectedMode}
-                onChange={(e) => setSelectedMode(e.target.value)}
+                onChange={(val) => setSelectedMode(val)}
                 title="Select update delivery mode"
               >
-                <option value="in-place">Self-Update & Restart (Universal)</option>
+                <option value="in-place">Self-Update &amp; Restart (Universal)</option>
                 <option value="setup">Setup Installer (.exe)</option>
                 <option value="zip-download">Download Zip to Downloads</option>
-              </select>
+              </CustomSelect>
             )}
 
             <button

@@ -37,12 +37,12 @@ export function AssemblyInfoPanel({
       }
     }
 
-    // Walk assemblyTree to find referenced parts missing from workspace partsMap
+    // Walk assemblyTree to find referenced parts missing from both workspace partsMap & resolved compositeVehicleParts
     const missing = [];
     function scanMissing(node) {
       if (!node) return;
       for (const s of node.slots || []) {
-        if (!s.isNone && s.chosenPart && !partsMap[s.chosenPart]) {
+        if (!s.isNone && s.chosenPart && !partsMap[s.chosenPart] && !compositeVehicleParts?.[s.chosenPart]) {
           missing.push({ slotName: s.slotName, partName: s.chosenPart });
         }
         if (s.child) scanMissing(s.child);
@@ -66,6 +66,15 @@ export function AssemblyInfoPanel({
     }
     const alpha = Array.isArray(next[idx]?.baseColor) && next[idx].baseColor[3] !== undefined ? next[idx].baseColor[3] : 1;
     next[idx] = { ...next[idx], baseColor: hexToRgbaArray(hex, alpha) };
+    onUpdateMeta?.({ paints: next });
+  };
+
+  const handleUpdatePaintField = (idx, field, val) => {
+    const next = [...paints];
+    while (next.length <= idx) {
+      next.push({ baseColor: [1, 1, 1, 1], metallic: 0.2, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.06 });
+    }
+    next[idx] = { ...next[idx], [field]: val };
     onUpdateMeta?.({ paints: next });
   };
 
@@ -105,26 +114,66 @@ export function AssemblyInfoPanel({
       {/* Paints & License Plate */}
       <div className="assembly-info-card">
         <div className="assembly-tuning-group-title">PAINTS & METADATA</div>
-        <div className="assembly-paints-row">
+        <div className="assembly-paints-stack">
           {[0, 1, 2].map(idx => {
-            const p = paints[idx];
+            const p = paints[idx] || {};
             const hex = rgbaArrayToHex(p?.baseColor);
+            const metallic = typeof p.metallic === 'number' ? p.metallic : 0.2;
+            const roughness = typeof p.roughness === 'number' ? p.roughness : 0.2;
             return (
-              <label key={idx} className="assembly-paint-slot" title={`Paint Slot ${idx + 1}: ${hex.toUpperCase()} (Click to pick color)`}>
-                <div className="assembly-paint-head">
-                  <span>Paint {idx + 1}</span>
-                  <span className="assembly-paint-hex">{hex.toUpperCase()}</span>
+              <div key={idx} className="assembly-paint-row-card">
+                <label className="assembly-paint-swatch-btn" title={`Paint Slot ${idx + 1}: ${hex.toUpperCase()} (Click to pick color)`}>
+                  <div className="assembly-paint-swatch-box" style={{ backgroundColor: hex }} />
+                  <div className="assembly-paint-label-col">
+                    <span className="assembly-paint-title">Paint {idx + 1}</span>
+                    <span className="assembly-paint-hex">{hex.toUpperCase()}</span>
+                  </div>
+                  <input
+                    type="color"
+                    className="assembly-paint-native-input"
+                    value={hex}
+                    onChange={(e) => handleUpdatePaintColor(idx, e.target.value)}
+                  />
+                </label>
+                <div className="assembly-paint-sliders">
+                  <div className="paint-mini-row">
+                    <span>Metal</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={metallic}
+                      onChange={(e) => handleUpdatePaintField(idx, 'metallic', parseFloat(e.target.value))}
+                    />
+                    <span>{metallic.toFixed(2)}</span>
+                  </div>
+                  <div className="paint-mini-row">
+                    <span>Rough</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={roughness}
+                      onChange={(e) => handleUpdatePaintField(idx, 'roughness', parseFloat(e.target.value))}
+                    />
+                    <span>{roughness.toFixed(2)}</span>
+                  </div>
                 </div>
-                <div className="assembly-paint-swatch" style={{ backgroundColor: hex }} />
-                <input
-                  type="color"
-                  className="assembly-paint-native-input"
-                  value={hex}
-                  onChange={(e) => handleUpdatePaintColor(idx, e.target.value)}
-                />
-              </label>
+              </div>
             );
           })}
+        </div>
+        <div className="assembly-field" style={{ marginTop: 8 }}>
+          <label>Config Display Title:</label>
+          <input
+            type="text"
+            className="assembly-tab-name-input"
+            value={activeAssemblyTab?.title || ''}
+            onChange={(e) => onUpdateMeta?.({ title: e.target.value })}
+            placeholder="Custom Config Name..."
+          />
         </div>
         <div className="assembly-field" style={{ marginTop: 6 }}>
           <label>License Plate Text:</label>
@@ -142,7 +191,7 @@ export function AssemblyInfoPanel({
       {usedCommonParts.length > 0 && (
         <div className="assembly-info-card">
           <div className="assembly-tuning-group-title">COMMON PARTS USED IN CONFIG ({usedCommonParts.length})</div>
-          <div className="assembly-common-list">
+          <div className="assembly-common-list assembly-common-list-scroll">
             {usedCommonParts.map((cp, i) => (
               <div key={`cp-${i}`} className="assembly-common-row">
                 <span className="common-row-part" title={cp.partName}>{cp.partName}</span>
@@ -155,28 +204,31 @@ export function AssemblyInfoPanel({
 
       {/* Cross-Part Diagnostics */}
       <div className="assembly-info-card">
-        <div className="assembly-tuning-group-title">ASSEMBLY DIAGNOSTICS</div>
+        <div className="assembly-tuning-group-title">
+          ASSEMBLY DIAGNOSTICS {(missingParts.length + duplicateNodes.length) > 0 ? `(${missingParts.length + duplicateNodes.length})` : ''}
+        </div>
         {missingParts.length === 0 && duplicateNodes.length === 0 ? (
           <div className="assembly-diag-ok">
             <CheckIcon size={12} /> All active slots resolved cleanly with no duplicate node IDs.
           </div>
         ) : (
-          <div className="assembly-diag-list">
+          <div className="assembly-diag-list assembly-diag-list-scroll">
             {missingParts.map((m, i) => (
               <div key={`m-${i}`} className="assembly-diag-item warn">
                 <WarningIcon size={11} />
-                <span>External/Missing part <strong>{m.partName}</strong> in [{m.slotName}]</span>
+                <span>Missing <strong>{m.partName}</strong> in [{m.slotName}]</span>
               </div>
             ))}
-            {duplicateNodes.slice(0, 15).map((d, i) => (
-              <div key={`d-${i}`} className="assembly-diag-item err">
+            {duplicateNodes.slice(0, 25).map((d, i) => (
+              <div key={`d-${i}`} className="assembly-diag-item err" title={`Duplicate node ${d.nodeId} in ${d.parts.join(' & ')}`}>
                 <WarningIcon size={11} />
-                <span>Duplicate node <strong>{d.nodeId}</strong> in {d.parts.join(' & ')}</span>
+                <span className="diag-node-pill">{d.nodeId}</span>
+                <span className="diag-parts-text">{d.parts.join(' ↔ ')}</span>
               </div>
             ))}
-            {duplicateNodes.length > 15 && (
+            {duplicateNodes.length > 25 && (
               <div className="assembly-diag-item err">
-                <span>...and {duplicateNodes.length - 15} more duplicate nodes</span>
+                <span>...and {duplicateNodes.length - 25} more duplicate nodes</span>
               </div>
             )}
           </div>

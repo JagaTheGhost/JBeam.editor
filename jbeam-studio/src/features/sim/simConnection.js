@@ -1,6 +1,6 @@
 /*
   JBeam Studio - Live BeamNG Game Socket Bridge (Frontend Client)
-  Matches and extends vscode-jbeam-editor's simConnection.
+  Manages WebSocket / TCP telemetry & live reload communication with BeamNG.drive.
   Connects to BeamNG.drive over local IPC / TCP socket (port 7000):
   - Sends instant vehicle reload triggers (extensions.core_vehicle_manager.reloadActiveVehicle())
   - Syncs active vehicle model and configuration without restarting the game
@@ -127,6 +127,12 @@ export async function reloadActiveVehicle() {
   if (typeof window !== 'undefined' && window.jbeamAPI?.simReloadVehicle) {
     try {
       const res = await window.jbeamAPI.simReloadVehicle();
+      if (res && res.success === false) {
+        return {
+          success: false,
+          message: res.error || res.message || 'Failed to reload active vehicle in BeamNG.drive.'
+        };
+      }
       return {
         success: true,
         message: 'Active vehicle reloaded in BeamNG.drive!'

@@ -1,12 +1,19 @@
 /*
-  Adapted from BeamNG vscode-jbeam-editor
-  Original work Copyright (c) BeamNG GmbH under MIT License.
-  Decoupled from VS Code dependencies for standalone desktop & browser environments.
+  JBeam Table Schema & Section Expander
+  Copyright (c) BeamNG GmbH under MIT License.
+  Standalone desktop & browser table-to-object parser and modifier tracker.
 */
 
 import { extractPartVariables, resolvePartNodesAndBeams } from './variables.js';
 
-let ignoreSections = { maxIDs: true, options: true, slotType: true };
+let ignoreSections = {
+  maxIDs: true,
+  options: true,
+  slotType: true,
+  skinName: true,
+  globalSkin: true,
+  skinType: true
+};
 
 const specialVals = {
   FLT_MAX: Infinity,
@@ -45,6 +52,7 @@ function deepCloneAndRemoveKeys(obj, keysToRemove) {
 function getStringList(val) {
   if (typeof val === 'string') return val === '' ? [] : [val];
   if (!val || typeof val !== 'object') return [];
+  if (Array.isArray(val)) return val.filter(entry => typeof entry === 'string');
   return Object.keys(val)
     .filter(key => key !== '__meta')
     .map(key => val[key])
@@ -52,25 +60,66 @@ function getStringList(val) {
 }
 
 function replaceSpecialValues(val) {
-  return val;
+  if (val === 'FLT_MAX') return Infinity;
+  if (val === 'MINUS_FLT_MAX') return -Infinity;
+  if (typeof val !== 'object' || val === null) return val;
+  if (Array.isArray(val)) {
+    const out = val.map(item => replaceSpecialValues(item));
+    if (val.__meta) {
+      Object.defineProperty(out, '__meta', {
+        value: val.__meta,
+        enumerable: false,
+        writable: true,
+        configurable: true
+      });
+    }
+    return out;
+  }
+  const out = {};
+  for (const k of Object.keys(val)) {
+    if (k === '__meta') {
+      out.__meta = val.__meta;
+    } else {
+      out[k] = replaceSpecialValues(val[k]);
+    }
+  }
+  return out;
 }
 
-function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics) {
+function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics, modifierContext = null, defaultHeader = null) {
   let header = jbeamTable[0];
   if (typeof header === "undefined") {
     return 0;
   }
-  if (typeof header !== "object") {
+  if (typeof header !== "object" || header === null) {
     diagnostics.push(['error', 'Invalid table header', header?.__meta?.range]);
     return -1;
   }
 
-  let localOptions = replaceSpecialValues(Object.assign({}, inputOptions)) || {};
-  if (header.__meta && header.__meta.type !== 'array') {
+  const carryLocal = modifierContext?.sectionCarry?.local;
+  const carryOrigins = modifierContext?.sectionCarry?.origins;
+  let localOptions = replaceSpecialValues(Object.assign({}, inputOptions, carryLocal || {})) || {};
+  let localOrigins = carryOrigins ? Object.assign({}, carryOrigins) : {};
+
+  const recordModifierOrigins = (modObj) => {
+    if (!modifierContext || !modObj || typeof modObj !== 'object') return;
+    const range = modObj.__meta?.range;
+    for (const k of Object.keys(modObj)) {
+      if (k === '__meta') continue;
+      localOrigins[k] = {
+        partName: modifierContext.partName,
+        filePath: modifierContext.filePath || null,
+        range
+      };
+    }
+  };
+
+  let headerRowKey = 0;
+  if (!Array.isArray(header) && header.__meta && header.__meta.type !== 'array') {
     const tableKeys = Object.keys(jbeamTable).filter(k => k !== '__meta');
     const firstArrayKey = tableKeys.find(k => {
       const entry = jbeamTable[k];
-      return entry && typeof entry === 'object' && (!entry.__meta || entry.__meta.type === 'array');
+      return entry && typeof entry === 'object' && (Array.isArray(entry) || !entry.__meta || entry.__meta.type === 'array');
     });
 
     if (firstArrayKey === undefined) {
@@ -80,8 +129,15 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
       for (const rk of tableKeys) {
         const entry = jbeamTable[rk];
         if (entry && typeof entry === 'object') {
+          Object.assign(localOptions, replaceSpecialValues(entry));
+          delete localOptions.__meta;
+          recordModifierOrigins(entry);
           optionList[optIdx++] = entry;
         }
+      }
+      if (modifierContext?.sectionCarry) {
+        modifierContext.sectionCarry.local = Object.assign({}, localOptions);
+        modifierContext.sectionCarry.origins = Object.assign({}, localOrigins);
       }
       return optionList;
     }
@@ -92,13 +148,19 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
       if (entry && typeof entry === 'object') {
         Object.assign(localOptions, replaceSpecialValues(entry));
         delete localOptions.__meta;
+        recordModifierOrigins(entry);
       }
       delete jbeamTable[rk];
     }
     header = jbeamTable[firstArrayKey];
-    delete jbeamTable[firstArrayKey];
+    headerRowKey = firstArrayKey;
+  }
+
+  // Handle headerless legacy tables (e.g. legacy "slots" without ["type","default","description"])
+  if (defaultHeader && Array.isArray(defaultHeader) && header && header[0] !== defaultHeader[0] && header[0] !== 'name') {
+    header = defaultHeader;
   } else {
-    delete jbeamTable[0];
+    delete jbeamTable[headerRowKey];
   }
 
   let headerSize = Object.keys(header).filter(key => key !== '__meta').length;
@@ -110,19 +172,20 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
   let keys = Object.keys(jbeamTable).filter(key => key !== '__meta');
   for (const rowKey of keys) {
     let rowValue = jbeamTable[rowKey];
-    if (typeof rowValue !== "object") {
+    if (typeof rowValue !== "object" || rowValue === null) {
       diagnostics.push(['error', 'Invalid table row', rowValue?.__meta?.range]);
-      return -1;
+      continue;
     }
-    if (rowValue.__meta && rowValue.__meta.type !== 'array') {
+    if (!Array.isArray(rowValue) && rowValue.__meta && rowValue.__meta.type !== 'array') {
       Object.assign(localOptions, replaceSpecialValues(rowValue));
       delete localOptions['__meta'];
+      recordModifierOrigins(rowValue);
     } else {
       let newID = newRowId++;
 
       const rowSize = Object.keys(rowValue).filter(key => key !== '__meta').length;
       if (rowSize === headerSize + 1) {
-        if (typeof rowValue[headerSize] !== 'object') {
+        if (typeof rowValue[headerSize] !== 'object' || rowValue[headerSize] === null) {
           diagnostics.push(['error', `Inline option (argument ${headerSize + 1}) need to be a dict, not a ${typeof rowValue[headerSize]}: ${rowValue[headerSize]}`, rowValue.__meta?.range]);
         }
       } else if (rowSize > headerSize + 1) {
@@ -130,7 +193,7 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
         let rowValueNoMeta = deepCloneAndRemoveKeys(rowValue, ['__meta']);
         let msg = `Invalid table header, must be as long as all table cells (plus one additional options column):\nTable header: ${JSON.stringify(headerNoMeta)}\nMismatched row: ${JSON.stringify(rowValueNoMeta)}`;
         diagnostics.push(['error', msg, rowValue.__meta?.range]);
-        return -1;
+        continue;
       } else if (rowSize < headerSize) {
         for (let i = 0; i < headerSize; i++) {
           if (i < rowSize) continue;
@@ -143,26 +206,27 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
       delete newRow['__meta'];
 
       const allKeys = Object.keys(rowValue).filter(key => key !== '__meta');
+      const inlineOptionKeys = new Set();
       const relevantKeys = allKeys.slice(headerSize1);
 
       for (const key of relevantKeys) {
         let value = rowValue[key];
-        if (typeof value === 'object' && value.__meta?.type === 'object' && allKeys.length > headerSize1) {
+        if (value && typeof value === 'object' && !Array.isArray(value) && (!value.__meta || value.__meta.type === 'object') && allKeys.length > headerSize1) {
           Object.assign(newRow, replaceSpecialValues(value));
-          delete rowValue[key];
-          header[key] = "options";
+          inlineOptionKeys.add(key);
         }
       }
 
-      const allKeys2 = Object.keys(rowValue).filter(key => key !== '__meta');
-      for (let rk in allKeys2) {
-        if (header[rk] === null) {
+      const allKeys2 = allKeys.filter(k => !inlineOptionKeys.has(k));
+      for (const rk of allKeys2) {
+        const colName = header[rk];
+        if (colName === null || colName === undefined) {
           let headerNoMeta = deepCloneAndRemoveKeys(header, ['__meta']);
           let rowValueNoMeta = deepCloneAndRemoveKeys(rowValue, ['__meta']);
           let msg = `Unable to parse row, header for entry is missing: Header ${JSON.stringify(headerNoMeta)} Row ${JSON.stringify(rowValueNoMeta)}`;
           diagnostics.push(['error', msg, rowValue.__meta?.range]);
         } else {
-          newRow[header[rk]] = replaceSpecialValues(rowValue[rk]);
+          newRow[colName] = replaceSpecialValues(rowValue[rk]);
         }
       }
 
@@ -173,7 +237,14 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
         }
       }
 
-      if (newRow.disable === true || (newRow.variables && newRow.variables.disable === true)) continue;
+      if (modifierContext && Object.keys(localOrigins).length > 0) {
+        if (!newRow.__meta) newRow.__meta = {};
+        newRow.__meta.modOrigins = Object.assign({}, localOrigins);
+      }
+
+      if (!modifierContext?.deferDisable) {
+        if (newRow.disable === true || (newRow.variables && newRow.variables.disable === true)) continue;
+      }
 
       if (newRow.hasOwnProperty('id') && newRow.id !== null) {
         newID = newRow.id;
@@ -187,6 +258,10 @@ function processTableWithSchemaDestructive(jbeamTable, inputOptions, diagnostics
       newList[newID] = newRow;
       newListSize++;
     }
+  }
+  if (modifierContext?.sectionCarry) {
+    modifierContext.sectionCarry.local = Object.assign({}, localOptions);
+    modifierContext.sectionCarry.origins = Object.assign({}, localOrigins);
   }
   newList.__meta = jbeamTable.__meta;
   return newList;
@@ -253,7 +328,7 @@ function checkSlots(part, diagnostics) {
 
     for (const key of ['allowTypes', 'denyTypes']) {
       if (slot[key] === undefined) continue;
-      if (typeof slot[key] !== 'object' || slot[key].__meta?.type !== 'array') {
+      if (!Array.isArray(slot[key]) && (typeof slot[key] !== 'object' || slot[key].__meta?.type !== 'array')) {
         diagnostics.push(['error', `Slot "${key}" must be a list of slot types, for example ["${slotName}"]`, range]);
       }
     }
@@ -263,7 +338,7 @@ function checkSlots(part, diagnostics) {
   }
 }
 
-function processPart(partName, part, diagnostics) {
+function processPart(partName, part, diagnostics, options = {}) {
   if (!part || typeof part !== 'object') {
     return false;
   }
@@ -274,31 +349,54 @@ function processPart(partName, part, diagnostics) {
   checkSlotHeaders(part, diagnostics);
 
   part.options = part.options || {};
+  const preservePartMetaKeys = new Set(['slotType', 'skinName', 'globalSkin', 'skinType']);
   for (let keyEntry in part) {
-    if (!part.hasOwnProperty(keyEntry)) continue;
+    if (!Object.prototype.hasOwnProperty.call(part, keyEntry)) continue;
     let entry = part[keyEntry];
     if (typeof entry !== "object") {
       part.options[keyEntry] = entry;
-      delete part[keyEntry];
+      if (!preservePartMetaKeys.has(keyEntry)) {
+        delete part[keyEntry];
+      }
     }
   }
 
   let sectionNames = Object.keys(part).filter(key => key !== '__meta');
   for (let sectionName of sectionNames) {
-    if (!part.hasOwnProperty(sectionName)) continue;
+    if (!Object.prototype.hasOwnProperty.call(part, sectionName)) continue;
     let section = part[sectionName];
 
     if (!/^[a-zA-Z_]+[a-zA-Z0-9_]*$/.test(sectionName)) {
-      diagnostics.push(['error', `Invalid attribute name '${sectionName}'`, section.__meta?.range]);
+      diagnostics.push(['error', `Invalid attribute name '${sectionName}'`, section?.__meta?.range]);
       return false;
     }
 
     part.maxIDs[sectionName] = 0;
 
-    if (typeof section === "object" && !ignoreSections[sectionName] && Object.keys(section).length > 0) {
-      if (section.__meta && section.__meta.type === 'array') {
+    if (section && typeof section === "object" && !ignoreSections[sectionName] && Object.keys(section).length > 0) {
+      if (Array.isArray(section) || (section.__meta && section.__meta.type === 'array')) {
         if (!part.validTables[sectionName]) {
-          let newList = processTableWithSchemaDestructive(section, part.options, diagnostics);
+          let modifierContext = null;
+          if (options.modifierCarryOver) {
+            if (!options.modifierCarryOver[sectionName]) {
+              options.modifierCarryOver[sectionName] = { local: {}, origins: {} };
+            }
+            modifierContext = {
+              partName,
+              filePath: options.filePath || null,
+              deferDisable: Boolean(options.deferDisable),
+              sectionCarry: options.modifierCarryOver[sectionName]
+            };
+          } else if (options.deferDisable) {
+            modifierContext = {
+              partName,
+              filePath: options.filePath || null,
+              deferDisable: true,
+              sectionCarry: null
+            };
+          }
+          const defaultHeader = sectionName === 'slots' ? slotHeaders.slots : null;
+          let newList = processTableWithSchemaDestructive(section, part.options, diagnostics, modifierContext, defaultHeader);
           if (newList !== undefined) {
             part.validTables[sectionName] = true;
           }
@@ -311,11 +409,13 @@ function processPart(partName, part, diagnostics) {
   // Extract declared part variables and resolve inline Lua expressions
   const declaredVars = extractPartVariables(part);
   part.variablesMap = declaredVars;
-  const flatVars = {};
-  for (const [k, v] of Object.entries(declaredVars)) {
-    flatVars[k] = v.val !== undefined ? v.val : v.default;
+  if (!options.deferDisable) {
+    const flatVars = {};
+    for (const [k, v] of Object.entries(declaredVars)) {
+      flatVars[k] = v.val !== undefined ? v.val : v.default;
+    }
+    resolvePartNodesAndBeams(part, flatVars);
   }
-  resolvePartNodesAndBeams(part, flatVars);
 
   // Process nodes positions (handling posX/posY/posZ, rx/ry/rz, and x/y/z)
   if (part.hasOwnProperty('nodes') && part.nodes) {
@@ -339,7 +439,7 @@ function processPart(partName, part, diagnostics) {
         if (node.posZ === undefined) node.posZ = toNumOrOriginal(z);
 
         try {
-          node.pos = [Number(node.posX), Number(node.posY), Number(node.posZ)];
+          node.pos = [toNumOrOriginal(node.posX), toNumOrOriginal(node.posY), toNumOrOriginal(node.posZ)];
         } catch (e) {
           diagnostics.push(['error', e.message, node.__meta?.range]);
         }
@@ -452,7 +552,7 @@ function areBeamsPhysicallyIdentical(b1, b2) {
   return true;
 }
 
-function processAllParts(parsedData) {
+function processAllParts(parsedData, options = {}) {
   let tableInterpretedData = {};
   let diagnostics = [];
 
@@ -463,7 +563,7 @@ function processAllParts(parsedData) {
     for (let partName of keys) {
       if (!parsedData.hasOwnProperty(partName)) continue;
       let part = parsedData[partName];
-      if (processPart(partName, part, diagnostics) !== true) {
+      if (processPart(partName, part, diagnostics, options) !== true) {
         diagnostics.push(['error', `Unable to process part '${partName}'`, part?.__meta?.range]);
       }
       tableInterpretedData[partName] = part;

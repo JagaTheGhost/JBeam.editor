@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.5.0] - 2026-12-11
+
+### 🌟 New Features & Major Additions
+- **Microsoft Store Distribution (`9pcd44k9gsbq`)**:
+  - Added Windows Store (`appx`) packaging configuration (`jbeam-studio/package.json`, `jbeam-studio/build/appx`) and Microsoft Store release badges/links across `README.md`, `jbeam-studio/README.md`, `docs/index.html`, `docs/README.md`, and `wiki/`.
+- **Four Dedicated Workspaces (`workspaceRegistry.js`)**:
+  - **JBeam (`Ctrl+Alt+1`)**: Spatial node, beam, and surface modeling alongside live lossless AST JBeam code.
+  - **Assembly (`Ctrl+Alt+2`)**: Full-width Vehicle Configurator (`AssemblyWorkspaceView.jsx`) with Slot Tree, 3D Shaded Showcase, Tuning, Paints, and Diff.
+  - **Mechanical (`Ctrl+Alt+3`)**: Powertrain & Drivetrain Lab (`MechanicalWorkspaceView.jsx`, `MechanicalViewport3D.jsx`, `PowertrainDynoInteractive.jsx`, `SuspensionKinematicsPanel.jsx`) with Flow Topology, Interactive Dyno, Gearing, Balance, and 3D X-Ray.
+  - **Systems (`Ctrl+Alt+4`)**: Triggers, Light Cones, GlowMaps, Props, Cameras & Openables Studio (`SystemsWorkspaceView.jsx`, `SystemsViewport3D.jsx`, `SystemPlacerModal.jsx`).
+- **Shaded Materials, Textures & Worker-Accelerated Collada (`.dae`) Pipeline**:
+  - Added `dae.worker.js`, `daeParser.js`, `ddsParser.js`, `materialsParser.js`, `shadingManager.js`, and `disposeUtils.js` for shaded 3D mesh rendering and BeamNG VFS resolution (`beamngVfs.cjs`).
+- **Engine Parity & Physics Enhancements**:
+  - Added `historyManager.js`, `modifierLeaks.js`, `nodeTransform.js`, `systemPlacers.js`, `triggersMath.js`, and `powertrainCurves.js`.
+  - Added automated test suites: `editorngFeatures.test.js`, `engineParityFixes.test.js`, `overhaulParity.test.js`, and `workspaces.test.js`.
+
+### 🛠️ Documentation & Maintenance
+- Updated `wiki/` (`Home.md`, `Getting-Started.md`, `Keyboard-Shortcuts.md`, `_Footer.md`), `README.md`, `docs/index.html`, and `docs/README.md` for `v0.5.0` and Microsoft Store availability.
+
+---
+
 ## [v0.4Beta] - 2026-12-01
 
 ### 🌟 New Features & Major Additions

@@ -6,10 +6,13 @@ This guide covers installing **JBeam.editor**, opening an existing BeamNG.drive 
 
 ## 1. Installation & Launch
 
-### Option A: Pre-Built Release (Windows)
+### Option A: Microsoft Store (Windows — Recommended)
+Install **JBeam.editor** directly from the [Microsoft Store](https://apps.microsoft.com/detail/9pcd44k9gsbq?mode=direct) for automatic Windows-managed updates.
+
+### Option B: Portable Release (Windows ZIP)
 Download the latest portable ZIP archive from [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases), extract it to a folder of your choice, and launch `JBeam.editor.exe`. Subsequent updates are handled directly via the built-in self-updater.
 
-### Option B: Development Mode
+### Option C: Development Mode
 ```bash
 git clone https://github.com/JagaTheGhost/JBeam.editor.git
 cd JBeam.editor/jbeam-studio
@@ -33,11 +36,20 @@ You can start working from either the **File** menu or the **Files** sidebar:
 
 ---
 
-## 3. Workspace Layout
+## 3. Workspaces & Layout
 
-JBeam.editor is organized into five dockable regions:
+JBeam.editor includes **four dedicated workspaces** switchable from the top bar or via shortcuts:
 
-1. **Top Menu & Titlebar**: `File`, `Edit`, `Selection`, `View`, `Tools`, `Help`, plus quick layout toggles (`Toggle Primary Sidebar` <kbd>Ctrl+B</kbd>, `Toggle Bottom Panel`, `Toggle Secondary Sidebar`, and `Detach Viewport`).
+| Workspace | Shortcut | Focus |
+| :--- | :---: | :--- |
+| **JBeam** | <kbd>Ctrl + Alt + 1</kbd> | Spatial node, beam, and surface modeling alongside live AST JBeam code |
+| **Assembly** | <kbd>Ctrl + Alt + 2</kbd> | Vehicle Configurator: full-width Slot Tree, 3D Shaded Showcase, Tuning, Paints & Diff |
+| **Mechanical** | <kbd>Ctrl + Alt + 3</kbd> | Powertrain & Drivetrain Lab: Flow Topology, Interactive Dyno, Gearing, Balance & 3D X-Ray |
+| **Systems** | <kbd>Ctrl + Alt + 4</kbd> | Triggers, Light Cones, GlowMaps, Props, Cameras & Openables Studio |
+
+Inside the **JBeam** workspace, the UI is organized into five dockable regions:
+
+1. **Top Menu & Titlebar**: `File`, `Edit`, `Selection`, `View`, `Tools`, `Help`, workspace switcher, plus quick layout toggles (`Toggle Primary Sidebar` <kbd>Ctrl+B</kbd>, `Toggle Bottom Panel`, `Toggle Secondary Sidebar`, and `Detach Viewport`).
 2. **Primary Sidebar (Left)**:
    - **Code** (`<>`): Focus/switch to the Monaco editor.
    - **Files**: Hierarchical Project File Explorer.

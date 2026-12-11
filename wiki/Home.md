@@ -31,7 +31,14 @@ JBeam.editor parses SJSON/JBeam into an AST with exact source character ranges:
 - **Code → 3D**: Editing coordinates, beams, triangles, quads, or `pressureWheels` in Monaco updates the 3D viewport live.
 - **3D → Code**: Dragging a node gizmo, adding a beam, flipping a face normal, or renaming a node writes **only** the targeted values back to your `.jbeam` file—preserving all `//` and `/* ... */` comments, whitespace, and table headers.
 
-### 2. BeamNG Coordinate System
+### 2. Dedicated Workspaces
+JBeam.editor organizes vehicle development into four specialized workspaces:
+- **JBeam** (<kbd>Ctrl+Alt+1</kbd>): Spatial node/beam/surface modeling paired with the lossless Monaco SJSON editor.
+- **Assembly** (<kbd>Ctrl+Alt+2</kbd>): Full-vehicle `.pc` configurator, `slots`/`slots2` tree, tuning, paints, and shaded 3D showcase.
+- **Mechanical** (<kbd>Ctrl+Alt+3</kbd>): Powertrain flow topology, interactive torque/HP dyno, gearing, suspension kinematics, and 3D X-Ray.
+- **Systems** (<kbd>Ctrl+Alt+4</kbd>): Triggers, light cones, glowMaps, props, cockpit cameras, and openables studio.
+
+### 3. BeamNG Coordinate System
 JBeam.editor aligns its 3D grid and orientation gizmo to BeamNG.drive's official right-handed vehicle coordinate system:
 - **X-Axis**: Lateral (`+X` = Vehicle Left / Driver's side, `-X` = Vehicle Right / Passenger's side)
 - **Y-Axis**: Longitudinal (`-Y` = Front, `+Y` = Rear)

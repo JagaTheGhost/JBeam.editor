@@ -30,6 +30,8 @@ import NumberStepper from '../../components/NumberStepper.jsx';
 import { detectAllMirrorPlanes } from '../jbeam/symmetryUtils.js';
 import { formatBatchNodeName } from '../jbeam/batchRenamer.js';
 import VisualMeshManager from './ColladaMeshManager.js';
+import { ShadingManager, extractShadingContext } from './shadingManager.js';
+import { clearAndDisposeGroup } from './disposeUtils.js';
 import { buildBlueprintMesh } from './blueprintManager.js';
 import { buildPressureWheelsGroup } from './pressureWheelVisualizer.js';
 import { extractPressureWheels } from '../jbeam/pressureWheelsParser.js';
@@ -123,6 +125,7 @@ export function JBeamViewport({
   spawnedMeshNames = null,
   isMeshesTabActive = false,
   isMechanicalTabActive = false,
+  activeWorkspace = 'jbeam',
   focusCameraTrigger = null,
   onOpenMechanicalWorkspace = null,
   meshOpacity: propMeshOpacity = null,
@@ -158,6 +161,9 @@ export function JBeamViewport({
   onDismissMultiPartFeedback = null,
   hoverFocusDimming = true,
   mechanicalKinematicsPreview = null,
+  workspacePath = null,
+  beamngFolder = null,
+  activeConfigPaints = null,
   onDetachViewport = null
 }) {
   const containerRef = useRef(null);
@@ -265,7 +271,7 @@ export function JBeamViewport({
   const onHighlightSubmeshRef = useRef(onHighlightSubmesh);
   useEffect(() => { onHighlightSubmeshRef.current = onHighlightSubmesh; }, [onHighlightSubmesh]);
 
-  // Face Orientation (Blender Style Blue/Red) and Normal Vectors
+  // Face Orientation (Blue = Outward/Front, Red = Inward/Back) and Normal Vectors
   const [faceOrientation, setFaceOrientation] = useState(false);
   const [showNormals, setShowNormals] = useState(false);
 
@@ -318,6 +324,45 @@ export function JBeamViewport({
   if (!visualMeshManagerRef.current) {
     visualMeshManagerRef.current = new VisualMeshManager();
   }
+  const shadingManagerRef = useRef(null);
+  if (!shadingManagerRef.current) {
+    shadingManagerRef.current = new ShadingManager();
+  }
+  const requestRenderRef = useRef(null);
+  useEffect(() => {
+    const sm = shadingManagerRef.current;
+    const vmm = visualMeshManagerRef.current;
+    if (sm) {
+      sm.onChange = () => requestRenderRef.current?.();
+    }
+    return () => {
+      sm?.dispose();
+      vmm?.dispose();
+      for (const tex of Object.values(blueprintTexturesRef.current || {})) {
+        tex?.dispose?.();
+      }
+      blueprintTexturesRef.current = {};
+    };
+  }, []);
+  const meshRenderModeByWorkspaceRef = useRef({
+    jbeam: 'ghost',
+    assembly: 'shaded',
+    mechanical: 'ghost'
+  });
+  const [meshRenderMode, setMeshRenderMode] = useState(
+    () => meshRenderModeByWorkspaceRef.current[activeWorkspace] || 'ghost'
+  ); // 'ghost' | 'shaded'
+  const handleSetMeshRenderMode = useCallback((nextMode) => {
+    setMeshRenderMode((prev) => {
+      const resolved = typeof nextMode === 'function' ? nextMode(prev) : nextMode;
+      meshRenderModeByWorkspaceRef.current[activeWorkspace] = resolved;
+      return resolved;
+    });
+  }, [activeWorkspace]);
+  useEffect(() => {
+    const preferred = meshRenderModeByWorkspaceRef.current[activeWorkspace] || 'ghost';
+    setMeshRenderMode(preferred);
+  }, [activeWorkspace]);
   const [meshVisible, setMeshVisible] = useState(true);
   const [internalMeshWireframe, setInternalMeshWireframe] = useState(false);
   const meshWireframe = propMeshWireframe !== null ? propMeshWireframe : internalMeshWireframe;
@@ -378,7 +423,7 @@ export function JBeamViewport({
 
   const handleToggleDaeSnap = handleToggleDaeSnapValue;
 
-  // Multi-Node Selection State (Blender Shift-Click & Box Marquee support)
+  // Multi-Node Selection State (Shift-Click & Box Marquee support)
   const [internalMultiSelectedNodes, setInternalMultiSelectedNodes] = useState([]);
   const multiSelectedNodes = propMultiSelectedNodes !== null ? propMultiSelectedNodes : internalMultiSelectedNodes;
   const setMultiSelectedNodes = useCallback((valOrFn) => {
@@ -422,12 +467,53 @@ export function JBeamViewport({
   const slideNodesGroupRef = useRef(null);
   const mechanismsGroupRef = useRef(null);
   const envGroupRef = useRef(null);
+  const lightsRef = useRef(null);
+  const viewportSizeRef = useRef({ width: 800, height: 600 });
+  const labelsGroupRef = useRef(null);
+  const visualNodesDictRef = useRef({});
+  const focusConnectedRef = useRef(null);
+
+  const [showAxes, setShowAxes] = useState(true);
+  const [xrayMode, setXrayMode] = useState(false);
+  const [labelMode, setLabelMode] = useState('hovered'); // 'off' | 'hovered' | 'selected' | 'all'
+  const [selectableFilter, setSelectableFilter] = useState({
+    nodes: true,
+    beams: true,
+    triangles: true,
+    wheels: true
+  });
+  const selectableFilterRef = useRef(selectableFilter);
+  useEffect(() => { selectableFilterRef.current = selectableFilter; }, [selectableFilter]);
+
+  const [triangleOpacity, setTriangleOpacity] = useState(() => appSettings?.triangleOpacity ?? 0.32);
+  const [lightIntensity, setLightIntensity] = useState(() => appSettings?.lightIntensity ?? 1.0);
 
   useEffect(() => {
-    if (envGroupRef.current) {
-      envGroupRef.current.visible = (appSettings?.showGrid !== false);
+    if (!envGroupRef.current) return;
+    envGroupRef.current.visible = true;
+    const gridObj = envGroupRef.current.getObjectByName('ground_grid');
+    if (gridObj) gridObj.visible = (appSettings?.showGrid !== false);
+    const axesObj = envGroupRef.current.getObjectByName('origin_axes');
+    if (axesObj) axesObj.visible = Boolean(showAxes);
+  }, [appSettings?.showGrid, showAxes]);
+
+  useEffect(() => {
+    if (!lightsRef.current) return;
+    const scale = Math.max(0.2, Math.min(2.5, Number(lightIntensity) || 1.0));
+    const shadedMul = meshRenderMode === 'shaded' ? 0.35 : 1.0;
+    if (lightsRef.current.hemiLight) {
+      lightsRef.current.hemiLight.userData.baseIntensity = 1.35 * scale;
+      lightsRef.current.hemiLight.intensity = 1.35 * scale * shadedMul;
     }
-  }, [appSettings?.showGrid]);
+    if (lightsRef.current.dirLight1) {
+      lightsRef.current.dirLight1.userData.baseIntensity = 1.35 * scale;
+      lightsRef.current.dirLight1.intensity = 1.35 * scale * shadedMul;
+    }
+    if (lightsRef.current.dirLight2) {
+      lightsRef.current.dirLight2.userData.baseIntensity = 0.55 * scale;
+      lightsRef.current.dirLight2.intensity = 0.55 * scale * shadedMul;
+    }
+  }, [lightIntensity, meshRenderMode]);
   const aeroGroupRef = useRef(null);
   const refNodesGroupRef = useRef(null);
   const camerasGroupRef = useRef(null);
@@ -471,14 +557,21 @@ export function JBeamViewport({
     setShowOverflowMenu(prev => (menuName === 'overflow' ? !prev : false));
   }, []);
 
-  // Viewport Canvas Background Tone (defaults to theme-matching 'editorGray')
-  const [viewportBg, setViewportBg] = useState(() => {
+  // Viewport Canvas Background Tone (driven by Settings appSettings.viewportBg)
+  const [localViewportBg, setLocalViewportBg] = useState(() => {
     try {
       return localStorage.getItem('jbeam_viewport_bg') || 'editorGray';
     } catch {
       return 'editorGray';
     }
   });
+  const viewportBg = appSettings?.viewportBg || localViewportBg;
+  const setViewportBg = useCallback((nextBg) => {
+    setLocalViewportBg(nextBg);
+    if (onUpdateAppSettings && appSettings) {
+      onUpdateAppSettings({ ...appSettings, viewportBg: nextBg });
+    }
+  }, [appSettings, onUpdateAppSettings]);
 
   // Synchronize Scene Background with Selected Preset
   useEffect(() => {
@@ -1121,7 +1214,7 @@ export function JBeamViewport({
     }
   };
 
-  // Quick-Connect Selected Nodes into Beam, Triangle, or Quad (Blender "F" key)
+  // Quick-Connect Selected Nodes into Beam, Triangle, or Quad ("F" key)
   const handleQuickConnect = () => {
     const nodes = multiSelectedNodesRef.current.length >= 2
       ? multiSelectedNodesRef.current
@@ -1131,7 +1224,7 @@ export function JBeamViewport({
     }
   };
 
-  // Extrude Selected Nodes with Beams and Cross-Bracing (Blender "E" key)
+  // Extrude Selected Nodes with Beams and Cross-Bracing ("E" key)
   const handleExtrude = (delta = [0, -0.3, 0]) => {
     const nodes = multiSelectedNodesRef.current.length > 0
       ? multiSelectedNodesRef.current
@@ -1145,7 +1238,7 @@ export function JBeamViewport({
     }
   };
 
-  // Subdivide Selected Beam into Two Segments (Blender "W" key)
+  // Subdivide Selected Beam into Two Segments ("W" key)
   const handleSubdivideSelectedBeam = () => {
     if (selectedBeamInfo && onSubdivideBeamRef.current) {
       onSubdivideBeamRef.current(selectedBeamInfo);
@@ -1270,6 +1363,10 @@ export function JBeamViewport({
     slideNodesGroupRef,
     mechanismsGroupRef,
     envGroupRef,
+    lightsRef,
+    viewportSizeRef,
+    requestRenderRef,
+    selectableFilterRef,
     setFocusConnectedTopology,
     setViewportWidth,
     viewportBg,
@@ -1302,24 +1399,21 @@ export function JBeamViewport({
     if (!group) return;
 
     // Clear existing planes
-    while (group.children.length > 0) {
-      const child = group.children[0];
-      group.remove(child);
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-        else child.material.dispose();
-      }
+    clearAndDisposeGroup(group);
+
+    if (!blueprintConfig) {
+      requestRenderRef.current?.();
+      return;
     }
 
-    if (!blueprintConfig) return;
-
+    const activeUrls = new Set();
     const planes = ['side', 'front', 'top'];
     const textureLoader = new THREE.TextureLoader();
 
     planes.forEach(planeType => {
       const cfg = blueprintConfig[planeType];
       if (!cfg || !cfg.enabled || !cfg.imageUrl) return;
+      activeUrls.add(cfg.imageUrl);
 
       const existingTex = blueprintTexturesRef.current[cfg.imageUrl];
       if (existingTex) {
@@ -1333,6 +1427,7 @@ export function JBeamViewport({
             if (blueprintGroupRef.current) {
               const mesh = buildBlueprintMesh(planeType, cfg, tex);
               if (mesh) blueprintGroupRef.current.add(mesh);
+              requestRenderRef.current?.();
             }
           },
           undefined,
@@ -1342,6 +1437,15 @@ export function JBeamViewport({
         );
       }
     });
+
+    // Evict textures for removed blueprint image URLs
+    for (const [url, tex] of Object.entries(blueprintTexturesRef.current)) {
+      if (!activeUrls.has(url)) {
+        tex?.dispose?.();
+        delete blueprintTexturesRef.current[url];
+      }
+    }
+    requestRenderRef.current?.();
   }, [blueprintConfig]);
 
   // Update 3D Geometry when jbeamParts or selection changes
@@ -1349,16 +1453,8 @@ export function JBeamViewport({
     const structureGroup = structureGroupRef.current;
     if (!structureGroup) return;
 
-    // Clear previous dynamic meshes
-    while (structureGroup.children.length > 0) {
-      const child = structureGroup.children[0];
-      structureGroup.remove(child);
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-        else child.material.dispose();
-      }
-    }
+    // Clear and recursively dispose previous dynamic meshes (including nested Groups & CanvasTexture labels)
+    clearAndDisposeGroup(structureGroup);
 
     // Always clear dynamic scene element refs when geometry updates so stale elements are never accessed
     beamsGroupRef.current = null;
@@ -1390,6 +1486,7 @@ export function JBeamViewport({
 
     // Check if part is visible under active file, family, part, or flexbody isolation
     const isPartVisible = (pk) => {
+      if (activeParts[pk]?.__hidden) return false;
       if (soloPartKey) return pk === soloPartKey;
       if (soloFileGroupKey) {
         const fgKey = partsAndFlexbodiesData?.partFileGroupMap?.get(pk);
@@ -1412,7 +1509,7 @@ export function JBeamViewport({
 
     for (const partKey of partKeys) {
       if (!isPartVisible(partKey)) continue;
-      const part = jbeamParts[partKey];
+      const part = activeParts[partKey];
       if (!part || typeof part !== 'object') continue;
       const partColor = part.__componentColor || partsAndFlexbodiesData.meshColorMap[partKey] || PART_FLEXBODY_PALETTE[partKeys.indexOf(partKey) % PART_FLEXBODY_PALETTE.length];
 
@@ -1547,7 +1644,8 @@ export function JBeamViewport({
         nonActiveViewType,
         colorMode: (colorMode === 'type' || hudActiveTab === 'type' || hasActiveTypeFilter) ? 'type' : 'default',
         typeFilters,
-        focusConnected
+        focusConnected,
+        triangleOpacity
       });
       structureGroup.add(surfacesGroup);
       surfacesGroupRef.current = surfacesGroup;
@@ -1586,8 +1684,10 @@ export function JBeamViewport({
           focusConnected,
           activeCrashGroup,
           crashGroupType,
-          beamShapeMode: appSettings?.beamShapeMode || '3d',
-          beamThickness: appSettings?.beamThickness || 1.0
+          beamShapeMode: '2d',
+          beamThickness: appSettings?.beamThickness || 1.0,
+          xray: xrayMode,
+          viewportResolution: [viewportSizeRef.current.width || 800, viewportSizeRef.current.height || 600]
         }
       );
       structureGroup.add(beamsGroup);
@@ -1670,18 +1770,16 @@ export function JBeamViewport({
           crashGroupType,
           multiPartFocusNodeIds,
           clashNodeIds,
-          nodeShapeMode: appSettings?.nodeShapeMode || '3d',
-          nodeScale: appSettings?.nodeScale || 1.0
+          nodeShapeMode: '2d',
+          nodeScale: appSettings?.nodeScale || 1.0,
+          xray: xrayMode
         }
       );
       structureGroup.add(nodesGroup);
       nodesGroupRef.current = nodesGroup;
 
-      // Build Node Labels (if toggled on)
-      if (visibility.labels) {
-        const labelsGroup = buildNodeLabelsGroup(visualNodesDict, selectedNodeId, highlightedFlexbodyNodeIds, { focusConnected });
-        structureGroup.add(labelsGroup);
-      }
+      visualNodesDictRef.current = visualNodesDict;
+      focusConnectedRef.current = focusConnected;
 
       // Attach TransformControls if node(s) selected and in 'select' or 'boxSelect' mode
       const activeNodeId = (typeof selectedNodeId === 'string' && selectedNodeId)
@@ -1750,8 +1848,9 @@ export function JBeamViewport({
         : [];
       if (shouldRenderWheels && extractedWheels.length > 0) {
         const combinedWheelNodes = { ...externalNodes, ...mergedNodes };
+        const effectiveGhostWheels = showGhostWheels && meshRenderMode !== 'shaded';
         const pressureWheelsGroup = buildPressureWheelsGroup(extractedWheels, combinedWheelNodes, {
-          renderMode: showGhostWheels ? 'both' : 'skeleton',
+          renderMode: effectiveGhostWheels ? 'both' : 'skeleton',
           visible: true,
           showLabels: visibility.labels !== false,
           showSurfaces: visibility.triangles !== false,
@@ -1807,12 +1906,13 @@ export function JBeamViewport({
       const allowLights = typeFilters.kinematics?.lights !== false;
       if (!soloFlexbodyName && (allowThrusters || allowCouplers || allowProps || allowLights)) {
         const mechs = extractMechanisms(visibleJbeamParts);
-        if (mechs.thrusters.length > 0 || mechs.couplers.length > 0 || mechs.props.length > 0 || mechs.lights.length > 0) {
+        if (mechs.thrusters.length > 0 || mechs.couplers.length > 0 || mechs.props.length > 0 || mechs.lights.length > 0 || mechs.triggers.length > 0) {
           const mechGroup = buildMechanismsGroup(mechs, mergedNodes, {
             showThrusters: allowThrusters,
             showCouplers: allowCouplers,
             showProps: allowProps,
-            showLights: allowLights
+            showLights: allowLights,
+            showTriggers: true
           });
           structureGroup.add(mechGroup);
           mechanismsGroupRef.current = mechGroup;
@@ -1871,26 +1971,54 @@ export function JBeamViewport({
       }
     } else {
       nodesGroupRef.current = null;
+      visualNodesDictRef.current = {};
+      focusConnectedRef.current = null;
       if (transformControlsRef.current) transformControlsRef.current.detach();
     }
 
     // Inside Meshes tab: Hide JBeam wireframe to isolate 3D visual meshes being inspected
     structureGroup.visible = !isMeshesTabActive;
-  }, [jbeamParts, tunedJbeamParts, appSettings?.nodeShapeMode, appSettings?.beamShapeMode, appSettings?.nodeScale, appSettings?.beamThickness, selectedNodeId, multiSelectedNodes, selectedBeamKey, selectedBeamInfo, selectedSurfaceInfo, selectedWheelInfo, selectedTorsionBarInfo, selectedSlideNodeInfo, visibility, colorMode, typeFilters, externalNodes, externalWheelContextParts, highlightedFlexbodyNodeIds, faceOrientation, showNormals, showPressureWheels, showGhostWheels, showCogMarker, showTorsionBars, showSlideNodes, showAeroCoP, showAeroVectors, showRefNodes, showCamerasInternal, nonActiveViewType, activeTool, viewportSource, isMeshesTabActive, focusConnectedTopology, symmetryEnabled, activeCrashGroup, crashGroupType, partsAndFlexbodiesData, isolatedPartKeys, soloFileGroupKey, soloFamilyKey, soloPartKey, hiddenFlexbodyNames, soloFlexbodyName, soloFlexbodyPartKeys, flexbodyAssociations, activeHeatmap, hudActiveTab, hasActiveTypeFilter, effectiveNodeColorMode, effectiveBeamColorMode, collidingNodes, highlightClashesIn3D]);
+    requestRenderRef.current?.();
+  }, [jbeamParts, tunedJbeamParts, appSettings?.nodeScale, appSettings?.beamThickness, triangleOpacity, xrayMode, selectedNodeId, multiSelectedNodes, selectedBeamKey, selectedBeamInfo, selectedSurfaceInfo, selectedWheelInfo, selectedTorsionBarInfo, selectedSlideNodeInfo, visibility, colorMode, typeFilters, externalNodes, externalWheelContextParts, highlightedFlexbodyNodeIds, faceOrientation, showNormals, showPressureWheels, showGhostWheels, meshRenderMode, showCogMarker, showTorsionBars, showSlideNodes, showAeroCoP, showAeroVectors, showRefNodes, showCamerasInternal, nonActiveViewType, activeTool, viewportSource, isMeshesTabActive, focusConnectedTopology, symmetryEnabled, activeCrashGroup, crashGroupType, partsAndFlexbodiesData, isolatedPartKeys, soloFileGroupKey, soloFamilyKey, soloPartKey, hiddenFlexbodyNames, soloFlexbodyName, soloFlexbodyPartKeys, flexbodyAssociations, activeHeatmap, hudActiveTab, hasActiveTypeFilter, effectiveNodeColorMode, effectiveBeamColorMode, collidingNodes, highlightClashesIn3D]);
+
+  // Lightweight Node Labels Layer (updates smoothly on hover/selection without rebuilding beams or surfaces)
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    if (labelsGroupRef.current) {
+      scene.remove(labelsGroupRef.current);
+      labelsGroupRef.current.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+      });
+      labelsGroupRef.current = null;
+    }
+
+    const effectiveLabelMode = labelMode || (visibility.labels ? 'all' : 'off');
+    if (isMeshesTabActive || !visibility.nodes || effectiveLabelMode === 'off') return;
+    const dict = visualNodesDictRef.current;
+    if (!dict || Object.keys(dict).length === 0) return;
+
+    const labelsGroup = buildNodeLabelsGroup(dict, selectedNodeId, highlightedFlexbodyNodeIds, {
+      labelMode: effectiveLabelMode,
+      hoveredNodeId,
+      multiSelectedNodeIds: multiSelectedNodes,
+      focusConnected: focusConnectedRef.current
+    });
+    scene.add(labelsGroup);
+    labelsGroupRef.current = labelsGroup;
+    requestRenderRef.current?.();
+  }, [labelMode, visibility.labels, visibility.nodes, hoveredNodeId, selectedNodeId, multiSelectedNodes, highlightedFlexbodyNodeIds, isMeshesTabActive, focusConnectedTopology, viewportNodes]);
 
   // Live 3D Focus Highlight & Non-Hovered Dimming for Code/Structure Hover & Multi-line Selection
   useEffect(() => {
     const group = codeHoverGroupRef.current;
     if (!group) return;
 
-    while (group.children.length > 0) {
-      const child = group.children.pop();
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-        else child.material.dispose();
-      }
-    }
+    clearAndDisposeGroup(group);
 
     const setGroupHoverDimming = (targetGroup, shouldDim) => {
       if (!targetGroup) return;
@@ -1943,6 +2071,7 @@ export function JBeamViewport({
     while (hoverOverlay.children.length > 0) {
       group.add(hoverOverlay.children.pop());
     }
+    requestRenderRef.current?.();
   }, [codeHoveredElement, codeSelectedElements, jbeamParts, externalNodes, hoverFocusDimming]);
 
   // Option 3: Visual Mesh (.dae) Loading & Opacity synchronization
@@ -1993,9 +2122,10 @@ export function JBeamViewport({
       }
     }
 
-    // When PressureWheels skeleton/ghost wheels are ON, suppress wheel/tire DAE submeshes
-    // in both PART and ASSEMBLY views so they don't overlap or render un-offset at [0,0,0].
-    if (showPressureWheels) {
+    // When PressureWheels skeleton/ghost cylinders are ON in Ghost mode, suppress wheel/tire DAE submeshes
+    // so they don't clash with the parametric wheel cylinders. In Shaded mode (or when Ghost Wheels are OFF),
+    // show the real 3D wheel/tire flexbody meshes positioned via syncFlexbodyInstances.
+    if (showPressureWheels && showGhostWheels && meshRenderMode !== 'shaded') {
       const wheelPartRegex = /(^|[_-])(wheel|tire|rim|tyre)([_-]|$)/i;
       const ignorePartRegex = /(wheeldata|steering|flywheel|wheelwell|fender)/i;
 
@@ -2037,6 +2167,8 @@ export function JBeamViewport({
     soloFlexbodyName,
     partsAndFlexbodiesData,
     showPressureWheels,
+    showGhostWheels,
+    meshRenderMode,
     isMechanicalTabActive
   ]);
 
@@ -2044,48 +2176,10 @@ export function JBeamViewport({
   applySubmeshIsolationRef.current = applyCurrentSubmeshIsolation;
 
   useEffect(() => {
-    if (visualMeshManagerRef.current && visualMeshDaeText) {
-      let res;
-      if (Array.isArray(visualMeshDaeText)) {
-        res = visualMeshManagerRef.current.loadMultipleFromText(visualMeshDaeText, '', {
-          opacity: meshOpacity,
-          wireframe: meshWireframe
-        });
-      } else {
-        res = visualMeshManagerRef.current.loadFromText(visualMeshDaeText, '', {
-          opacity: meshOpacity,
-          wireframe: meshWireframe,
-          fileName: visualMeshName || 'model.dae'
-        });
-      }
-      if (res && res.success) {
-        setMeshStats({
-          meshCount: res.meshCount,
-          submeshNames: res.submeshNames,
-          vertices: res.totalVertices,
-          triangles: res.totalTriangles,
-          loadedFilesCount: res.loadedFilesCount
-        });
-        if (onUpdateSubmeshNames) {
-          onUpdateSubmeshNames(res.submeshNames || []);
-        }
-        if (onUpdateSubmeshDetails) {
-          onUpdateSubmeshDetails(res.submeshDetails || {});
-        }
-        if (isMeshesTabActive) {
-          const effectiveSpawned = (spawnedMeshNames && (spawnedMeshNames.size > 0 || (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0)))
-            ? spawnedMeshNames
-            : new Set(res.submeshNames || []);
-          visualMeshManagerRef.current.filterSubmeshes(effectiveSpawned, true);
-        } else {
-          applySubmeshIsolationRef.current();
-        }
-        if (shouldColorSubmeshesRef.current) {
-          visualMeshManagerRef.current.applyPartFlexbodyColors(partsAndFlexbodiesData.meshColorMap);
-        }
-      }
-    } else if (visualMeshManagerRef.current && !visualMeshDaeText) {
-      visualMeshManagerRef.current.clear();
+    const vmm = visualMeshManagerRef.current;
+    if (!vmm) return;
+    if (!visualMeshDaeText) {
+      vmm.clear();
       setMeshStats(null);
       if (onUpdateSubmeshDetails) {
         onUpdateSubmeshDetails({});
@@ -2093,18 +2187,67 @@ export function JBeamViewport({
       if (onUpdateSubmeshNames) {
         onUpdateSubmeshNames([]);
       }
+      return;
     }
+
+    let cancelled = false;
+    const list = Array.isArray(visualMeshDaeText)
+      ? visualMeshDaeText
+      : [{ fileName: visualMeshName || 'model.dae', content: visualMeshDaeText }];
+
+    vmm.loadMultipleAsync(list, '', {
+      opacity: meshOpacity,
+      wireframe: meshWireframe
+    }).then((res) => {
+      if (cancelled || !res || !res.success) return;
+      const activeParts = tunedJbeamParts || jbeamParts;
+      vmm.syncFlexbodyInstances(activeParts);
+      setMeshStats({
+        meshCount: res.meshCount,
+        submeshNames: res.submeshNames,
+        vertices: res.totalVertices,
+        triangles: res.totalTriangles,
+        loadedFilesCount: res.loadedFilesCount
+      });
+      if (onUpdateSubmeshNames) {
+        onUpdateSubmeshNames(res.submeshNames || []);
+      }
+      if (onUpdateSubmeshDetails) {
+        onUpdateSubmeshDetails(res.submeshDetails || {});
+      }
+      if (isMeshesTabActive) {
+        const effectiveSpawned = (spawnedMeshNames && (spawnedMeshNames.size > 0 || (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0)))
+          ? spawnedMeshNames
+          : new Set(res.submeshNames || []);
+        vmm.filterSubmeshes(effectiveSpawned, true);
+      } else {
+        applySubmeshIsolationRef.current();
+      }
+      if (meshRenderMode === 'shaded' && shadingManagerRef.current) {
+        const { materialOverrides } = extractShadingContext(activeParts);
+        vmm.setRenderMode('shaded', shadingManagerRef.current, materialOverrides);
+      } else if (shouldColorSubmeshesRef.current) {
+        vmm.applyPartFlexbodyColors(partsAndFlexbodiesData.meshColorMap);
+      }
+      requestRenderRef.current?.();
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [visualMeshDaeText]);
 
   useEffect(() => {
     if (frontIndicatorGroupRef.current) {
       frontIndicatorGroupRef.current.visible = showFrontIndicator;
+      requestRenderRef.current?.();
     }
   }, [showFrontIndicator]);
 
   useEffect(() => {
     if (visualMeshManagerRef.current) {
       visualMeshManagerRef.current.setOpacity(meshOpacity);
+      requestRenderRef.current?.();
     }
   }, [meshOpacity]);
 
@@ -2115,14 +2258,77 @@ export function JBeamViewport({
       } else if (typeof visualMeshManagerRef.current.toggleVisibility === 'function') {
         visualMeshManagerRef.current.toggleVisibility(meshVisible);
       }
+      requestRenderRef.current?.();
     }
   }, [meshVisible]);
 
   useEffect(() => {
     if (visualMeshManagerRef.current) {
       visualMeshManagerRef.current.setWireframe(meshWireframe);
+      requestRenderRef.current?.();
     }
   }, [meshWireframe]);
+
+  // Sync Shaded PBR / DDS material rendering mode
+  useEffect(() => {
+    const vmm = visualMeshManagerRef.current;
+    const sm = shadingManagerRef.current;
+    if (!vmm || !sm) return;
+    if (rendererRef.current) sm.setRenderer(rendererRef.current);
+
+    // Extract glowMap off-states, installed skin parts, and flexbody materialOverride maps from jbeamParts
+    const activeParts = tunedJbeamParts || jbeamParts;
+    const { glowMap, skins, materialOverrides } = extractShadingContext(activeParts);
+
+    let cancelled = false;
+    vmm.syncFlexbodyInstances(activeParts);
+    applySubmeshIsolationRef.current?.();
+    sm.setContext({
+      workspacePath,
+      beamngFolder,
+      paints: activeConfigPaints,
+      glowMap,
+      skins
+    });
+
+    const isShaded = meshRenderMode === 'shaded';
+    if (sceneRef.current) {
+      // Dim flat lights under image-based lighting so RoomEnvironment IBL drives PBR shading cleanly
+      for (const obj of sceneRef.current.children) {
+        if (!obj?.isLight) continue;
+        if (obj.userData.baseIntensity === undefined) obj.userData.baseIntensity = obj.intensity;
+        obj.intensity = isShaded ? obj.userData.baseIntensity * 0.35 : obj.userData.baseIntensity;
+      }
+    }
+    if (rendererRef.current) {
+      rendererRef.current.toneMapping = isShaded ? THREE.AgXToneMapping : THREE.NoToneMapping;
+      rendererRef.current.toneMappingExposure = isShaded ? 1.15 : 1.0;
+    }
+
+    if (isShaded) {
+      if (sceneRef.current) {
+        sceneRef.current.environment = sm.ensureEnvironment();
+      }
+      sm.loadMaterials(workspacePath, beamngFolder).then(() => {
+        if (cancelled) return;
+        vmm.setRenderMode('shaded', sm, materialOverrides);
+        requestRenderRef.current?.();
+      });
+    } else {
+      if (sceneRef.current) {
+        sceneRef.current.environment = null;
+      }
+      vmm.setRenderMode(meshRenderMode, sm, materialOverrides);
+      if (meshRenderMode === 'ghost' && shouldColorSubmeshesRef.current) {
+        vmm.applyPartFlexbodyColors(partsAndFlexbodiesData.meshColorMap);
+      }
+      requestRenderRef.current?.();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [meshRenderMode, visualMeshDaeText, workspacePath, beamngFolder, activeConfigPaints, jbeamParts]);
 
   // Live 3D Steering & Suspension Kinematics Preview (non-destructive visual transform)
   useEffect(() => {
@@ -2366,12 +2572,13 @@ export function JBeamViewport({
     }
 
     // 2. Target Node ID
+    const toVec3 = (pos) => (Array.isArray(pos) ? new THREE.Vector3(pos[0], pos[1], pos[2]) : new THREE.Vector3(pos.x, pos.y, pos.z));
     if (targetNodeId) {
       let foundPos = null;
       if (nodePosMapRef.current) {
         for (const [key, pos] of nodePosMapRef.current.entries()) {
           if (key === targetNodeId || key.endsWith(`_${targetNodeId}`) || targetNodeId.endsWith(`_${key}`)) {
-            foundPos = new THREE.Vector3(pos[0], pos[1], pos[2]);
+            foundPos = toVec3(pos);
             break;
           }
         }
@@ -2387,6 +2594,7 @@ export function JBeamViewport({
       }
       if (foundPos) {
         focusOnTarget(foundPos, 0.7);
+        requestRenderRef.current?.();
         return;
       }
     }
@@ -2396,10 +2604,10 @@ export function JBeamViewport({
       let p1 = null, p2 = null;
       for (const [key, pos] of nodePosMapRef.current.entries()) {
         if (!p1 && (key === targetBeam.id1 || key.endsWith(`_${targetBeam.id1}`))) {
-          p1 = new THREE.Vector3(pos[0], pos[1], pos[2]);
+          p1 = toVec3(pos);
         }
         if (!p2 && (key === targetBeam.id2 || key.endsWith(`_${targetBeam.id2}`))) {
-          p2 = new THREE.Vector3(pos[0], pos[1], pos[2]);
+          p2 = toVec3(pos);
         }
         if (p1 && p2) break;
       }
@@ -2407,6 +2615,7 @@ export function JBeamViewport({
         const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
         const dist = p1.distanceTo(p2);
         focusOnTarget(mid, Math.max(0.6, dist * 0.8));
+        requestRenderRef.current?.();
         return;
       }
     }
@@ -2418,6 +2627,7 @@ export function JBeamViewport({
         const center = bBox.getCenter(new THREE.Vector3());
         const size = bBox.getSize(new THREE.Vector3());
         focusOnTarget(center, Math.max(size.x, size.y, size.z, 0.5));
+        requestRenderRef.current?.();
       }
     }
   }, [focusCameraTrigger, focusOnTarget]);
@@ -2452,6 +2662,7 @@ export function JBeamViewport({
     }
     camera.lookAt(target);
     orbitControls.update();
+    requestRenderRef.current?.();
   };
 
   const handleToggleAutoMountPreview = useCallback(() => {
@@ -2557,7 +2768,7 @@ export function JBeamViewport({
       {/* 3D WebGL Canvas */}
       <div ref={containerRef} className="blender-viewport-canvas" />
 
-      {/* Blender 3D Orientation & Spatial Navigation Gizmo */}
+      {/* 3D Orientation & Spatial Navigation Gizmo */}
       {(appSettings?.showGizmo !== false) && (
         <BlenderOrientationGizmo
           cameraRef={cameraRef}
@@ -2588,8 +2799,9 @@ export function JBeamViewport({
         />
       )}
 
-      {/* Top Blender Viewport Header Bar */}
+      {/* Top Viewport Header Bar */}
       <ViewportHeaderBar
+        isAssemblyWorkspace={activeWorkspace === 'assembly'}
         isCompactHeader={isCompactHeader}
         isNarrowHeader={isNarrowHeader}
         onChangeViewportSource={onChangeViewportSource}
@@ -2674,6 +2886,18 @@ export function JBeamViewport({
         setShowNormals={setShowNormals}
         viewportBg={viewportBg}
         setViewportBg={setViewportBg}
+        showAxes={showAxes}
+        setShowAxes={setShowAxes}
+        xrayMode={xrayMode}
+        setXrayMode={setXrayMode}
+        labelMode={labelMode}
+        setLabelMode={setLabelMode}
+        selectableFilter={selectableFilter}
+        setSelectableFilter={setSelectableFilter}
+        triangleOpacity={triangleOpacity}
+        setTriangleOpacity={setTriangleOpacity}
+        lightIntensity={lightIntensity}
+        setLightIntensity={setLightIntensity}
         onOpenBlueprintModal={onOpenBlueprintModal}
         onOpenObjModal={onOpenObjModal}
         blueprintConfig={blueprintConfig}
@@ -2684,6 +2908,8 @@ export function JBeamViewport({
         meshStats={meshStats}
         meshVisible={meshVisible}
         setMeshVisible={setMeshVisible}
+        meshRenderMode={meshRenderMode}
+        setMeshRenderMode={handleSetMeshRenderMode}
         meshWireframe={meshWireframe}
         setMeshWireframe={setMeshWireframe}
         meshOpacity={meshOpacity}
@@ -2706,7 +2932,7 @@ export function JBeamViewport({
         onDetachViewport={onDetachViewport}
       />
 
-      {/* Left Vertical Blender Tool Shelf (T-Panel) - Hidden in 3D Meshes tab */}
+      {/* Left Vertical Tool Shelf - Hidden in 3D Meshes tab */}
       <ViewportToolShelf
         isMeshesTabActive={isMeshesTabActive}
         currentTool={currentTool}

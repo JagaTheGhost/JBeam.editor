@@ -31,42 +31,6 @@ export function SettingsCategoryPanels({
                   )}
                 </div>
 
-                {matches('node visual style 3d type shapes 2d spheres') && (
-                  <SettingRow
-                    title="Node Visual Style"
-                    description="3D renders distinct shapes per node role (Sphere, Diamond, Cube, Hub, Pyramid)."
-                    modified={s.nodeShapeMode !== DEFAULT_APP_SETTINGS.nodeShapeMode}
-                    control={
-                      <SegmentedControl
-                        value={s.nodeShapeMode}
-                        onChange={(v) => update('nodeShapeMode', v)}
-                        options={[
-                          { value: '3d', label: '3D Shapes' },
-                          { value: '2d', label: '2D Spheres' }
-                        ]}
-                      />
-                    }
-                  />
-                )}
-
-                {matches('beam visual style 3d profiled tubes 2d classic lines') && (
-                  <SettingRow
-                    title="Beam Visual Style"
-                    description="3D renders profiled cylinders/dashed rods; 2D renders crisp 1px CAD lines."
-                    modified={s.beamShapeMode !== DEFAULT_APP_SETTINGS.beamShapeMode}
-                    control={
-                      <SegmentedControl
-                        value={s.beamShapeMode}
-                        onChange={(v) => update('beamShapeMode', v)}
-                        options={[
-                          { value: '3d', label: '3D Tubes' },
-                          { value: '2d', label: '2D Lines' }
-                        ]}
-                      />
-                    }
-                  />
-                )}
-
                 {matches('default camera projection perspective orthographic') && (
                   <SettingRow
                     title="Default Camera Projection"
@@ -87,12 +51,12 @@ export function SettingsCategoryPanels({
 
                 {matches('node size scale') && (
                   <SettingRow
-                    title="Node Size Scale"
-                    description="Multiplier for node markers in the 3D viewport."
+                    title="Node Size"
+                    description="Size multiplier for node spheres in the viewport."
                     modified={s.nodeScale !== DEFAULT_APP_SETTINGS.nodeScale}
                     control={
                       <SliderControl
-                        value={s.nodeScale} min={0.6} max={1.6} step={0.05}
+                        value={s.nodeScale} min={0.4} max={2.5} step={0.05}
                         decimals={2} suffix="x"
                         onChange={(v) => update('nodeScale', v)}
                       />
@@ -100,16 +64,46 @@ export function SettingsCategoryPanels({
                   />
                 )}
 
-                {matches('3d beam thickness') && (
+                {matches('beam width thickness 3d') && (
                   <SettingRow
-                    title="3D Beam Thickness"
-                    description="Diameter scale for 3D beam cylinders and actuators."
+                    title="Beam Width"
+                    description="Stroke width multiplier for JBeam lines and actuators."
                     modified={s.beamThickness !== DEFAULT_APP_SETTINGS.beamThickness}
                     control={
                       <SliderControl
-                        value={s.beamThickness} min={0.5} max={2.0} step={0.05}
+                        value={s.beamThickness} min={0.5} max={3.0} step={0.1}
                         decimals={2} suffix="x"
                         onChange={(v) => update('beamThickness', v)}
+                      />
+                    }
+                  />
+                )}
+
+                {matches('triangle surface opacity') && (
+                  <SettingRow
+                    title="Default Triangle Opacity"
+                    description="Default opacity for collision and aerodynamic triangle surfaces."
+                    modified={s.triangleOpacity !== DEFAULT_APP_SETTINGS.triangleOpacity}
+                    control={
+                      <SliderControl
+                        value={s.triangleOpacity ?? 0.32} min={0.04} max={0.9} step={0.02}
+                        decimals={2}
+                        onChange={(v) => update('triangleOpacity', v)}
+                      />
+                    }
+                  />
+                )}
+
+                {matches('scene light intensity brightness') && (
+                  <SettingRow
+                    title="Scene Light Intensity"
+                    description="Brightness multiplier for viewport key, fill, and hemisphere lights."
+                    modified={s.lightIntensity !== DEFAULT_APP_SETTINGS.lightIntensity}
+                    control={
+                      <SliderControl
+                        value={s.lightIntensity ?? 1.0} min={0.4} max={2.0} step={0.05}
+                        decimals={2} suffix="x"
+                        onChange={(v) => update('lightIntensity', v)}
                       />
                     }
                   />
@@ -173,6 +167,26 @@ export function SettingsCategoryPanels({
                           { value: 1, label: '1.0x' },
                           { value: 1.5, label: '1.5x' },
                           { value: 2, label: '2.0x' }
+                        ]}
+                      />
+                    }
+                  />
+                )}
+
+                {matches('viewport background theme editor gray charcoal cad slate pitch black') && (
+                  <SettingRow
+                    title="Viewport Background"
+                    description="Shared 3D canvas background across JBeam, Assembly, Mechanical, and Systems workspaces."
+                    modified={s.viewportBg !== DEFAULT_APP_SETTINGS.viewportBg}
+                    control={
+                      <SegmentedControl
+                        value={s.viewportBg || 'editorGray'}
+                        onChange={(v) => update('viewportBg', v)}
+                        options={[
+                          { value: 'editorGray', label: 'Editor Gray' },
+                          { value: 'themeCharcoal', label: 'Charcoal' },
+                          { value: 'blenderSlate', label: 'CAD Slate' },
+                          { value: 'deepBlack', label: 'Pitch Black' }
                         ]}
                       />
                     }
@@ -606,6 +620,99 @@ export function SettingsCategoryPanels({
               </div>
             )}
 
+            {showCat('accessibility') && (
+              <div className="settings-section-group">
+                <div className="settings-section-head">
+                  <h4>Accessibility</h4>
+                  {!q && (
+                    <button type="button" className="settings-reset-link" onClick={() => resetCategory('accessibility')}>
+                      Reset Section
+                    </button>
+                  )}
+                </div>
+
+                {matches('ui scale zoom text size interface') && (
+                  <SettingRow
+                    title="Interface Scale"
+                    description="Scale panels, toolbars, and text across all workspaces."
+                    modified={s.uiScale !== DEFAULT_APP_SETTINGS.uiScale}
+                    control={
+                      <SegmentedControl
+                        value={s.uiScale}
+                        onChange={(v) => update('uiScale', v)}
+                        options={[
+                          { value: 0.9, label: '90%' },
+                          { value: 1, label: '100%' },
+                          { value: 1.1, label: '110%' },
+                          { value: 1.2, label: '120%' }
+                        ]}
+                      />
+                    }
+                  />
+                )}
+
+                {matches('high contrast border text legibility') && (
+                  <SettingRow
+                    title="High Contrast UI"
+                    description="Increase panel border contrast, selection highlights, and text legibility."
+                    modified={s.highContrastUi !== DEFAULT_APP_SETTINGS.highContrastUi}
+                    control={
+                      <ToggleSwitch
+                        checked={Boolean(s.highContrastUi)}
+                        onChange={(v) => update('highContrastUi', v)}
+                        ariaLabel="High Contrast UI"
+                      />
+                    }
+                  />
+                )}
+
+                {matches('reduced motion animation transitions') && (
+                  <SettingRow
+                    title="Reduced Motion"
+                    description="Minimize UI transitions and snap openables immediately."
+                    modified={s.reducedMotion !== DEFAULT_APP_SETTINGS.reducedMotion}
+                    control={
+                      <ToggleSwitch
+                        checked={Boolean(s.reducedMotion)}
+                        onChange={(v) => update('reducedMotion', v)}
+                        ariaLabel="Reduced Motion"
+                      />
+                    }
+                  />
+                )}
+
+                {matches('keyboard focus rings outline tab navigation') && (
+                  <SettingRow
+                    title="Always Show Focus Rings"
+                    description="Keep clear keyboard navigation outlines visible on buttons and inputs."
+                    modified={s.alwaysShowFocusRings !== DEFAULT_APP_SETTINGS.alwaysShowFocusRings}
+                    control={
+                      <ToggleSwitch
+                        checked={Boolean(s.alwaysShowFocusRings)}
+                        onChange={(v) => update('alwaysShowFocusRings', v)}
+                        ariaLabel="Always Show Focus Rings"
+                      />
+                    }
+                  />
+                )}
+
+                {matches('larger controls hit targets padding') && (
+                  <SettingRow
+                    title="Larger Hit Targets"
+                    description="Increase button and tree-row padding for easier clicking."
+                    modified={s.largeHitTargets !== DEFAULT_APP_SETTINGS.largeHitTargets}
+                    control={
+                      <ToggleSwitch
+                        checked={Boolean(s.largeHitTargets)}
+                        onChange={(v) => update('largeHitTargets', v)}
+                        ariaLabel="Larger Hit Targets"
+                      />
+                    }
+                  />
+                )}
+              </div>
+            )}
+
             {showCat('general') && (
               <div className="settings-section-group">
                 <div className="settings-section-head">
@@ -678,6 +785,21 @@ export function SettingsCategoryPanels({
                         checked={Boolean(s.autoLoadCommonParts)}
                         onChange={(v) => update('autoLoadCommonParts', v)}
                         ariaLabel="Auto-Load Common Parts"
+                      />
+                    }
+                  />
+                )}
+
+                {matches('common parts slot dropdowns assembly') && (
+                  <SettingRow
+                    title="Include Common+ Parts in Slot Dropdowns"
+                    description="Show official BeamNG vehicles/common parts inside Assembly slot dropdown lists."
+                    modified={s.includeCommonInSlotDropdowns !== DEFAULT_APP_SETTINGS.includeCommonInSlotDropdowns}
+                    control={
+                      <ToggleSwitch
+                        checked={Boolean(s.includeCommonInSlotDropdowns)}
+                        onChange={(v) => update('includeCommonInSlotDropdowns', v)}
+                        ariaLabel="Include Common+ Parts in Slot Dropdowns"
                       />
                     }
                   />

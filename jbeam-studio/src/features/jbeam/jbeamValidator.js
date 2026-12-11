@@ -17,6 +17,7 @@ import { extractPartFlexbodies, getNodeGroups, matchesSubmeshName } from './flex
 import { extractTorsionBars, extractRailsAndSlideNodes } from './suspensionPhysicsParser.js';
 import { extractRefNodes, extractCamerasInternal } from './vehicleFrameParser.js';
 import { extractCrashZones, normalizeGroupList } from './crashZonesParser.js';
+import { formatModifierLeakDiagnostics } from './modifierLeaks.js';
 
 export function validateJBeamDocument(text, filePath = 'document.jbeam', options = {}) {
   const problems = [];
@@ -106,7 +107,26 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
       if (!part || typeof part !== 'object') continue;
 
       const declaredNodeIds = new Set();
-      const nodePosMap = new Map();
+
+      const pushRangeProblem = (source, severity, message, range) => {
+        problems.push({
+          source,
+          severity,
+          message,
+          line: range[0] + 1,
+          column: range[1] + 1,
+          endLine: range[2] + 1,
+          endColumn: range[3] + 1,
+          range
+        });
+      };
+
+      const findExternalNodePart = (nid, includeOpenTabs = false) => {
+        const openTabRef = includeOpenTabs && options.openTabsNodes ? options.openTabsNodes[nid] : null;
+        return nodeToPartMap[nid] ||
+          (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null))) ||
+          (openTabRef ? (openTabRef.tabTitle || openTabRef.partName || 'open file') : null);
+      };
 
       // Check nodes
       if (part.nodes && typeof part.nodes === 'object') {
@@ -140,18 +160,8 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
           const pz = Number(node.posZ !== undefined ? node.posZ : (node.pos && node.pos[2] !== undefined ? node.pos[2] : (node.rz !== undefined ? node.rz : NaN)));
 
           if (isNaN(px) || isNaN(py) || isNaN(pz)) {
-            problems.push({
-              source: 'Coordinates',
-              severity: 'error',
-              message: `Node "${nodeId}" contains invalid non-numeric coordinates: [${node.posX}, ${node.posY}, ${node.posZ}]`,
-              line: range[0] + 1,
-              column: range[1] + 1,
-              endLine: range[2] + 1,
-              endColumn: range[3] + 1,
-              range
-            });
+            pushRangeProblem('Coordinates', 'error', `Node "${nodeId}" contains invalid non-numeric coordinates: [${node.posX}, ${node.posY}, ${node.posZ}]`, range);
           } else {
-            nodePosMap.set(nodeId, [px, py, pz]);
             node.pos = [px, py, pz];
           }
         }
@@ -184,34 +194,11 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
           const checkNodeRef = (nid, elemType) => {
             if (declaredNodeIds.has(nid)) return;
-
-            const openTabRef = options.openTabsNodes && options.openTabsNodes[nid];
-            const externalPart = nodeToPartMap[nid] ||
-              (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null))) ||
-              (openTabRef ? (openTabRef.tabTitle || openTabRef.partName || 'open file') : null);
-
+            const externalPart = findExternalNodePart(nid, true);
             if (externalPart) {
-              problems.push({
-                source: 'Inter-Part',
-                severity: 'info',
-                message: `${elemType} connects to external node "${nid}" (provided by component "${externalPart}")`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
+              pushRangeProblem('Inter-Part', 'info', `${elemType} connects to external node "${nid}" (provided by component "${externalPart}")`, range);
             } else {
-              problems.push({
-                source: 'Reference',
-                severity: options.strictReferences ? 'error' : 'warning',
-                message: `${elemType} references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
+              pushRangeProblem('Reference', options.strictReferences ? 'error' : 'warning', `${elemType} references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`, range);
             }
           };
 
@@ -261,31 +248,11 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
           const checkTriNodeRef = (nid) => {
             if (declaredNodeIds.has(nid)) return;
-            const externalPart = nodeToPartMap[nid] ||
-              (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null)));
-
+            const externalPart = findExternalNodePart(nid, false);
             if (externalPart) {
-              problems.push({
-                source: 'Inter-Part',
-                severity: 'info',
-                message: `Triangle connects to external node "${nid}" (provided by part "${externalPart}")`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
+              pushRangeProblem('Inter-Part', 'info', `Triangle connects to external node "${nid}" (provided by part "${externalPart}")`, range);
             } else {
-              problems.push({
-                source: 'Reference',
-                severity: options.strictReferences ? 'error' : 'warning',
-                message: `Triangle references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`,
-                line: range[0] + 1,
-                column: range[1] + 1,
-                endLine: range[2] + 1,
-                endColumn: range[3] + 1,
-                range
-              });
+              pushRangeProblem('Reference', options.strictReferences ? 'error' : 'warning', `Triangle references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`, range);
             }
           };
 
@@ -377,33 +344,12 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
           if (node1 || node2) {
             const checkWheelNode = (nid, label) => {
-              if (!nid) return;
-              if (declaredNodeIds.has(nid)) return;
-              const externalPart = nodeToPartMap[nid] ||
-                (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null)));
-
+              if (!nid || declaredNodeIds.has(nid)) return;
+              const externalPart = findExternalNodePart(nid, false);
               if (externalPart) {
-                problems.push({
-                  source: 'Inter-Part',
-                  severity: 'info',
-                  message: `Wheel "${w.name || wKey}" ${label} connects to external node "${nid}" (provided by part "${externalPart}")`,
-                  line: range[0] + 1,
-                  column: range[1] + 1,
-                  endLine: range[2] + 1,
-                  endColumn: range[3] + 1,
-                  range
-                });
+                pushRangeProblem('Inter-Part', 'info', `Wheel "${w.name || wKey}" ${label} connects to external node "${nid}" (provided by part "${externalPart}")`, range);
               } else {
-                problems.push({
-                  source: 'PressureWheels',
-                  severity: options.strictReferences ? 'error' : 'warning',
-                  message: `Wheel "${w.name || wKey}" ${label} references non-existent spindle node "${nid}" in part "${partName}" (may cause ghost hub in-game)`,
-                  line: range[0] + 1,
-                  column: range[1] + 1,
-                  endLine: range[2] + 1,
-                  endColumn: range[3] + 1,
-                  range
-                });
+                pushRangeProblem('PressureWheels', options.strictReferences ? 'error' : 'warning', `Wheel "${w.name || wKey}" ${label} references non-existent spindle node "${nid}" in part "${partName}" (may cause ghost hub in-game)`, range);
               }
             };
 
@@ -466,19 +412,8 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
             const range = tb.lineRange || part.torsionbars?.__meta?.range || [0, 0, 0, 0];
             const checkTbNode = (nid, label) => {
               if (declaredNodeIds.has(nid)) return;
-              const externalPart = nodeToPartMap[nid] ||
-                (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null)));
-              if (!externalPart) {
-                problems.push({
-                  source: 'TorsionBars',
-                  severity: options.strictReferences ? 'error' : 'warning',
-                  message: `Torsionbar "${tb.name}" ${label} references non-existent node "${nid}" in part "${partName}"`,
-                  line: range[0] + 1,
-                  column: range[1] + 1,
-                  endLine: range[2] + 1,
-                  endColumn: range[3] + 1,
-                  range
-                });
+              if (!findExternalNodePart(nid, false)) {
+                pushRangeProblem('TorsionBars', options.strictReferences ? 'error' : 'warning', `Torsionbar "${tb.name}" ${label} references non-existent node "${nid}" in part "${partName}"`, range);
               }
             };
 
@@ -548,21 +483,8 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
               });
             } else {
               for (const linkNode of rail.links) {
-                if (!declaredNodeIds.has(linkNode)) {
-                  const externalPart = nodeToPartMap[linkNode] ||
-                    (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[linkNode]?.partOrigin || (assembledNodes.has && assembledNodes.has(linkNode) ? 'assembly' : null)));
-                  if (!externalPart) {
-                    problems.push({
-                      source: 'Rails',
-                      severity: options.strictReferences ? 'error' : 'warning',
-                      message: `Rail "${railName}" references non-existent link node "${linkNode}" in part "${partName}"`,
-                      line: range[0] + 1,
-                      column: range[1] + 1,
-                      endLine: range[2] + 1,
-                      endColumn: range[3] + 1,
-                      range
-                    });
-                  }
+                if (!declaredNodeIds.has(linkNode) && !findExternalNodePart(linkNode, false)) {
+                  pushRangeProblem('Rails', options.strictReferences ? 'error' : 'warning', `Rail "${railName}" references non-existent link node "${linkNode}" in part "${partName}"`, range);
                 }
               }
             }
@@ -570,21 +492,8 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
 
           for (const sn of slideNodes) {
             const range = sn.lineRange || part.slidenodes?.__meta?.range || [0, 0, 0, 0];
-            if (!declaredNodeIds.has(sn.id)) {
-              const externalPart = nodeToPartMap[sn.id] ||
-                (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[sn.id]?.partOrigin || (assembledNodes.has && assembledNodes.has(sn.id) ? 'assembly' : null)));
-              if (!externalPart) {
-                problems.push({
-                  source: 'SlideNodes',
-                  severity: options.strictReferences ? 'error' : 'warning',
-                  message: `SlideNode references non-existent node "${sn.id}" in part "${partName}"`,
-                  line: range[0] + 1,
-                  column: range[1] + 1,
-                  endLine: range[2] + 1,
-                  endColumn: range[3] + 1,
-                  range
-                });
-              }
+            if (!declaredNodeIds.has(sn.id) && !findExternalNodePart(sn.id, false)) {
+              pushRangeProblem('SlideNodes', options.strictReferences ? 'error' : 'warning', `SlideNode references non-existent node "${sn.id}" in part "${partName}"`, range);
             }
 
             if (sn.railName && !rails[sn.railName]) {
@@ -633,21 +542,8 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
               ];
 
               for (const { id: nid, label } of nodeRoles) {
-                if (!declaredNodeIds.has(nid)) {
-                  const externalPart = nodeToPartMap[nid] ||
-                    (assembledNodes && typeof assembledNodes === 'object' && (assembledNodes[nid]?.partOrigin || (assembledNodes.has && assembledNodes.has(nid) ? 'assembly' : null)));
-                  if (!externalPart) {
-                    problems.push({
-                      source: 'RefNodes',
-                      severity: options.strictReferences ? 'error' : 'warning',
-                      message: `Reference node (${label}) references non-existent node "${nid}" in part "${partName}"`,
-                      line: range[0] + 1,
-                      column: range[1] + 1,
-                      endLine: range[2] + 1,
-                      endColumn: range[3] + 1,
-                      range
-                    });
-                  }
+                if (!declaredNodeIds.has(nid) && !findExternalNodePart(nid, false)) {
+                  pushRangeProblem('RefNodes', options.strictReferences ? 'error' : 'warning', `Reference node (${label}) references non-existent node "${nid}" in part "${partName}"`, range);
                 }
               }
 
@@ -757,6 +653,18 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
           }
         }
       }
+
+    // 4. Cross-Part Modifier Leaks (when assembled composite context is available)
+    const compositeLeaks = options.compositeVehicleParts?.__modifierLeaks;
+    if (Array.isArray(compositeLeaks) && compositeLeaks.length > 0) {
+      const partKeySet = new Set(partKeys);
+      const relevantLeaks = compositeLeaks.filter(
+        leak => partKeySet.has(leak.origin?.partName) || leak.intoParts?.some(p => partKeySet.has(p))
+      );
+      if (relevantLeaks.length > 0) {
+        problems.push(...formatModifierLeakDiagnostics(relevantLeaks));
+      }
+    }
   } catch (err) {
     problems.push({
       source: 'Validator',

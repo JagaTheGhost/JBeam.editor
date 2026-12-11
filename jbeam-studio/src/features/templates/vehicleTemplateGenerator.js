@@ -1,10 +1,11 @@
 /**
  * JBeam Studio - Vehicle Mod Template Generator
- * Generates modern, BeamNG.drive compliant starter vehicles & props with:
+ * Generates BeamNG.drive compliant starter vehicles, props, and empty scaffolds with:
  * - Parallel double-wishbone F/R suspension + triangulated ladder/unibody frame
- * - Breakable modular body parts (hood, front/rear bumpers) with breakGroup & deformGroup
- * - Complete powertrain (engine, fuelTank energyStorage, vehicleController, gearbox, transfercase/diffs)
- * - Self-contained pressureWheels with 3D tire+rim flexbody meshes (wheel_F_5/R_5 compatible)
+ * - Breakable & interactable modular body parts (hood, doors, trunk/tailgate, bumpers)
+ *   with breakGroup, deformGroup, triggers2, triggerEventLinks2, and advancedCouplerControl
+ * - Complete powertrain (engine, fuelTank energyStorage, vehicleController, gearbox, transfercase/diffs, spindles)
+ * - Numerically stable pressureWheels with 3D tire+rim flexbody meshes (wheel_F_5/R_5 compatible)
  * - Archetype-distinct multi-material Collada (.dae) 3D meshes
  * - Multiple .pc configurations (format 2) + info_<config>.json
  */
@@ -113,7 +114,7 @@ export const VEHICLE_ARCHETYPES = {
   prop: {
     id: 'prop',
     label: 'Prop / Static Object',
-    description: 'Lightweight rigid 3D prop with triangulated shell & starter .dae.',
+    description: 'Rigid 3D barrier prop with breakable beacon & starter .dae.',
     type: 'Prop',
     wheelbase: 1.40,
     trackWidth: 1.20,
@@ -122,6 +123,24 @@ export const VEHICLE_ARCHETYPES = {
     zRoof: 1.05,
     wheelRadius: 0.30,
     tireWidth: 0.20,
+    springF: 0,
+    springR: 0,
+    maxRPM: 0,
+    peakTorque: 0,
+    variantConfig: null
+  },
+  none: {
+    id: 'none',
+    label: 'No Preset',
+    description: 'Minimal empty vehicle scaffold.',
+    type: 'Car',
+    wheelbase: 2.60,
+    trackWidth: 1.64,
+    drivetrain: 'rwd',
+    zFloor: 0.24,
+    zRoof: 1.28,
+    wheelRadius: 0.32,
+    tireWidth: 0.235,
     springF: 0,
     springR: 0,
     maxRPM: 0,
@@ -143,15 +162,22 @@ function createMeshBuffer() {
   return { positions: [], groups: new Map() };
 }
 
-function appendBoxToGroup(buf, groupKey, x0, x1, y0, y1, z0, z1, topScaleX = 1.0, topInsetYFront = 0, topInsetYRear = 0) {
+function pushTriIndices(buf, groupKey, base, tris) {
+  if (!buf.groups.has(groupKey)) buf.groups.set(groupKey, []);
+  const indices = buf.groups.get(groupKey);
+  for (const idx of tris) indices.push(base + idx);
+}
+
+function appendBoxToGroup(buf, groupKey, x0, x1, y0, y1, z0, z1, topScaleX = 1.0, topInsetYFront = 0, topInsetYRear = 0, botScaleX = 1.0) {
   const base = buf.positions.length / 3;
   const cx = (x0 + x1) * 0.5;
+  const hwBot = (x1 - x0) * 0.5 * botScaleX;
   const hwTop = (x1 - x0) * 0.5 * topScaleX;
   const verts = [
-    x0, y0, z0,
-    x1, y0, z0,
-    x1, y1, z0,
-    x0, y1, z0,
+    cx - hwBot, y0, z0,
+    cx + hwBot, y0, z0,
+    cx + hwBot, y1, z0,
+    cx - hwBot, y1, z0,
     cx - hwTop, y0 + topInsetYFront, z1,
     cx + hwTop, y0 + topInsetYFront, z1,
     cx + hwTop, y1 - topInsetYRear,  z1,
@@ -159,27 +185,23 @@ function appendBoxToGroup(buf, groupKey, x0, x1, y0, y1, z0, z1, topScaleX = 1.0
   ];
   for (const v of verts) buf.positions.push(Number(v.toFixed(4)));
 
-  if (!buf.groups.has(groupKey)) buf.groups.set(groupKey, []);
-  const indices = buf.groups.get(groupKey);
-  const tris = [
+  pushTriIndices(buf, groupKey, base, [
     0, 2, 1, 0, 3, 2,
     4, 5, 6, 4, 6, 7,
     0, 1, 5, 0, 5, 4,
     2, 3, 7, 2, 7, 6,
     0, 4, 7, 0, 7, 3,
     1, 2, 6, 1, 6, 5
-  ];
-  for (const idx of tris) indices.push(base + idx);
+  ]);
 }
 
-function appendCylinderX(buf, groupKey, cx, cy, cz, radius, width, segments = 16) {
+function appendCylinderX(buf, groupKey, cx, cy, cz, radius, width, segments = 20) {
   const x0 = cx - width * 0.5;
   const x1 = cx + width * 0.5;
   const base = buf.positions.length / 3;
 
-  // Center vertices for left/right caps
-  buf.positions.push(Number(x0.toFixed(4)), Number(cy.toFixed(4)), Number(cz.toFixed(4))); // base + 0
-  buf.positions.push(Number(x1.toFixed(4)), Number(cy.toFixed(4)), Number(cz.toFixed(4))); // base + 1
+  buf.positions.push(Number(x0.toFixed(4)), Number(cy.toFixed(4)), Number(cz.toFixed(4)));
+  buf.positions.push(Number(x1.toFixed(4)), Number(cy.toFixed(4)), Number(cz.toFixed(4)));
 
   for (let i = 0; i < segments; i++) {
     const a = (i / segments) * Math.PI * 2;
@@ -199,18 +221,78 @@ function appendCylinderX(buf, groupKey, cx, cy, cz, radius, width, segments = 16
     const l1 = base + 2 + next * 2;
     const r1 = base + 3 + next * 2;
 
-    // Caps
     indices.push(base, l1, l0);
     indices.push(base + 1, r0, r1);
-    // Tread
     indices.push(l0, l1, r1);
     indices.push(l0, r1, r0);
   }
 }
 
+function appendSpokedWheelX(buf, tireMat, rimMat, cx, cy, cz, radius, width, spokes = 5, segments = 20) {
+  // Outer tire with slightly narrower outer tread
+  appendCylinderX(buf, tireMat, cx, cy, cz, radius, width, segments);
+  // Alloy rim barrel + hub
+  const rimR = radius * 0.62;
+  appendCylinderX(buf, rimMat, cx, cy, cz, rimR, width * 1.01, Math.max(12, segments - 4));
+  appendCylinderX(buf, rimMat, cx, cy, cz, rimR * 0.30, width * 1.05, 10);
+
+  // 3D spokes on outer face
+  const dir = cx < 0 ? -1 : 1;
+  const faceX = cx + dir * (width * 0.50);
+  const spokeThick = 0.024;
+  for (let i = 0; i < spokes; i++) {
+    const angle = (i / spokes) * Math.PI * 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const rIn = rimR * 0.25;
+    const rOut = rimR * 0.94;
+    const my = cy + cos * (rIn + rOut) * 0.5;
+    const mz = cz + sin * (rIn + rOut) * 0.5;
+    const halfLen = (rOut - rIn) * 0.5;
+    const dy = cos * halfLen;
+    const dz = sin * halfLen;
+    const py = -sin * spokeThick * 0.5;
+    const pz = cos * spokeThick * 0.5;
+    const xA = faceX - dir * 0.015;
+    const xB = faceX + dir * 0.012;
+    const base = buf.positions.length / 3;
+    const pts = [
+      xA, my - dy - py, mz - dz - pz,
+      xA, my + dy - py, mz + dz - pz,
+      xA, my + dy + py, mz + dz + pz,
+      xA, my - dy + py, mz - dz + pz,
+      xB, my - dy - py, mz - dz - pz,
+      xB, my + dy - py, mz + dz - pz,
+      xB, my + dy + py, mz + dz + pz,
+      xB, my - dy + py, mz - dz + pz
+    ];
+    for (const v of pts) buf.positions.push(Number(v.toFixed(4)));
+    pushTriIndices(buf, rimMat, base, [
+      0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7,
+      0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6,
+      0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5
+    ]);
+  }
+}
+
+function appendSteeringWheel(buf, rimMat, frameMat, cx, cy, cz, radius = 0.17) {
+  const segs = 16;
+  const tube = 0.018;
+  for (let i = 0; i < segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const px = cx + Math.cos(a) * radius;
+    const pz = cz + Math.sin(a) * radius;
+    appendBoxToGroup(buf, rimMat, px - tube, px + tube, cy - tube, cy + tube, pz - tube, pz + tube);
+  }
+  appendBoxToGroup(buf, frameMat, cx - radius * 0.9, cx + radius * 0.9, cy - 0.012, cy + 0.012, cz - 0.018, cz + 0.018);
+  appendBoxToGroup(buf, frameMat, cx - 0.022, cx + 0.022, cy - 0.012, cy + 0.012, cz - radius * 0.9, cz);
+  appendBoxToGroup(buf, frameMat, cx - 0.04, cx + 0.04, cy - 0.02, cy + 0.04, cz - 0.04, cz + 0.04);
+}
+
 /**
  * Generates an archetype-distinct Collada 1.4.1 (.dae) file with separate
- * body, frame, glass, hood, front/rear bumpers, and 3D wheel+rim submeshes.
+ * body, frame, glass, hood, doors, trunk/tailgate, front/rear bumpers,
+ * steering wheel, and 3D spoked wheel+rim submeshes.
  */
 export function generateStarterDae(id, {
   archetype = 'sports',
@@ -233,91 +315,165 @@ export function generateStarterDae(id, {
   const glassMat = `${id}_glass-material`;
   const tireMat = `${id}_tire-material`;
   const rimMat = `${id}_rim-material`;
+  const lightMat = `${id}_light-material`;
 
   const bodyBuf = createMeshBuffer();
   const frameBuf = createMeshBuffer();
   const hoodBuf = createMeshBuffer();
+  const trunkBuf = createMeshBuffer();
+  const doorFLBuf = createMeshBuffer();
+  const doorFRBuf = createMeshBuffer();
   const bumperFBuf = createMeshBuffer();
   const bumperRBuf = createMeshBuffer();
+  const steerBuf = createMeshBuffer();
 
   if (archetype === 'prop') {
-    appendBoxToGroup(bodyBuf, paintMat, -halfX, halfX, yFront, yRear, zFloor, zFloor + 0.18, 1.0);
-    appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.88, halfX * 0.88, yFront * 0.88, yRear * 0.88, zFloor + 0.18, zRoof - 0.14, 0.94);
-    appendBoxToGroup(bodyBuf, frameMat, -halfX * 0.92, halfX * 0.92, yFront * 0.92, yRear * 0.92, zRoof - 0.14, zRoof, 0.96);
+    // Concrete/Steel Jersey Barrier + Breakable Beacon Top
+    appendBoxToGroup(bodyBuf, frameMat, -halfX, halfX, yFront, yRear, zFloor, zFloor + 0.22, 0.96);
+    appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.88, halfX * 0.88, yFront * 0.92, yRear * 0.92, zFloor + 0.22, zFloor + 0.56, 0.70);
+    appendBoxToGroup(bodyBuf, frameMat, -halfX * 0.58, halfX * 0.58, yFront * 0.86, yRear * 0.86, zFloor + 0.56, zFloor + 0.66, 0.95);
     submeshes.push({ id: `${id}_body`, buf: bodyBuf });
+
+    const topBuf = createMeshBuffer();
+    appendBoxToGroup(topBuf, frameMat, -0.05, 0.05, -0.05, 0.05, zFloor + 0.66, zRoof - 0.12);
+    appendBoxToGroup(topBuf, lightMat, -0.10, 0.10, -0.10, 0.10, zRoof - 0.12, zRoof, 0.85);
+    submeshes.push({ id: `${id}_top`, buf: topBuf });
   } else {
+    const effectiveArch = archetype === 'none' ? 'sports' : archetype;
+
     // 1. Chassis Frame Submesh
     const railX = halfX * 0.56;
     appendBoxToGroup(frameBuf, frameMat, -railX - 0.07, -railX + 0.07, yFront + 0.12, yRear - 0.12, zFloor - 0.02, zFloor + 0.14);
     appendBoxToGroup(frameBuf, frameMat,  railX - 0.07,  railX + 0.07, yFront + 0.12, yRear - 0.12, zFloor - 0.02, zFloor + 0.14);
     appendBoxToGroup(frameBuf, frameMat, -railX, railX, yAxleF - 0.06, yAxleF + 0.06, zFloor, zFloor + 0.12);
     appendBoxToGroup(frameBuf, frameMat, -railX, railX, yAxleR - 0.06, yAxleR + 0.06, zFloor, zFloor + 0.12);
+    appendBoxToGroup(frameBuf, frameMat, -halfX * 0.82, halfX * 0.82, yAxleF + 0.35, yAxleR - 0.35, zFloor, zFloor + 0.06);
 
     // 2. Front & Rear Bumpers (separate breakable submeshes)
-    const bFStart = yFront - 0.10;
+    const bFStart = yFront - 0.11;
     const bFEnd = yFront + 0.16;
     const bRStart = yRear - 0.16;
-    const bREnd = yRear + 0.10;
-    appendBoxToGroup(bumperFBuf, paintMat, -halfX * 0.98, halfX * 0.98, bFStart, bFEnd, zFloor + 0.02, zFloor + 0.28, 0.96, 0.04, 0);
-    appendBoxToGroup(bumperFBuf, frameMat, -halfX * 0.58, halfX * 0.58, bFStart - 0.01, bFStart + 0.05, zFloor + 0.06, zFloor + 0.22);
-    appendBoxToGroup(bumperRBuf, paintMat, -halfX * 0.98, halfX * 0.98, bRStart, bREnd, zFloor + 0.02, zFloor + 0.28, 0.96, 0, 0.04);
-    appendBoxToGroup(bumperRBuf, frameMat, -halfX * 0.48, halfX * 0.48, bREnd - 0.05, bREnd + 0.01, zFloor + 0.03, zFloor + 0.13);
+    const bREnd = yRear + 0.11;
+    appendBoxToGroup(bumperFBuf, paintMat, -halfX * 0.98, halfX * 0.98, bFStart, bFEnd, zFloor + 0.02, zFloor + 0.28, 0.95, 0.05, 0);
+    appendBoxToGroup(bumperFBuf, frameMat, -halfX * 0.60, halfX * 0.60, bFStart - 0.015, bFStart + 0.05, zFloor + 0.05, zFloor + 0.22);
+    appendBoxToGroup(bumperRBuf, paintMat, -halfX * 0.98, halfX * 0.98, bRStart, bREnd, zFloor + 0.02, zFloor + 0.28, 0.95, 0, 0.05);
+    appendBoxToGroup(bumperRBuf, frameMat, -halfX * 0.52, halfX * 0.52, bREnd - 0.05, bREnd + 0.015, zFloor + 0.03, zFloor + 0.14);
+    // Exhaust tips on rear bumper
+    appendBoxToGroup(bumperRBuf, rimMat, -halfX * 0.68, -halfX * 0.58, bREnd - 0.02, bREnd + 0.04, zFloor + 0.04, zFloor + 0.10);
+    appendBoxToGroup(bumperRBuf, rimMat,  halfX * 0.58,  halfX * 0.68, bREnd - 0.02, bREnd + 0.04, zFloor + 0.04, zFloor + 0.10);
 
-    // 3. Archetype-Specific Body + Hood + Cabin Glass
-    if (archetype === 'truck') {
+    // Headlights & Taillights on body
+    const zLight = waistZ - 0.12;
+    appendBoxToGroup(bodyBuf, lightMat, -halfX * 0.92, -halfX * 0.62, yFront + 0.08, yFront + 0.18, zLight, zLight + 0.10);
+    appendBoxToGroup(bodyBuf, lightMat,  halfX * 0.62,  halfX * 0.92, yFront + 0.08, yFront + 0.18, zLight, zLight + 0.10);
+    appendBoxToGroup(bodyBuf, lightMat, -halfX * 0.92, -halfX * 0.58, yRear - 0.18, yRear - 0.08, zLight + 0.02, zLight + 0.11);
+    appendBoxToGroup(bodyBuf, lightMat,  halfX * 0.58,  halfX * 0.92, yRear - 0.18, yRear - 0.08, zLight + 0.02, zLight + 0.11);
+
+    let spokes = 5;
+    if (effectiveArch === 'truck') {
+      spokes = 6;
       const cabFrontY = yFront + totalLen * 0.28;
       const cabRearY = yFront + totalLen * 0.58;
       const bedZ = zFloor + (zRoof - zFloor) * 0.44;
       // Hood
-      appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.90, halfX * 0.90, yFront + 0.14, cabFrontY, bedZ - 0.06, bedZ + 0.04, 0.94, 0.04, 0);
-      // Lower body & cab
+      appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.88, halfX * 0.88, yFront + 0.14, cabFrontY, bedZ - 0.06, bedZ + 0.04, 0.94, 0.04, 0);
+      // Front fenders & grille
       appendBoxToGroup(bodyBuf, paintMat, -halfX, halfX, yFront + 0.14, cabFrontY, zFloor + 0.12, bedZ - 0.06, 0.98);
-      appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.96, halfX * 0.96, cabFrontY, cabRearY, zFloor + 0.12, zRoof, 0.86, 0.24, 0.05);
-      // Windshield & rear cab glass
+      // Doors
+      appendBoxToGroup(doorFRBuf, paintMat, -halfX * 0.99, -halfX * 0.85, cabFrontY + 0.02, cabRearY - 0.04, zFloor + 0.14, bedZ);
+      appendBoxToGroup(doorFRBuf, glassMat, -halfX * 0.95, -halfX * 0.87, cabFrontY + 0.10, cabRearY - 0.08, bedZ, zRoof - 0.06, 0.90, 0.16, 0.02);
+      appendBoxToGroup(doorFLBuf, paintMat,  halfX * 0.85,  halfX * 0.99, cabFrontY + 0.02, cabRearY - 0.04, zFloor + 0.14, bedZ);
+      appendBoxToGroup(doorFLBuf, glassMat,  halfX * 0.87,  halfX * 0.95, cabFrontY + 0.10, cabRearY - 0.08, bedZ, zRoof - 0.06, 0.90, 0.16, 0.02);
+      // Cab roof & windshield
+      appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.88, halfX * 0.88, cabFrontY, cabRearY, bedZ, zRoof, 0.88, 0.24, 0.05);
       appendBoxToGroup(bodyBuf, glassMat, -halfX * 0.80, halfX * 0.80, cabFrontY - 0.01, cabFrontY + 0.26, bedZ + 0.02, zRoof - 0.05, 0.92, 0.20, 0);
-      // Open cargo bed
+      // Roof offroad lightbar
+      appendBoxToGroup(frameBuf, frameMat, -halfX * 0.68, halfX * 0.68, cabFrontY + 0.16, cabFrontY + 0.26, zRoof, zRoof + 0.07);
+      // Open cargo bed + separate tailgate
       appendBoxToGroup(bodyBuf, paintMat, -halfX, halfX, cabRearY + 0.03, yRear - 0.12, zFloor + 0.12, zFloor + 0.26);
       appendBoxToGroup(bodyBuf, paintMat, -halfX, -halfX + 0.14, cabRearY + 0.03, yRear - 0.12, zFloor + 0.26, bedZ);
       appendBoxToGroup(bodyBuf, paintMat,  halfX - 0.14, halfX, cabRearY + 0.03, yRear - 0.12, zFloor + 0.26, bedZ);
-      appendBoxToGroup(bodyBuf, paintMat, -halfX + 0.14, halfX - 0.14, yRear - 0.22, yRear - 0.12, zFloor + 0.26, bedZ);
-    } else if (archetype === 'sedan') {
+      appendBoxToGroup(trunkBuf, paintMat, -halfX + 0.14, halfX - 0.14, yRear - 0.22, yRear - 0.12, zFloor + 0.26, bedZ);
+      // Bullbar
+      appendBoxToGroup(bumperFBuf, frameMat, -halfX * 0.62, halfX * 0.62, bFStart - 0.06, bFStart + 0.02, zFloor + 0.16, bedZ - 0.04);
+    } else if (effectiveArch === 'sedan') {
+      spokes = 10;
       const hoodEndY = yFront + totalLen * 0.28;
+      const doorEndY = yFront + totalLen * 0.66;
       const trunkStartY = yFront + totalLen * 0.74;
-      appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.86, halfX * 0.86, yFront + 0.14, hoodEndY, waistZ - 0.05, waistZ + 0.03, 0.95, 0.05, 0);
+      appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.84, halfX * 0.84, yFront + 0.14, hoodEndY, waistZ - 0.05, waistZ + 0.03, 0.95, 0.05, 0);
+      appendBoxToGroup(trunkBuf, paintMat, -halfX * 0.86, halfX * 0.86, trunkStartY, yRear - 0.12, waistZ - 0.04, waistZ + 0.04, 0.94, 0, 0.04);
+      // Lower body
       appendBoxToGroup(bodyBuf, paintMat, -halfX, halfX, yFront + 0.14, yRear - 0.12, zFloor, waistZ, 0.98, 0.06, 0.04);
-      appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.90, halfX * 0.90, hoodEndY, trunkStartY, waistZ, zRoof, 0.84, 0.34, 0.28);
+      // Doors
+      appendBoxToGroup(doorFRBuf, paintMat, -halfX * 1.01, -halfX * 0.88, hoodEndY + 0.02, doorEndY, zFloor + 0.06, waistZ);
+      appendBoxToGroup(doorFRBuf, glassMat, -halfX * 0.94, -halfX * 0.86, hoodEndY + 0.18, doorEndY - 0.04, waistZ, zRoof - 0.05, 0.90, 0.24, 0.04);
+      appendBoxToGroup(doorFLBuf, paintMat,  halfX * 0.88,  halfX * 1.01, hoodEndY + 0.02, doorEndY, zFloor + 0.06, waistZ);
+      appendBoxToGroup(doorFLBuf, glassMat,  halfX * 0.86,  halfX * 0.94, hoodEndY + 0.18, doorEndY - 0.04, waistZ, zRoof - 0.05, 0.90, 0.24, 0.04);
+      // Cabin & glass
+      appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.88, halfX * 0.88, hoodEndY, trunkStartY, waistZ, zRoof, 0.84, 0.34, 0.28);
       appendBoxToGroup(bodyBuf, glassMat, -halfX * 0.80, halfX * 0.80, hoodEndY + 0.02, trunkStartY - 0.02, waistZ + 0.03, zRoof - 0.04, 0.88, 0.30, 0.24);
-    } else if (archetype === 'race') {
+    } else if (effectiveArch === 'race') {
+      spokes = 12;
       const hoodEndY = yFront + totalLen * 0.32;
+      const doorEndY = yFront + totalLen * 0.68;
       const cabinEndY = yFront + totalLen * 0.76;
-      appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.90, halfX * 0.90, yFront + 0.14, hoodEndY, waistZ - 0.05, waistZ + 0.02, 0.94, 0.08, 0);
-      appendBoxToGroup(bodyBuf, paintMat, -halfX * 1.04, halfX * 1.04, yFront + 0.14, yRear - 0.12, zFloor, waistZ, 0.96, 0.10, 0.04);
-      appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.88, halfX * 0.88, hoodEndY, cabinEndY, waistZ, zRoof, 0.80, 0.40, 0.44);
+      appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.88, halfX * 0.88, yFront + 0.14, hoodEndY, waistZ - 0.05, waistZ + 0.03, 0.94, 0.08, 0);
+      appendBoxToGroup(hoodBuf, frameMat, -halfX * 0.32, halfX * 0.32, yFront + 0.45, hoodEndY - 0.10, waistZ + 0.02, waistZ + 0.06, 0.88);
+      appendBoxToGroup(trunkBuf, paintMat, -halfX * 0.86, halfX * 0.86, cabinEndY, yRear - 0.12, waistZ - 0.04, waistZ + 0.03, 0.92);
+      // Widebody flares & main shell
+      appendBoxToGroup(bodyBuf, paintMat, -halfX * 1.05, halfX * 1.05, yFront + 0.14, yRear - 0.12, zFloor, waistZ, 0.96, 0.10, 0.04);
+      // Doors
+      appendBoxToGroup(doorFRBuf, paintMat, -halfX * 1.06, -halfX * 0.92, hoodEndY + 0.02, doorEndY, zFloor + 0.06, waistZ);
+      appendBoxToGroup(doorFRBuf, glassMat, -halfX * 0.94, -halfX * 0.86, hoodEndY + 0.22, doorEndY - 0.04, waistZ, zRoof - 0.05, 0.88, 0.30, 0.06);
+      appendBoxToGroup(doorFLBuf, paintMat,  halfX * 0.92,  halfX * 1.06, hoodEndY + 0.02, doorEndY, zFloor + 0.06, waistZ);
+      appendBoxToGroup(doorFLBuf, glassMat,  halfX * 0.86,  halfX * 0.94, hoodEndY + 0.22, doorEndY - 0.04, waistZ, zRoof - 0.05, 0.88, 0.30, 0.06);
+      // Cabin + roof scoop
+      appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.86, halfX * 0.86, hoodEndY, cabinEndY, waistZ, zRoof, 0.80, 0.40, 0.44);
       appendBoxToGroup(bodyBuf, glassMat, -halfX * 0.78, halfX * 0.78, hoodEndY + 0.03, cabinEndY - 0.03, waistZ + 0.03, zRoof - 0.04, 0.84, 0.36, 0.38);
+      appendBoxToGroup(frameBuf, frameMat, -0.14, 0.14, hoodEndY + 0.45, cabinEndY - 0.22, zRoof, zRoof + 0.07, 0.85);
       // Front splitter + tall rear GT wing
-      appendBoxToGroup(frameBuf, frameMat, -halfX * 1.08, halfX * 1.08, yFront - 0.14, yFront + 0.16, zFloor - 0.02, zFloor + 0.04);
-      const wingZ = waistZ + 0.28;
+      appendBoxToGroup(frameBuf, frameMat, -halfX * 1.10, halfX * 1.10, yFront - 0.16, yFront + 0.16, zFloor - 0.02, zFloor + 0.04);
+      const wingZ = waistZ + 0.30;
       appendBoxToGroup(frameBuf, frameMat, -halfX * 0.42, -halfX * 0.36, yRear - 0.26, yRear - 0.08, waistZ, wingZ);
       appendBoxToGroup(frameBuf, frameMat,  halfX * 0.36,  halfX * 0.42, yRear - 0.26, yRear - 0.08, waistZ, wingZ);
-      appendBoxToGroup(frameBuf, frameMat, -halfX * 1.04,  halfX * 1.04, yRear - 0.30, yRear + 0.02, wingZ, wingZ + 0.04);
+      appendBoxToGroup(frameBuf, frameMat, -halfX * 1.06,  halfX * 1.06, yRear - 0.32, yRear + 0.04, wingZ, wingZ + 0.04);
     } else {
-      // Sports / Coupe
+      // Sports / Coupe (also used for 'none' starter DAE)
+      spokes = 5;
       const hoodEndY = yFront + totalLen * 0.33;
+      const doorEndY = yFront + totalLen * 0.70;
       const cabinEndY = yFront + totalLen * 0.79;
       appendBoxToGroup(hoodBuf, paintMat, -halfX * 0.86, halfX * 0.86, yFront + 0.14, hoodEndY, waistZ - 0.05, waistZ + 0.03, 0.94, 0.08, 0);
+      appendBoxToGroup(hoodBuf, frameMat, -halfX * 0.28, halfX * 0.28, yFront + 0.50, hoodEndY - 0.12, waistZ + 0.02, waistZ + 0.05, 0.88);
+      appendBoxToGroup(trunkBuf, paintMat, -halfX * 0.84, halfX * 0.84, cabinEndY, yRear - 0.12, waistZ - 0.04, waistZ + 0.03, 0.92);
+      // Main body
       appendBoxToGroup(bodyBuf, paintMat, -halfX, halfX, yFront + 0.14, yRear - 0.12, zFloor, waistZ, 0.97, 0.10, 0.04);
+      // Doors
+      appendBoxToGroup(doorFRBuf, paintMat, -halfX * 1.01, -halfX * 0.88, hoodEndY + 0.02, doorEndY, zFloor + 0.05, waistZ);
+      appendBoxToGroup(doorFRBuf, glassMat, -halfX * 0.93, -halfX * 0.85, hoodEndY + 0.22, doorEndY - 0.04, waistZ, zRoof - 0.05, 0.88, 0.30, 0.08);
+      appendBoxToGroup(doorFLBuf, paintMat,  halfX * 0.88,  halfX * 1.01, hoodEndY + 0.02, doorEndY, zFloor + 0.05, waistZ);
+      appendBoxToGroup(doorFLBuf, glassMat,  halfX * 0.85,  halfX * 0.93, hoodEndY + 0.22, doorEndY - 0.04, waistZ, zRoof - 0.05, 0.88, 0.30, 0.08);
+      // Fastback greenhouse & spoiler
       appendBoxToGroup(bodyBuf, paintMat, -halfX * 0.88, halfX * 0.88, hoodEndY, cabinEndY, waistZ, zRoof, 0.82, 0.42, 0.44);
       appendBoxToGroup(bodyBuf, glassMat, -halfX * 0.78, halfX * 0.78, hoodEndY + 0.03, cabinEndY - 0.03, waistZ + 0.03, zRoof - 0.04, 0.86, 0.38, 0.38);
-      appendBoxToGroup(frameBuf, frameMat, -halfX * 0.90, halfX * 0.90, yRear - 0.22, yRear - 0.02, waistZ, waistZ + 0.08, 0.94);
+      appendBoxToGroup(frameBuf, frameMat, -halfX * 0.90, halfX * 0.90, yRear - 0.22, yRear - 0.02, waistZ + 0.02, waistZ + 0.09, 0.94);
     }
+
+    // Steering wheel at driver position
+    appendSteeringWheel(steerBuf, rimMat, frameMat, 0.36, yAxleF * 0.36, zFloor + 0.62, 0.17);
 
     submeshes.push({ id: `${id}_frame`, buf: frameBuf });
     submeshes.push({ id: `${id}_body`, buf: bodyBuf });
     submeshes.push({ id: `${id}_hood`, buf: hoodBuf });
+    submeshes.push({ id: `${id}_trunk`, buf: trunkBuf });
+    submeshes.push({ id: `${id}_door_FR`, buf: doorFRBuf });
+    submeshes.push({ id: `${id}_door_FL`, buf: doorFLBuf });
     submeshes.push({ id: `${id}_bumper_F`, buf: bumperFBuf });
     submeshes.push({ id: `${id}_bumper_R`, buf: bumperRBuf });
+    submeshes.push({ id: `${id}_steeringwheel`, buf: steerBuf });
 
-    // 4. 3D Wheel & Alloy Rim Submeshes (at exact axle coordinates)
+    // 4. 3D Wheel & Spoked Alloy Rim Submeshes (at exact axle coordinates)
     const wheelX = trackWidth * 0.5;
     const wheels = [
       { id: `${id}_wheel_FR`, x: -wheelX, y: yAxleF },
@@ -327,8 +483,7 @@ export function generateStarterDae(id, {
     ];
     for (const w of wheels) {
       const wBuf = createMeshBuffer();
-      appendCylinderX(wBuf, tireMat, w.x, w.y, wheelRadius, wheelRadius, tireWidth, 16);
-      appendCylinderX(wBuf, rimMat, w.x, w.y, wheelRadius, wheelRadius * 0.62, tireWidth * 1.02, 12);
+      appendSpokedWheelX(wBuf, tireMat, rimMat, w.x, w.y, wheelRadius, wheelRadius, tireWidth, spokes, 20);
       submeshes.push({ id: w.id, buf: wBuf });
     }
   }
@@ -389,6 +544,7 @@ ${matBindings}
     <effect id="${id}_glass-effect"><profile_COMMON><technique sid="common"><lambert><diffuse><color>0.09 0.14 0.20 1</color></diffuse></lambert></technique></profile_COMMON></effect>
     <effect id="${id}_tire-effect"><profile_COMMON><technique sid="common"><lambert><diffuse><color>0.08 0.08 0.09 1</color></diffuse></lambert></technique></profile_COMMON></effect>
     <effect id="${id}_rim-effect"><profile_COMMON><technique sid="common"><lambert><diffuse><color>0.74 0.77 0.82 1</color></diffuse></lambert></technique></profile_COMMON></effect>
+    <effect id="${id}_light-effect"><profile_COMMON><technique sid="common"><lambert><diffuse><color>0.96 0.90 0.72 1</color></diffuse></lambert></technique></profile_COMMON></effect>
   </library_effects>
   <library_materials>
     <material id="${id}_paint-material" name="${id}_paint"><instance_effect url="#${id}_paint-effect"/></material>
@@ -396,6 +552,7 @@ ${matBindings}
     <material id="${id}_glass-material" name="${id}_glass"><instance_effect url="#${id}_glass-effect"/></material>
     <material id="${id}_tire-material" name="${id}_tire"><instance_effect url="#${id}_tire-effect"/></material>
     <material id="${id}_rim-material" name="${id}_rim"><instance_effect url="#${id}_rim-effect"/></material>
+    <material id="${id}_light-material" name="${id}_light"><instance_effect url="#${id}_light-effect"/></material>
   </library_materials>
   <library_geometries>
 ${geometriesXml}
@@ -413,80 +570,75 @@ ${sceneNodesXml}
 }
 
 /**
- * Generates a complete set of BeamNG-compliant vehicle or prop files.
+ * Generates a complete BeamNG.drive mod folder structure for a new vehicle project.
  */
 export function generateVehicleModFiles({
-  vehicleId = 'custom_car',
-  vehicleName = 'Custom Vehicle',
-  author = 'Author',
+  vehicleId = 'new_vehicle',
+  vehicleName = 'New Vehicle',
+  author = 'BeamModder',
   archetype = 'sports',
-  drivetrain = null,
-  wheelbase = null,
-  trackWidth = null,
+  drivetrain,
+  wheelbase,
+  trackWidth,
   useModFolderLayout = true,
   includeStarterDae = true
-}) {
+} = {}) {
   const id = sanitizeVehicleId(vehicleId);
-  const name = (vehicleName || '').trim() || 'Custom Vehicle';
-  const authorName = (author || '').trim() || 'Author';
+  const name = (vehicleName || 'New Vehicle').trim();
+  const authorName = (author || 'BeamModder').trim();
   const spec = VEHICLE_ARCHETYPES[archetype] || VEHICLE_ARCHETYPES.sports;
 
-  const wb = Number(wheelbase) > 0.8 ? Number(wheelbase) : spec.wheelbase;
-  const tw = Number(trackWidth) > 0.8 ? Number(trackWidth) : spec.trackWidth;
-  const drive = (drivetrain || spec.drivetrain || 'rwd').toLowerCase();
+  const wb = Number(wheelbase) > 0 ? Number(wheelbase) : spec.wheelbase;
+  const tw = Number(trackWidth) > 0 ? Number(trackWidth) : spec.trackWidth;
+  const drive = drivetrain || spec.drivetrain;
+
+  const yAxleF = Number((-wb * 0.5).toFixed(3));
+  const yAxleR = Number((wb * 0.5).toFixed(3));
+  const yFront = Number((yAxleF - 0.58).toFixed(3));
+  const yRear = Number((yAxleR + 0.58).toFixed(3));
+  const xHalf = Number((tw * 0.5 - 0.14).toFixed(3));
+  const zFloor = spec.zFloor;
+  const zRoof = spec.zRoof;
+  const zWheel = spec.wheelRadius;
+  const tireW = spec.tireWidth;
+  const xWheelInner = Number((tw * 0.5 - tireW * 0.45).toFixed(3));
+  const xWheelOuter = Number((tw * 0.5 + tireW * 0.45).toFixed(3));
 
   const prefix = useModFolderLayout ? `vehicles/${id}/` : '';
   const files = {};
 
-  const yAxleF = Number((-wb * 0.5).toFixed(3));
-  const yAxleR = Number((wb * 0.5).toFixed(3));
-  const yFront = Number((yAxleF - (spec.id === 'prop' ? 0.1 : 0.48)).toFixed(3));
-  const yRear = Number((yAxleR + (spec.id === 'prop' ? 0.1 : 0.48)).toFixed(3));
-  const xHalf = Number((tw * 0.5 - 0.18).toFixed(3));
-  const xWheelInner = Number((tw * 0.5 - 0.12).toFixed(3));
-  const xWheelOuter = Number((tw * 0.5 + 0.10).toFixed(3));
-  const zFloor = spec.zFloor;
-  const zRoof = spec.zRoof;
-  const zWheel = spec.wheelRadius || 0.32;
-  const tireW = spec.tireWidth || 0.225;
-
   // 1. info.json
   files[`${prefix}info.json`] = JSON.stringify({
     Name: name,
-    Brand: 'Custom',
     Author: authorName,
     Type: spec.type,
+    Description: `${name} — created with JBeam Studio`,
     default_pc: 'default',
-    default_color: 'Cobalt Blue',
-    paints: {
-      'Cobalt Blue': '0.12 0.34 0.88 1.2',
-      'Pearl White': '0.92 0.92 0.94 1.2',
-      'Obsidian Black': '0.06 0.06 0.08 1.2',
-      'Crimson Red': '0.82 0.10 0.12 1.2'
-    }
+    'Body Style': spec.type,
+    Drivetrain: spec.id === 'prop' || spec.id === 'none' ? 'N/A' : drive.toUpperCase()
   }, null, 2);
 
   // 2. info_default.json
   files[`${prefix}info_default.json`] = JSON.stringify({
-    Configuration: 'Base',
-    Description: `${name} base configuration (${spec.label})`,
-    Drivetrain: spec.id === 'prop' ? 'None' : drive.toUpperCase(),
+    Configuration: spec.id === 'prop' ? 'Default Prop' : 'Base',
+    Description: spec.id === 'none' ? 'Empty starter configuration.' : `Standard ${spec.label} configuration.`,
+    Drivetrain: spec.id === 'prop' || spec.id === 'none' ? 'N/A' : drive.toUpperCase(),
     Value: 25000
   }, null, 2);
 
-  // 3. main.materials.json
+  // 3. main.materials.json (BeamNG PBR materials)
   files[`${prefix}main.materials.json`] = JSON.stringify({
     [`${id}_paint`]: {
       name: `${id}_paint`,
       mapTo: `${id}_paint`,
       class: 'Material',
-      Stages: [{ color: [0.22, 0.48, 0.88, 1.0], metallicFactor: 0.7, roughnessFactor: 0.25 }]
+      Stages: [{ color: [0.22, 0.48, 0.88, 1.0], metallicFactor: 0.45, roughnessFactor: 0.25 }]
     },
     [`${id}_frame`]: {
       name: `${id}_frame`,
       mapTo: `${id}_frame`,
       class: 'Material',
-      Stages: [{ color: [0.14, 0.15, 0.18, 1.0], metallicFactor: 0.2, roughnessFactor: 0.75 }]
+      Stages: [{ color: [0.14, 0.15, 0.18, 1.0], metallicFactor: 0.3, roughnessFactor: 0.65 }]
     },
     [`${id}_glass`]: {
       name: `${id}_glass`,
@@ -505,6 +657,12 @@ export function generateVehicleModFiles({
       mapTo: `${id}_rim`,
       class: 'Material',
       Stages: [{ color: [0.74, 0.77, 0.82, 1.0], metallicFactor: 0.85, roughnessFactor: 0.22 }]
+    },
+    [`${id}_light`]: {
+      name: `${id}_light`,
+      mapTo: `${id}_light`,
+      class: 'Material',
+      Stages: [{ color: [0.96, 0.90, 0.72, 1.0], metallicFactor: 0.1, roughnessFactor: 0.15 }]
     }
   }, null, 2);
 
@@ -525,8 +683,71 @@ export function generateVehicleModFiles({
     });
   }
 
-  // Prop-only simplified generation
+  // Empty / No Preset minimal scaffold
+  if (spec.id === 'none') {
+    files[`${prefix}default.pc`] = JSON.stringify({
+      format: 2,
+      model: id,
+      mainPartName: id,
+      Configuration: 'Base',
+      parts: {},
+      vars: {}
+    }, null, 2);
+
+    files[`${prefix}${id}.jbeam`] = `{
+  "${id}": {
+    "information": {
+      "authors": "${authorName}",
+      "name": "${name}"
+    },
+    "slotType": "main",
+    "slots2": [
+      ["name", "allowTypes", "denyTypes", "default", "description"]
+    ],
+    "refNodes": [
+      ["ref:", "back:", "left:", "up:", "leftCorner:", "rightCorner:"],
+      ["n1r", "n2r", "n1l", "n3r", "n1l", "n1r"]
+    ],${includeStarterDae ? `
+    "flexbodies": [
+      ["mesh", "[group]:", "nonFlexMaterials"],
+      ["${id}_body", ["${id}_base"]]
+    ],` : ''}
+    "nodes": [
+      ["id", "posX", "posY", "posZ"],
+      {"nodeWeight": 10.0},
+      {"group": "${id}_base"},
+      {"collision": true},
+      {"selfCollision": true},
+      ["n1r", -${xHalf}, -0.8, ${zFloor}],
+      ["n1l",  ${xHalf}, -0.8, ${zFloor}],
+      ["n2r", -${xHalf},  0.8, ${zFloor}],
+      ["n2l",  ${xHalf},  0.8, ${zFloor}],
+      ["n3r", -${xHalf}, -0.8, ${Number((zFloor + 0.45).toFixed(3))}],
+      ["n3l",  ${xHalf}, -0.8, ${Number((zFloor + 0.45).toFixed(3))}],
+      ["n4r", -${xHalf},  0.8, ${Number((zFloor + 0.45).toFixed(3))}],
+      ["n4l",  ${xHalf},  0.8, ${Number((zFloor + 0.45).toFixed(3))}],
+      {"group": ""}
+    ],
+    "beams": [
+      ["id1:", "id2:"],
+      {"beamSpring": 1800000, "beamDamp": 120},
+      {"beamDeform": 120000, "beamStrength": "FLT_MAX"},
+      ["n1r", "n1l"], ["n2r", "n2l"], ["n1r", "n2r"], ["n1l", "n2l"],
+      ["n3r", "n3l"], ["n4r", "n4l"], ["n3r", "n4r"], ["n3l", "n4l"],
+      ["n1r", "n3r"], ["n1l", "n3l"], ["n2r", "n4r"], ["n2l", "n4l"],
+      ["n1r", "n2l"], ["n1l", "n2r"], ["n3r", "n4l"], ["n3l", "n4r"],
+      ["n1r", "n3l"], ["n1l", "n3r"], ["n2r", "n4l"], ["n2l", "n4r"],
+      ["n1r", "n4r"], ["n2r", "n3r"], ["n1l", "n4l"], ["n2l", "n3l"]
+    ]
+  }
+}
+`;
+    return files;
+  }
+
+  // Prop-only generation with breakable top beacon & SPOTLIGHT
   if (spec.id === 'prop') {
+    const zTopBase = Number((zFloor + 0.66).toFixed(3));
     files[`${prefix}default.pc`] = JSON.stringify({
       format: 2,
       model: id,
@@ -549,11 +770,17 @@ export function generateVehicleModFiles({
     ],
     "flexbodies": [
       ["mesh", "[group]:", "nonFlexMaterials"],
-      ["${id}_body", ["${id}_prop"]]
+      ["${id}_body", ["${id}_prop"]],
+      ["${id}_top", ["${id}_prop_top"]]
+    ],
+    "props": [
+      ["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"],
+      {"lightInnerAngle": 0, "lightOuterAngle": 140, "lightBrightness": 0.4, "lightRange": 25, "lightColor": {"r": 255, "g": 170, "b": 40, "a": 255}, "lightCastShadows": false},
+      ["lowhighbeam", "SPOTLIGHT", "b1r", "b1l", "b2r", {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, 0, 0, 0, 1, {"baseTranslation": {"x": 0.08, "y": 0.08, "z": 0.12}, "deformGroup": "beacon_break"}]
     ],
     "nodes": [
       ["id", "posX", "posY", "posZ"],
-      {"nodeWeight": 8.0},
+      {"nodeWeight": 10.0},
       {"group": "${id}_prop"},
       {"collision": true},
       {"selfCollision": true},
@@ -561,10 +788,16 @@ export function generateVehicleModFiles({
       ["p1l",  ${xHalf}, ${yFront}, ${zFloor}],
       ["p2r", -${xHalf}, ${yRear},  ${zFloor}],
       ["p2l",  ${xHalf}, ${yRear},  ${zFloor}],
-      ["p3r", -${xHalf}, ${yFront}, ${zRoof}],
-      ["p3l",  ${xHalf}, ${yFront}, ${zRoof}],
-      ["p4r", -${xHalf}, ${yRear},  ${zRoof}],
-      ["p4l",  ${xHalf}, ${yRear},  ${zRoof}],
+      ["p3r", -${xHalf}, ${yFront}, ${zTopBase}],
+      ["p3l",  ${xHalf}, ${yFront}, ${zTopBase}],
+      ["p4r", -${xHalf}, ${yRear},  ${zTopBase}],
+      ["p4l",  ${xHalf}, ${yRear},  ${zTopBase}],
+      {"nodeWeight": 2.2},
+      {"group": "${id}_prop_top"},
+      ["b1r", -0.10, -0.10, ${zTopBase}],
+      ["b1l",  0.10, -0.10, ${zTopBase}],
+      ["b2r", -0.10,  0.10, ${zRoof}],
+      ["b2l",  0.10,  0.10, ${zRoof}],
       {"group": ""}
     ],
     "beams": [
@@ -576,7 +809,18 @@ export function generateVehicleModFiles({
       ["p1r", "p3r"], ["p1l", "p3l"], ["p2r", "p4r"], ["p2l", "p4l"],
       ["p1r", "p2l"], ["p1l", "p2r"], ["p3r", "p4l"], ["p3l", "p4r"],
       ["p1r", "p3l"], ["p1l", "p3r"], ["p2r", "p4l"], ["p2l", "p4r"],
-      ["p1r", "p4r"], ["p2r", "p3r"], ["p1l", "p4l"], ["p2l", "p3l"]
+      ["p1r", "p4r"], ["p2r", "p3r"], ["p1l", "p4l"], ["p2l", "p3l"],
+      // Breakable beacon mast
+      {"beamSpring": 420000, "beamDamp": 35},
+      {"beamDeform": 14000, "beamStrength": "FLT_MAX"},
+      {"deformGroup": "beacon_break"},
+      ["b1r", "b1l"], ["b2r", "b2l"], ["b1r", "b2r"], ["b1l", "b2l"], ["b1r", "b2l"], ["b1l", "b2r"],
+      {"beamStrength": 16000},
+      {"breakGroup": "beacon_mount"},
+      ["b1r", "p3r"], ["b1r", "p4r"], ["b1l", "p3l"], ["b1l", "p4l"],
+      ["b1r", "p3l"], ["b1l", "p4r"],
+      {"breakGroup": ""},
+      {"deformGroup": ""}
     ],
     "triangles": [
       ["id1:", "id2:", "id3:"],
@@ -594,6 +838,9 @@ export function generateVehicleModFiles({
   const pcParts = {
     [`${id}_body`]: `${id}_body`,
     [`${id}_hood`]: `${id}_hood`,
+    [`${id}_trunk`]: `${id}_trunk`,
+    [`${id}_door_FR`]: `${id}_door_FR`,
+    [`${id}_door_FL`]: `${id}_door_FL`,
     [`${id}_bumper_F`]: `${id}_bumper_F`,
     [`${id}_bumper_R`]: `${id}_bumper_R`,
     [`${id}_engine`]: `${id}_engine`,
@@ -668,7 +915,6 @@ export function generateVehicleModFiles({
   }
 
   // 6. Main Root Chassis: <id>.jbeam
-  // Includes lower & upper A-arm chassis mounts (fx/ux, rx/urx) + strut towers (fs1/rs1)
   const zRailTop = Number((zFloor + 0.36).toFixed(3));
   const zUpperArm = Number((zWheel + 0.22).toFixed(3));
   const zStrutTop = Number((zWheel + 0.42).toFixed(3));
@@ -813,7 +1059,13 @@ export function generateVehicleModFiles({
 }
 `;
 
-  // 7. Body Shell: <id>_body.jbeam (declares breakable body part slots)
+  // 7. Body Shell: <id>_body.jbeam (declares breakable/interactable body part slots + lights + steering wheel prop)
+  const zBelt = Number((zFloor + (zRoof - zFloor) * 0.48).toFixed(3));
+  const yCowl = Number((yAxleF * 0.55).toFixed(3));
+  const yBpillar = Number((yAxleR * 0.35).toFixed(3));
+  const xCowl = Number((xHalf * 0.92).toFixed(3));
+  const xRoof = Number((xHalf * 0.82).toFixed(3));
+
   files[`${prefix}${id}_body.jbeam`] = `{
   "${id}_body": {
     "information": {
@@ -824,6 +1076,9 @@ export function generateVehicleModFiles({
     "slots2": [
       ["name", "allowTypes", "denyTypes", "default", "description"],
       ["${id}_hood", ["${id}_hood"], [], "${id}_hood", "Hood"],
+      ["${id}_trunk", ["${id}_trunk"], [], "${id}_trunk", "${spec.id === 'truck' ? 'Tailgate' : 'Trunk Lid'}"],
+      ["${id}_door_FR", ["${id}_door_FR"], [], "${id}_door_FR", "Front Right Door"],
+      ["${id}_door_FL", ["${id}_door_FL"], [], "${id}_door_FL", "Front Left Door"],
       ["${id}_bumper_F", ["${id}_bumper_F"], [], "${id}_bumper_F", "Front Bumper"],
       ["${id}_bumper_R", ["${id}_bumper_R"], [], "${id}_bumper_R", "Rear Bumper"]
     ],
@@ -831,32 +1086,49 @@ export function generateVehicleModFiles({
       ["mesh", "[group]:", "nonFlexMaterials"],
       ["${id}_body", ["${id}_body", "${id}_frame"]]
     ],
+    "props": [
+      ["func", "mesh", "idRef:", "idX:", "idY:", "baseRotation", "rotation", "translation", "min", "max", "offset", "multiplier"],
+      ["steering", "${id}_steeringwheel", "cowl_r", "cowl_l", "m2r", {"x": -20, "y": 0, "z": 0}, {"x": 0, "y": 1, "z": 0}, {"x": 0, "y": 0, "z": 0}, -450, 450, 0, 1],
+      {"lightInnerAngle": 0, "lightOuterAngle": 115, "lightBrightness": 0.45, "lightRange": 85, "lightColor": {"r": 255, "g": 248, "b": 235, "a": 255}, "lightCastShadows": true},
+      ["lowhighbeam", "SPOTLIGHT", "f1r", "f1l", "f2r", {"x": 180, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, 0, 0, 0, 1, {"baseTranslation": {"x": 0.14, "y": 0.12, "z": 0.0}}],
+      ["lowhighbeam", "SPOTLIGHT", "f1l", "f1r", "f2l", {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, 0, 0, 0, 1, {"baseTranslation": {"x": 0.14, "y": 0.12, "z": 0.0}}],
+      {"lightOuterAngle": 125, "lightBrightness": 0.25, "lightRange": 12, "lightColor": {"r": 255, "g": 25, "b": 20, "a": 255}, "lightCastShadows": false},
+      ["brake", "SPOTLIGHT", "r1r", "r1l", "r2r", {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, 0, 0, 0, 1, {"baseTranslation": {"x": 0.12, "y": 0.14, "z": 0.0}}],
+      ["brake", "SPOTLIGHT", "r1l", "r1r", "r2l", {"x": 180, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, 0, 0, 0, 1, {"baseTranslation": {"x": 0.12, "y": 0.14, "z": 0.0}}]
+    ],
     "nodes": [
       ["id", "posX", "posY", "posZ"],
       {"nodeWeight": 5.5},
       {"group": "${id}_body"},
       {"collision": true},
       {"selfCollision": true},
-      ["cowl_r", -${Number((xHalf * 0.92).toFixed(3))}, ${Number((yAxleF * 0.55).toFixed(3))}, ${Number((zFloor + 0.55).toFixed(3))}],
-      ["cowl_l",  ${Number((xHalf * 0.92).toFixed(3))}, ${Number((yAxleF * 0.55).toFixed(3))}, ${Number((zFloor + 0.55).toFixed(3))}],
-      ["rf1r",   -${Number((xHalf * 0.82).toFixed(3))}, ${Number((yAxleF * 0.15).toFixed(3))}, ${zRoof}],
-      ["rf1l",    ${Number((xHalf * 0.82).toFixed(3))}, ${Number((yAxleF * 0.15).toFixed(3))}, ${zRoof}],
-      ["rf2r",   -${Number((xHalf * 0.82).toFixed(3))}, ${Number((yAxleR * 0.55).toFixed(3))}, ${zRoof}],
-      ["rf2l",    ${Number((xHalf * 0.82).toFixed(3))}, ${Number((yAxleR * 0.55).toFixed(3))}, ${zRoof}],
+      ["cowl_r", -${xCowl}, ${yCowl}, ${zBelt}],
+      ["cowl_l",  ${xCowl}, ${yCowl}, ${zBelt}],
+      ["bp_r",   -${xCowl}, ${yBpillar}, ${zBelt}],
+      ["bp_l",    ${xCowl}, ${yBpillar}, ${zBelt}],
+      ["rf1r",   -${xRoof}, ${Number((yAxleF * 0.15).toFixed(3))}, ${zRoof}],
+      ["rf1l",    ${xRoof}, ${Number((yAxleF * 0.15).toFixed(3))}, ${zRoof}],
+      ["rf2r",   -${xRoof}, ${Number((yAxleR * 0.55).toFixed(3))}, ${zRoof}],
+      ["rf2l",    ${xRoof}, ${Number((yAxleR * 0.55).toFixed(3))}, ${zRoof}],
       {"group": ""}
     ],
     "beams": [
       ["id1:", "id2:"],
       {"beamSpring": 1400000, "beamDamp": 90},
       {"beamDeform": 85000, "beamStrength": "FLT_MAX"},
-      ["cowl_r", "cowl_l"], ["rf1r", "rf1l"], ["rf2r", "rf2l"],
+      ["cowl_r", "cowl_l"], ["bp_r", "bp_l"], ["rf1r", "rf1l"], ["rf2r", "rf2l"],
+      ["cowl_r", "bp_r"], ["cowl_l", "bp_l"],
       ["cowl_r", "rf1r"], ["cowl_l", "rf1l"],
+      ["bp_r", "rf1r"], ["bp_l", "rf1l"],
+      ["bp_r", "rf2r"], ["bp_l", "rf2l"],
       ["rf1r", "rf2r"], ["rf1l", "rf2l"],
       ["cowl_r", "rf1l"], ["cowl_l", "rf1r"],
       ["rf1r", "rf2l"], ["rf1l", "rf2r"],
       // Rigid body-to-frame mounts
       ["cowl_r", "f2r"], ["cowl_l", "f2l"],
       ["cowl_r", "m2r"], ["cowl_l", "m2l"],
+      ["bp_r", "m2r"], ["bp_l", "m2l"],
+      ["bp_r", "r2r"], ["bp_l", "r2l"],
       ["rf1r", "m2r"], ["rf1l", "m2l"],
       ["rf2r", "m2r"], ["rf2l", "m2l"],
       ["rf2r", "r2r"], ["rf2l", "r2l"]
@@ -874,11 +1146,13 @@ export function generateVehicleModFiles({
 }
 `;
 
-  // 7b. Breakable Body Parts: <id>_bodyparts.jbeam (Hood, Front Bumper, Rear Bumper)
-  const zBelt = Number((zFloor + (zRoof - zFloor) * 0.48).toFixed(3));
+  // 7b. Breakable & Interactable Body Parts: <id>_bodyparts.jbeam (Hood, Trunk/Tailgate, Doors FL/FR, Bumpers F/R)
   const yHoodFront = Number((yFront + 0.14).toFixed(3));
-  const yHoodRear = Number((yAxleF * 0.55).toFixed(3));
+  const yHoodRear = yCowl;
   const xHood = Number((xHalf * 0.88).toFixed(3));
+  const yTrunkFront = Number((yAxleR * 0.65).toFixed(3));
+  const yTrunkRear = Number((yRear - 0.12).toFixed(3));
+  const xDoorOuter = Number((xHalf + 0.04).toFixed(3));
 
   files[`${prefix}${id}_bodyparts.jbeam`] = `{
   "${id}_hood": {
@@ -887,6 +1161,33 @@ export function generateVehicleModFiles({
       "name": "${name} Hood"
     },
     "slotType": "${id}_hood",
+    "controller": [
+      ["fileName"],
+      ["advancedCouplerControl", {"name": "hood_coupler"}]
+    ],
+    "hood_coupler": {
+      "couplerNodes": [
+        ["cid1", "cid2", "autoCouplingStrength", "autoCouplingRadius", "autoCouplingLockRadius", "autoCouplingSpeed", "couplingStartRadius", "breakGroup"],
+        ["f2r", "hd_latch", 20000, 0.015, 0.008, 0.2, 0.1, "hoodlatch"]
+      ],
+      "groupType": "autoCoupling",
+      "openForceMagnitude": 40,
+      "openForceDuration": 0.4,
+      "closeForceMagnitude": 60,
+      "closeForceDuration": 0.4
+    },
+    "triggers2": [
+      ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"],
+      ["hood", "hd1r", "hd1l", "hd2r", "box", {"x": 0.18, "y": 0.06, "z": 0.06}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": ${xHood}, "y": 0.02, "z": 0.02}, {"color": [1, 0.5, 0, 1]}]
+    ],
+    "actionsEnabled": [
+      ["id"],
+      ["hood"]
+    ],
+    "triggerEventLinks2": [
+      ["triggerId:triggers2", "triggerInput", "inputAction"],
+      ["hood", "action0", "hood"]
+    ],
     "flexbodies": [
       ["mesh", "[group]:", "nonFlexMaterials"],
       ["${id}_hood", ["${id}_hood"]]
@@ -901,6 +1202,12 @@ export function generateVehicleModFiles({
       ["hd1l",  ${xHood}, ${yHoodFront}, ${zBelt}],
       ["hd2r", -${xHood}, ${yHoodRear},  ${zBelt}],
       ["hd2l",  ${xHood}, ${yHoodRear},  ${zBelt}],
+      {"nodeWeight": 0.9},
+      {"collision": false},
+      {"selfCollision": false},
+      ["hd_latch", -${xHalf}, ${yFront}, ${zRailTop}],
+      {"collision": true},
+      {"selfCollision": true},
       {"group": ""}
     ],
     "beams": [
@@ -911,6 +1218,7 @@ export function generateVehicleModFiles({
       ["hd1r", "hd1l"], ["hd2r", "hd2l"],
       ["hd1r", "hd2r"], ["hd1l", "hd2l"],
       ["hd1r", "hd2l"], ["hd1l", "hd2r"],
+      ["hd_latch", "hd1r"], ["hd_latch", "hd1l"], ["hd_latch", "hd2r"],
       // Breakable hinges & front latch
       {"beamSpring": 380000, "beamDamp": 35},
       {"beamDeform": 12000, "beamStrength": 18000},
@@ -918,8 +1226,6 @@ export function generateVehicleModFiles({
       ["hd2r", "cowl_r"], ["hd2r", "f2r"],
       {"breakGroup": "hoodhinge_L"},
       ["hd2l", "cowl_l"], ["hd2l", "f2l"],
-      {"breakGroup": "hoodlatch"},
-      ["hd1r", "f2r"], ["hd1l", "f2l"],
       {"breakGroup": ""},
       {"deformGroup": ""}
     ],
@@ -928,6 +1234,247 @@ export function generateVehicleModFiles({
       {"groundModel": "metal"},
       ["hd1r", "hd1l", "hd2l"],
       ["hd1r", "hd2l", "hd2r"]
+    ]
+  },
+  "${id}_trunk": {
+    "information": {
+      "authors": "${authorName}",
+      "name": "${name} ${spec.id === 'truck' ? 'Tailgate' : 'Trunk Lid'}"
+    },
+    "slotType": "${id}_trunk",
+    "controller": [
+      ["fileName"],
+      ["advancedCouplerControl", {"name": "trunk_coupler"}]
+    ],
+    "trunk_coupler": {
+      "couplerNodes": [
+        ["cid1", "cid2", "autoCouplingStrength", "autoCouplingRadius", "autoCouplingLockRadius", "autoCouplingSpeed", "couplingStartRadius", "breakGroup"],
+        ["r2r", "tr_latch", 20000, 0.015, 0.008, 0.2, 0.1, "trunklatch"]
+      ],
+      "groupType": "autoCoupling",
+      "openForceMagnitude": 35,
+      "openForceDuration": 0.4,
+      "closeForceMagnitude": 55,
+      "closeForceDuration": 0.4
+    },
+    "triggers2": [
+      ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"],
+      ["trunk", "tr2r", "tr2l", "tr1r", "box", {"x": 0.18, "y": 0.06, "z": 0.06}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": ${xHood}, "y": 0.02, "z": 0.02}, {"color": [1, 0.5, 0, 1]}]
+    ],
+    "actionsEnabled": [
+      ["id"],
+      ["trunk"]
+    ],
+    "triggerEventLinks2": [
+      ["triggerId:triggers2", "triggerInput", "inputAction"],
+      ["trunk", "action0", "trunk"]
+    ],
+    "flexbodies": [
+      ["mesh", "[group]:", "nonFlexMaterials"],
+      ["${id}_trunk", ["${id}_trunk"]]
+    ],
+    "nodes": [
+      ["id", "posX", "posY", "posZ"],
+      {"nodeWeight": 2.2},
+      {"group": "${id}_trunk"},
+      {"collision": true},
+      {"selfCollision": true},
+      ["tr1r", -${xHood}, ${yTrunkFront}, ${zBelt}],
+      ["tr1l",  ${xHood}, ${yTrunkFront}, ${zBelt}],
+      ["tr2r", -${xHood}, ${yTrunkRear},  ${zBelt}],
+      ["tr2l",  ${xHood}, ${yTrunkRear},  ${zBelt}],
+      {"nodeWeight": 0.9},
+      {"collision": false},
+      {"selfCollision": false},
+      ["tr_latch", -${xHalf}, ${yRear}, ${zRailTop}],
+      {"collision": true},
+      {"selfCollision": true},
+      {"group": ""}
+    ],
+    "beams": [
+      ["id1:", "id2:"],
+      {"beamSpring": 620000, "beamDamp": 40},
+      {"beamDeform": 16000, "beamStrength": "FLT_MAX"},
+      {"deformGroup": "trunk"},
+      ["tr1r", "tr1l"], ["tr2r", "tr2l"],
+      ["tr1r", "tr2r"], ["tr1l", "tr2l"],
+      ["tr1r", "tr2l"], ["tr1l", "tr2r"],
+      ["tr_latch", "tr2r"], ["tr_latch", "tr2l"], ["tr_latch", "tr1r"],
+      // Breakable trunk hinges
+      {"beamSpring": 360000, "beamDamp": 35},
+      {"beamDeform": 12000, "beamStrength": 18000},
+      {"breakGroup": "trunkhinge_R"},
+      ["tr1r", "bp_r"], ["tr1r", "r2r"],
+      {"breakGroup": "trunkhinge_L"},
+      ["tr1l", "bp_l"], ["tr1l", "r2l"],
+      {"breakGroup": ""},
+      {"deformGroup": ""}
+    ],
+    "triangles": [
+      ["id1:", "id2:", "id3:"],
+      {"groundModel": "metal"},
+      ["tr1r", "tr1l", "tr2l"],
+      ["tr1r", "tr2l", "tr2r"]
+    ]
+  },
+  "${id}_door_FR": {
+    "information": {
+      "authors": "${authorName}",
+      "name": "${name} Front Right Door"
+    },
+    "slotType": "${id}_door_FR",
+    "controller": [
+      ["fileName"],
+      ["advancedCouplerControl", {"name": "door_FR_coupler"}]
+    ],
+    "door_FR_coupler": {
+      "couplerNodes": [
+        ["cid1", "cid2", "autoCouplingStrength", "autoCouplingRadius", "autoCouplingLockRadius", "autoCouplingSpeed", "couplingStartRadius", "breakGroup"],
+        ["bp_r", "d_FR_latch", 28000, 0.015, 0.008, 0.2, 0.1, "doorFR_latch"]
+      ],
+      "groupType": "autoCoupling",
+      "openForceMagnitude": 30,
+      "openForceDuration": 0.35,
+      "closeForceMagnitude": 65,
+      "closeForceDuration": 0.45
+    },
+    "triggers2": [
+      ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"],
+      ["door_FR", "d2r", "d1r", "d3r", "box", {"x": 0.18, "y": 0.04, "z": 0.08}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0.12, "y": 0.02, "z": 0.02}, {"color": [1, 0.5, 0, 1]}]
+    ],
+    "actionsEnabled": [
+      ["id"],
+      ["door_FR"]
+    ],
+    "triggerEventLinks2": [
+      ["triggerId:triggers2", "triggerInput", "inputAction"],
+      ["door_FR", "action0", "door_FR"]
+    ],
+    "flexbodies": [
+      ["mesh", "[group]:", "nonFlexMaterials"],
+      ["${id}_door_FR", ["${id}_door_FR"]]
+    ],
+    "nodes": [
+      ["id", "posX", "posY", "posZ"],
+      {"nodeWeight": 2.6},
+      {"group": "${id}_door_FR"},
+      {"collision": true},
+      {"selfCollision": true},
+      ["d1r", -${xDoorOuter}, ${yCowl}, ${zFloor}],
+      ["d2r", -${xDoorOuter}, ${yBpillar}, ${zFloor}],
+      ["d3r", -${xDoorOuter}, ${yCowl}, ${zBelt}],
+      ["d4r", -${xDoorOuter}, ${yBpillar}, ${zBelt}],
+      {"nodeWeight": 0.9},
+      {"collision": false},
+      {"selfCollision": false},
+      ["d_FR_latch", -${xCowl}, ${yBpillar}, ${zBelt}],
+      {"collision": true},
+      {"selfCollision": true},
+      {"group": ""}
+    ],
+    "beams": [
+      ["id1:", "id2:"],
+      {"beamSpring": 680000, "beamDamp": 45},
+      {"beamDeform": 18000, "beamStrength": "FLT_MAX"},
+      {"deformGroup": "door_FR"},
+      ["d1r", "d2r"], ["d3r", "d4r"],
+      ["d1r", "d3r"], ["d2r", "d4r"],
+      ["d1r", "d4r"], ["d2r", "d3r"],
+      ["d_FR_latch", "d4r"], ["d_FR_latch", "d2r"], ["d_FR_latch", "d3r"],
+      // Breakable door hinges
+      {"beamSpring": 420000, "beamDamp": 35},
+      {"beamDeform": 14000, "beamStrength": 24000},
+      {"breakGroup": "doorhinge_FR"},
+      ["d1r", "m1r"], ["d1r", "fx2r"],
+      ["d3r", "cowl_r"], ["d3r", "m2r"],
+      {"breakGroup": ""},
+      {"deformGroup": ""}
+    ],
+    "triangles": [
+      ["id1:", "id2:", "id3:"],
+      {"groundModel": "metal"},
+      ["d1r", "d3r", "d4r"],
+      ["d1r", "d4r", "d2r"]
+    ]
+  },
+  "${id}_door_FL": {
+    "information": {
+      "authors": "${authorName}",
+      "name": "${name} Front Left Door"
+    },
+    "slotType": "${id}_door_FL",
+    "controller": [
+      ["fileName"],
+      ["advancedCouplerControl", {"name": "door_FL_coupler"}]
+    ],
+    "door_FL_coupler": {
+      "couplerNodes": [
+        ["cid1", "cid2", "autoCouplingStrength", "autoCouplingRadius", "autoCouplingLockRadius", "autoCouplingSpeed", "couplingStartRadius", "breakGroup"],
+        ["bp_l", "d_FL_latch", 28000, 0.015, 0.008, 0.2, 0.1, "doorFL_latch"]
+      ],
+      "groupType": "autoCoupling",
+      "openForceMagnitude": 30,
+      "openForceDuration": 0.35,
+      "closeForceMagnitude": 65,
+      "closeForceDuration": 0.45
+    },
+    "triggers2": [
+      ["id", "idRef:", "idX:", "idY:", "type", "size", "baseRotation", "rotation", "translation", "baseTranslation"],
+      ["door_FL", "d2l", "d1l", "d3l", "box", {"x": 0.18, "y": 0.04, "z": 0.08}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 0}, {"x": 0.12, "y": 0.02, "z": 0.02}, {"color": [1, 0.5, 0, 1]}]
+    ],
+    "actionsEnabled": [
+      ["id"],
+      ["door_FL"]
+    ],
+    "triggerEventLinks2": [
+      ["triggerId:triggers2", "triggerInput", "inputAction"],
+      ["door_FL", "action0", "door_FL"]
+    ],
+    "flexbodies": [
+      ["mesh", "[group]:", "nonFlexMaterials"],
+      ["${id}_door_FL", ["${id}_door_FL"]]
+    ],
+    "nodes": [
+      ["id", "posX", "posY", "posZ"],
+      {"nodeWeight": 2.6},
+      {"group": "${id}_door_FL"},
+      {"collision": true},
+      {"selfCollision": true},
+      ["d1l",  ${xDoorOuter}, ${yCowl}, ${zFloor}],
+      ["d2l",  ${xDoorOuter}, ${yBpillar}, ${zFloor}],
+      ["d3l",  ${xDoorOuter}, ${yCowl}, ${zBelt}],
+      ["d4l",  ${xDoorOuter}, ${yBpillar}, ${zBelt}],
+      {"nodeWeight": 0.9},
+      {"collision": false},
+      {"selfCollision": false},
+      ["d_FL_latch", ${xCowl}, ${yBpillar}, ${zBelt}],
+      {"collision": true},
+      {"selfCollision": true},
+      {"group": ""}
+    ],
+    "beams": [
+      ["id1:", "id2:"],
+      {"beamSpring": 680000, "beamDamp": 45},
+      {"beamDeform": 18000, "beamStrength": "FLT_MAX"},
+      {"deformGroup": "door_FL"},
+      ["d1l", "d2l"], ["d3l", "d4l"],
+      ["d1l", "d3l"], ["d2l", "d4l"],
+      ["d1l", "d4l"], ["d2l", "d3l"],
+      ["d_FL_latch", "d4l"], ["d_FL_latch", "d2l"], ["d_FL_latch", "d3l"],
+      // Breakable door hinges
+      {"beamSpring": 420000, "beamDamp": 35},
+      {"beamDeform": 14000, "beamStrength": 24000},
+      {"breakGroup": "doorhinge_FL"},
+      ["d1l", "m1l"], ["d1l", "fx2l"],
+      ["d3l", "cowl_l"], ["d3l", "m2l"],
+      {"breakGroup": ""},
+      {"deformGroup": ""}
+    ],
+    "triangles": [
+      ["id1:", "id2:", "id3:"],
+      {"groundModel": "metal"},
+      ["d1l", "d4l", "d3l"],
+      ["d1l", "d2l", "d4l"]
     ]
   },
   "${id}_bumper_F": {
@@ -1030,12 +1577,13 @@ export function generateVehicleModFiles({
   // 8. Engine & Powertrain: <id>_engine.jbeam
   const t = spec.peakTorque;
   const maxRpm = spec.maxRPM;
-  const diffFSlot = (drive === 'fwd' || drive === 'awd')
-    ? `["${id}_differential_F", ["${id}_differential_F"], [], "${id}_differential_F", "Front Differential"],`
-    : '';
-  const diffRSlot = (drive === 'rwd' || drive === 'awd')
-    ? `["${id}_differential_R", ["${id}_differential_R"], [], "${id}_differential_R", "Rear Differential"],`
-    : '';
+  const diffSlots = [];
+  if (drive === 'fwd' || drive === 'awd') {
+    diffSlots.push(`["${id}_differential_F", ["${id}_differential_F"], [], "${id}_differential_F", "Front Differential"]`);
+  }
+  if (drive === 'rwd' || drive === 'awd') {
+    diffSlots.push(`["${id}_differential_R", ["${id}_differential_R"], [], "${id}_differential_R", "Rear Differential"]`);
+  }
   const awdTransferCase = drive === 'awd'
     ? `,\n      ["differential", "transfercase", "gearbox", 1, {"diffType": "locked", "gearRatio": 1}]`
     : '';
@@ -1111,7 +1659,7 @@ export function generateVehicleModFiles({
     "slotType": "${id}_transmission",
     "slots2": [
       ["name", "allowTypes", "denyTypes", "default", "description"],
-      ${[diffFSlot, diffRSlot].filter(Boolean).join('\n      ')}
+      ${diffSlots.join(',\n      ')}
     ],
     "gearbox": {
       "gearRatios": [-3.4, 0, 3.35, 2.08, 1.44, 1.08, 0.86, 0.72]
@@ -1153,7 +1701,7 @@ export function generateVehicleModFiles({
     "slotType": "${id}_suspension_F",
     "slots2": [
       ["name", "allowTypes", "denyTypes", "default", "description"],
-      ["wheel_F_5", ["wheel_F_5"], [], "${id}_wheel_F", "Front Wheels (5-Lug)", {"nodeOffset": {"x": "$trackoffset_F", "y": ${yAxleF}, "z": ${zWheel}}}],
+      ["wheel_F_5", ["wheel_F_5"], [], "${id}_wheel_F", "Front Wheels (5-Lug)", {"nodeOffset": {"x": "$trackoffset_F", "y": 0, "z": 0}}],
       ["${id}_wheeldata_F", ["${id}_wheeldata_F"], [], "${id}_wheeldata_F", "Front Spindles", {"coreSlot": true}],
       ["${id}_steering", ["${id}_steering"], [], "${id}_steering", "Steering"],
       ["${id}_brake_F", ["${id}_brake_F"], [], "${id}_brake_F", "Front Brakes"]
@@ -1179,9 +1727,9 @@ export function generateVehicleModFiles({
     ],
     "beams": [
       ["id1:", "id2:"],
-      // Parallel double-wishbone lower + upper A-arms (prevents sideways/fore-aft collapse)
       {"beamSpring": 1900000, "beamDamp": 120},
       {"beamDeform": 140000, "beamStrength": "FLT_MAX"},
+      // Parallel double-wishbone lower + upper A-arms
       ["fh1r", "fx1r"], ["fh1r", "fx2r"],
       ["fh1l", "fx1l"], ["fh1l", "fx2l"],
       ["fh2r", "ux1r"], ["fh2r", "ux2r"],
@@ -1243,15 +1791,14 @@ export function generateVehicleModFiles({
       ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
       {"radius": ${zWheel}, "hubRadius": ${Number((zWheel * 0.62).toFixed(3))}, "tireWidth": ${tireW}, "hubWidth": ${Number((tireW * 0.85).toFixed(3))}, "numRays": 16},
       {"pressurePSI": 32, "maxPressurePSI": 80, "dragCoef": 5},
-      {"nodeWeight": 0.24, "hubNodeWeight": 0.38},
-      {"beamSpring": 220000, "beamDamp": 25, "beamDeform": 55000, "beamStrength": "FLT_MAX"},
-      {"hubBeamSpring": 650000, "hubBeamDamp": 12, "hubBeamDeform": 75000, "hubBeamStrength": "FLT_MAX"},
-      {"wheelSideBeamSpring": 140000, "wheelSideBeamDamp": 25},
-      {"wheelTreadBeamSpring": 160000, "wheelTreadBeamDamp": 25},
-      {"wheelPeripheryBeamSpring": 180000, "wheelPeripheryBeamDamp": 25},
-      {"wheelReinfBeamSpring": 120000, "wheelReinfBeamDamp": 20},
+      {"nodeWeight": 0.22, "hubNodeWeight": 0.36},
+      {"beamSpring": 65000, "beamDamp": 12, "beamDeform": 45000, "beamStrength": "FLT_MAX"},
+      {"hubBeamSpring": 220000, "hubBeamDamp": 10, "hubBeamDeform": 65000, "hubBeamStrength": "FLT_MAX"},
+      {"wheelSideBeamSpring": 22000, "wheelSideBeamDamp": 14},
+      {"wheelTreadBeamSpring": 38000, "wheelTreadBeamDamp": 16},
+      {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 16},
+      {"wheelReinfBeamSpring": 20000, "wheelReinfBeamDamp": 12},
       {"enableTireSideReinfBeams": true, "enableTireReinfBeams": true},
-      {"springExpansion": 180000, "dampExpansion": 25},
       {"frictionCoef": 1.15, "slidingFrictionCoef": 1.0, "softnessCoef": 0.65, "treadCoef": 0.65},
       ["FR", "wheelhub_FR", "wheel_FR", "fw1rr", "fw1r", 9999, "fh2r", 1],
       ["FL", "wheelhub_FL", "wheel_FL", "fw1ll", "fw1l", 9999, "fh2l", -1]
@@ -1261,10 +1808,11 @@ export function generateVehicleModFiles({
     "information": { "authors": "${authorName}", "name": "${name} Steering Rack" },
     "slotType": "${id}_steering",
     "hydros": [
-      ["id1:", "id2:", "factor", "steeringWheelLock", "inputSource"],
-      {"beamSpring": 1400000, "beamDamp": 120},
-      ["st1r", "fh3r",  0.14, 450, "steering_input"],
-      ["st1l", "fh3l", -0.14, 450, "steering_input"]
+      ["id1:", "id2:"],
+      {"beamPrecompression": 1.0, "beamType": "|NORMAL", "beamLongBound": 1, "beamShortBound": 1},
+      {"beamSpring": 1400000, "beamDamp": 120, "beamDeform": "FLT_MAX", "beamStrength": "FLT_MAX"},
+      ["st1r", "fh3r", {"factor":  0.14, "steeringWheelLock": 450, "inRate": 1.25, "outRate": 1.25}],
+      ["st1l", "fh3l", {"factor": -0.14, "steeringWheelLock": 450, "inRate": 1.25, "outRate": 1.25}]
     ]
   },
   "${id}_brake_F": {
@@ -1272,9 +1820,7 @@ export function generateVehicleModFiles({
     "slotType": "${id}_brake_F",
     "pressureWheels": [
       ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
-      {"brakeTorque": 2400, "parkingTorque": 0},
-      ["FR", "wheelhub_FR", "wheel_FR", "fw1rr", "fw1r", 9999, "fh2r", 1],
-      ["FL", "wheelhub_FL", "wheel_FL", "fw1ll", "fw1l", 9999, "fh2l", -1]
+      {"brakeTorque": 2400, "parkingTorque": 0}
     ]
   }${drive === 'fwd' || drive === 'awd' ? `,
   "${id}_differential_F": {
@@ -1302,7 +1848,7 @@ export function generateVehicleModFiles({
     "slotType": "${id}_suspension_R",
     "slots2": [
       ["name", "allowTypes", "denyTypes", "default", "description"],
-      ["wheel_R_5", ["wheel_R_5"], [], "${id}_wheel_R", "Rear Wheels (5-Lug)", {"nodeOffset": {"x": "$trackoffset_R", "y": ${yAxleR}, "z": ${zWheel}}}],
+      ["wheel_R_5", ["wheel_R_5"], [], "${id}_wheel_R", "Rear Wheels (5-Lug)", {"nodeOffset": {"x": "$trackoffset_R", "y": 0, "z": 0}}],
       ["${id}_wheeldata_R", ["${id}_wheeldata_R"], [], "${id}_wheeldata_R", "Rear Spindles", {"coreSlot": true}],
       ["${id}_brake_R", ["${id}_brake_R"], [], "${id}_brake_R", "Rear Brakes"]
     ],
@@ -1325,17 +1871,17 @@ export function generateVehicleModFiles({
     ],
     "beams": [
       ["id1:", "id2:"],
-      // Parallel double-wishbone lower + upper A-arms & toe links
       {"beamSpring": 1900000, "beamDamp": 120},
       {"beamDeform": 140000, "beamStrength": "FLT_MAX"},
+      // Parallel double-wishbone lower + upper A-arms
       ["rh1r", "rx1r"], ["rh1r", "rx2r"],
       ["rh1l", "rx1l"], ["rh1l", "rx2l"],
       ["rh2r", "urx1r"], ["rh2r", "urx2r"],
       ["rh2l", "urx1l"], ["rh2l", "urx2l"],
-      ["rh3r", "rx1r"], ["rh3r", "rx2r"],
-      ["rh3l", "rx1l"], ["rh3l", "rx2l"],
+      // Rear knuckle rigid triangle + toe link
       ["rh1r", "rh2r"], ["rh1r", "rh3r"], ["rh2r", "rh3r"],
       ["rh1l", "rh2l"], ["rh1l", "rh3l"], ["rh2l", "rh3l"],
+      ["rh3r", "rx1r"], ["rh3l", "rx1l"],
       // Rear coilover springs + dampers
       {"beamSpring": "$spring_R", "beamDamp": 3600},
       ["rh1r", "rs1r"], ["rh1l", "rs1l"]
@@ -1387,15 +1933,14 @@ export function generateVehicleModFiles({
       ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
       {"radius": ${zWheel}, "hubRadius": ${Number((zWheel * 0.62).toFixed(3))}, "tireWidth": ${tireW}, "hubWidth": ${Number((tireW * 0.85).toFixed(3))}, "numRays": 16},
       {"pressurePSI": 32, "maxPressurePSI": 80, "dragCoef": 5},
-      {"nodeWeight": 0.24, "hubNodeWeight": 0.38},
-      {"beamSpring": 220000, "beamDamp": 25, "beamDeform": 55000, "beamStrength": "FLT_MAX"},
-      {"hubBeamSpring": 650000, "hubBeamDamp": 12, "hubBeamDeform": 75000, "hubBeamStrength": "FLT_MAX"},
-      {"wheelSideBeamSpring": 140000, "wheelSideBeamDamp": 25},
-      {"wheelTreadBeamSpring": 160000, "wheelTreadBeamDamp": 25},
-      {"wheelPeripheryBeamSpring": 180000, "wheelPeripheryBeamDamp": 25},
-      {"wheelReinfBeamSpring": 120000, "wheelReinfBeamDamp": 20},
+      {"nodeWeight": 0.22, "hubNodeWeight": 0.36},
+      {"beamSpring": 65000, "beamDamp": 12, "beamDeform": 45000, "beamStrength": "FLT_MAX"},
+      {"hubBeamSpring": 220000, "hubBeamDamp": 10, "hubBeamDeform": 65000, "hubBeamStrength": "FLT_MAX"},
+      {"wheelSideBeamSpring": 22000, "wheelSideBeamDamp": 14},
+      {"wheelTreadBeamSpring": 38000, "wheelTreadBeamDamp": 16},
+      {"wheelPeripheryBeamSpring": 55000, "wheelPeripheryBeamDamp": 16},
+      {"wheelReinfBeamSpring": 20000, "wheelReinfBeamDamp": 12},
       {"enableTireSideReinfBeams": true, "enableTireReinfBeams": true},
-      {"springExpansion": 180000, "dampExpansion": 25},
       {"frictionCoef": 1.15, "slidingFrictionCoef": 1.0, "softnessCoef": 0.65, "treadCoef": 0.65},
       ["RR", "wheelhub_RR", "wheel_RR", "rw1rr", "rw1r", 9999, "rh2r", 1],
       ["RL", "wheelhub_RL", "wheel_RL", "rw1ll", "rw1l", 9999, "rh2l", -1]
@@ -1406,9 +1951,7 @@ export function generateVehicleModFiles({
     "slotType": "${id}_brake_R",
     "pressureWheels": [
       ["name", "hubGroup", "group", "node1:", "node2:", "nodeS", "nodeArm:", "wheelDir"],
-      {"brakeTorque": 1600, "parkingTorque": 1800},
-      ["RR", "wheelhub_RR", "wheel_RR", "rw1rr", "rw1r", 9999, "rh2r", 1],
-      ["RL", "wheelhub_RL", "wheel_RL", "rw1ll", "rw1l", 9999, "rh2l", -1]
+      {"brakeTorque": 1600, "parkingTorque": 1800}
     ]
   }${drive === 'rwd' || drive === 'awd' ? `,
   "${id}_differential_R": {

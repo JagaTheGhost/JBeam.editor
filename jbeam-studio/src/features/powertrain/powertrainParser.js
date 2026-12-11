@@ -971,3 +971,204 @@ export function generateModularPowertrainFiles({
 
   return files;
 }
+
+/**
+ * Generates a single standalone mechanical .jbeam part file (Engine, Gearbox, Transfer Case,
+ * Differential, Turbocharger, Suspension, or Brakes) ready to be saved into the workspace.
+ */
+export function generateSingleMechanicalPart({
+  kind = 'engine',
+  partName = 'custom_mech_part',
+  displayName = 'Custom Mechanical Part',
+  slotType = '',
+  peakHp = 320,
+  redline = 7000,
+  finalDrive = 3.73
+} = {}) {
+  const safePart = String(partName || 'custom_mech_part').trim().toLowerCase().replace(/[^a-z0-9_]/g, '_') || 'custom_mech_part';
+  const safeSlot = String(slotType || safePart).trim() || safePart;
+  const label = String(displayName || safePart).trim();
+  const hp = Math.max(40, Number(peakHp) || 320);
+  const maxRpm = Math.max(3000, Number(redline) || 7000);
+  const fd = Math.max(1.5, Number(finalDrive) || 3.73);
+  const fileName = `${safePart}.jbeam`;
+
+  let partObj = null;
+
+  if (kind === 'engine') {
+    const peakNm = Math.round((hp * 7127) / (maxRpm * 0.86));
+    const points = [
+      [0, 0],
+      [Math.round(maxRpm * 0.14), Math.round(peakNm * 0.56)],
+      [Math.round(maxRpm * 0.32), Math.round(peakNm * 0.78)],
+      [Math.round(maxRpm * 0.55), Math.round(peakNm * 0.94)],
+      [Math.round(maxRpm * 0.72), peakNm],
+      [Math.round(maxRpm * 0.88), Math.round(peakNm * 0.93)],
+      [maxRpm, Math.round(peakNm * 0.80)]
+    ];
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 3200 },
+      slotType: safeSlot,
+      powertrain: [
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['combustionEngine', 'mainEngine', 'dummy', 0]
+      ],
+      mainEngine: {
+        torque: [['rpm', 'torque'], ...points],
+        idleRPM: 800,
+        maxRPM: maxRpm,
+        revLimiterRPM: maxRpm - 150,
+        revLimiterType: 'timeBased',
+        revLimiterCutTime: 0.12,
+        inertia: 0.12,
+        friction: 14,
+        dynamicFriction: 0.024,
+        engineBrakeTorque: 38,
+        maxTorqueRating: Math.round(peakNm * 1.45)
+      },
+      nodes: [
+        ['id', 'posX', 'posY', 'posZ'],
+        { nodeWeight: 18, frictionCoef: 0.5, collision: true, selfCollision: true, group: safePart },
+        ['e1r', -0.18, -1.45, 0.34],
+        ['e1l',  0.18, -1.45, 0.34],
+        ['e2r', -0.18, -1.10, 0.34],
+        ['e2l',  0.18, -1.10, 0.34],
+        ['e3r', -0.16, -1.45, 0.68],
+        ['e3l',  0.16, -1.45, 0.68],
+        ['e4r', -0.16, -1.10, 0.68],
+        ['e4l',  0.16, -1.10, 0.68]
+      ],
+      beams: [
+        ['id1:', 'id2:'],
+        { beamSpring: 14001000, beamDamp: 300 },
+        ['e1r', 'e1l'], ['e2r', 'e2l'], ['e1r', 'e2r'], ['e1l', 'e2l'],
+        ['e3r', 'e3l'], ['e4r', 'e4l'], ['e3r', 'e4r'], ['e3l', 'e4l'],
+        ['e1r', 'e3r'], ['e1l', 'e3l'], ['e2r', 'e4r'], ['e2l', 'e4l']
+      ]
+    };
+  } else if (kind === 'gearbox') {
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 1400 },
+      slotType: safeSlot,
+      powertrain: [
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['frictionClutch', 'clutch', 'mainEngine', 1],
+        ['manualGearbox', 'gearbox', 'clutch', 1]
+      ],
+      gearbox: {
+        gearRatios: [-3.35, 0, 3.62, 2.18, 1.54, 1.18, 0.94, 0.78],
+        parkLockRatio: 0
+      },
+      clutch: {
+        clutchMass: 6.5,
+        clutchTorque: 520
+      },
+      nodes: [
+        ['id', 'posX', 'posY', 'posZ'],
+        { nodeWeight: 12, frictionCoef: 0.5, group: safePart },
+        ['tra1', 0.0, -0.82, 0.34],
+        ['tra2r', -0.12, -0.58, 0.32],
+        ['tra2l',  0.12, -0.58, 0.32]
+      ],
+      beams: [
+        ['id1:', 'id2:'],
+        { beamSpring: 12001000, beamDamp: 250 },
+        ['tra1', 'tra2r'], ['tra1', 'tra2l'], ['tra2r', 'tra2l']
+      ]
+    };
+  } else if (kind === 'transfercase') {
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 900 },
+      slotType: safeSlot,
+      powertrain: [
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['splitShaft', 'transfercase', 'gearbox', 1, { splitType: 'viscous', primaryOutputID: 1, viscousCoef: 8, viscousTorque: 450 }]
+      ]
+    };
+  } else if (kind === 'differential') {
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 850 },
+      slotType: safeSlot,
+      powertrain: [
+        ['type', 'name', 'inputName', 'inputIndex'],
+        ['differential', 'differential_R', 'driveshaft', 1, { diffType: 'lsd', gearRatio: fd, lsdPreload: 75, lsdLockCoef: 0.22, lsdRevLockCoef: 0.12 }],
+        ['shaft', 'wheelaxleRL', 'differential_R', 1],
+        ['shaft', 'wheelaxleRR', 'differential_R', 2]
+      ]
+    };
+  } else if (kind === 'turbo') {
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 1850 },
+      slotType: safeSlot,
+      turbocharger: {
+        bovEnabled: true,
+        wastegateStart: 12.5,
+        wastegateLimit: 13.5,
+        maxExhaustPower: 12000,
+        backPressureCoef: 0.000035,
+        frictionCoef: 0.45,
+        inertia: 0.00018,
+        damageThresholdTemperature: 660,
+        pressurePSI: [
+          ['rpm', 'pressure'],
+          [0, -2.5],
+          [1800, 1.5],
+          [2800, 9.0],
+          [4000, 12.5],
+          [6500, 12.2]
+        ]
+      }
+    };
+  } else if (kind === 'suspension') {
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 1100 },
+      slotType: safeSlot,
+      variables: [
+        ['name', 'type', 'unit', 'category', 'default', 'min', 'max', 'title', 'description'],
+        ['$springheight_F', 'range', '+m', 'Suspension', 0.0, -0.05, 0.05, 'Front Ride Height', 'Adjust front ride height'],
+        ['$camber_F', 'range', '', 'Wheel Alignment', 0.99, 0.94, 1.04, 'Front Camber', 'Adjust front wheel camber']
+      ],
+      nodes: [
+        ['id', 'posX', 'posY', 'posZ'],
+        { nodeWeight: 6.5, frictionCoef: 0.5, group: safePart },
+        ['fx1r', -0.36, -1.42, 0.22],
+        ['fx1l',  0.36, -1.42, 0.22],
+        ['fx2r', -0.36, -1.16, 0.22],
+        ['fx2l',  0.36, -1.16, 0.22],
+        ['fh1r', -0.74, -1.30, 0.24],
+        ['fh1l',  0.74, -1.30, 0.24],
+        ['fs1r', -0.52, -1.30, 0.72],
+        ['fs1l',  0.52, -1.30, 0.72]
+      ],
+      beams: [
+        ['id1:', 'id2:'],
+        { beamSpring: 8501000, beamDamp: 150 },
+        ['fx1r', 'fh1r'], ['fx2r', 'fh1r'],
+        ['fx1l', 'fh1l'], ['fx2l', 'fh1l'],
+        { beamType: '|BOUNDED', beamSpring: 34000, beamDamp: 3200, longBoundRange: 0.11, shortBoundRange: 0.11 },
+        ['fh1r', 'fs1r'], ['fh1l', 'fs1l']
+      ]
+    };
+  } else {
+    // brakes
+    partObj = {
+      information: { authors: 'JBeam Studio', name: label, value: 650 },
+      slotType: safeSlot,
+      variables: [
+        ['name', 'type', 'unit', 'category', 'default', 'min', 'max', 'title', 'description'],
+        ['$braketorque', 'range', 'Nm', 'Brakes', 2400, 1000, 4500, 'Brake Torque', 'Peak braking torque']
+      ],
+      pressureWheels: [
+        ['name', 'hubGroup', 'group', 'node1:', 'node2:', 'nodeS', 'nodeArm:', 'wheelDir'],
+        { brakeTorque: '$braketorque', parkingTorque: 0, brakeMass: 9.5 }
+      ]
+    };
+  }
+
+  return {
+    fileName,
+    partName: safePart,
+    slotType: safeSlot,
+    content: JSON.stringify({ [safePart]: partObj }, null, 4)
+  };
+}

@@ -5,13 +5,15 @@ export const CATEGORIES = [
   { id: 'viewport', label: '3D Viewport & Shapes' },
   { id: 'editor', label: 'Code Editor' },
   { id: 'modeling', label: 'Modeling & Physics' },
+  { id: 'accessibility', label: 'Accessibility' },
   { id: 'general', label: 'General & BeamNG' },
   { id: 'sim', label: 'SimConnection' }
 ];
 
 export const CATEGORY_KEYS = {
   viewport: [
-    'nodeShapeMode', 'beamShapeMode', 'nodeScale', 'beamThickness',
+    'viewportBg', 'nodeShapeMode', 'beamShapeMode', 'nodeScale', 'beamThickness',
+    'triangleOpacity', 'lightIntensity',
     'showGrid', 'showGizmo', 'viewportFov', 'viewportPixelRatioCap',
     'daeOpacityDefault', 'viewportProjection', 'cameraSensitivity',
     'showNodeLabelsDefault', 'showBackfaces'
@@ -29,8 +31,11 @@ export const CATEGORY_KEYS = {
   ],
   general: [
     'restoreWorkspaceOnStartup', 'autoCheckUpdates', 'confirmDeletes',
-    'autoLoadCommonParts', 'defaultAuthor', 'maxRecentWorkspaces',
+    'autoLoadCommonParts', 'includeCommonInSlotDropdowns', 'defaultAuthor', 'maxRecentWorkspaces',
     'beamngCommonAccess', 'beamngGamePath'
+  ],
+  accessibility: [
+    'uiScale', 'highContrastUi', 'reducedMotion', 'alwaysShowFocusRings', 'largeHitTargets'
   ],
   sim: ['simHost', 'simPort', 'autoReloadSimOnSave', 'simPollIntervalMs']
 };

@@ -404,11 +404,26 @@ export function buildNodesGroup(
     group.add(mesh);
   }
 
+  if (options?.xray) {
+    group.renderOrder = 520;
+    group.traverse((obj) => {
+      if (!obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        m.depthTest = false;
+      }
+      if (!obj.renderOrder || obj.renderOrder < 520) {
+        obj.renderOrder = 520;
+      }
+    });
+  }
+
   return group;
 }
 
 /**
  * Creates billboard text sprites for node names.
+ * Supports options.labelMode: 'off' | 'hovered' | 'selected' | 'all'
  */
 export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlightedNodeIds = null, options = {}) {
   const group = new THREE.Group();
@@ -417,24 +432,43 @@ export function buildNodeLabelsGroup(nodesDict, selectedNodeId = null, highlight
   if (!nodesDict || typeof nodesDict !== 'object') return group;
   if (typeof document === 'undefined') return group;
 
+  const labelMode = options?.labelMode || 'all';
+  if (labelMode === 'off') return group;
+
   const focusConnected = options?.focusConnected;
   const isFocusActive = Boolean(focusConnected?.enabled);
+  const hoveredNodeId = options?.hoveredNodeId || null;
+  const multiSet = new Set(Array.isArray(options?.multiSelectedNodeIds) ? options.multiSelectedNodeIds : []);
+  if (typeof selectedNodeId === 'string' && selectedNodeId) multiSet.add(selectedNodeId);
+  if (Array.isArray(selectedNodeId)) selectedNodeId.forEach(id => id && multiSet.add(id));
 
   const nodeKeys = Object.keys(nodesDict).filter(k => k !== '__meta');
-  
+
   // Prioritize selected and highlighted nodes
   const priorityKeys = [];
   const normalKeys = [];
   for (const k of nodeKeys) {
     const node = nodesDict[k];
     const nId = node?.id || node?.name || k;
-    const isPri = selectedNodeId === nId || (highlightedNodeIds && (
+    const isSel = multiSet.has(nId) || multiSet.has(k);
+    const isHov = Boolean(hoveredNodeId && (hoveredNodeId === nId || hoveredNodeId === k));
+    const isHi = Boolean(highlightedNodeIds && (
       highlightedNodeIds instanceof Set ? highlightedNodeIds.has(nId) : highlightedNodeIds.includes(nId)
-    )) || (isFocusActive && (focusConnected.selectedNodeIds.has(nId) || focusConnected.neighborNodeIds.has(nId)));
-    if (isPri) priorityKeys.push(k);
-    else if (!isFocusActive) normalKeys.push(k);
+    ));
+    const isConn = Boolean(isFocusActive && (focusConnected.selectedNodeIds.has(nId) || focusConnected.neighborNodeIds.has(nId)));
+
+    if (labelMode === 'hovered') {
+      if (isHov) priorityKeys.push(k);
+    } else if (labelMode === 'selected') {
+      if (isSel || isHov || isHi || isConn) priorityKeys.push(k);
+    } else {
+      if (isSel || isHov || isHi || isConn) priorityKeys.push(k);
+      else if (!isFocusActive) normalKeys.push(k);
+    }
   }
-  const keysToRender = isFocusActive ? priorityKeys : [...priorityKeys, ...normalKeys].slice(0, 300);
+  const keysToRender = (labelMode === 'hovered' || labelMode === 'selected' || isFocusActive)
+    ? priorityKeys
+    : [...priorityKeys, ...normalKeys].slice(0, 300);
 
   for (const key of keysToRender) {
     const node = nodesDict[key];

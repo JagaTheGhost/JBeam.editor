@@ -30,6 +30,17 @@ export function useJBeamValidation({
     validationResultRef.current = validationResult;
   }, [validationResult]);
 
+  // Evict closed tabs from validation caches so detached dataBundles do not accumulate
+  useEffect(() => {
+    const liveIds = new Set((tabs || []).map(t => t.id));
+    for (const k of bgDecodedCacheRef.current.keys()) {
+      if (!liveIds.has(k)) bgDecodedCacheRef.current.delete(k);
+    }
+    for (const k of activeValidationCacheRef.current.keys()) {
+      if (!liveIds.has(k)) activeValidationCacheRef.current.delete(k);
+    }
+  }, [tabs]);
+
   const runValidation = useCallback((content, filePath = 'document.jbeam') => {
     const curId = activeTabRef.current?.id || activeTabId;
     const bgSig = tabs && tabs.length > 1
@@ -112,9 +123,28 @@ export function useJBeamValidation({
       }
     }
 
+    let assembledNodes = compositeVehicleParts?.nodes;
+    if (!assembledNodes && compositeVehicleParts && typeof compositeVehicleParts === 'object') {
+      assembledNodes = {};
+      for (const pKey of Object.keys(compositeVehicleParts)) {
+        if (pKey === '__meta') continue;
+        const pNodes = compositeVehicleParts[pKey]?.nodes;
+        if (pNodes && typeof pNodes === 'object') {
+          for (const nk of Object.keys(pNodes)) {
+            if (nk === '__meta') continue;
+            const nObj = pNodes[nk];
+            if (nObj && typeof nObj === 'object') {
+              assembledNodes[nk] = nObj.partOrigin ? nObj : { ...nObj, partOrigin: nObj.__partName || pKey };
+            }
+          }
+        }
+      }
+    }
+
     const res = validateJBeamDocument(content, filePath, {
       workspaceIndex,
-      assembledNodes: compositeVehicleParts?.nodes,
+      assembledNodes,
+      compositeVehicleParts,
       daeSubmeshNames: visualMeshSubnames,
       daeFileName: visualMeshName,
       openTabsNodes,

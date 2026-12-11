@@ -393,7 +393,7 @@
     <div class="sidebar-header">
       <img src="assets/logo.png" alt="JBeam.editor" class="brand-logo">
       <span class="brand-title">JBeam<span class="brand-ext">.editor</span></span>
-      <span class="version-badge">v0.4Beta</span>
+      <span class="version-badge">v0.5</span>
     </div>
 
     <div class="search-box">
@@ -429,7 +429,7 @@
       <li class="nav-category">System & Setup</li>
       <li><a class="nav-item" href="#installer-updates">18. Distribution & Auto-Updates</a></li>
       <li><a class="nav-item" href="#shortcuts-cheatsheet">19. Shortcuts & Cheat Sheet</a></li>
-      <li><a class="nav-item" href="#release-changelog">20. Release Changelog (v0.4Beta)</a></li>
+      <li><a class="nav-item" href="#release-changelog">20. Release Changelog (v0.5)</a></li>
 
       <li class="nav-category">In Development</li>
       <li><a class="nav-item" href="#in-development">Mechanical Workspace & Dyno (IN DEVELOPMENT)</a></li>
@@ -918,8 +918,23 @@ susp_arm_l <---> susp_arm_r</code></pre>
         <p>Packaging and continuous update mechanisms for JBeam.editor.</p>
 
         <div class="feature-card">
+          <h3>Microsoft Store (Windows)</h3>
+          <p>Install <strong>JBeam.editor</strong> directly from the Microsoft Store with automatic Windows updates:</p>
+          <div style="margin: 12px 0 20px 0;">
+            <script type="module" src="https://get.microsoft.com/badge/ms-store-badge.bundled.js"></script>
+            <ms-store-badge
+              productid="9pcd44k9gsbq"
+              productname="JBeam.editor"
+              window-mode="direct"
+              theme="auto"
+              size="large"
+              language="en-us"
+              animation="on">
+            </ms-store-badge>
+          </div>
+
           <h3>Portable Windows Releases</h3>
-          <p>JBeam.editor is distributed as a standalone Windows x64 ZIP archive on GitHub Releases—extract and run <code>JBeam.editor.exe</code> directly.</p>
+          <p>JBeam.editor is also distributed as a standalone Windows x64 ZIP archive on GitHub Releases—extract and run <code>JBeam.editor.exe</code> directly.</p>
 
           <h3>Universal In-Place Self-Updater</h3>
           <p>JBeam.editor checks the GitHub Releases API on startup (configurable in <strong>Settings</strong>). When an update is detected, an update banner appears below the toolbar with live streaming download progress and automatic in-place extraction/swap.</p>
@@ -1024,7 +1039,7 @@ susp_arm_l <---> susp_arm_r</code></pre>
       <section id="release-changelog">
         <h2>20. Release Changelog</h2>
         <div class="feature-card highlight">
-          <h3>Version v0.4Beta (Current)</h3>
+          <h3>Version v0.5 (Current)</h3>
           <ul>
             <li><strong>5-Layer Modular Architecture</strong>: Extracted pure JBeam domain modules, infrastructure abstractions, stateful React hooks, and modular Electron IPC/menu handlers (<code>jbeam-studio/ARCHITECTURE.md</code>).</li>
             <li><strong>App-Wide Settings Modal</strong>: Searchable settings for General, Code Editor, 3D Viewport & Shapes (2D/3D node & beam modes), Modeling & Physics, and Live SimConnection.</li>

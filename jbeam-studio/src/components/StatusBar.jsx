@@ -4,6 +4,7 @@ import { WarningIcon, ErrorIcon, CheckIcon, FileIcon, GameIcon } from './Icons.j
 export function StatusBar({
   activeFile,
   problems = [],
+  partCount = 0,
   nodeCount = 0,
   beamCount = 0,
   triangleCount = 0,
@@ -48,6 +49,9 @@ export function StatusBar({
       </div>
 
       <div className="status-section right">
+        <span className="status-item stat-item" title="Active Parts in Viewport">
+          Parts: <b>{partCount}</b>
+        </span>
         <span className="status-item stat-item" title="Parsed Nodes">
           Nodes: <b>{nodeCount}</b>
         </span>
@@ -79,6 +83,24 @@ export function StatusBar({
           <span className={`sim-dot ${simStatus}`} />
           <GameIcon size={12} />
           <span>BeamNG: {simStatus}</span>
+        </button>
+        <button
+          type="button"
+          className="status-item status-sponsor-btn"
+          onClick={() => {
+            const url = 'https://github.com/sponsors/JagaTheGhost';
+            if (window.jbeamAPI?.openExternalUrl) {
+              window.jbeamAPI.openExternalUrl(url);
+            } else {
+              window.open(url, '_blank', 'noopener,noreferrer');
+            }
+          }}
+          title="Sponsor JBeam.editor on GitHub"
+          aria-label="Sponsor JBeam.editor on GitHub"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
         </button>
       </div>
     </footer>

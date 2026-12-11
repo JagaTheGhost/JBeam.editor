@@ -41,6 +41,7 @@ export function useJBeamEditing({
   editorRef,
   validationResult,
   validationResultRef,
+  compositeVehiclePartsRef = null,
   runValidation,
   symmetryEnabled,
   symmetryEnabledRef,
@@ -54,42 +55,81 @@ export function useJBeamEditing({
   batchRenameIndex,
   setBatchRenameIndex,
   setLastRenamedFeedback,
-  setMultiPartFeedback
+  setMultiPartFeedback,
+  historyManagerRef = null,
+  isApplyingHistoryRef = null,
+  onHistoryStateChange = null
 }) {
-  // Central helper to apply lossless edits to any open tab (active or background)
-  const applyEditToTab = useCallback((targetTabId, newText, source = 'viewport-action') => {
-    if (!targetTabId || !newText) return;
+  // Commit one or multiple tab text edits atomically to state + global Undo/Redo stack + Monaco
+  const applyBatchEdits = useCallback((editsList, label = 'Edit', options = {}) => {
+    if (!Array.isArray(editsList) || editsList.length === 0) return false;
+    const allTabs = tabsRef.current || tabs || [];
     const curActiveId = activeTabIdRef.current || activeTabId;
-    if (targetTabId === curActiveId) {
-      if (editorRef.current) {
-        const model = editorRef.current.getModel();
-        if (model) {
-          editorRef.current.executeEdits(source, [
+
+    const resolvedEntries = [];
+    const textByTabId = new Map();
+
+    for (const item of editsList) {
+      if (!item?.tabId || item.newText === undefined || item.newText === null) continue;
+      const prevTab = allTabs.find(t => t.id === item.tabId) || (item.tabId === curActiveId ? activeTabRef.current : null);
+      const beforeText = item.beforeText !== undefined ? item.beforeText : (prevTab?.content ?? '');
+      if (beforeText === item.newText) continue;
+      resolvedEntries.push({
+        tabId: item.tabId,
+        filePath: item.filePath || prevTab?.filePath || null,
+        beforeText,
+        afterText: item.newText
+      });
+      textByTabId.set(item.tabId, item.newText);
+    }
+
+    if (resolvedEntries.length === 0) return false;
+
+    if (historyManagerRef?.current && !options.skipHistory && !(isApplyingHistoryRef?.current)) {
+      historyManagerRef.current.recordBatch(resolvedEntries, label);
+      onHistoryStateChange?.();
+    }
+
+    // Sync active Monaco editor model if present (while suppressing duplicate onDidChangeContent)
+    if (textByTabId.has(curActiveId) && editorRef.current) {
+      const nextActiveText = textByTabId.get(curActiveId);
+      const model = editorRef.current.getModel();
+      if (model && model.getValue() !== nextActiveText) {
+        const prevFlag = isApplyingHistoryRef ? isApplyingHistoryRef.current : false;
+        if (isApplyingHistoryRef) isApplyingHistoryRef.current = true;
+        try {
+          editorRef.current.executeEdits(label, [
             {
               range: model.getFullModelRange(),
-              text: newText
+              text: nextActiveText
             }
           ]);
           editorRef.current.pushUndoStop();
+        } finally {
+          if (isApplyingHistoryRef) isApplyingHistoryRef.current = prevFlag;
         }
       }
       if (activeTabRef.current) {
-        activeTabRef.current = { ...activeTabRef.current, content: newText, isDirty: true };
+        activeTabRef.current = { ...activeTabRef.current, content: nextActiveText, isDirty: true };
       }
     }
+
+    const markDirty = options.markDirty !== undefined ? options.markDirty : true;
+    const applyMap = (list) =>
+      list.map(t => (textByTabId.has(t.id) ? { ...t, content: textByTabId.get(t.id), isDirty: markDirty } : t));
+
     if (tabsRef.current) {
-      tabsRef.current = tabsRef.current.map(t =>
-        t.id === targetTabId ? { ...t, content: newText, isDirty: true } : t
-      );
+      tabsRef.current = applyMap(tabsRef.current);
     }
-    setTabs(prev =>
-      prev.map(t =>
-        t.id === targetTabId
-          ? { ...t, content: newText, isDirty: true }
-          : t
-      )
-    );
-  }, [activeTabId]);
+    setTabs(prev => applyMap(prev));
+    return true;
+  }, [activeTabId, tabs]);
+
+  // Central helper to apply lossless edits to any open tab (active or background)
+  const applyEditToTab = useCallback((targetTabId, newText, source = 'viewport-action', options = {}) => {
+    if (!targetTabId || newText === undefined || newText === null) return false;
+    return applyBatchEdits([{ tabId: targetTabId, newText }], source, options);
+  }, [applyBatchEdits]);
 
   // Central helper to apply lossless edits to activeTab with full Monaco undo/redo support
   const applyDocumentEdit = useCallback((newText, source = 'viewport-action') => {
@@ -149,13 +189,14 @@ export function useJBeamEditing({
       }
     }
 
-    // Fallback to active tab
+    // Fallback to active tab (explicitly marked so cross-file resolvers can prefer disk files first)
     if (curTab) {
       return {
         tab: curTab,
         partName: cleanPart || curPartKeys[0] || 'main',
         parts: curParts,
-        isActive: true
+        isActive: true,
+        isFallback: true
       };
     }
     return null;
@@ -167,6 +208,17 @@ export function useJBeamEditing({
     if (!curTab) return;
 
     const parts = (validationResultRef.current || validationResult).parts || {};
+    const compositeParts = compositeVehiclePartsRef?.current || null;
+    const enrichWithAssemblyXform = (partNode, partName, nodeId) => {
+      const compNode = compositeParts?.[partName]?.nodes?.[nodeId];
+      if (!compNode) return partNode;
+      return {
+        ...partNode,
+        totalOffset: compNode.totalOffset ?? partNode.totalOffset,
+        posNoOffset: compNode.posNoOffset ?? partNode.posNoOffset,
+        __nodeXform: compNode.__nodeXform ?? partNode.__nodeXform
+      };
+    };
     const nodesToUpdate = [];
 
     if (Array.isArray(nodeIdOrBatch)) {
@@ -183,7 +235,7 @@ export function useJBeamEditing({
           const part = parts[pKey];
           if (part?.nodes && part.nodes[nid]) {
             nodesToUpdate.push({
-              ...part.nodes[nid],
+              ...enrichWithAssemblyXform(part.nodes[nid], pKey, nid),
               partName: pKey,
               id: nid,
               pos
@@ -192,7 +244,11 @@ export function useJBeamEditing({
           }
         }
         if (!matchedAny) {
-          nodesToUpdate.push({ id: nid, pos });
+          const compMatch = compositeParts
+            ? Object.keys(compositeParts).find(pk => pk !== '__meta' && compositeParts[pk]?.nodes?.[nid])
+            : null;
+          const compNode = compMatch ? compositeParts[compMatch].nodes[nid] : null;
+          nodesToUpdate.push({ ...(compNode || {}), ...(compMatch ? { partName: compMatch } : {}), id: nid, pos });
         }
 
         // If symmetry is enabled and mirror node was not in the batch, mirror it
@@ -204,7 +260,7 @@ export function useJBeamEditing({
               const part = parts[pKey];
               if (part?.nodes && part.nodes[mirrorId]) {
                 nodesToUpdate.push({
-                  ...part.nodes[mirrorId],
+                  ...enrichWithAssemblyXform(part.nodes[mirrorId], pKey, mirrorId),
                   partName: pKey,
                   id: mirrorId,
                   pos: getSymmetricCoordinates(pos)
@@ -213,7 +269,13 @@ export function useJBeamEditing({
               }
             }
             if (!matchedMirror) {
+              const compMatch = compositeParts
+                ? Object.keys(compositeParts).find(pk => pk !== '__meta' && compositeParts[pk]?.nodes?.[mirrorId])
+                : null;
+              const compNode = compMatch ? compositeParts[compMatch].nodes[mirrorId] : null;
               nodesToUpdate.push({
+                ...(compNode || {}),
+                ...(compMatch ? { partName: compMatch } : {}),
                 id: mirrorId,
                 pos: getSymmetricCoordinates(pos)
               });
@@ -231,7 +293,7 @@ export function useJBeamEditing({
         const part = parts[pKey];
         if (part?.nodes && part.nodes[nodeId]) {
           nodesToUpdate.push({
-            ...part.nodes[nodeId],
+            ...enrichWithAssemblyXform(part.nodes[nodeId], pKey, nodeId),
             partName: pKey,
             id: nodeId,
             pos: newBeamngPos
@@ -240,7 +302,11 @@ export function useJBeamEditing({
         }
       }
       if (!matchedAny) {
-        nodesToUpdate.push({ id: nodeId, pos: newBeamngPos });
+        const compMatch = compositeParts
+          ? Object.keys(compositeParts).find(pk => pk !== '__meta' && compositeParts[pk]?.nodes?.[nodeId])
+          : null;
+        const compNode = compMatch ? compositeParts[compMatch].nodes[nodeId] : null;
+        nodesToUpdate.push({ ...(compNode || {}), ...(compMatch ? { partName: compMatch } : {}), id: nodeId, pos: newBeamngPos });
       }
 
       // Left/Right Symmetry Support
@@ -252,7 +318,7 @@ export function useJBeamEditing({
             const part = parts[pKey];
             if (part?.nodes && part.nodes[mirrorId]) {
               nodesToUpdate.push({
-                ...part.nodes[mirrorId],
+                ...enrichWithAssemblyXform(part.nodes[mirrorId], pKey, mirrorId),
                 partName: pKey,
                 id: mirrorId,
                 pos: getSymmetricCoordinates(newBeamngPos)
@@ -261,7 +327,13 @@ export function useJBeamEditing({
             }
           }
           if (!matchedMirror) {
+            const compMatch = compositeParts
+              ? Object.keys(compositeParts).find(pk => pk !== '__meta' && compositeParts[pk]?.nodes?.[mirrorId])
+              : null;
+            const compNode = compMatch ? compositeParts[compMatch].nodes[mirrorId] : null;
             nodesToUpdate.push({
+              ...(compNode || {}),
+              ...(compMatch ? { partName: compMatch } : {}),
               id: mirrorId,
               pos: getSymmetricCoordinates(newBeamngPos)
             });
@@ -295,11 +367,11 @@ export function useJBeamEditing({
       }
     }
 
+    const batchEdits = [];
     if (activeUpdates.length > 0) {
       const updateRes = updateNodeCoordinatesLossless(curTab.content, activeUpdates);
       if (!updateRes.error && updateRes.modifiedCount > 0) {
-        applyEditToTab(curTab.id, updateRes.updatedText, '3d-gizmo');
-        setLiveCoords(null);
+        batchEdits.push({ tabId: curTab.id, filePath: curTab.filePath, newText: updateRes.updatedText });
         runValidation(updateRes.updatedText, curTab.filePath || curTab.title);
       }
     }
@@ -307,11 +379,15 @@ export function useJBeamEditing({
     for (const { tab: bgTab, nodes: bgNodes } of bgTabsUpdates.values()) {
       const bgRes = updateNodeCoordinatesLossless(bgTab.content, bgNodes);
       if (!bgRes.error && bgRes.modifiedCount > 0) {
-        applyEditToTab(bgTab.id, bgRes.updatedText, '3d-gizmo');
-        setLiveCoords(null);
+        batchEdits.push({ tabId: bgTab.id, filePath: bgTab.filePath, newText: bgRes.updatedText });
       }
     }
-  }, [activeTab, activeTabId, tabs, validationResult, symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
+
+    if (batchEdits.length > 0) {
+      applyBatchEdits(batchEdits, 'Move nodes');
+      setLiveCoords(null);
+    }
+  }, [activeTab, activeTabId, tabs, validationResult, symmetryEnabled, applyBatchEdits, applyEditToTab, resolveTabForPartOrNode, runValidation]);
 
   // Option 2: Add Node visually
   const handleAddNode = useCallback((beamngPos, properties = {}) => {
@@ -758,7 +834,7 @@ export function useJBeamEditing({
     }
   }, [symmetryEnabled, applyEditToTab, resolveTabForPartOrNode, runValidation]);
 
-  // Option 2: Subdivide Beam (Add node in between beam like Blender)
+  // Subdivide Beam (Add node between beam endpoints)
   const handleSubdivideBeam = useCallback((partNameOrOpts, id1Arg, id2Arg, splitPosArg, customNodeIdArg = null, cutsArg = 1) => {
     let partName = partNameOrOpts;
     let id1 = id1Arg;
@@ -870,7 +946,7 @@ export function useJBeamEditing({
     runValidation(res.updatedText, curTab.filePath || curTab.title);
   }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
 
-  // Quick-connect 2, 3, or 4 nodes into Beam, Triangle, or Quad (Blender "F" key)
+  // Quick-connect 2, 3, or 4 nodes into Beam, Triangle, or Quad ("F" key)
   const handleQuickConnect = useCallback((nodeIds) => {
     const curTab = activeTabRef.current || activeTab;
     if (!curTab || !Array.isArray(nodeIds) || nodeIds.length < 2) return;
@@ -905,7 +981,7 @@ export function useJBeamEditing({
     runValidation(res.updatedText, curTab.filePath || curTab.title);
   }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
 
-  // Extrude selected nodes with connecting beams and cross-bracing (Blender "E" key)
+  // Extrude selected nodes with connecting beams and cross-bracing ("E" key)
   const handleExtrudeNodes = useCallback(({ nodeIds, delta, properties }) => {
     const curTab = activeTabRef.current || activeTab;
     if (!curTab || !Array.isArray(nodeIds) || nodeIds.length === 0) return;
@@ -982,6 +1058,7 @@ export function useJBeamEditing({
         tabDeletes.get(resolved.tab.id).items.push({ nid, partName: resolved.partName });
       }
 
+      const batchDeletes = [];
       for (const entry of tabDeletes.values()) {
         let updated = entry.tab.content;
         for (const { nid, partName } of entry.items) {
@@ -991,11 +1068,14 @@ export function useJBeamEditing({
           }
         }
         if (updated !== entry.tab.content) {
-          applyEditToTab(entry.tab.id, updated, 'delete-node');
+          batchDeletes.push({ tabId: entry.tab.id, filePath: entry.tab.filePath, newText: updated });
           if (entry.isActive) {
             runValidation(updated, entry.tab.filePath || entry.tab.title);
           }
         }
+      }
+      if (batchDeletes.length > 0) {
+        applyBatchEdits(batchDeletes, 'Delete nodes');
       }
 
       setSelectedNodeId(null);
@@ -1112,7 +1192,7 @@ export function useJBeamEditing({
     }
   }, [activeTab, symmetryEnabled, applyDocumentEdit, runValidation]);
 
-  // Batch Node Renamer (from Blender): click in 3D sequentially renames nodes based on pattern
+  // Batch Node Renamer: click in 3D sequentially renames nodes based on pattern
   const handleBatchRenameNode = useCallback((clickedNodeId) => {
     if (!clickedNodeId) return;
     const curTab = activeTabRef.current || activeTab;
@@ -1166,117 +1246,74 @@ export function useJBeamEditing({
 
   // Change Beam Physics Type Losslessly (Normal, Support, Hydro, Bounded, Anisotropic, Pressured, LBeam)
   const handleChangeBeamType = useCallback((partName, id1, id2, newBeamType) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab?.content) return;
+    const resolved = resolveTabForPartOrNode({ partName, nodeIds: [id1, id2] });
+    const targetTab = resolved?.tab || activeTabRef.current || activeTab;
+    if (!targetTab?.content) return;
 
-    let targetPart = partName;
-    const valResult = validationResultRef.current || validationResult;
-    if (!targetPart && valResult.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.beams) {
-          for (const b of Object.values(p.beams)) {
-            if ((b['id1:'] === id1 && b['id2:'] === id2) || (b['id1:'] === id2 && b['id2:'] === id1)) {
-              targetPart = pKey;
-              break;
-            }
-          }
-        }
-        if (targetPart) break;
-      }
-    }
-    if (!targetPart) {
-      targetPart = Object.keys(valResult?.parts || {})[0] || 'main';
-    }
-
-    const res = updateBeamTypeLossless(curTab.content, targetPart, id1, id2, newBeamType, symmetryEnabled);
+    const targetPart = resolved?.partName || partName || Object.keys(resolved?.parts || validationResultRef.current?.parts || {})[0] || 'main';
+    const res = updateBeamTypeLossless(targetTab.content, targetPart, id1, id2, newBeamType, symmetryEnabled);
     if (res.error) {
       console.error('Failed to update beam type:', res.error);
       return;
     }
 
     if (res.updatedText) {
-      applyDocumentEdit(res.updatedText, 'change-beam-type');
+      applyEditToTab(targetTab.id, res.updatedText, 'change-beam-type');
       setSelectedBeamInfo(prev => prev ? {
         ...prev,
         beam: { ...prev.beam, beamType: newBeamType }
       } : null);
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
+      if (targetTab.id === (activeTabIdRef.current || activeTabId)) {
+        runValidation(res.updatedText, targetTab.filePath || targetTab.title);
+      }
     }
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
+  }, [activeTab, activeTabId, symmetryEnabled, resolveTabForPartOrNode, applyEditToTab, runValidation]);
 
   // Update Beam Physical Properties Losslessly (beamSpring, beamDamp, beamDeform, beamStrength, beamPrecompression)
   const handleUpdateBeamProperties = useCallback((partName, id1, id2, newProps) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab?.content) return;
+    const resolved = resolveTabForPartOrNode({ partName, nodeIds: [id1, id2] });
+    const targetTab = resolved?.tab || activeTabRef.current || activeTab;
+    if (!targetTab?.content) return;
 
-    let targetPart = partName;
-    const valResult = validationResultRef.current || validationResult;
-    if (!targetPart && valResult?.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.beams) {
-          for (const b of Object.values(p.beams)) {
-            if ((b['id1:'] === id1 && b['id2:'] === id2) || (b['id1:'] === id2 && b['id2:'] === id1)) {
-              targetPart = pKey;
-              break;
-            }
-          }
-        }
-        if (targetPart) break;
-      }
-    }
-    if (!targetPart) {
-      targetPart = Object.keys(valResult?.parts || {})[0] || 'main';
-    }
-
-    const res = updateBeamPropertiesLossless(curTab.content, targetPart, id1, id2, newProps, symmetryEnabled);
+    const targetPart = resolved?.partName || partName || Object.keys(resolved?.parts || validationResultRef.current?.parts || {})[0] || 'main';
+    const res = updateBeamPropertiesLossless(targetTab.content, targetPart, id1, id2, newProps, symmetryEnabled);
     if (res.error) {
       console.error('Failed to update beam properties:', res.error);
       return;
     }
 
     if (res.updatedText) {
-      applyDocumentEdit(res.updatedText, 'update-beam-props');
+      applyEditToTab(targetTab.id, res.updatedText, 'update-beam-props');
       setSelectedBeamInfo(prev => prev ? {
         ...prev,
         beam: { ...prev.beam, ...newProps }
       } : null);
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
+      if (targetTab.id === (activeTabIdRef.current || activeTabId)) {
+        runValidation(res.updatedText, targetTab.filePath || targetTab.title);
+      }
     }
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
+  }, [activeTab, activeTabId, symmetryEnabled, resolveTabForPartOrNode, applyEditToTab, runValidation]);
 
   // Update Node Physical Properties Losslessly (nodeWeight, nodeMaterial, frictionCoef)
   const handleUpdateNodeProperties = useCallback((partName, nodeId, newProps) => {
-    const curTab = activeTabRef.current || activeTab;
-    if (!curTab?.content) return;
+    const resolved = resolveTabForPartOrNode({ partName, nodeIds: [nodeId] });
+    const targetTab = resolved?.tab || activeTabRef.current || activeTab;
+    if (!targetTab?.content) return;
 
-    let targetPart = partName;
-    const valResult = validationResultRef.current || validationResult;
-    if (!targetPart && valResult?.parts) {
-      for (const pKey of Object.keys(valResult.parts).filter(k => k !== '__meta')) {
-        const p = valResult.parts[pKey];
-        if (p?.nodes && (p.nodes[nodeId] || p.nodes[`${pKey}_${nodeId}`])) {
-          targetPart = pKey;
-          break;
-        }
-      }
-    }
-    if (!targetPart) {
-      targetPart = Object.keys(valResult?.parts || {})[0] || 'main';
-    }
-
-    const res = updateNodePropertiesLossless(curTab.content, targetPart, nodeId, newProps, symmetryEnabled);
+    const targetPart = resolved?.partName || partName || Object.keys(resolved?.parts || validationResultRef.current?.parts || {})[0] || 'main';
+    const res = updateNodePropertiesLossless(targetTab.content, targetPart, nodeId, newProps, symmetryEnabled);
     if (res.error) {
       console.error('Failed to update node properties:', res.error);
       return;
     }
 
     if (res.updatedText) {
-      applyDocumentEdit(res.updatedText, 'update-node-props');
-      runValidation(res.updatedText, curTab.filePath || curTab.title);
+      applyEditToTab(targetTab.id, res.updatedText, 'update-node-props');
+      if (targetTab.id === (activeTabIdRef.current || activeTabId)) {
+        runValidation(res.updatedText, targetTab.filePath || targetTab.title);
+      }
     }
-  }, [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]);
+  }, [activeTab, activeTabId, symmetryEnabled, resolveTabForPartOrNode, applyEditToTab, runValidation]);
 
   // Batch Update Properties Across Multiple Selected Nodes
   const handleBatchUpdateNodes = useCallback((nodeIds, newProps) => {
@@ -1347,6 +1384,7 @@ export function useJBeamEditing({
   }, [symmetryEnabled]);
 
   return {
+    applyBatchEdits,
     applyEditToTab,
     applyDocumentEdit,
     resolveTabForPartOrNode,

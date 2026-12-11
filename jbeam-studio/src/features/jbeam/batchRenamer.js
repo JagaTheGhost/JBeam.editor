@@ -1,6 +1,6 @@
 /*
   JBeam Studio - Batch Node Renamer Utility
-  Matches Blender-JBeam-Editor's batch node renaming behavior:
+  Formats and sequences batch node renames across selected nodes:
   Accepts patterns containing '#' (e.g. '#fl', 'node_#_r', 'f#l', 'cab##')
   and generates sequential node IDs as nodes are clicked in 3D.
 */

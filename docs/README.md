@@ -1,6 +1,6 @@
 # JBeam.editor — Complete Reference Manual & Feature Guide
 
-> **Version:** v0.4Beta  
+> **Version:** v0.5  
 > **Target Application:** BeamNG.drive Vehicle & Physics Development Environment  
 > **Development:** Developed under an **Agentic Workflow**
 
@@ -236,6 +236,8 @@ BeamNG handles part detachment and visual damage deformation using group trigger
 
 ## 18. Distribution & In-App Auto-Updates
 
+* **Microsoft Store (Windows)**:
+  * Install directly from the [Microsoft Store (`9pcd44k9gsbq`)](https://apps.microsoft.com/detail/9pcd44k9gsbq?mode=direct) with automatic Store-managed updates.
 * **Portable Windows Releases**:
   * Distributed as a standalone Windows x64 ZIP archive on [GitHub Releases](https://github.com/JagaTheGhost/JBeam.editor/releases).
   * Extract and launch `JBeam.editor.exe` directly with zero external installer dependencies.

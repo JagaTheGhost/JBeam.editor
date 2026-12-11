@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CloseIcon, FileIcon } from '../../components/Icons.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import { convertObjToJBeam, convertJBeamToObj, AXIS_PRESETS } from './objConverter.js';
 import { BEAM_PRESETS } from '../../domain/jbeam/constants.js';
 
@@ -176,29 +177,27 @@ export function ObjConverterModal({
                 </div>
                 <div>
                   <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Coordinate Mapping</label>
-                  <select
+                  <CustomSelect
                     value={axisPreset}
-                    onChange={e => setAxisPreset(e.target.value)}
-                    className="blueprint-num-input"
+                    onChange={val => setAxisPreset(val)}
                     style={{ width: '100%' }}
                   >
                     {Object.values(AXIS_PRESETS).map(ax => (
                       <option key={ax.id} value={ax.id}>{ax.label}</option>
                     ))}
-                  </select>
+                  </CustomSelect>
                 </div>
                 <div>
                   <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Beam Preset</label>
-                  <select
+                  <CustomSelect
                     value={beamPreset}
-                    onChange={e => setBeamPreset(e.target.value)}
-                    className="blueprint-num-input"
+                    onChange={val => setBeamPreset(val)}
                     style={{ width: '100%' }}
                   >
                     {Object.entries(BEAM_PRESETS).map(([k, v]) => (
                       <option key={k} value={k}>{v.label}</option>
                     ))}
-                  </select>
+                  </CustomSelect>
                 </div>
                 <div>
                   <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 5 }}>Default Node Weight (kg)</label>

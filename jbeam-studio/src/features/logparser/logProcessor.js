@@ -1,6 +1,6 @@
 /**
  * BeamNG.drive In-Game Log Processor & Diagnostic Streamer
- * Adapted and enhanced from official BeamNG VS Code extension (src/logparser/logProcessor.js).
+ * BeamNG.drive Log Processor: parses game logs for JBeam errors, warnings, and vehicle spawn diagnostics.
  * Parses beamng.log lines in the format: <timestamp>|<severity>|<origin>|<message>
  */
 

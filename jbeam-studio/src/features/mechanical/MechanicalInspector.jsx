@@ -12,34 +12,120 @@ import {
   EngineIcon,
   CloseIcon
 } from '../../components/Icons.jsx';
+import { CustomSelect } from '../../components/CustomSelect.jsx';
+
+const DEVICE_PRIORITY_KEYS = [
+  { key: 'idleRPM', label: 'Idle RPM', step: 50 },
+  { key: 'maxRPM', label: 'Max RPM', step: 100 },
+  { key: 'maxAvailableRPM', label: 'Available RPM', step: 100 },
+  { key: 'revLimiterType', label: 'Rev Limiter', type: 'text' },
+  { key: 'inertia', label: 'Inertia', step: 0.01 },
+  { key: 'friction', label: 'Friction', step: 0.5 },
+  { key: 'dynamicFriction', label: 'Dynamic Friction', step: 0.005 },
+  { key: 'maxTorque', label: 'Max Torque (Nm)', step: 5 },
+  { key: 'clutchTorque', label: 'Clutch Torque (Nm)', step: 10 },
+  { key: 'gearboxType', label: 'Gearbox Type', type: 'text' },
+  { key: 'gearRatio', label: 'Final Drive Ratio', step: 0.05 },
+  { key: 'diffType', label: 'Diff Type', type: 'diffType' },
+  { key: 'lsdPreload', label: 'LSD Preload (Nm)', step: 10 },
+  { key: 'lsdLockCoef', label: 'LSD Lock Coef', step: 0.02 },
+  { key: 'viscousCoef', label: 'Viscous Coef', step: 1 },
+  { key: 'wastegateStart', label: 'Wastegate Start (PSI)', step: 0.5 },
+  { key: 'wastegateLimit', label: 'Wastegate Limit (PSI)', step: 0.5 },
+  { key: 'starterTorque', label: 'Starter Torque', step: 5 },
+  { key: 'starterMaxRPM', label: 'Starter Max RPM', step: 50 },
+  { key: 'burnEfficiency', label: 'Burn Efficiency', step: 0.02 }
+];
+
+const BRAKE_FIELDS = [
+  { key: 'brakeTorque', label: 'Brake Torque (Nm)', step: 50 },
+  { key: 'parkingTorque', label: 'Parking Torque (Nm)', step: 50 },
+  { key: 'brakeDiameter', label: 'Rotor Diameter (m)', step: 0.01 },
+  { key: 'radius', label: 'Tire Radius (m)', step: 0.005 },
+  { key: 'tireWidth', label: 'Tire Width (m)', step: 0.01 },
+  { key: 'pressurePSI', label: 'Tire Pressure (PSI)', step: 1 }
+];
+
+const ENERGY_FIELDS = [
+  { key: 'energyType', label: 'Fuel / Energy Type', type: 'text' },
+  { key: 'fuelCapacity', label: 'Fuel Capacity (L)', step: 1 },
+  { key: 'startingCapacity', label: 'Starting Fuel (L)', step: 1 },
+  { key: 'energyCapacity', label: 'Battery Capacity (kWh)', step: 1 },
+  { key: 'startingCharge', label: 'Starting Charge', step: 0.05 },
+  { key: 'fuelLiquidDensity', label: 'Fuel Density (kg/L)', step: 0.01 }
+];
 
 export function MechanicalInspector({
   selectedCategory, // 'device' | 'hydro' | 'suspension' | 'brakes' | 'mount' | 'energy' | 'variable'
   selectedItem,
+  allDevices = [],
   panelHeight = 260,
   onFocus3D,
   onJumpToCode,
   onIsolateMesh,
   onUpdateBeamProperties = null,
+  onCommitSectionProperty = null,
+  onConnectDevice = null,
+  onRemoveDevice = null,
   onDeselect
 }) {
   const [editSpring, setEditSpring] = useState('');
   const [editDamp, setEditDamp] = useState('');
   const [editStrength, setEditStrength] = useState('');
+  const [editPrecomp, setEditPrecomp] = useState('');
+  const [editLimitSpring, setEditLimitSpring] = useState('');
+  const [editLimitDamp, setEditLimitDamp] = useState('');
+  const [editLongBound, setEditLongBound] = useState('');
+  const [editShortBound, setEditShortBound] = useState('');
   const [editFactor, setEditFactor] = useState('');
   const [editInRate, setEditInRate] = useState('');
   const [editOutRate, setEditOutRate] = useState('');
+  const [editInputName, setEditInputName] = useState('dummy');
+  const [editInputIndex, setEditInputIndex] = useState('1');
+  const [sectionDraft, setSectionDraft] = useState({});
   const [saveFeedback, setSaveFeedback] = useState('');
 
   useEffect(() => {
     setSaveFeedback('');
-    if (!selectedItem) return;
+    if (!selectedItem) {
+      setSectionDraft({});
+      return;
+    }
     setEditSpring(selectedItem.beamSpring !== undefined && selectedItem.beamSpring !== null ? String(selectedItem.beamSpring) : '');
     setEditDamp(selectedItem.beamDamp !== undefined && selectedItem.beamDamp !== null ? String(selectedItem.beamDamp) : '');
     setEditStrength(selectedItem.beamStrength !== undefined && selectedItem.beamStrength !== null ? String(selectedItem.beamStrength) : '');
+    setEditPrecomp(selectedItem.beamPrecompression !== undefined && selectedItem.beamPrecompression !== null ? String(selectedItem.beamPrecompression) : '');
+    setEditLimitSpring(selectedItem.beamLimitSpring !== undefined && selectedItem.beamLimitSpring !== null ? String(selectedItem.beamLimitSpring) : '');
+    setEditLimitDamp(selectedItem.beamLimitDamp !== undefined && selectedItem.beamLimitDamp !== null ? String(selectedItem.beamLimitDamp) : '');
+    setEditLongBound(selectedItem.longBoundRange !== undefined && selectedItem.longBoundRange !== null ? String(selectedItem.longBoundRange) : '');
+    setEditShortBound(selectedItem.shortBoundRange !== undefined && selectedItem.shortBoundRange !== null ? String(selectedItem.shortBoundRange) : '');
     setEditFactor(selectedItem.factor !== undefined && selectedItem.factor !== null ? String(selectedItem.factor) : '');
     setEditInRate(selectedItem.inRate !== undefined && selectedItem.inRate !== null ? String(selectedItem.inRate) : '');
     setEditOutRate(selectedItem.outRate !== undefined && selectedItem.outRate !== null ? String(selectedItem.outRate) : '');
+    setEditInputName(selectedItem.inputName || 'dummy');
+    setEditInputIndex(selectedItem.inputIndex !== undefined ? String(selectedItem.inputIndex) : '1');
+
+    const draft = {};
+    if (selectedCategory === 'device' && selectedItem.deviceProps) {
+      for (const [k, v] of Object.entries(selectedItem.deviceProps)) {
+        if (k !== '__meta' && (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) {
+          draft[k] = String(v);
+        }
+      }
+    } else if (selectedCategory === 'energy' && selectedItem.properties) {
+      for (const [k, v] of Object.entries(selectedItem.properties)) {
+        if (k !== '__meta' && (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) {
+          draft[k] = String(v);
+        }
+      }
+    } else if (selectedCategory === 'brakes') {
+      for (const f of BRAKE_FIELDS) {
+        if (selectedItem[f.key] !== undefined && selectedItem[f.key] !== null) {
+          draft[f.key] = String(selectedItem[f.key]);
+        }
+      }
+    }
+    setSectionDraft(draft);
   }, [selectedItem, selectedCategory]);
 
   if (!selectedItem) {
@@ -63,6 +149,7 @@ export function MechanicalInspector({
   const isMount = selectedCategory === 'mount';
   const isEnergy = selectedCategory === 'energy';
   const isVariable = selectedCategory === 'variable';
+  const isPart = selectedCategory === 'part';
 
   const title = isDevice
     ? selectedItem.name
@@ -72,6 +159,8 @@ export function MechanicalInspector({
     ? selectedItem.breakGroup || selectedItem.engineGroup || `Mount ${selectedItem.id1} ↔ ${selectedItem.id2}`
     : isBrakes
     ? `Wheel ${selectedItem.name} (${selectedItem.side})`
+    : isPart
+    ? (selectedItem.partName || selectedItem.name)
     : selectedItem.name;
 
   const subtitle = isDevice
@@ -86,6 +175,8 @@ export function MechanicalInspector({
     ? 'Engine / Transmission Mount Beam'
     : isVariable
     ? `Tuning Variable (${selectedItem.category})`
+    : isPart
+    ? 'Vehicle Mechanical Part'
     : selectedItem.type;
 
   const handleApplyBeamEdits = () => {
@@ -99,12 +190,85 @@ export function MechanicalInspector({
       if (editSpring !== '' && !isNaN(Number(editSpring))) updates.beamSpring = Number(editSpring);
       if (editDamp !== '' && !isNaN(Number(editDamp))) updates.beamDamp = Number(editDamp);
       if (editStrength !== '' && !isNaN(Number(editStrength))) updates.beamStrength = Number(editStrength);
+      if (editPrecomp !== '' && !isNaN(Number(editPrecomp))) updates.beamPrecompression = Number(editPrecomp);
+      if (editLimitSpring !== '' && !isNaN(Number(editLimitSpring))) updates.beamLimitSpring = Number(editLimitSpring);
+      if (editLimitDamp !== '' && !isNaN(Number(editLimitDamp))) updates.beamLimitDamp = Number(editLimitDamp);
+      if (editLongBound !== '' && !isNaN(Number(editLongBound))) updates.longBoundRange = Number(editLongBound);
+      if (editShortBound !== '' && !isNaN(Number(editShortBound))) updates.shortBoundRange = Number(editShortBound);
     }
     if (Object.keys(updates).length === 0) return;
     const ok = onUpdateBeamProperties(selectedItem, updates);
     setSaveFeedback(ok ? 'Applied to JBeam' : 'Open source file to edit');
     setTimeout(() => setSaveFeedback(''), 2500);
   };
+
+  const handleApplySectionEdits = async (partName, sectionCandidates, baseMap, fieldList) => {
+    if (!onCommitSectionProperty || !partName) return;
+    const sections = Array.isArray(sectionCandidates) ? sectionCandidates : [sectionCandidates];
+    let appliedCount = 0;
+    let changedCount = 0;
+    for (const field of fieldList) {
+      const k = field.key;
+      const rawDraft = sectionDraft[k];
+      if (rawDraft === undefined) continue;
+      const origVal = baseMap?.[k];
+      const origStr = origVal !== undefined && origVal !== null ? String(origVal) : '';
+      if (String(rawDraft).trim() === String(origStr).trim()) continue;
+      changedCount++;
+      let parsed = rawDraft;
+      if (field.type !== 'text' && field.type !== 'diffType' && field.type !== 'bool') {
+        const n = Number(rawDraft);
+        if (!Number.isFinite(n)) continue;
+        parsed = n;
+      } else if (field.type === 'bool') {
+        parsed = rawDraft === 'true';
+      }
+      for (const secName of sections) {
+        if (!secName) continue;
+        const ok = await onCommitSectionProperty(partName, secName, k, parsed);
+        if (ok) {
+          appliedCount++;
+          break;
+        }
+      }
+    }
+    if (changedCount === 0) {
+      setSaveFeedback('No changes to apply');
+    } else if (appliedCount > 0) {
+      setSaveFeedback(`Saved ${appliedCount} property${appliedCount === 1 ? '' : 's'}`);
+    } else {
+      setSaveFeedback('Property defined in modifier/var');
+    }
+    setTimeout(() => setSaveFeedback(''), 2800);
+  };
+
+  // Build ordered editable device field list from selectedItem.deviceProps
+  const deviceEditableFields = (() => {
+    if (!isDevice || !selectedItem?.deviceProps) return [];
+    const propsObj = selectedItem.deviceProps;
+    const picked = new Set();
+    const fields = [];
+    for (const def of DEVICE_PRIORITY_KEYS) {
+      if (propsObj[def.key] !== undefined && (typeof propsObj[def.key] === 'number' || typeof propsObj[def.key] === 'string' || typeof propsObj[def.key] === 'boolean')) {
+        picked.add(def.key);
+        fields.push(def);
+      }
+    }
+    for (const [k, v] of Object.entries(propsObj)) {
+      if (fields.length >= 14) break;
+      if (k === '__meta' || k.startsWith('$') || picked.has(k)) continue;
+      if (typeof v === 'number' || typeof v === 'boolean') {
+        picked.add(k);
+        fields.push({
+          key: k,
+          label: k,
+          type: typeof v === 'boolean' ? 'bool' : undefined,
+          step: typeof v === 'number' && Math.abs(v) < 2 ? 0.01 : 1
+        });
+      }
+    }
+    return fields;
+  })();
 
   const targetFileName = selectedItem.filePath
     ? String(selectedItem.filePath).replace(/\\/g, '/').split('/').pop()
@@ -208,6 +372,132 @@ export function MechanicalInspector({
                 </div>
               )}
             </div>
+
+            {/* Editable Powertrain Device Parameters */}
+            {deviceEditableFields.length > 0 && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="inspector-section-label">Device Parameters (Live JBeam)</div>
+                <div className="inspector-props-table">
+                  {deviceEditableFields.map(field => {
+                    const val = sectionDraft[field.key] ?? '';
+                    return (
+                      <div key={field.key} className="prop-row">
+                        <span className="prop-name" title={field.key}>{field.label}</span>
+                        {field.type === 'diffType' ? (
+                          <CustomSelect
+                            compact
+                            style={{ width: 118 }}
+                            value={val}
+                            onChange={(v) => setSectionDraft(prev => ({ ...prev, [field.key]: v }))}
+                            options={[
+                              ...( ['open', 'lsd', 'locked', 'viscous', 'disconnected'].includes(val)
+                                ? []
+                                : [{ value: val, label: val }] ),
+                              { value: 'open', label: 'open' },
+                              { value: 'lsd', label: 'lsd' },
+                              { value: 'locked', label: 'locked' },
+                              { value: 'viscous', label: 'viscous' },
+                              { value: 'disconnected', label: 'disconnected' }
+                            ]}
+                          />
+                        ) : field.type === 'bool' ? (
+                          <CustomSelect
+                            compact
+                            style={{ width: 92 }}
+                            value={val === 'true' ? 'true' : 'false'}
+                            onChange={(v) => setSectionDraft(prev => ({ ...prev, [field.key]: v }))}
+                            options={[
+                              { value: 'true', label: 'true' },
+                              { value: 'false', label: 'false' }
+                            ]}
+                          />
+                        ) : (
+                          <input
+                            type={field.type === 'text' ? 'text' : 'number'}
+                            step={field.step || 'any'}
+                            value={val}
+                            onChange={(e) => setSectionDraft(prev => ({ ...prev, [field.key]: e.target.value }))}
+                            className="mech-inline-input"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                {onCommitSectionProperty && selectedItem.partName && (
+                  <div className="prop-row" style={{ marginTop: 4 }}>
+                    <button
+                      type="button"
+                      className="inspector-action-btn primary"
+                      onClick={() => handleApplySectionEdits(selectedItem.partName, selectedItem.name, selectedItem.deviceProps, deviceEditableFields)}
+                    >
+                      Apply Parameters
+                    </button>
+                    {saveFeedback && <span className="prop-val highlight">{saveFeedback}</span>}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Rewire / Remove Powertrain Device */}
+            {(onConnectDevice || onRemoveDevice) && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="inspector-section-label">Powertrain Wiring</div>
+                {onConnectDevice && (
+                  <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <CustomSelect
+                      compact
+                      style={{ flex: '1 1 130px' }}
+                      value={editInputName}
+                      onChange={(v) => setEditInputName(v)}
+                      title="Select upstream powertrain device"
+                      options={[
+                        { value: 'dummy', label: 'dummy (root)' },
+                        ...allDevices
+                          .filter(d => d.name !== selectedItem.name)
+                          .map(d => ({ value: d.name, label: `${d.name} (${d.type})` }))
+                      ]}
+                    />
+                    <input
+                      type="number"
+                      className="dyno-input"
+                      style={{ width: 46 }}
+                      value={editInputIndex}
+                      min={0}
+                      max={8}
+                      onChange={(e) => setEditInputIndex(e.target.value)}
+                      title="Input port index"
+                    />
+                    <button
+                      type="button"
+                      className="ws-action-btn primary"
+                      onClick={async () => {
+                        const ok = await onConnectDevice(selectedItem, editInputName, Number(editInputIndex) || 1);
+                        setSaveFeedback(ok ? 'Rewired in JBeam' : 'Could not update file');
+                        setTimeout(() => setSaveFeedback(''), 2500);
+                      }}
+                    >
+                      Apply Link
+                    </button>
+                  </div>
+                )}
+                {onRemoveDevice && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    {saveFeedback && <span style={{ fontSize: 10.5, color: 'var(--accent-primary)' }}>{saveFeedback}</span>}
+                    <button
+                      type="button"
+                      className="ws-action-btn warn"
+                      onClick={async () => {
+                        const ok = await onRemoveDevice(selectedItem);
+                        if (ok && onDeselect) onDeselect();
+                      }}
+                    >
+                      Remove Device
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -355,6 +645,60 @@ export function MechanicalInspector({
                       />
                     </div>
                   )}
+                  {isSuspension && (
+                    <>
+                      <div className="prop-row">
+                        <span className="prop-name">Precompression</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={editPrecomp}
+                          onChange={(e) => setEditPrecomp(e.target.value)}
+                          className="mech-inline-input"
+                        />
+                      </div>
+                      <div className="prop-row">
+                        <span className="prop-name">Limit Spring</span>
+                        <input
+                          type="number"
+                          step="5000"
+                          value={editLimitSpring}
+                          onChange={(e) => setEditLimitSpring(e.target.value)}
+                          className="mech-inline-input"
+                        />
+                      </div>
+                      <div className="prop-row">
+                        <span className="prop-name">Limit Damp</span>
+                        <input
+                          type="number"
+                          step="100"
+                          value={editLimitDamp}
+                          onChange={(e) => setEditLimitDamp(e.target.value)}
+                          className="mech-inline-input"
+                        />
+                      </div>
+                      <div className="prop-row">
+                        <span className="prop-name">Long Bound (m)</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={editLongBound}
+                          onChange={(e) => setEditLongBound(e.target.value)}
+                          className="mech-inline-input"
+                        />
+                      </div>
+                      <div className="prop-row">
+                        <span className="prop-name">Short Bound (m)</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={editShortBound}
+                          onChange={(e) => setEditShortBound(e.target.value)}
+                          className="mech-inline-input"
+                        />
+                      </div>
+                    </>
+                  )}
                   {onUpdateBeamProperties && (
                     <div className="prop-row">
                       <button type="button" className="inspector-action-btn primary" onClick={handleApplyBeamEdits}>
@@ -375,36 +719,46 @@ export function MechanicalInspector({
           </div>
         )}
 
-        {/* Brakes & Wheels Specifics */}
+        {/* Brakes & Wheels Specifics (Two-Way Editable) */}
         {isBrakes && (
           <div className="inspector-section">
-            <div className="inspector-section-label">Brake & Tire Fitment</div>
+            <div className="inspector-section-label">Brake &amp; Tire Fitment</div>
             <div className="inspector-props-table">
-              <div className="prop-row">
-                <span className="prop-name">Brake Torque</span>
-                <span className="prop-val bold">{selectedItem.brakeTorque} Nm</span>
-              </div>
-              <div className="prop-row">
-                <span className="prop-name">Parking Torque</span>
-                <span className="prop-val">{selectedItem.parkingTorque} Nm</span>
-              </div>
-              <div className="prop-row">
-                <span className="prop-name">Rotor Diameter</span>
-                <span className="prop-val">{selectedItem.brakeDiameter ? `${selectedItem.brakeDiameter} m` : '—'}</span>
-              </div>
-              <div className="prop-row">
-                <span className="prop-name">Tire Radius / Width</span>
-                <span className="prop-val">{selectedItem.radius}m / {selectedItem.tireWidth}m</span>
-              </div>
-              <div className="prop-row">
-                <span className="prop-name">Pressure</span>
-                <span className="prop-val">{selectedItem.pressurePSI} PSI</span>
-              </div>
+              {BRAKE_FIELDS.map(field => (
+                <div key={field.key} className="prop-row">
+                  <span className="prop-name">{field.label}</span>
+                  <input
+                    type="number"
+                    step={field.step}
+                    value={sectionDraft[field.key] ?? ''}
+                    onChange={(e) => setSectionDraft(prev => ({ ...prev, [field.key]: e.target.value }))}
+                    className="mech-inline-input"
+                  />
+                </div>
+              ))}
+              {selectedItem.partName && (
+                <div className="prop-row">
+                  <span className="prop-name">Source Part</span>
+                  <span className="prop-val mono highlight">{selectedItem.partName}</span>
+                </div>
+              )}
+              {onCommitSectionProperty && selectedItem.partName && (
+                <div className="prop-row" style={{ marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="inspector-action-btn primary"
+                    onClick={() => handleApplySectionEdits(selectedItem.partName, ['pressureWheels', 'hubWheels'], selectedItem, BRAKE_FIELDS)}
+                  >
+                    Apply Brake / Tire
+                  </button>
+                  {saveFeedback && <span className="prop-val highlight">{saveFeedback}</span>}
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* Energy Storage */}
+        {/* Energy Storage (Two-Way Editable) */}
         {isEnergy && (
           <div className="inspector-section">
             <div className="inspector-section-label">Energy Storage Specs</div>
@@ -417,16 +771,34 @@ export function MechanicalInspector({
                 <span className="prop-name">Type</span>
                 <span className="prop-val">{selectedItem.type}</span>
               </div>
-              {selectedItem.properties?.fuelCapacity !== undefined && (
+              {ENERGY_FIELDS.filter(f => selectedItem.properties?.[f.key] !== undefined).map(field => (
+                <div key={field.key} className="prop-row">
+                  <span className="prop-name">{field.label}</span>
+                  <input
+                    type={field.type === 'text' ? 'text' : 'number'}
+                    step={field.step || 'any'}
+                    value={sectionDraft[field.key] ?? ''}
+                    onChange={(e) => setSectionDraft(prev => ({ ...prev, [field.key]: e.target.value }))}
+                    className="mech-inline-input"
+                  />
+                </div>
+              ))}
+              {selectedItem.partName && (
                 <div className="prop-row">
-                  <span className="prop-name">Capacity</span>
-                  <span className="prop-val bold">{selectedItem.properties.fuelCapacity} L</span>
+                  <span className="prop-name">Source Part</span>
+                  <span className="prop-val mono highlight">{selectedItem.partName}</span>
                 </div>
               )}
-              {selectedItem.properties?.energyCapacity !== undefined && (
-                <div className="prop-row">
-                  <span className="prop-name">Energy Capacity</span>
-                  <span className="prop-val bold">{selectedItem.properties.energyCapacity} kWh</span>
+              {onCommitSectionProperty && selectedItem.partName && (
+                <div className="prop-row" style={{ marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="inspector-action-btn primary"
+                    onClick={() => handleApplySectionEdits(selectedItem.partName, selectedItem.name, selectedItem.properties, ENERGY_FIELDS)}
+                  >
+                    Apply Energy Specs
+                  </button>
+                  {saveFeedback && <span className="prop-val highlight">{saveFeedback}</span>}
                 </div>
               )}
             </div>
@@ -453,6 +825,33 @@ export function MechanicalInspector({
               <div className="prop-row">
                 <span className="prop-name">Range</span>
                 <span className="prop-val mono">[{selectedItem.minVal} .. {selectedItem.maxVal}]</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Vehicle Part Summary */}
+        {isPart && (
+          <div className="inspector-section">
+            <div className="inspector-section-label">Part Overview</div>
+            <div className="inspector-props-table">
+              <div className="prop-row">
+                <span className="prop-name">Part ID</span>
+                <span className="prop-val mono highlight">{selectedItem.partName || selectedItem.name}</span>
+              </div>
+              {selectedItem.filePath && (
+                <div className="prop-row">
+                  <span className="prop-name">File</span>
+                  <span className="prop-val mono">{selectedItem.filePath.split(/[/\\]/).pop()}</span>
+                </div>
+              )}
+              <div className="prop-row">
+                <span className="prop-name">Flexbody Meshes</span>
+                <span className="prop-val mono">
+                  {Array.isArray(selectedItem.boundMeshes) && selectedItem.boundMeshes.length > 0
+                    ? selectedItem.boundMeshes.join(', ')
+                    : 'None'}
+                </span>
               </div>
             </div>
           </div>

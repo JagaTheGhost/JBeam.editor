@@ -33,10 +33,11 @@ function scanDirectoryTree(dirPath, maxDepth = 10, currentDepth = 0) {
           children: scanDirectoryTree(fullPath, maxDepth, currentDepth + 1)
         });
       } else {
-        const isJBeam = entry.name.endsWith('.jbeam');
-        const isJson = entry.name.endsWith('.json') || entry.name.endsWith('.materials.json');
-        const isPc = entry.name.endsWith('.pc');
-        const isDae = entry.name.endsWith('.dae');
+        const lower = entry.name.toLowerCase();
+        const isJBeam = lower.endsWith('.jbeam');
+        const isJson = lower.endsWith('.json') || lower.endsWith('.materials.json');
+        const isPc = lower.endsWith('.pc');
+        const isDae = lower.endsWith('.dae');
         const isImage = /\.(png|jpg|jpeg|svg|dds)$/i.test(entry.name);
 
         items.push({

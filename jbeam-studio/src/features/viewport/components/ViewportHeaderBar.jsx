@@ -30,6 +30,7 @@ import { VIEWPORT_BG_PRESETS } from '../viewportConstants.js';
 import { BEAM_PRESETS } from '../../../domain/jbeam/constants.js';
 
 export function ViewportHeaderBar({
+  isAssemblyWorkspace = false,
   isCompactHeader,
   isNarrowHeader,
   onChangeViewportSource,
@@ -128,6 +129,18 @@ export function ViewportHeaderBar({
   setShowNormals,
   viewportBg,
   setViewportBg,
+  showAxes = true,
+  setShowAxes = null,
+  xrayMode = false,
+  setXrayMode = null,
+  labelMode = 'hovered',
+  setLabelMode = null,
+  selectableFilter = null,
+  setSelectableFilter = null,
+  triangleOpacity = 0.32,
+  setTriangleOpacity = null,
+  lightIntensity = 1.0,
+  setLightIntensity = null,
   onOpenBlueprintModal,
   onOpenObjModal,
   blueprintConfig,
@@ -138,6 +151,8 @@ export function ViewportHeaderBar({
   meshStats,
   meshVisible,
   setMeshVisible,
+  meshRenderMode = 'ghost',
+  setMeshRenderMode = null,
   meshWireframe,
   setMeshWireframe,
   meshOpacity,
@@ -283,60 +298,64 @@ export function ViewportHeaderBar({
             </div>
           )}
 
-          <div className="header-divider" />
+          {!isAssemblyWorkspace && (
+            <>
+              <div className="header-divider" />
 
-          {/* Combined Snap Mode & Value Pill Group */}
-          <div className="header-pill-group snap-pill-group">
-            <button
-              type="button"
-              onClick={handleToggleSnapMode}
-              className="header-pill-btn snap-mode-btn"
-              title={`Snap Mode: ${snapMode === 'grid' ? 'Grid Snap' : 'DAE Mesh Snap'}. Click to switch to ${snapMode === 'grid' ? 'DAE Snap' : 'Grid Snap'}.`}
-            >
-              <SnapIcon
-                size={12}
-                active={
-                  (snapMode === 'grid' && internalGridSnap > 0) ||
-                  (snapMode === 'dae' && snapToMeshVertex)
-                }
-              />
-              <span className="snap-mode-label">{snapMode === 'grid' ? 'Grid' : 'DAE'}</span>
-            </button>
+              {/* Combined Snap Mode & Value Pill Group */}
+              <div className="header-pill-group snap-pill-group">
+                <button
+                  type="button"
+                  onClick={handleToggleSnapMode}
+                  className="header-pill-btn snap-mode-btn"
+                  title={`Snap Mode: ${snapMode === 'grid' ? 'Grid Snap' : 'DAE Mesh Snap'}. Click to switch to ${snapMode === 'grid' ? 'DAE Snap' : 'Grid Snap'}.`}
+                >
+                  <SnapIcon
+                    size={12}
+                    active={
+                      (snapMode === 'grid' && internalGridSnap > 0) ||
+                      (snapMode === 'dae' && snapToMeshVertex)
+                    }
+                  />
+                  <span className="snap-mode-label">{snapMode === 'grid' ? 'Grid' : 'DAE'}</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={snapMode === 'grid' ? cycleGridSnap : handleToggleDaeSnapValue}
-              className={`header-pill-btn snap-value-pill ${
-                (snapMode === 'grid' && internalGridSnap > 0) || (snapMode === 'dae' && snapToMeshVertex)
-                  ? 'active'
-                  : ''
-              }`}
-              title={
-                snapMode === 'grid'
-                  ? 'Grid Snap: Free, 0.05m, 0.1m, 0.25m, 0.5m. Click to cycle. [G]'
-                  : `DAE Mesh Snapping: ${snapToMeshVertex ? 'ON' : 'OFF'}. Click to toggle.`
-              }
-            >
-              <span>
-                {snapMode === 'grid'
-                  ? (internalGridSnap > 0 ? `${internalGridSnap}m` : 'Free')
-                  : (snapToMeshVertex ? 'ON' : 'OFF')}
-              </span>
-            </button>
-          </div>
+                <button
+                  type="button"
+                  onClick={snapMode === 'grid' ? cycleGridSnap : handleToggleDaeSnapValue}
+                  className={`header-pill-btn snap-value-pill ${
+                    (snapMode === 'grid' && internalGridSnap > 0) || (snapMode === 'dae' && snapToMeshVertex)
+                      ? 'active'
+                      : ''
+                  }`}
+                  title={
+                    snapMode === 'grid'
+                      ? 'Grid Snap: Free, 0.05m, 0.1m, 0.25m, 0.5m. Click to cycle. [G]'
+                      : `DAE Mesh Snapping: ${snapToMeshVertex ? 'ON' : 'OFF'}. Click to toggle.`
+                  }
+                >
+                  <span>
+                    {snapMode === 'grid'
+                      ? (internalGridSnap > 0 ? `${internalGridSnap}m` : 'Free')
+                      : (snapToMeshVertex ? 'ON' : 'OFF')}
+                  </span>
+                </button>
+              </div>
 
-          {/* Bilateral Symmetry (X-Mirror) */}
-          <div className="header-pill-group symmetry-pill-group">
-            <button
-              type="button"
-              onClick={() => onToggleSymmetry && onToggleSymmetry()}
-              className={`header-pill-btn ${symmetryEnabled ? 'active' : ''}`}
-              title={`Bilateral Left/Right Symmetry Mirroring (X-Axis): ${symmetryEnabled ? 'ON' : 'OFF'}`}
-            >
-              <SymmetryIcon size={13} active={Boolean(symmetryEnabled)} />
-              {!isCompactHeader && <span className="symmetry-label">X-Mirror</span>}
-            </button>
-          </div>
+              {/* Bilateral Symmetry (X-Mirror) */}
+              <div className="header-pill-group symmetry-pill-group">
+                <button
+                  type="button"
+                  onClick={() => onToggleSymmetry && onToggleSymmetry()}
+                  className={`header-pill-btn ${symmetryEnabled ? 'active' : ''}`}
+                  title={`Bilateral Left/Right Symmetry Mirroring (X-Axis): ${symmetryEnabled ? 'ON' : 'OFF'}`}
+                >
+                  <SymmetryIcon size={13} active={Boolean(symmetryEnabled)} />
+                  {!isCompactHeader && <span className="symmetry-label">X-Mirror</span>}
+                </button>
+              </div>
+            </>
+          )}
 
           {/* Beam Physics Preset Dropdown (when adding beams) */}
           {currentTool === 'addBeam' && (
@@ -643,122 +662,234 @@ export function ViewportHeaderBar({
 
             {showViewMenu && (
               <div
-                className="viewport-dropdown-menu"
+                className="viewport-dropdown-menu view-overlays-menu"
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
-                style={{ minWidth: 240 }}
+                style={{ minWidth: 292 }}
               >
-                <div className="dropdown-section-title">Display Overlays</div>
+                <div className="dropdown-section-title">Display &amp; Helpers</div>
+                <div className="view-popover-grid">
+                  <label className="dropdown-menu-item compact-check" title="Show vehicle forward (-Y) direction arrow">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(showFrontIndicator)}
+                      onChange={() => setShowFrontIndicator(v => !v)}
+                    />
+                    <span className="dropdown-item-label">Forward (-Y)</span>
+                  </label>
 
-                {onUpdateAppSettings && (
+                  <label className="dropdown-menu-item compact-check" title="Render JBeam nodes & beams through solid meshes and surfaces">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(xrayMode)}
+                      onChange={() => setXrayMode && setXrayMode(x => !x)}
+                    />
+                    <span className="dropdown-item-label">X-Ray</span>
+                  </label>
+
+                  <label className="dropdown-menu-item compact-check" title="Display surface normal direction arrows">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(showNormals)}
+                      onChange={() => setShowNormals(v => !v)}
+                    />
+                    <span className="dropdown-item-label">Tri Normals</span>
+                  </label>
+
+                  <label className="dropdown-menu-item compact-check" title="Color front faces blue and back-facing winding red">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(faceOrientation)}
+                      onChange={() => setFaceOrientation(v => !v)}
+                    />
+                    <span className="dropdown-item-label">Face Orient.</span>
+                  </label>
+
+                  {onUpdateAppSettings && (
+                    <label className="dropdown-menu-item compact-check" title="Show metric ground grid on Z=0">
+                      <input
+                        type="checkbox"
+                        checked={appSettings?.showGrid !== false}
+                        onChange={(e) => onUpdateAppSettings({ ...appSettings, showGrid: e.target.checked })}
+                      />
+                      <span className="dropdown-item-label">Grid</span>
+                    </label>
+                  )}
+
+                  {setShowAxes && (
+                    <label className="dropdown-menu-item compact-check" title="Show world origin XYZ axes triad">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(showAxes)}
+                        onChange={() => setShowAxes(a => !a)}
+                      />
+                      <span className="dropdown-item-label">Origin Axes</span>
+                    </label>
+                  )}
+
+                  <label className="dropdown-menu-item compact-check view-grid-span2" title="Highlight directly connected beams & neighbor nodes, dimming unconnected geometry (Alt+F)">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(focusConnectedTopology)}
+                      onChange={() => setFocusConnectedTopology(v => !v)}
+                    />
+                    <span className="dropdown-item-label">Focus Connected Topology (Alt+F)</span>
+                  </label>
+                </div>
+
+                {selectableFilter && setSelectableFilter && (
                   <>
-                    <div className="dropdown-section-title" style={{ marginTop: 2 }}>Geometry Style</div>
-                    <div style={{ padding: '2px 8px 6px' }}>
-                      <div className="settings-segmented" style={{ width: '100%', display: 'flex' }}>
-                        <button
-                          type="button"
-                          className={`settings-seg-btn ${(appSettings?.nodeShapeMode || '3d') === '3d' && (appSettings?.beamShapeMode || '3d') === '3d' ? 'active' : ''}`}
-                          style={{ flex: 1 }}
-                          onClick={() => onUpdateAppSettings({ ...appSettings, nodeShapeMode: '3d', beamShapeMode: '3d' })}
-                          title="Render unique 3D shapes for node types & profiled 3D tubes for beams"
-                        >
-                          3D Shapes
-                        </button>
-                        <button
-                          type="button"
-                          className={`settings-seg-btn ${appSettings?.nodeShapeMode === '2d' && appSettings?.beamShapeMode === '2d' ? 'active' : ''}`}
-                          style={{ flex: 1 }}
-                          onClick={() => onUpdateAppSettings({ ...appSettings, nodeShapeMode: '2d', beamShapeMode: '2d' })}
-                          title="Render uniform spheres & classic 1px 2D CAD lines"
-                        >
-                          2D Classic
-                        </button>
-                      </div>
-                    </div>
-                    <label className="dropdown-menu-item" title="Use distinct 3D shapes for each node physics role">
-                      <input
-                        type="checkbox"
-                        checked={(appSettings?.nodeShapeMode || '3d') === '3d'}
-                        onChange={(e) => onUpdateAppSettings({ ...appSettings, nodeShapeMode: e.target.checked ? '3d' : '2d' })}
-                      />
-                      <span className="dropdown-item-label">Node Type Shapes (3D)</span>
-                    </label>
-                    <label className="dropdown-menu-item" title="Render beams as 3D profiled tubes & segmented dashed support rods">
-                      <input
-                        type="checkbox"
-                        checked={(appSettings?.beamShapeMode || '3d') === '3d'}
-                        onChange={(e) => onUpdateAppSettings({ ...appSettings, beamShapeMode: e.target.checked ? '3d' : '2d' })}
-                      />
-                      <span className="dropdown-item-label">Beam Tubes (3D)</span>
-                    </label>
                     <div className="dropdown-menu-divider" />
+                    <div className="dropdown-section-title">Selectable In 3D</div>
+                    <div className="view-selectable-pills">
+                      {[
+                        { key: 'nodes', label: 'Nodes' },
+                        { key: 'beams', label: 'Beams' },
+                        { key: 'triangles', label: 'Tris' },
+                        { key: 'wheels', label: 'Wheels/Mech' }
+                      ].map(opt => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          className={`view-mini-pill ${selectableFilter[opt.key] !== false ? 'active' : ''}`}
+                          onClick={() => setSelectableFilter(prev => ({
+                            ...prev,
+                            [opt.key]: prev[opt.key] === false
+                          }))}
+                          title={`Toggle 3D click selection for ${opt.label}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </>
                 )}
 
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={visibility.labels}
-                    onChange={() => setVisibility(v => ({ ...v, labels: !v.labels }))}
-                  />
-                  <span className="dropdown-item-label">Node Name Labels</span>
-                </label>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={showFrontIndicator}
-                    onChange={() => setShowFrontIndicator(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Forward Direction (-Y)</span>
-                </label>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={showNormals}
-                    onChange={() => setShowNormals(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Surface Normal Vectors</span>
-                </label>
-
-                <label className="dropdown-menu-item">
-                  <input
-                    type="checkbox"
-                    checked={faceOrientation}
-                    onChange={() => setFaceOrientation(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Face Orientation (Blue/Red)</span>
-                </label>
-
-                <label className="dropdown-menu-item" title="Highlight directly connected beams & neighbor nodes, dimming unconnected vehicle geometry (Alt+F)">
-                  <input
-                    type="checkbox"
-                    checked={focusConnectedTopology}
-                    onChange={() => setFocusConnectedTopology(v => !v)}
-                  />
-                  <span className="dropdown-item-label">Focus Connected Topology (Alt+F)</span>
-                </label>
-
                 <div className="dropdown-menu-divider" />
-                <div className="dropdown-section-title">Viewport Background</div>
-                <div className="dropdown-bg-theme-pills">
-                  {Object.values(VIEWPORT_BG_PRESETS).map(preset => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`bg-theme-pill ${viewportBg === preset.id ? 'active' : ''}`}
-                      onClick={() => setViewportBg(preset.id)}
-                      title={preset.description}
-                    >
-                      <span className="bg-theme-color-dot" style={{ backgroundColor: preset.hex }} />
-                      <span className="bg-theme-label">{preset.label}</span>
-                      {viewportBg === preset.id && (
-                        <CheckIcon size={12} className="bg-theme-check-icon" />
-                      )}
-                    </button>
-                  ))}
+                <div className="dropdown-section-title">Size, Opacity &amp; Light</div>
+                <div className="view-slider-stack">
+                  {onUpdateAppSettings && (
+                    <>
+                      <div className="view-slider-row">
+                        <div className="view-slider-meta">
+                          <span>Node Size</span>
+                          <span>{Number(appSettings?.nodeScale ?? 1.0).toFixed(2)}x</span>
+                        </div>
+                        <input
+                          type="range"
+                          className="cad-range"
+                          min="0.4"
+                          max="2.5"
+                          step="0.05"
+                          value={appSettings?.nodeScale ?? 1.0}
+                          onChange={(e) => onUpdateAppSettings({ ...appSettings, nodeScale: parseFloat(e.target.value) })}
+                        />
+                      </div>
+
+                      <div className="view-slider-row">
+                        <div className="view-slider-meta">
+                          <span>Beam Width</span>
+                          <span>{Number(appSettings?.beamThickness ?? 1.0).toFixed(2)}x</span>
+                        </div>
+                        <input
+                          type="range"
+                          className="cad-range"
+                          min="0.5"
+                          max="3.0"
+                          step="0.1"
+                          value={appSettings?.beamThickness ?? 1.0}
+                          onChange={(e) => onUpdateAppSettings({ ...appSettings, beamThickness: parseFloat(e.target.value) })}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {setTriangleOpacity && (
+                    <div className="view-slider-row">
+                      <div className="view-slider-meta">
+                        <span>Triangle Opacity</span>
+                        <span>{Math.round((Number(triangleOpacity) || 0.32) * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        className="cad-range"
+                        min="0.04"
+                        max="0.9"
+                        step="0.02"
+                        value={triangleOpacity}
+                        onChange={(e) => setTriangleOpacity(parseFloat(e.target.value))}
+                      />
+                    </div>
+                  )}
+
+                  {setMeshOpacity && (
+                    <div className="view-slider-row">
+                      <div className="view-slider-meta">
+                        <span>Mesh Opacity</span>
+                        <span>{Math.round((Number(meshOpacity) ?? 0.45) * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        className="cad-range"
+                        min="0.05"
+                        max="1.0"
+                        step="0.05"
+                        value={meshOpacity}
+                        onChange={(e) => {
+                          setMeshOpacity(parseFloat(e.target.value));
+                          if (!meshVisible && setMeshVisible) setMeshVisible(true);
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {setLightIntensity && (
+                    <div className="view-slider-row">
+                      <div className="view-slider-meta">
+                        <span>Scene Light</span>
+                        <span>{Math.round((Number(lightIntensity) || 1.0) * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        className="cad-range"
+                        min="0.4"
+                        max="2.0"
+                        step="0.05"
+                        value={lightIntensity}
+                        onChange={(e) => setLightIntensity(parseFloat(e.target.value))}
+                      />
+                    </div>
+                  )}
                 </div>
+
+                {setLabelMode && (
+                  <>
+                    <div className="dropdown-menu-divider" />
+                    <div className="dropdown-section-title">Node Labels</div>
+                    <div className="settings-segmented" style={{ margin: '2px 8px 6px', display: 'flex' }}>
+                      {[
+                        { id: 'off', label: 'Off' },
+                        { id: 'hovered', label: 'Hover' },
+                        { id: 'selected', label: 'Selected' },
+                        { id: 'all', label: 'All' }
+                      ].map(opt => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`settings-seg-btn ${labelMode === opt.id ? 'active' : ''}`}
+                          style={{ flex: 1 }}
+                          onClick={() => {
+                            setLabelMode(opt.id);
+                            setVisibility(v => ({ ...v, labels: opt.id !== 'off' }));
+                          }}
+                          title={`Show node labels: ${opt.label}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
 
                 {(onOpenBlueprintModal || onOpenObjModal) && (
                   <>
@@ -863,12 +994,35 @@ export function ViewportHeaderBar({
                             type="button"
                             onClick={() => setMeshWireframe(w => !w)}
                             className={`header-pill-btn dae-pill-action ${meshWireframe ? 'active' : ''}`}
-                            title="Toggle Solid Surface vs Wireframe Cage"
+                            title="Toggle Wireframe Overlay"
                           >
                             <WireframeIcon size={12} />
-                            <span>{meshWireframe ? 'Wireframe' : 'Solid'}</span>
+                            <span>{meshWireframe ? 'Wire ON' : 'Wire OFF'}</span>
                           </button>
                         </div>
+
+                        {setMeshRenderMode && (
+                          <div className="dae-shading-pills" style={{ marginTop: 4 }}>
+                            {[
+                              { id: 'ghost', label: 'Ghost' },
+                              { id: 'shaded', label: 'Shaded' }
+                            ].map(modeOpt => (
+                              <button
+                                key={modeOpt.id}
+                                type="button"
+                                onClick={() => setMeshRenderMode(modeOpt.id)}
+                                className={`header-pill-btn dae-pill-action ${meshRenderMode === modeOpt.id ? 'active' : ''}`}
+                                title={
+                                  modeOpt.id === 'shaded'
+                                    ? 'BeamNG *.materials.json PBR + DDS textures + .pc paint'
+                                    : 'Adjustable opacity overlay (slide to 100% for solid)'
+                                }
+                              >
+                                <span>{modeOpt.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
 
                         <div className="dae-slider-row">
                           <div className="dae-slider-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -900,14 +1054,15 @@ export function ViewportHeaderBar({
                             onChange={(e) => {
                               setMeshOpacity(parseFloat(e.target.value));
                               if (!meshVisible) setMeshVisible(true);
+                              if (setMeshRenderMode && meshRenderMode !== 'ghost') setMeshRenderMode('ghost');
                             }}
                             className="cad-range dae-menu-opacity-slider"
                             style={{
                               '--range-pct': `${Math.max(0, Math.min(100, ((meshOpacity - 0.05) / 0.95) * 100))}%`,
-                              opacity: meshVisible ? 1 : 0.35,
+                              opacity: meshVisible ? (meshRenderMode === 'shaded' ? 0.55 : 1) : 0.35,
                               cursor: meshVisible ? 'pointer' : 'not-allowed'
                             }}
-                            title={meshVisible ? `Adjust Ghost Opacity (${Math.round(meshOpacity * 100)}%)` : 'Click Ghost Mesh to enable and adjust opacity'}
+                            title={meshVisible ? `Adjust Ghost Opacity (${Math.round(meshOpacity * 100)}% — 100% = solid)` : 'Click Ghost Mesh to enable and adjust opacity'}
                           />
                         </div>
 

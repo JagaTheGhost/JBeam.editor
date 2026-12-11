@@ -1,168 +1,254 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDownIcon, CheckIcon } from './Icons.jsx';
 
-export default function CustomSelect({
+function extractOptionsFromChildren(children) {
+  const flat = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === 'optgroup') {
+      const grpLabel = child.props.label || '';
+      React.Children.forEach(child.props.children, (sub) => {
+        if (React.isValidElement(sub) && sub.type === 'option') {
+          flat.push({
+            value: sub.props.value !== undefined ? String(sub.props.value) : String(sub.props.children ?? ''),
+            label: sub.props.children ?? sub.props.value ?? '',
+            sublabel: '',
+            group: grpLabel,
+            disabled: Boolean(sub.props.disabled)
+          });
+        }
+      });
+    } else if (child.type === 'option') {
+      flat.push({
+        value: child.props.value !== undefined ? String(child.props.value) : String(child.props.children ?? ''),
+        label: child.props.children ?? child.props.value ?? '',
+        sublabel: '',
+        group: '',
+        disabled: Boolean(child.props.disabled)
+      });
+    }
+  });
+  return flat;
+}
+
+/**
+ * Shared theme-matched CustomSelect dropdown component (replaces native OS <select> menus).
+ * Accepts either `options` array OR standard `<option>` / `<optgroup>` children, and emits `val` (string).
+ */
+export function CustomSelect({
   value,
-  options = [], // [{ value, label, sublabel }] or strings
-  onChange,
-  placeholder = '-- Select --',
+  defaultValue = '',
+  name = undefined,
+  id = undefined,
+  onChange = null,
+  options = null,
+  children = null,
+  placeholder = 'Select...',
+  prefixLabel = null,
   className = '',
-  title = '',
-  searchable = true,
+  style = null,
+  title = undefined,
+  disabled = false,
   compact = false,
-  disabled = false
+  searchable = true
 }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [filterText, setFilterText] = useState('');
-  const [dropUp, setDropUp] = useState(false);
+  const isControlled = value !== undefined;
+  const [internalVal, setInternalVal] = useState(String(defaultValue ?? ''));
+  const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [menuPos, setMenuPos] = useState({ left: 0, top: 0, width: 180, flipUp: false });
   const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
   const searchInputRef = useRef(null);
 
-  // Normalize options to { value, label, sublabel }
-  const normalizedOptions = useMemo(() => {
-    return (options || []).map(opt => {
-      if (typeof opt === 'string' || typeof opt === 'number') {
-        return { value: opt, label: String(opt), sublabel: '' };
-      }
-      if (opt && typeof opt === 'object') {
-        return {
-          value: opt.value !== undefined ? opt.value : (opt.name || opt.fileName || String(opt)),
-          label: opt.label || opt.name || opt.configurationName || opt.fileName || String(opt.value || opt),
-          sublabel: opt.sublabel || (opt.fileName && opt.configurationName ? opt.fileName : '')
-        };
-      }
-      return { value: '', label: '', sublabel: '' };
-    });
-  }, [options]);
-
-  const selectedOption = useMemo(() => {
-    return normalizedOptions.find(o => String(o.value) === String(value));
-  }, [normalizedOptions, value]);
-
-  // Outside click & escape listeners
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('pointerdown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
-
-  // Drop-up calculation based on available screen space
-  useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      if (spaceBelow < 220 && spaceAbove > spaceBelow) {
-        setDropUp(true);
-      } else {
-        setDropUp(false);
-      }
+  const items = useMemo(() => {
+    if (Array.isArray(options)) {
+      return options.map(o =>
+        typeof o === 'string'
+          ? { value: o, label: o, sublabel: '', group: '', disabled: false }
+          : {
+              value: o.value !== undefined ? String(o.value) : '',
+              label: o.label ?? o.value ?? '',
+              sublabel: o.sublabel || '',
+              group: o.group || '',
+              disabled: Boolean(o.disabled)
+            }
+      );
     }
-  }, [isOpen]);
+    return extractOptionsFromChildren(children);
+  }, [options, children]);
 
-  // Focus search input on open
-  useEffect(() => {
-    if (isOpen && searchable && normalizedOptions.length > 7 && searchInputRef.current) {
-      searchInputRef.current.focus();
-    }
-    if (!isOpen) {
-      setFilterText('');
-    }
-  }, [isOpen, searchable, normalizedOptions.length]);
+  const rawCur = isControlled ? value : internalVal;
+  const strValue = rawCur !== undefined && rawCur !== null ? String(rawCur) : '';
+  const selectedOption = items.find(it => it.value === strValue) || null;
 
-  const filteredOptions = useMemo(() => {
-    if (!filterText) return normalizedOptions;
-    const lower = filterText.toLowerCase();
-    return normalizedOptions.filter(
-      o => o.label.toLowerCase().includes(lower) || (o.sublabel && o.sublabel.toLowerCase().includes(lower))
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(it =>
+      String(it.label).toLowerCase().includes(q) ||
+      String(it.value).toLowerCase().includes(q) ||
+      String(it.sublabel || '').toLowerCase().includes(q)
     );
-  }, [normalizedOptions, filterText]);
+  }, [items, searchQuery]);
 
-  const displayTitle = title || (selectedOption ? selectedOption.label : placeholder);
+  const showSearch = searchable !== false && items.length > 7;
+
+  const updatePosition = useCallback(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const minW = Math.max(rect.width, compact ? 150 : 190);
+    const maxW = Math.min(Math.max(minW, 280), window.innerWidth - 16);
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const flipUp = spaceBelow < 220 && rect.top > 230;
+    setMenuPos({
+      left: Math.min(rect.left, Math.max(8, window.innerWidth - minW - 8)),
+      top: flipUp ? rect.top - 4 : rect.bottom + 4,
+      width: minW,
+      maxWidth: maxW,
+      flipUp
+    });
+  }, [compact]);
+
+  useEffect(() => {
+    if (!open) {
+      setSearchQuery('');
+      return;
+    }
+    updatePosition();
+    if (showSearch) {
+      setTimeout(() => searchInputRef.current?.focus(), 10);
+    }
+    const onDocDown = (e) => {
+      if (containerRef.current?.contains(e.target) || menuRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const onReposition = () => updatePosition();
+    document.addEventListener('pointerdown', onDocDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDocDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
+    };
+  }, [open, updatePosition, showSearch]);
+
+  const handleSelect = (opt) => {
+    if (opt.disabled) return;
+    if (!isControlled) setInternalVal(opt.value);
+    setOpen(false);
+    onChange?.(opt.value);
+  };
+
+  let lastGroup = null;
 
   return (
     <div
-      className={`bng-custom-select-container ${isOpen ? 'is-open' : ''} ${compact ? 'is-compact' : ''} ${disabled ? 'is-disabled' : ''} ${className}`}
       ref={containerRef}
-      title={displayTitle}
+      style={style || undefined}
+      className={`bng-custom-select-container ${compact ? 'is-compact' : ''} ${open ? 'is-open' : ''} ${className}`}
     >
+      {name && <input type="hidden" id={id} name={name} value={strValue} />}
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
+        title={title}
         className="bng-custom-select-trigger"
-        onClick={() => !disabled && setIsOpen(prev => !prev)}
+        onClick={() => {
+          if (!disabled) setOpen(prev => !prev);
+        }}
+        aria-haspopup="listbox"
+        aria-expanded={open}
       >
+        {prefixLabel && <span className="bng-custom-select-prefix">{prefixLabel}</span>}
         <span className={`bng-custom-select-label ${!selectedOption ? 'placeholder' : ''}`}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
-        <ChevronDownIcon size={12} className={`bng-custom-select-chevron ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDownIcon size={11} className={`bng-custom-select-chevron ${open ? 'rotate-180' : ''}`} />
       </button>
 
-      {isOpen && (
+      {open && typeof document !== 'undefined' && createPortal(
         <div
-          className={`bng-custom-select-dropdown ${dropUp ? 'drop-up' : ''}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
+          ref={menuRef}
+          role="listbox"
+          className={`bng-custom-select-dropdown bng-custom-select-portal ${menuPos.flipUp ? 'drop-up' : ''}`}
+          style={{
+            position: 'fixed',
+            left: `${menuPos.left}px`,
+            top: `${menuPos.top}px`,
+            width: 'max-content',
+            minWidth: `${menuPos.width}px`,
+            maxWidth: `${menuPos.maxWidth}px`,
+            bottom: 'auto',
+            transform: menuPos.flipUp ? 'translateY(-100%)' : 'none'
+          }}
         >
-          {searchable && normalizedOptions.length > 7 && (
+          {showSearch && (
             <div className="bng-custom-select-search-box">
               <input
                 ref={searchInputRef}
                 type="text"
-                value={filterText}
-                onChange={e => setFilterText(e.target.value)}
-                onKeyDown={e => e.stopPropagation()}
-                placeholder="Filter options..."
                 className="bng-custom-select-search-input"
-                onClick={e => e.stopPropagation()}
+                placeholder="Search options..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onClick={(e) => e.stopPropagation()}
               />
             </div>
           )}
 
           <div className="bng-custom-select-items-list">
-            {filteredOptions.length > 0 ? (
-              filteredOptions.map((opt, idx) => {
-                const isSelected = String(opt.value) === String(value);
+            {filteredItems.length === 0 ? (
+              <div className="bng-custom-select-empty">No options found</div>
+            ) : (
+              filteredItems.map((opt, idx) => {
+                const showGroupHeader = opt.group && opt.group !== lastGroup;
+                lastGroup = opt.group;
+                const isSelected = opt.value === strValue;
                 return (
-                  <div
-                    key={`${opt.value}-${idx}`}
-                    className={`bng-custom-select-item ${isSelected ? 'active' : ''}`}
-                    title={opt.label}
-                    onClick={() => {
-                      if (onChange) onChange(opt.value);
-                      setIsOpen(false);
-                    }}
-                  >
-                    <div className="bng-custom-select-item-text">
-                      <span className="bng-custom-select-item-title">{opt.label}</span>
-                      {opt.sublabel && <span className="bng-custom-select-item-sub">{opt.sublabel}</span>}
+                  <React.Fragment key={`${opt.value}:${idx}`}>
+                    {showGroupHeader && (
+                      <div className="bng-custom-select-group">{opt.group}</div>
+                    )}
+                    <div
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`bng-custom-select-item ${isSelected ? 'active' : ''} ${opt.disabled ? 'is-disabled' : ''}`}
+                      onClick={() => handleSelect(opt)}
+                    >
+                      <div className="bng-custom-select-item-text">
+                        <span className="bng-custom-select-item-title">{opt.label}</span>
+                        {opt.sublabel && opt.sublabel !== opt.label && (
+                          <span className="bng-custom-select-item-sub">{opt.sublabel}</span>
+                        )}
+                      </div>
+                      {isSelected && (
+                        <CheckIcon size={11} className="bng-custom-select-item-check" />
+                      )}
                     </div>
-                    {isSelected && <span className="bng-custom-select-item-check"><CheckIcon size={12} /></span>}
-                  </div>
+                  </React.Fragment>
                 );
               })
-            ) : (
-              <div className="bng-custom-select-empty">No matching options</div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
 }
+
+export default CustomSelect;

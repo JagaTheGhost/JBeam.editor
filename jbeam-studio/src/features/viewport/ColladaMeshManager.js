@@ -1,27 +1,44 @@
 /**
  * Collada Visual Mesh (.dae) Manager for JBeam Studio
  * Loads, styles, and aligns 3D vehicle visual meshes with JBeam physics structures.
+ * Uses pure-JS Z-up DAE parsing (with Web Worker off-thread support) instead of Three.js ColladaLoader.
  */
 import * as THREE from 'three';
-import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
+import { beamngToThree } from './coordinateUtils.js';
+import { flexbodyQuatToThree } from '../jbeam/triggersMath.js';
+import { buildAllDaeMeshes } from './daeParser.js';
+
+function normalizeSubmeshName(str) {
+  if (!str) return '';
+  return String(str)
+    .trim()
+    .toLowerCase()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/\.\d+$/, '')
+    .replace(/_lod\d+$/i, '');
+}
 
 export class VisualMeshManager {
   constructor() {
-    const loadingManager = new THREE.LoadingManager();
-    loadingManager.onError = () => {}; // suppress missing texture 404s
-    this.loader = new ColladaLoader(loadingManager);
     this.meshGroup = new THREE.Group();
     this.meshGroup.name = 'jbeam_visual_mesh_overlay';
-    // BeamNG DAE models are exported with -Y Front, +Z Up.
-    // Three.js ColladaLoader converts Z-UP by rotating around X by -90 deg.
-    // Setting meshGroup.rotation.y = Math.PI completes the transformation to:
-    // (X_dae, Y_dae, Z_dae) -> (-X_dae, Z_dae, Y_dae), which aligns 1:1 with beamngToThree.
+    // BeamNG DAE models (baked to BeamNG Z-up by daeParser) align 1:1 with beamngToThree(bx, by, bz) = (-bx, bz, by)
+    // via modelScene.rotation.x = -Math.PI / 2 combined with meshGroup.rotation.y = Math.PI.
     this.meshGroup.rotation.y = Math.PI;
     this.currentMesh = null;
     this.loadedModels = new Map(); // fileName -> THREE.Group (model scene)
+    this.flexInstanceGroup = new THREE.Group();
+    this.flexInstanceGroup.name = 'jbeam_flexbody_instances';
+    // Cancel meshGroup.rotation.y = Math.PI so flexInstanceGroup operates in (-x, z, y) Three.js world space
+    this.flexInstanceGroup.rotation.y = Math.PI;
+    this.flexInstanceMeshes = [];
+    this.flexInstanceSig = '';
     this.opacity = 0.45;
     this.isVisible = true;
     this.isWireframe = false;
+    this.renderMode = 'ghost'; // 'ghost' | 'shaded'
+    this.shadingManager = null;
+    this.materialOverrides = new Map();
     this.materials = [];
     this.allMeshes = [];
     this.submeshMap = new Map();
@@ -30,6 +47,138 @@ export class VisualMeshManager {
     this.totalVertices = 0;
     this.totalTriangles = 0;
     this.highlightedSubmesh = null;
+    this._worker = null;
+    this._workerReqId = 0;
+  }
+
+  _getWorker() {
+    if (typeof Worker === 'undefined') return null;
+    if (!this._worker) {
+      try {
+        this._worker = new Worker(new URL('./dae.worker.js', import.meta.url), { type: 'module' });
+      } catch {
+        this._worker = null;
+      }
+    }
+    return this._worker;
+  }
+
+  _ingestParsedDaeMeshes(meshes, fileName, options = {}) {
+    const baseColor = options.color || 0x8ea2b0;
+    const isOpaqueGhost = this.opacity >= 0.99;
+
+    const modelScene = new THREE.Group();
+    modelScene.name = `collada_vehicle_scene_${fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    // Rotate BeamNG Z-up (+Z up, -Y front) into Three.js before meshGroup.rotation.y = Math.PI -> (-x, z, y)
+    modelScene.rotation.x = -Math.PI / 2;
+
+    for (const dm of meshes) {
+      if (!dm || !dm.pos || dm.pos.length === 0) continue;
+      const meshName = dm.name || `mesh_${this.materials.length}`;
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(dm.pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(dm.nrm, 3));
+
+      const uv0 = dm.uv ? new THREE.BufferAttribute(dm.uv, 2) : null;
+      const uv1 = dm.uv2 ? new THREE.BufferAttribute(dm.uv2, 2) : uv0;
+      if (uv0) {
+        g.setAttribute('uv', uv0);
+        g.setAttribute('luv0', uv0);
+      }
+      if (uv1) {
+        g.setAttribute('uv1', uv1);
+        g.setAttribute('luv1', uv1);
+      }
+
+      const vertCount = dm.pos.length / 3;
+      g.setAttribute('lhas1', new THREE.BufferAttribute(new Float32Array(vertCount).fill(dm.uv2 ? 1 : 0), 1));
+      const colAttr = new THREE.BufferAttribute(dm.col || new Float32Array(dm.pos.length).fill(1), 3);
+      g.setAttribute('color', colAttr);
+      g.setAttribute('lcol', colAttr);
+
+      const matNames = [];
+      for (let k = 0; k < dm.groups.length; k++) {
+        const gr = dm.groups[k];
+        g.addGroup(gr.start, gr.count, k);
+        matNames.push(gr.material || '');
+      }
+      g.userData = { ...(g.userData || {}), uvPreparedForBeamng: true };
+
+      const ghostMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: 0.4,
+        metalness: 0.2,
+        transparent: !isOpaqueGhost,
+        opacity: this.opacity,
+        depthWrite: isOpaqueGhost,
+        side: THREE.DoubleSide,
+        wireframe: this.isWireframe
+      });
+      this.materials.push(ghostMat);
+
+      const mesh = new THREE.Mesh(g, ghostMat);
+      mesh.name = meshName;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.userData = {
+        daeFileName: fileName,
+        originalMaterialNames: matNames.length > 0 ? matNames : [''],
+        ghostMaterial: ghostMat
+      };
+
+      modelScene.add(mesh);
+      this.allMeshes.push(mesh);
+
+      if (!this.submeshMap.has(meshName)) {
+        this.submeshMap.set(meshName, mesh);
+      }
+      if (!this.submeshNames.includes(meshName)) {
+        this.submeshNames.push(meshName);
+      }
+
+      const submeshVerts = vertCount;
+      const submeshTris = Math.round(vertCount / 3);
+      this.totalVertices += submeshVerts;
+      this.totalTriangles += submeshTris;
+
+      let bbox = null;
+      try {
+        g.computeBoundingBox();
+        if (g.boundingBox) {
+          const b = g.boundingBox;
+          bbox = {
+            min: { x: b.min.x, y: b.min.y, z: b.min.z },
+            max: { x: b.max.x, y: b.max.y, z: b.max.z },
+            size: {
+              x: Math.abs(b.max.x - b.min.x),
+              y: Math.abs(b.max.y - b.min.y),
+              z: Math.abs(b.max.z - b.min.z)
+            },
+            center: {
+              x: (b.min.x + b.max.x) / 2,
+              y: (b.min.y + b.max.y) / 2,
+              z: (b.min.z + b.max.z) / 2
+            }
+          };
+        }
+      } catch {
+        /* ignore bbox errors */
+      }
+
+      this.submeshDetails.set(meshName, {
+        name: meshName,
+        vertices: submeshVerts,
+        triangles: submeshTris,
+        daeFile: fileName,
+        bbox
+      });
+    }
+
+    this.loadedModels.set(fileName, modelScene);
+    this.currentMesh = options.append ? this.meshGroup : modelScene;
+    this.meshGroup.add(modelScene);
+    this.meshGroup.visible = this.isVisible;
   }
 
   /**
@@ -50,148 +199,12 @@ export class VisualMeshManager {
     this.isWireframe = Boolean(options.wireframe);
     const fileName = options.fileName || (typeof basePath === 'string' && basePath.endsWith('.dae') ? basePath.split(/[\\/]/).pop() : 'model.dae');
 
-    const origWarn = console.warn;
     try {
-      // Suppress harmless missing texture warnings (ghost overlays use custom solid/translucent shader materials)
-      console.warn = (...args) => {
-        if (typeof args[0] === 'string' && (
-          args[0].includes('ColladaLoader: Couldn\'t find image') ||
-          args[0].includes('ColladaLoader: Couldn\'t create texture') ||
-          args[0].includes('Z-UP coordinate system')
-        )) {
-          return;
-        }
-        origWarn.apply(console, args);
-      };
-
-      const collada = this.loader.parse(daeContent, basePath);
-      if (!collada || !collada.scene) {
-        throw new Error('Invalid Collada scene graph returned');
+      if (typeof daeContent !== 'string' || !daeContent.trim()) {
+        throw new Error('Empty Collada content');
       }
-
-      const modelScene = collada.scene;
-      modelScene.name = `collada_vehicle_scene_${fileName.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-
-      this.currentMesh = isAppend ? this.meshGroup : modelScene;
-      this.loadedModels.set(fileName, modelScene);
-
-      // Style all visual meshes with ghost transparency for physics alignment
-      const baseColor = options.color || 0x8ea2b0;
-
-      modelScene.traverse((child) => {
-        // Register any named Collada node in submeshNames and submeshMap (includes Groups and Lines)
-        const rawNodeName = (child.name || '').trim();
-        if (rawNodeName && !rawNodeName.startsWith('collada_') && rawNodeName !== 'Scene') {
-          if (!this.submeshNames.includes(rawNodeName)) {
-            this.submeshNames.push(rawNodeName);
-          }
-          if (!this.submeshMap.has(rawNodeName)) {
-            this.submeshMap.set(rawNodeName, child);
-          }
-        }
-
-        if (child.isLine || child.isLineSegments) {
-          // CAD helper lines, curve references, and template outlines in .dae files.
-          // BeamNG vehicle physics and visual flexbodies strictly use 3D triangle meshes;
-          // raw <lines> in .dae files are not rendered in BeamNG.
-          // Hide them by default so they never float as disconnected white wire fragments in 3D space,
-          // while keeping them registered so they are properly managed.
-          child.visible = false;
-          child.userData.daeFileName = fileName;
-          child.userData.isHelperLine = true;
-          this.allMeshes.push(child);
-          return;
-        }
-
-        if (child.isMesh) {
-          child.castShadow = false;
-          child.receiveShadow = false;
-          child.userData.daeFileName = fileName;
-
-          const ghostMat = new THREE.MeshStandardMaterial({
-            color: baseColor,
-            roughness: 0.4,
-            metalness: 0.2,
-            transparent: true,
-            opacity: this.opacity,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            wireframe: this.isWireframe
-          });
-
-          this.materials.push(ghostMat);
-          this.allMeshes.push(child);
-          child.material = ghostMat;
-
-          // If child name is empty or default, inherit from parent group name
-          let meshName = rawNodeName;
-          if (!meshName || meshName.startsWith('mesh_')) {
-            const parentName = (child.parent?.name || '').trim();
-            if (parentName && !parentName.startsWith('collada_') && parentName !== 'Scene') {
-              meshName = parentName;
-            } else {
-              meshName = `mesh_${this.materials.length}`;
-            }
-          }
-          child.name = meshName;
-          this.submeshMap.set(meshName, child);
-          if (!this.submeshNames.includes(meshName)) {
-            this.submeshNames.push(meshName);
-          }
-
-          let submeshVerts = 0;
-          let submeshTris = 0;
-          let bbox = null;
-          if (child.geometry) {
-            const posAttr = child.geometry.attributes?.position;
-            if (posAttr) {
-              submeshVerts = posAttr.count;
-              this.totalVertices += submeshVerts;
-            }
-            if (child.geometry.index) {
-              submeshTris = child.geometry.index.count / 3;
-              this.totalTriangles += submeshTris;
-            } else if (posAttr) {
-              submeshTris = posAttr.count / 3;
-              this.totalTriangles += submeshTris;
-            }
-
-            try {
-              child.geometry.computeBoundingBox();
-              if (child.geometry.boundingBox) {
-                const b = child.geometry.boundingBox;
-                bbox = {
-                  min: { x: b.min.x, y: b.min.y, z: b.min.z },
-                  max: { x: b.max.x, y: b.max.y, z: b.max.z },
-                  size: {
-                    x: Math.abs(b.max.x - b.min.x),
-                    y: Math.abs(b.max.y - b.min.y),
-                    z: Math.abs(b.max.z - b.min.z)
-                  },
-                  center: {
-                    x: (b.min.x + b.max.x) / 2,
-                    y: (b.min.y + b.max.y) / 2,
-                    z: (b.min.z + b.max.z) / 2
-                  }
-                };
-              }
-            } catch (_) {
-              // Ignore bbox calculation error
-            }
-          }
-
-          this.submeshDetails.set(meshName, {
-            name: meshName,
-            vertices: submeshVerts,
-            triangles: Math.round(submeshTris),
-            daeFile: fileName,
-            bbox
-          });
-        }
-      });
-
-      this.meshGroup.add(modelScene);
-      this.meshGroup.visible = this.isVisible;
+      const { meshes } = buildAllDaeMeshes(daeContent, false);
+      this._ingestParsedDaeMeshes(meshes, fileName, options);
 
       return {
         success: true,
@@ -209,9 +222,86 @@ export class VisualMeshManager {
         success: false,
         error: err.message
       };
-    } finally {
-      console.warn = origWarn;
     }
+  }
+
+  /**
+   * Offloads Collada (.dae) parsing to a Web Worker in browser/Electron environments,
+   * falling back to synchronous parsing in headless environments.
+   */
+  async loadMultipleAsync(fileList, basePath = '', options = {}) {
+    const worker = this._getWorker();
+    if (!worker) {
+      return this.loadMultipleFromText(fileList, basePath, options);
+    }
+
+    this.clear();
+    if (!Array.isArray(fileList) || fileList.length === 0) {
+      return {
+        success: true,
+        meshGroup: this.meshGroup,
+        meshCount: 0,
+        submeshNames: [],
+        submeshDetails: {},
+        totalVertices: 0,
+        totalTriangles: 0,
+        loadedFilesCount: 0
+      };
+    }
+
+    const targetOpacity = options.opacity !== undefined ? options.opacity : this.opacity;
+    this.opacity = targetOpacity;
+    this.isWireframe = Boolean(options.wireframe);
+
+    const parseInWorker = (text) => new Promise((resolve, reject) => {
+      const id = ++this._workerReqId;
+      const onMsg = (ev) => {
+        if (ev.data?.id !== id) return;
+        cleanup();
+        if (ev.data.error) reject(new Error(ev.data.error));
+        else resolve(ev.data);
+      };
+      const onErr = (err) => {
+        cleanup();
+        reject(err);
+      };
+      const cleanup = () => {
+        worker.removeEventListener('message', onMsg);
+        worker.removeEventListener('error', onErr);
+      };
+      worker.addEventListener('message', onMsg);
+      worker.addEventListener('error', onErr);
+      worker.postMessage({ id, type: 'buildAll', text, local: false });
+    });
+
+    let loadedCount = 0;
+    const errors = [];
+    for (let i = 0; i < fileList.length; i++) {
+      const item = fileList[i];
+      const content = typeof item === 'string' ? item : item?.content;
+      const fileName = (typeof item === 'object' ? (item.fileName || item.name) : null) || `model_${i + 1}.dae`;
+      if (!content || typeof content !== 'string') continue;
+
+      try {
+        const res = await parseInWorker(content);
+        this._ingestParsedDaeMeshes(res.meshes || [], fileName, { ...options, fileName, append: true });
+        loadedCount++;
+      } catch (err) {
+        errors.push(`${fileName}: ${err?.message || err}`);
+      }
+    }
+
+    return {
+      success: loadedCount > 0,
+      meshGroup: this.meshGroup,
+      meshCount: this.materials.length,
+      submeshNames: this.submeshNames,
+      submeshDetails: Object.fromEntries(this.submeshDetails.entries()),
+      totalVertices: this.totalVertices,
+      totalTriangles: Math.round(this.totalTriangles),
+      loadedFilesCount: loadedCount,
+      errors: errors.length > 0 ? errors : undefined
+    };
   }
 
   /**
@@ -280,6 +370,7 @@ export class VisualMeshManager {
    */
   setOpacity(opacity) {
     this.opacity = Math.max(0.01, Math.min(1, opacity));
+    if (this.renderMode !== 'ghost') return;
     const isSolid = this.opacity >= 0.99;
     for (const mat of this.materials) {
       mat.opacity = this.opacity;
@@ -290,6 +381,56 @@ export class VisualMeshManager {
         mat.transparent = !isSolid;
         mat.depthWrite = isSolid;
         mat.needsUpdate = true;
+      }
+    }
+  }
+
+  /**
+   * Switches visual mesh render mode between 'ghost' (adjustable opacity up to 100% solid)
+   * and 'shaded' (BeamNG *.materials.json PBR + DDS textures + .pc paints).
+   * @param {'ghost'|'shaded'} mode
+   * @param {import('./shadingManager.js').ShadingManager|null} [shadingManager]
+   * @param {Map<string, Map<string, string>>|null} [materialOverrides]
+   */
+  setRenderMode(mode = 'ghost', shadingManager = null, materialOverrides = null) {
+    const nextMode = mode === 'shaded' ? 'shaded' : 'ghost';
+    this.renderMode = nextMode;
+    if (shadingManager) this.shadingManager = shadingManager;
+    if (materialOverrides instanceof Map) this.materialOverrides = materialOverrides;
+
+    const allRenderedMeshes = [...this.allMeshes, ...this.flexInstanceMeshes];
+    for (const mesh of allRenderedMeshes) {
+      if (!mesh || mesh.userData?.isHelperLine) continue;
+      const ghostMat = mesh.userData?.ghostMaterial;
+      if (!ghostMat) continue;
+
+      if (nextMode === 'shaded' && this.shadingManager) {
+        const names = mesh.userData?.originalMaterialNames || [''];
+        const normMesh = (mesh.name || '').trim().toLowerCase();
+        const ov = mesh.userData?.instanceMaterialOverride || this.materialOverrides?.get?.(normMesh) || null;
+        if (names.length > 1) {
+          const mats = names.map(n => {
+            const m = this.shadingManager.getMaterial(n, ov);
+            if (m && m.wireframe !== undefined) m.wireframe = this.isWireframe;
+            return m;
+          });
+          mesh.material = mats;
+        } else {
+          const m = this.shadingManager.getMaterial(names[0], ov);
+          if (m && m.wireframe !== undefined) m.wireframe = this.isWireframe;
+          mesh.material = m;
+        }
+      } else {
+        const isOpaque = this.opacity >= 0.99;
+        mesh.material = ghostMat;
+        ghostMat.color.setHex(0x8ea2b0);
+        ghostMat.roughness = 0.4;
+        ghostMat.metalness = 0.2;
+        ghostMat.opacity = this.opacity;
+        ghostMat.transparent = !isOpaque;
+        ghostMat.depthWrite = isOpaque;
+        ghostMat.wireframe = this.isWireframe;
+        ghostMat.needsUpdate = true;
       }
     }
   }
@@ -325,6 +466,18 @@ export class VisualMeshManager {
       mat.wireframe = this.isWireframe;
       mat.needsUpdate = true;
     }
+    if (this.renderMode === 'shaded') {
+      for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
+        if (!mesh || mesh.userData?.isHelperLine || !mesh.material) continue;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (m && m.wireframe !== undefined && m.wireframe !== this.isWireframe) {
+            m.wireframe = this.isWireframe;
+            m.needsUpdate = true;
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -346,43 +499,49 @@ export class VisualMeshManager {
    * Filters submeshes so that only matching submeshes are visible in 3D.
    * If allowedNames is null, undefined, or empty (and not forceExplicit), ALL submeshes are visible.
    * If forceExplicit is true, only explicitly matching submeshes are visible (empty set = 0 visible).
-   * Matching supports BeamNG flexbody conventions, Blender duplicate (.001) suffixes, and LOD suffixes.
+   * Matching supports BeamNG flexbody conventions, duplicate (.001) suffixes, and LOD suffixes.
    * @param {string[]|Set<string>|null} allowedNames
    * @param {boolean} forceExplicit
    * @returns {number} count of visible matching submeshes
    */
   filterSubmeshes(allowedNames, forceExplicit = false) {
+    const meshes = [...this.allMeshes, ...this.flexInstanceMeshes];
     if (!allowedNames || (Array.isArray(allowedNames) && allowedNames.length === 0) || (allowedNames instanceof Set && allowedNames.size === 0)) {
       if (forceExplicit) {
-        for (const mesh of this.allMeshes) {
+        for (const mesh of meshes) {
           mesh.visible = false;
         }
         return 0;
       }
-      for (const mesh of this.allMeshes) {
-        mesh.visible = true;
+      let count = 0;
+      for (const mesh of meshes) {
+        if (!mesh.userData?.isHelperLine && (mesh.userData?.isFlexInstance || !mesh.userData?.replacedByFlexInstances)) {
+          mesh.visible = true;
+          count++;
+        } else {
+          mesh.visible = false;
+        }
       }
-      return this.allMeshes.length;
+      return count;
     }
 
     const normalizedTargets = new Set();
     const rawList = Array.isArray(allowedNames) ? allowedNames : Array.from(allowedNames);
     for (const n of rawList) {
-      if (!n) continue;
-      const clean = String(n).trim().toLowerCase()
-        .replace(/^['"]|['"]$/g, '')
-        .replace(/\.\d+$/, '')
-        .replace(/_lod\d+$/i, '');
+      const clean = normalizeSubmeshName(n);
       if (clean) normalizedTargets.add(clean);
     }
 
     let matchCount = 0;
-    for (const mesh of this.allMeshes) {
+    for (const mesh of meshes) {
+      if (mesh.userData?.isHelperLine || (!mesh.userData?.isFlexInstance && mesh.userData?.replacedByFlexInstances)) {
+        mesh.visible = false;
+        continue;
+      }
+
       const candidateNames = [];
       if (mesh.name) candidateNames.push(mesh.name);
 
-      // Only search immediate parent group if it is a specific assembly (e.g. mirror group, door latch)
-      // Never include whole-vehicle roots or scenes which would match every part!
       let p = mesh.parent;
       while (p && p !== this.meshGroup && !p.name?.startsWith('collada_vehicle_scene')) {
         const pName = (p.name || '').trim();
@@ -394,24 +553,16 @@ export class VisualMeshManager {
 
       let matches = false;
       for (const rawCandidate of candidateNames) {
-        const name = (rawCandidate || '').trim();
-        const lowerName = name.toLowerCase();
-        const normName = lowerName.replace(/\.\d+$/, '').replace(/_lod\d+$/i, '');
+        const lowerName = (rawCandidate || '').trim().toLowerCase();
+        const normName = normalizeSubmeshName(lowerName);
 
-        // Direct exact match
         if (normalizedTargets.has(lowerName) || normalizedTargets.has(normName)) {
           matches = true;
           break;
         }
 
-        // Handle common BeamNG submesh naming conventions (e.g. submesh is door_fl_glass and target is door_fl)
         for (const target of normalizedTargets) {
-          if (normName === target || normName.startsWith(target + '_') || normName.startsWith(target + '.')) {
-            matches = true;
-            break;
-          }
-          // Also match when submesh has vehicle prefix (e.g. percheron_door_fl matches target door_fl)
-          if (normName.endsWith('_' + target)) {
+          if (normName === target || normName.startsWith(target + '_') || normName.startsWith(target + '.') || normName.endsWith('_' + target)) {
             matches = true;
             break;
           }
@@ -419,21 +570,13 @@ export class VisualMeshManager {
         if (matches) break;
       }
 
-      if (mesh.userData?.isHelperLine) {
-        mesh.visible = false;
-      } else {
-        mesh.visible = matches;
-        if (matches) matchCount++;
-      }
+      mesh.visible = matches;
+      if (matches) matchCount++;
     }
 
-    // Safety fallback: If 0 meshes matched the active part filter (e.g. untitled.jbeam,
-    // empty document, or newly scaffolded part with 0 flexbodies defined), do NOT blank out the vehicle!
-    // Show all body meshes so the user can see their model and use DAE Snap to author nodes.
-    // (Disabled if forceExplicit is true, where user explicitly chose 0 spawned meshes)
-    if (!forceExplicit && matchCount === 0 && this.allMeshes.length > 0) {
-      for (const mesh of this.allMeshes) {
-        if (!mesh.userData?.isHelperLine) {
+    if (!forceExplicit && matchCount === 0 && meshes.length > 0) {
+      for (const mesh of meshes) {
+        if (!mesh.userData?.isHelperLine && (mesh.userData?.isFlexInstance || !mesh.userData?.replacedByFlexInstances)) {
           mesh.visible = true;
           matchCount++;
         }
@@ -441,6 +584,173 @@ export class VisualMeshManager {
     }
 
     return matchCount;
+  }
+
+  /**
+   * Instantiates and positions transformed or multi-slot flexbodies (wheels, tires, hubs, spoilers).
+   * Keeps untransformed single-instance DAE submeshes in place and clones shared/offset ones.
+   */
+  syncFlexbodyInstances(jbeamParts) {
+    const readVec3 = (v, d = 0) => {
+      if (Array.isArray(v)) {
+        return [Number(v[0]) || d, Number(v[1]) || d, Number(v[2]) || d];
+      }
+      if (v && typeof v === 'object') {
+        return [
+          v.x !== undefined ? Number(v.x) || 0 : d,
+          v.y !== undefined ? Number(v.y) || 0 : d,
+          v.z !== undefined ? Number(v.z) || 0 : d
+        ];
+      }
+      return [d, d, d];
+    };
+
+    const flexList = [];
+    if (jbeamParts && typeof jbeamParts === 'object') {
+      for (const [pKey, part] of Object.entries(jbeamParts)) {
+        if (pKey === '__meta' || part?.__hidden || !part?.flexbodies || typeof part.flexbodies !== 'object') continue;
+        for (const fb of Object.values(part.flexbodies)) {
+          if (!fb || typeof fb !== 'object' || typeof fb.mesh !== 'string' || !fb.mesh.trim()) continue;
+          const pos = readVec3(fb.pos, 0);
+          const rot = readVec3(fb.rot, 0);
+          const scale = readVec3(fb.scale, 1);
+          const meshName = fb.mesh.trim();
+          let ovMap = null;
+          let ovSig = '';
+          if (Array.isArray(fb.materialOverride) || (fb.materialOverride && typeof fb.materialOverride === 'object')) {
+            const pairs = Array.isArray(fb.materialOverride) ? fb.materialOverride : Object.values(fb.materialOverride);
+            const m = new Map();
+            const sigParts = [];
+            for (const pair of pairs) {
+              const src = Array.isArray(pair) ? pair[0] : pair?.[0];
+              const dst = Array.isArray(pair) ? pair[1] : pair?.[1];
+              if (typeof src === 'string' && typeof dst === 'string') {
+                m.set(src.toLowerCase(), dst);
+                sigParts.push(`${src.toLowerCase()}=${dst}`);
+              }
+            }
+            if (m.size > 0) {
+              ovMap = m;
+              ovSig = sigParts.sort().join(';');
+            }
+          }
+          flexList.push({ meshName, pos, rot, scale, ovMap, ovSig });
+        }
+      }
+    }
+
+    const counts = new Map();
+    for (const f of flexList) {
+      const k = f.meshName.toLowerCase();
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+
+    const needsInstance = (f) => {
+      if ((counts.get(f.meshName.toLowerCase()) || 0) > 1) return true;
+      if (f.ovMap && f.ovMap.size > 0) return true;
+      if (Math.abs(f.pos[0]) > 1e-4 || Math.abs(f.pos[1]) > 1e-4 || Math.abs(f.pos[2]) > 1e-4) return true;
+      if (Math.abs(f.rot[0]) > 1e-3 || Math.abs(f.rot[1]) > 1e-3 || Math.abs(f.rot[2]) > 1e-3) return true;
+      if (Math.abs(f.scale[0] - 1) > 1e-4 || Math.abs(f.scale[1] - 1) > 1e-4 || Math.abs(f.scale[2] - 1) > 1e-4) return true;
+      return false;
+    };
+
+    const activeInstSpecs = flexList.filter(needsInstance);
+    const sig = activeInstSpecs
+      .map(f => `${f.meshName}:${f.pos.join(',')}:${f.rot.join(',')}:${f.scale.join(',')}:${f.ovSig}`)
+      .join('|');
+
+    if (sig === this.flexInstanceSig && this.flexInstanceMeshes.length > 0) {
+      return;
+    }
+    this.flexInstanceSig = sig;
+
+    // Clear previous instances & reset template flags
+    while (this.flexInstanceGroup.children.length > 0) {
+      this.flexInstanceGroup.remove(this.flexInstanceGroup.children[0]);
+    }
+    for (const tm of this.flexInstanceMeshes) {
+      const gm = tm.userData?.ghostMaterial;
+      if (gm) {
+        const idx = this.materials.indexOf(gm);
+        if (idx >= 0) this.materials.splice(idx, 1);
+        gm.dispose?.();
+      }
+    }
+    this.flexInstanceMeshes = [];
+    for (const m of this.allMeshes) {
+      if (m?.userData) m.userData.replacedByFlexInstances = false;
+    }
+
+    if (activeInstSpecs.length === 0 || this.allMeshes.length === 0) {
+      if (this.flexInstanceGroup.parent) this.flexInstanceGroup.parent.remove(this.flexInstanceGroup);
+      return;
+    }
+
+    if (this.flexInstanceGroup.parent !== this.meshGroup) {
+      this.meshGroup.add(this.flexInstanceGroup);
+    }
+    this.meshGroup.updateWorldMatrix(true, true);
+    const invMeshGroup = this.meshGroup.matrixWorld.clone().invert();
+
+    const findSourceMeshes = (meshName) => {
+      const low = meshName.toLowerCase();
+      const exact = this.submeshMap.get(meshName) || this.submeshMap.get(low);
+      const roots = exact ? [exact] : this.allMeshes.filter(m => (m.name || '').trim().toLowerCase() === low);
+      const out = [];
+      for (const r of roots) {
+        if (!r) continue;
+        if (r.isMesh) out.push(r);
+        else r.traverse(c => { if (c.isMesh && !c.userData?.isHelperLine) out.push(c); });
+      }
+      return out;
+    };
+
+    for (const f of activeInstSpecs) {
+      const srcs = findSourceMeshes(f.meshName);
+      if (!srcs.length) continue;
+
+      const holder = new THREE.Group();
+      const p3 = beamngToThree(f.pos[0], f.pos[1], f.pos[2]);
+      const q3 = flexbodyQuatToThree(f.rot);
+      holder.position.copy(p3);
+      holder.quaternion.set(q3.x, q3.y, q3.z, q3.w);
+      holder.scale.set(f.scale[0] || 1, f.scale[2] || 1, f.scale[1] || 1);
+
+      const daePivot = new THREE.Group();
+      daePivot.rotation.y = Math.PI;
+      holder.add(daePivot);
+
+      for (const srcMesh of srcs) {
+        srcMesh.userData.replacedByFlexInstances = true;
+        srcMesh.visible = false;
+
+        srcMesh.updateWorldMatrix(true, false);
+        const relMat = invMeshGroup.clone().multiply(srcMesh.matrixWorld);
+        const ghostMat = (srcMesh.userData?.ghostMaterial || this.materials[0])?.clone()
+          || new THREE.MeshStandardMaterial({ color: 0x8ea2b0, roughness: 0.4, metalness: 0.2, transparent: this.opacity < 0.99, opacity: this.opacity, side: THREE.DoubleSide });
+        this.materials.push(ghostMat);
+
+        const clone = new THREE.Mesh(srcMesh.geometry, ghostMat);
+        clone.name = f.meshName;
+        clone.matrixAutoUpdate = false;
+        clone.matrix.copy(relMat);
+        clone.userData = {
+          daeFileName: srcMesh.userData?.daeFileName,
+          originalMaterialNames: srcMesh.userData?.originalMaterialNames,
+          ghostMaterial: ghostMat,
+          instanceMaterialOverride: f.ovMap,
+          isFlexInstance: true
+        };
+        daePivot.add(clone);
+        this.flexInstanceMeshes.push(clone);
+      }
+
+      this.flexInstanceGroup.add(holder);
+    }
+
+    if (this.renderMode === 'shaded' && this.shadingManager) {
+      this.setRenderMode('shaded', this.shadingManager, this.materialOverrides);
+    }
   }
 
   /**
@@ -519,8 +829,12 @@ export class VisualMeshManager {
     const normSolo = soloMeshName ? normalize(soloMeshName) : null;
 
     let visibleCount = 0;
-    for (const mesh of this.allMeshes) {
+    for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
       if (mesh.userData?.isHelperLine) {
+        mesh.visible = false;
+        continue;
+      }
+      if (!mesh.userData?.isFlexInstance && mesh.userData?.replacedByFlexInstances) {
         mesh.visible = false;
         continue;
       }
@@ -574,9 +888,9 @@ export class VisualMeshManager {
     }
 
     // Safety fallback: if not explicitly scoped and 0 submeshes matched, restore body meshes
-    if (!forceExplicit && visibleCount === 0 && !normSolo && (!normAllowed || normAllowed.size === 0) && this.allMeshes.length > 0) {
-      for (const mesh of this.allMeshes) {
-        if (!mesh.userData?.isHelperLine) {
+    if (!forceExplicit && visibleCount === 0 && !normSolo && (!normAllowed || normAllowed.size === 0) && (this.allMeshes.length > 0 || this.flexInstanceMeshes.length > 0)) {
+      for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
+        if (!mesh.userData?.isHelperLine && !mesh.userData?.replacedByFlexInstances) {
           mesh.visible = true;
           visibleCount++;
         }
@@ -591,6 +905,10 @@ export class VisualMeshManager {
    * @param {Record<string, string|number>|Map<string, string|number>|null} meshColorMap - Map of mesh/flexbody name to hex color
    */
   applyPartFlexbodyColors(meshColorMap) {
+    if (this.renderMode === 'shaded') {
+      this.customMeshColorMap = meshColorMap || null;
+      return;
+    }
     if (!meshColorMap || (typeof meshColorMap === 'object' && Object.keys(meshColorMap).length === 0)) {
       this.resetMeshColors();
       return;
@@ -614,7 +932,7 @@ export class VisualMeshManager {
       }
     }
 
-    for (const mesh of this.allMeshes) {
+    for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
       if (!mesh || !mesh.material) continue;
       const rawName = (mesh.name || '').trim().toLowerCase();
       const normName = rawName.replace(/\.\d+$/, '').replace(/_lod\d+$/i, '');
@@ -648,10 +966,11 @@ export class VisualMeshManager {
   resetMeshColors() {
     this.isMultiColorMode = false;
     this.customMeshColorMap = null;
+    if (this.renderMode === 'shaded') return;
     const baseColor = 0x8ea2b0;
-    for (const mesh of this.allMeshes) {
-      if (mesh && mesh.material) {
-        mesh.material.color.setHex(baseColor);
+    for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
+      if (mesh && mesh.material && !Array.isArray(mesh.material)) {
+        mesh.material.color?.setHex(baseColor);
         mesh.material.opacity = this.opacity;
         mesh.material.needsUpdate = true;
       }
@@ -665,6 +984,7 @@ export class VisualMeshManager {
    */
   highlightSubmesh(meshName) {
     this.highlightedSubmesh = meshName;
+    if (this.renderMode === 'shaded') return;
     if (!meshName && this.isMultiColorMode && this.customMeshColorMap) {
       this.applyPartFlexbodyColors(this.customMeshColorMap);
       return;
@@ -692,6 +1012,16 @@ export class VisualMeshManager {
   getSubmeshStats(meshName) {
     if (!meshName) return null;
     return this.submeshDetails.get(meshName) || null;
+  }
+
+  getSubmeshBoundingBox(meshName) {
+    if (!meshName) return null;
+    const low = String(meshName).trim().toLowerCase();
+    const target = this.submeshMap.get(meshName) || this.allMeshes.find(m => (m.name || '').trim().toLowerCase() === low);
+    if (!target) return null;
+    this.meshGroup.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(target);
+    return box.isEmpty() ? null : box;
   }
 
   /**
@@ -838,16 +1168,25 @@ export class VisualMeshManager {
    * Cleans up all geometries, materials, and children in the mesh group.
    */
   clear() {
+    while (this.flexInstanceGroup.children.length > 0) {
+      this.flexInstanceGroup.remove(this.flexInstanceGroup.children[0]);
+    }
+    if (this.flexInstanceGroup.parent) {
+      this.flexInstanceGroup.parent.remove(this.flexInstanceGroup);
+    }
+    this.flexInstanceMeshes = [];
+    this.flexInstanceSig = '';
     while (this.meshGroup.children.length > 0) {
       const child = this.meshGroup.children[0];
       this.meshGroup.remove(child);
       child.traverse((node) => {
         if (node.geometry) node.geometry.dispose();
-        if (node.material) {
-          if (Array.isArray(node.material)) node.material.forEach((m) => m.dispose());
-          else node.material.dispose();
-        }
+        // Never dispose shared ShadingManager PBR materials; only dispose mesh-owned ghostMaterials below.
+        if (node.material) node.material = null;
       });
+    }
+    for (const mat of this.materials) {
+      mat?.dispose?.();
     }
     this.materials = [];
     this.allMeshes = [];
@@ -859,6 +1198,14 @@ export class VisualMeshManager {
     this.totalTriangles = 0;
     this.highlightedSubmesh = null;
     this.currentMesh = null;
+  }
+
+  dispose() {
+    this.clear();
+    if (this._worker) {
+      this._worker.terminate();
+      this._worker = null;
+    }
   }
 }
 

@@ -11,8 +11,16 @@ export const DEFAULT_APP_SETTINGS = {
   autoCheckUpdates: true,
   confirmDeletes: true,
   autoLoadCommonParts: true,
+  includeCommonInSlotDropdowns: false,
   defaultAuthor: 'BeamModder',
   maxRecentWorkspaces: 8,
+
+  // Accessibility
+  uiScale: 1,
+  highContrastUi: false,
+  reducedMotion: false,
+  alwaysShowFocusRings: false,
+  largeHitTargets: false,
 
   // Code Editor (Monaco)
   editorFontSize: 13,
@@ -29,10 +37,12 @@ export const DEFAULT_APP_SETTINGS = {
   editorHighlightActiveLine: true,
 
   // 3D Viewport & Shapes
-  nodeShapeMode: '3d',    // '3d' | '2d'
-  beamShapeMode: '3d',    // '3d' | '2d'
-  nodeScale: 1.0,         // 0.6 - 1.6
-  beamThickness: 1.0,     // 0.5 - 2.0
+  nodeShapeMode: '2d',    // '2d' clean scalable spheres ('3d' supported in visualizers)
+  beamShapeMode: '2d',    // '2d' clean scalable lines ('3d' supported in visualizers)
+  nodeScale: 1.0,         // 0.4 - 2.5
+  beamThickness: 1.0,     // 0.5 - 3.0
+  triangleOpacity: 0.32,  // 0.04 - 0.90
+  lightIntensity: 1.0,    // 0.4 - 2.0
   showGrid: true,
   showGizmo: true,
   viewportFov: 45,        // 30 - 75
@@ -44,6 +54,7 @@ export const DEFAULT_APP_SETTINGS = {
   showBackfaces: true,
 
   // Modeling & Physics
+  viewportBg: 'editorGray',
   defaultSymmetry: true,
   symmetryTolerance: 0.01,
   defaultGridSnap: 0.1,

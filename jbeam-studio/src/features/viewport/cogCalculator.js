@@ -397,7 +397,7 @@ export function buildCogMarkerGroup(massProps, visible = false) {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#64748b';
       const beamngX = -cogPos.x;
-      const beamngY = -cogPos.z;
+      const beamngY = cogPos.z;
       const beamngZ = cogPos.y;
       ctx.fillText(`CoG Pos: [X: ${beamngX.toFixed(2)}m, Y: ${beamngY.toFixed(2)}m, Z: ${beamngZ.toFixed(2)}m]`, 24, 148);
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import CustomSelect from '../../../components/CustomSelect.jsx';
 
 export function MultiNodeInspector({
   multiSelectedNodes,
@@ -132,19 +133,19 @@ export function MultiNodeInspector({
               </div>
               <div className="prop-row">
                 <label className="prop-label" htmlFor="batchCollision">Collision</label>
-                <select id="batchCollision" name="batchCollision" className="inspector-input" style={{ width: 110 }} defaultValue="">
+                <CustomSelect id="batchCollision" name="batchCollision" style={{ width: 110 }} defaultValue="">
                   <option value="">Unchanged</option>
                   <option value="true">true</option>
                   <option value="false">false</option>
-                </select>
+                </CustomSelect>
               </div>
               <div className="prop-row">
                 <label className="prop-label" htmlFor="batchSelfCollision">Self-Collision</label>
-                <select id="batchSelfCollision" name="batchSelfCollision" className="inspector-input" style={{ width: 110 }} defaultValue="">
+                <CustomSelect id="batchSelfCollision" name="batchSelfCollision" style={{ width: 110 }} defaultValue="">
                   <option value="">Unchanged</option>
                   <option value="true">true</option>
                   <option value="false">false</option>
-                </select>
+                </CustomSelect>
               </div>
               <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: 4 }}>
                 Apply to {count} Nodes

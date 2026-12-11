@@ -230,7 +230,8 @@ function createWindow() {
   mainWindow.webContents.on('did-create-window', (childWindow, details) => {
     try {
       const frameName = details?.frameName || '';
-      const isDetachedViewport = frameName.includes('Viewport');
+      const childUrl = details?.url || '';
+      const isDetachedViewport = childUrl.includes('viewport-detached') || frameName.includes('Viewport');
 
       if (isDetachedViewport) {
         detachedViewportWindow = childWindow;

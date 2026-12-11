@@ -1,12 +1,13 @@
 /*
   Lossless AST Document Updater for Two-Way JBeam Synchronization
-  Adapted from BeamNG vscode-jbeam-editor dataUpdater.js
   Replaces only the exact numeric coordinate strings in the document,
   preserving 100% of indentation, formatting, comments, and other sections.
 */
 
 import { decodeWithMeta, getMetaForCurBundle } from './sjsonParser.js';
 import { getSymmetricNodeId, getSymmetricCoordinates } from './symmetryUtils.js';
+import { invertNodeXform } from './nodeTransform.js';
+import { stripMetaDeep } from '../../domain/jbeam/elementUtils.js';
 
 /**
  * Replaces a slice of text in a multi-line string given 0-based [startLine, startCol, endLine, endCol]
@@ -160,12 +161,17 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
         return formatted.replace(/\.?0+$/, '');
       };
 
-      // If node has totalOffset applied (from nodeOffset/nodeMove in assembly), un-apply it
+      // If node has inherited assembly transforms (nodeRotate/nodeOffset/nodeMove), un-apply them
       let targetX = Number(node.pos[0]);
       let targetY = Number(node.pos[1]);
       let targetZ = Number(node.pos[2]);
 
-      if (Array.isArray(node.totalOffset)) {
+      if (node.__nodeXform && !node.__nodeXform.identity) {
+        const rawLocal = invertNodeXform(node.__nodeXform, targetX, targetY, targetZ);
+        targetX = rawLocal.x;
+        targetY = rawLocal.y;
+        targetZ = rawLocal.z;
+      } else if (Array.isArray(node.totalOffset)) {
         targetX -= (Number(node.totalOffset[0]) || 0);
         targetY -= (Number(node.totalOffset[1]) || 0);
         targetZ -= (Number(node.totalOffset[2]) || 0);
@@ -173,7 +179,10 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
 
       const metas = [posXMeta, posYMeta, posZMeta];
       const targets = [targetX, targetY, targetZ];
-      const initPoss = [node.posX, node.posY, node.posZ];
+      // Use un-offset local evaluated coords when available so "$=" delta isn't shifted by totalOffset twice
+      const initPoss = Array.isArray(node.posNoOffset)
+        ? node.posNoOffset
+        : [node.posX, node.posY, node.posZ];
 
       for (let axis = 0; axis < 3; axis++) {
         const meta = metas[axis];
@@ -181,12 +190,13 @@ export function updateNodeCoordinatesLossless(sourceText, updatedNodes) {
         const origVal = meta.value;
 
         if (typeof origVal === 'string' && origVal.startsWith('$=')) {
-          // Evaluate delta and append offset to expression
+          // Evaluate delta and append offset to expression (meta.range spans the quoted string token)
           const initialVal = initPoss[axis] !== undefined ? Number(initPoss[axis]) : targetVal;
           const delta = targetVal - initialVal;
           if (Math.abs(delta) > 0.0001) {
             const newExpr = addOffsetToExpr(origVal, delta);
-            replacements.push({ range: meta.range, value: newExpr });
+            const quotedExpr = newExpr.startsWith('"') ? newExpr : JSON.stringify(newExpr);
+            replacements.push({ range: meta.range, value: quotedExpr });
           }
         } else if (typeof origVal !== 'string') {
           const newStr = formatCoord(targetVal);
@@ -261,15 +271,18 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
     const baseIndent = indentMatch ? indentMatch[1] : '    ';
     const rowIndent = baseIndent + '  ';
 
-    // Ensure previous non-empty line has trailing comma
+    // Ensure previous non-empty, non-comment line has trailing comma BEFORE any inline comment
     let prevLineIdx = endLine - 1;
-    while (prevLineIdx >= 0 && lines[prevLineIdx].trim() === '') {
+    while (prevLineIdx >= 0 && (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))) {
       prevLineIdx--;
     }
     if (prevLineIdx >= 0) {
-      const prevLineTrimmed = lines[prevLineIdx].trimEnd();
-      if (!prevLineTrimmed.endsWith(',') && !prevLineTrimmed.endsWith('[')) {
-        lines[prevLineIdx] = prevLineTrimmed + ',';
+      const rawLine = lines[prevLineIdx];
+      const commentIdx = rawLine.indexOf('//');
+      const codePart = (commentIdx >= 0 ? rawLine.slice(0, commentIdx) : rawLine).trimEnd();
+      const commentPart = commentIdx >= 0 ? ' ' + rawLine.slice(commentIdx).trimStart() : '';
+      if (codePart && !codePart.endsWith(',') && !codePart.endsWith('[')) {
+        lines[prevLineIdx] = `${codePart},${commentPart}`;
       }
     }
 
@@ -287,15 +300,18 @@ export function insertRowsIntoSectionLossless(sourceText, partName, sectionName,
     const secIndent = baseIndent + '  ';
     const rowIndent = secIndent + '  ';
 
-    // Ensure preceding line has trailing comma
+    // Ensure preceding non-comment line has trailing comma BEFORE any inline comment
     let prevLineIdx = endLine - 1;
-    while (prevLineIdx >= 0 && lines[prevLineIdx].trim() === '') {
+    while (prevLineIdx >= 0 && (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))) {
       prevLineIdx--;
     }
     if (prevLineIdx >= 0) {
-      const prevLineTrimmed = lines[prevLineIdx].trimEnd();
-      if (!prevLineTrimmed.endsWith(',') && !prevLineTrimmed.endsWith('{')) {
-        lines[prevLineIdx] = prevLineTrimmed + ',';
+      const rawLine = lines[prevLineIdx];
+      const commentIdx = rawLine.indexOf('//');
+      const codePart = (commentIdx >= 0 ? rawLine.slice(0, commentIdx) : rawLine).trimEnd();
+      const commentPart = commentIdx >= 0 ? ' ' + rawLine.slice(commentIdx).trimStart() : '';
+      if (codePart && !codePart.endsWith(',') && !codePart.endsWith('{')) {
+        lines[prevLineIdx] = `${codePart},${commentPart}`;
       }
     }
 
@@ -392,9 +408,8 @@ export function addNodeLossless(sourceText, partName, { id, pos, properties = {}
   // Symmetric counterpart if enabled and not strictly centered
   if (symmetry && Math.abs(x) > 0.005) {
     let symId = getSymmetricNodeId(id);
-    if (!symId) {
-      if (id.endsWith('r') || id.endsWith('R')) symId = getSymmetricNodeId(id);
-      else symId = id + '_l';
+    if (!symId && !id.endsWith('r') && !id.endsWith('R')) {
+      symId = `${id}_l`;
     }
     if (symId && symId !== id) {
       const symCoords = getSymmetricCoordinates([x, y, z]);
@@ -920,8 +935,7 @@ export function deleteQuadLossless(sourceText, partName, id1, id2, id3, id4) {
 }
 
 /**
- * Quick-connects 2, 3, or 4 selected nodes into a beam, triangle, or quad.
- * Ported from official BeamNG Blender JBeam Editor "F" hotkey mechanic.
+ * Quick-connects 2, 3, or 4 selected nodes into a beam, triangle, or quad ("F" hotkey).
  *
  * @param {string} sourceText
  * @param {string} partName
@@ -973,8 +987,7 @@ export function quickConnectNodesLossless(sourceText, partName, nodeIds, options
 }
 
 /**
- * Extrudes one or more selected nodes along a translation vector [dx, dy, dz].
- * Ported from official BeamNG Blender JBeam Editor extrude mechanics (E key / Ctrl+RMB).
+ * Extrudes one or more selected nodes along a translation vector [dx, dy, dz] (E key / Ctrl+RMB).
  * Automatically generates:
  *  1. Extruded nodes at new positions
  *  2. Connecting beams from source nodes to newly spawned nodes
@@ -1220,7 +1233,6 @@ export function subdivideBeamLossless(
 
 /**
  * Renames a node across all its definitions and references within a part losslessly.
- * Ported from official BeamNG Blender JBeam Editor logic (rec_node_ref_rename).
  * Updates:
  *  - "nodes" definition row: ["oldId", posX, posY, posZ] -> ["newId", ...]
  *  - "beams": ["oldId", "n2"] -> ["newId", "n2"]
@@ -1372,13 +1384,7 @@ export function renameNodeLossless(sourceText, partName, oldNodeId, newNodeId, o
 }
 
 function deepCleanMeta(obj) {
-  if (typeof obj !== 'object' || obj === null) return obj;
-  let clone = Array.isArray(obj) ? [] : {};
-  Object.keys(obj).forEach(key => {
-    if (key === '__meta') return;
-    clone[key] = deepCleanMeta(obj[key]);
-  });
-  return clone;
+  return stripMetaDeep(obj);
 }
 
 /**
@@ -1604,9 +1610,192 @@ export function prefixAllNodesInPart(sourceText, partName, prefix) {
   };
 }
 
+/**
+ * Losslessly updates a single [rpm, torque] point inside an engine/modifier LUT table
+ * (e.g. mainEngine.torque) while preserving all comments and formatting.
+ */
+export function updateTorqueTablePointLossless(sourceText, partName, sectionName, tableKey, pointIndex, newRpm, newTorque) {
+  if (!sourceText || pointIndex < 0) return { updatedText: sourceText, modified: false, error: 'Invalid parameters' };
+  let dataBundle;
+  try {
+    dataBundle = decodeWithMeta(sourceText, 'document.jbeam', true);
+  } catch (err) {
+    return { updatedText: sourceText, modified: false, error: err.message };
+  }
+
+  const parts = dataBundle.data || {};
+  const partKeys = partName && parts[partName] ? [partName] : Object.keys(parts).filter(k => k !== '__meta');
+  const replacements = [];
+
+  for (const pKey of partKeys) {
+    const tbl = parts[pKey]?.[sectionName]?.[tableKey];
+    if (!tbl || typeof tbl !== 'object') continue;
+    const rowKeys = Object.keys(tbl).filter(k => k !== '__meta' && !isNaN(Number(k))).sort((a, b) => Number(a) - Number(b));
+    if (!rowKeys.length) continue;
+
+    const firstRow = tbl[rowKeys[0]];
+    const hasHeader = firstRow && (typeof firstRow[0] === 'string' || typeof firstRow['0'] === 'string');
+    const dataKeys = hasHeader ? rowKeys.slice(1) : rowKeys;
+    const targetRowKey = dataKeys[pointIndex];
+    if (targetRowKey === undefined) continue;
+
+    const row = tbl[targetRowKey];
+    const startIdx = row?.__meta?.id;
+    if (startIdx === undefined) continue;
+
+    const rpmMeta = dataBundle.metaData[startIdx + 1];
+    const tqMeta = dataBundle.metaData[startIdx + 2];
+    if (rpmMeta && typeof rpmMeta.value === 'number' && Number.isFinite(newRpm)) {
+      replacements.push({ range: rpmMeta.range, value: String(Math.round(newRpm)) });
+    }
+    if (tqMeta && typeof tqMeta.value === 'number' && Number.isFinite(newTorque)) {
+      const fmtTq = Number(newTorque.toFixed(3));
+      replacements.push({ range: tqMeta.range, value: String(fmtTq) });
+    }
+    break;
+  }
+
+  if (!replacements.length) {
+    return { updatedText: sourceText, modified: false, error: 'Target torque point not found in file' };
+  }
+
+  replacements.sort((a, b) => (b.range[2] - a.range[2]) || (b.range[3] - a.range[3]));
+  let updatedText = sourceText;
+  for (const rep of replacements) {
+    updatedText = replaceRangeInText(updatedText, rep.range, rep.value);
+  }
+  return { updatedText, modified: true, error: null };
+}
+
+/**
+ * Losslessly scales every numeric Y cell in a powertrain LUT table (torque, torqueModMult, etc.).
+ */
+export function scaleTorqueTableLossless(sourceText, partName, sectionName, tableKey, scaleFactor) {
+  if (!sourceText || !Number.isFinite(scaleFactor) || scaleFactor <= 0) {
+    return { updatedText: sourceText, modifiedCount: 0, error: 'Invalid scale factor' };
+  }
+  let dataBundle;
+  try {
+    dataBundle = decodeWithMeta(sourceText, 'document.jbeam', true);
+  } catch (err) {
+    return { updatedText: sourceText, modifiedCount: 0, error: err.message };
+  }
+
+  const parts = dataBundle.data || {};
+  const partKeys = partName && parts[partName] ? [partName] : Object.keys(parts).filter(k => k !== '__meta');
+  const replacements = [];
+
+  for (const pKey of partKeys) {
+    const tbl = parts[pKey]?.[sectionName]?.[tableKey];
+    if (!tbl || typeof tbl !== 'object') continue;
+    const rowKeys = Object.keys(tbl).filter(k => k !== '__meta' && !isNaN(Number(k))).sort((a, b) => Number(a) - Number(b));
+    if (!rowKeys.length) continue;
+
+    const firstRow = tbl[rowKeys[0]];
+    const hasHeader = firstRow && (typeof firstRow[0] === 'string' || typeof firstRow['0'] === 'string');
+    const dataKeys = hasHeader ? rowKeys.slice(1) : rowKeys;
+
+    for (const rk of dataKeys) {
+      const row = tbl[rk];
+      const startIdx = row?.__meta?.id;
+      if (startIdx === undefined) continue;
+      const tqMeta = dataBundle.metaData[startIdx + 2];
+      if (tqMeta && typeof tqMeta.value === 'number') {
+        const scaled = Number((tqMeta.value * scaleFactor).toFixed(3));
+        replacements.push({ range: tqMeta.range, value: String(scaled) });
+      }
+    }
+    break;
+  }
+
+  if (!replacements.length) {
+    return { updatedText: sourceText, modifiedCount: 0, error: 'Target table not found in file' };
+  }
+
+  replacements.sort((a, b) => (b.range[2] - a.range[2]) || (b.range[3] - a.range[3]));
+  let updatedText = sourceText;
+  for (const rep of replacements) {
+    updatedText = replaceRangeInText(updatedText, rep.range, rep.value);
+  }
+  return { updatedText, modifiedCount: replacements.length, error: null };
+}
+
+/**
+ * Losslessly updates a scalar numeric/boolean/string property inside a named section
+ * (e.g. mainEngine.revLimiterRPM or differential_R.gearRatio) while preserving comments & formatting.
+ */
+export function updateSectionPropertyLossless(sourceText, partName, sectionName, propKey, newValue) {
+  if (!sourceText || !sectionName || !propKey) {
+    return { updatedText: sourceText, modified: false, error: 'Invalid parameters' };
+  }
+  let dataBundle;
+  try {
+    dataBundle = decodeWithMeta(sourceText, 'document.jbeam', true);
+  } catch (err) {
+    return { updatedText: sourceText, modified: false, error: err.message };
+  }
+
+  const parts = dataBundle.data || {};
+  const partKeys = partName && parts[partName] ? [partName] : Object.keys(parts).filter(k => k !== '__meta');
+  let targetRange = null;
+
+  for (const pKey of partKeys) {
+    const sec = parts[pKey]?.[sectionName];
+    if (!sec || typeof sec !== 'object' || !sec.__meta) continue;
+
+    const isArrayLike = Array.isArray(sec) || sec.__meta?.type === 'array' || Object.prototype.hasOwnProperty.call(sec, '0');
+    for (let i = 0; i < dataBundle.metaData.length; i++) {
+      const m = dataBundle.metaData[i];
+      if (!m || m.type !== 'value' || m.key?.value !== propKey || !m.range) continue;
+      if (typeof m.value !== 'number' && typeof m.value !== 'boolean' && typeof m.value !== 'string') continue;
+      let isMatch = m.parent === sec.__meta;
+      if (!isMatch && isArrayLike) {
+        let p = m.parent;
+        for (let depth = 0; p && depth < 4; depth++) {
+          if (p === sec.__meta) {
+            isMatch = true;
+            break;
+          }
+          p = p.parent;
+        }
+      }
+      if (isMatch) {
+        targetRange = m.range;
+      }
+    }
+    if (targetRange) break;
+  }
+
+  if (!targetRange) {
+    return { updatedText: sourceText, modified: false, error: `Property "${propKey}" not found in "${sectionName}"` };
+  }
+
+  let formatted;
+  if (typeof newValue === 'number') {
+    formatted = Number.isInteger(newValue) ? String(newValue) : String(Number(newValue.toFixed(5)));
+  } else if (typeof newValue === 'boolean') {
+    formatted = newValue ? 'true' : 'false';
+  } else {
+    formatted = JSON.stringify(String(newValue));
+  }
+
+  // Preserve leading whitespace after ":" because sjsonParser starts valueMeta.range before skipWhiteSpace()
+  const lines = sourceText.split('\n');
+  const firstSlice = targetRange[0] === targetRange[2]
+    ? lines[targetRange[0]].slice(targetRange[1], targetRange[3])
+    : lines[targetRange[0]].slice(targetRange[1]);
+  const leadingWs = (firstSlice.match(/^\s*/) || [''])[0];
+
+  const updatedText = replaceRangeInText(sourceText, targetRange, `${leadingWs}${formatted}`);
+  return { updatedText, modified: updatedText !== sourceText, error: null };
+}
+
 export default {
   replaceRangeInText,
   updateNodeCoordinatesLossless,
+  updateTorqueTablePointLossless,
+  scaleTorqueTableLossless,
+  updateSectionPropertyLossless,
   insertRowsIntoSectionLossless,
   deleteRowFromSectionLossless,
   addNodeLossless,

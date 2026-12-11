@@ -4,11 +4,15 @@ import * as monaco from 'monaco-editor';
 
 // Configure Monaco Environment for local web worker support
 if (typeof window !== 'undefined') {
+  let cachedFallbackWorkerUrl = null;
   window.MonacoEnvironment = {
     getWorker() {
-      // Fallback worker blob to eliminate CSP and worker resolution warnings
-      const blob = new Blob([`self.onmessage = function () {};`], { type: 'application/javascript' });
-      return new Worker(URL.createObjectURL(blob));
+      // Reuse a single fallback worker blob URL to eliminate repeated Blob allocations
+      if (!cachedFallbackWorkerUrl) {
+        const blob = new Blob([`self.onmessage = function () {};`], { type: 'application/javascript' });
+        cachedFallbackWorkerUrl = URL.createObjectURL(blob);
+      }
+      return new Worker(cachedFallbackWorkerUrl);
     }
   };
 }
@@ -18,7 +22,14 @@ loader.config({ monaco });
 // JBeam Language & AST
 import { registerJBeamLanguage, JBEAM_LANGUAGE_ID, setSymmetryGetter } from './features/jbeam/monacoJBeam.js';
 import { validateJBeamDocument } from './features/jbeam/jbeamValidator.js';
-import { updateBeamPropertiesLossless, getPartPrefix } from './features/jbeam/astUpdater.js';
+import {
+  updateBeamPropertiesLossless,
+  getPartPrefix,
+  insertRowsIntoSectionLossless,
+  updateTorqueTablePointLossless,
+  scaleTorqueTableLossless,
+  updateSectionPropertyLossless
+} from './features/jbeam/astUpdater.js';
 import { resolveHoveredJBeamElement, resolveElementsInLineRange } from './features/jbeam/hoverProvider.js';
 
 // Live BeamNG Simulation Socket Bridge
@@ -44,7 +55,6 @@ import JBeamViewport from './features/viewport/JBeamViewport.jsx';
 import {
   FolderIcon,
   FilePlusIcon,
-  AssemblyIcon,
   CubeIcon,
   CloseIcon,
   ChevronLeftIcon,
@@ -58,9 +68,9 @@ import { buildWorkspaceIndex } from './features/assembly/vehicleIndexer.js';
 import {
   resolveAssemblyTree,
   getActiveAssembledParts,
+  getAssembledPartsWithVisibility,
   buildCompositeVehicleData
 } from './features/assembly/assemblyResolver.js';
-import AssemblyManager from './features/assembly/AssemblyManager.jsx';
 import NewVehicleModal from './features/templates/NewVehicleModal.jsx';
 import { DaeMeshPanel } from './features/meshes/DaeMeshPanel.jsx';
 
@@ -68,9 +78,50 @@ import { DaeMeshPanel } from './features/meshes/DaeMeshPanel.jsx';
 import { DEFAULT_BLUEPRINT_CONFIG } from './features/viewport/blueprintManager.js';
 import { BlueprintOverlayModal } from './features/viewport/BlueprintOverlayModal.jsx';
 import { ObjConverterModal } from './features/jbeam/ObjConverterModal.jsx';
-import { MechanicalWorkspace } from './features/mechanical/MechanicalWorkspace.jsx';
-import { MechanicalBottomDock } from './features/mechanical/MechanicalBottomDock.jsx';
+import { SystemPlacerModal } from './features/templates/SystemPlacerModal.jsx';
 import { extractMechanicalOverview } from './features/mechanical/mechanicalExtractor.js';
+import {
+  AssemblyWorkspaceHeader,
+  AssemblySlotsPane,
+  AssemblyStudioPane
+} from './features/assembly/AssemblyWorkspaceView.jsx';
+import {
+  MechanicalWorkspaceHeader,
+  MechanicalLeftPane,
+  MechanicalCenterCanvas,
+  MechanicalCompanionHeader,
+  MechanicalRightInspector
+} from './features/mechanical/MechanicalWorkspaceView.jsx';
+import { MechanicalViewport3D } from './features/mechanical/MechanicalViewport3D.jsx';
+import { MechanicalCodeViewer } from './features/mechanical/MechanicalCodeViewer.jsx';
+import {
+  addPowertrainDeviceInText,
+  connectPowertrainDeviceInText,
+  removePowertrainDeviceInText,
+  updateGearboxRatiosInText,
+  generateModularPowertrainFiles,
+  generateSingleMechanicalPart
+} from './features/powertrain/powertrainParser.js';
+import {
+  loadWorkspacePrefs,
+  saveWorkspacePrefs,
+  VALID_WORKSPACE_IDS
+} from './features/workspaces/workspaceRegistry.js';
+import { extractSystemsOverview } from './features/systems/systemsExtractor.js';
+import {
+  insertTriggerLossless,
+  insertPropLossless,
+  insertBulbSlotLossless,
+  insertCameraLossless,
+  updateSystemItemInText,
+  deleteSystemItemInText
+} from './features/systems/systemsAstUpdater.js';
+import { SystemsViewport3D } from './features/systems/SystemsViewport3D.jsx';
+import {
+  SystemsWorkspaceHeader,
+  SystemsLeftPane,
+  SystemsRightInspector
+} from './features/systems/SystemsWorkspaceView.jsx';
 import { DetachedViewportApp } from './features/viewport/DetachedViewportApp.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import BetaCautionModal from './components/BetaCautionModal.jsx';
@@ -83,6 +134,7 @@ import { useTabManagement } from './hooks/useTabManagement.js';
 import { useElectronMenu } from './hooks/useElectronMenu.js';
 import { useJBeamEditing } from './hooks/useJBeamEditing.js';
 import { useViewportSync } from './hooks/useViewportSync.js';
+import { HistoryManager } from './features/jbeam/historyManager.js';
 import {
   loadSavedWorkspacePath,
   saveWorkspacePath,
@@ -90,7 +142,7 @@ import {
   setBetaCautionSuppressed
 } from './infrastructure/sessionStorage.js';
 
-export const APP_VERSION = 'v0.4Beta';
+export const APP_VERSION = 'v0.5';
 
 const UNTITLED_JBEAM = `{
   "part_name": {
@@ -163,10 +215,25 @@ function App() {
   const [workspacePath, setWorkspacePath] = useState(() => loadSavedWorkspacePath());
   const [workspaceFiles, setWorkspaceFiles] = useState([]);
 
-  // Left Sidebar Tab State
+  // Left Sidebar Tab State & Active Workspace State
   const [initialLayout] = useState(() => loadLayoutPrefs());
-  const [leftTab, setLeftTab] = useState(initialLayout.leftTab); // 'files', 'assembly', 'meshes' ('mechanical' deferred)
-  const [mountedLeftTabs, setMountedLeftTabs] = useState(() => new Set([initialLayout.leftTab || 'files', 'files']));
+  const [workspacePrefs, setWorkspacePrefs] = useState(() => loadWorkspacePrefs());
+  const activeWorkspace = workspacePrefs.activeWorkspace || 'jbeam';
+  useEffect(() => {
+    saveWorkspacePrefs(workspacePrefs);
+  }, [workspacePrefs]);
+  const prevJbeamViewportSourceRef = useRef('activeDocument');
+  const [leftTab, setLeftTab] = useState(() =>
+    (initialLayout.leftTab === 'assembly' || initialLayout.leftTab === 'mechanical')
+      ? 'files'
+      : (initialLayout.leftTab || 'files')
+  ); // 'files' | 'meshes'
+  const [mountedLeftTabs, setMountedLeftTabs] = useState(() => new Set([
+    (initialLayout.leftTab === 'assembly' || initialLayout.leftTab === 'mechanical')
+      ? 'files'
+      : (initialLayout.leftTab || 'files'),
+    'files'
+  ]));
   useEffect(() => {
     setMountedLeftTabs((prev) => {
       if (prev.has(leftTab)) return prev;
@@ -203,7 +270,79 @@ function App() {
   const activeConfigVars = activeAssemblyTab?.configVars || EMPTY_ASSEMBLY_MAP;
   const partVisibility = activeAssemblyTab?.partVisibility || EMPTY_ASSEMBLY_MAP;
   const [compositeVehicleParts, setCompositeVehicleParts] = useState(null);
+  const compositeVehiclePartsRef = useRef(compositeVehicleParts);
+  compositeVehiclePartsRef.current = compositeVehicleParts;
+
+  // Dedicated Mechanical & Systems Composite States (declared before common-part resolvers)
+  const [mechSlotOverrides, setMechSlotOverrides] = useState({});
+  const [mechCompositeParts, setMechCompositeParts] = useState(null);
+  const [sysPartScope, setSysPartScope] = useState('default'); // 'default' | 'systems' | 'all'
+  const [sysConfigFile, setSysConfigFile] = useState(null); // null = auto (.pc or default), '__default_slots__', or .pc fileName
+  const [sysAssembledCompositeParts, setSysAssembledCompositeParts] = useState(null);
+  const [sysAllCompositeParts, setSysAllCompositeParts] = useState(null);
+  const sysResolvedConfigFile = useMemo(() => {
+    if (sysConfigFile) return sysConfigFile;
+    if (activeConfigName) return activeConfigName;
+    if (workspaceIndex.defaultPc) return workspaceIndex.defaultPc;
+    const firstPc = workspaceIndex.configurations?.[0]?.fileName;
+    return firstPc || '__default_slots__';
+  }, [sysConfigFile, activeConfigName, workspaceIndex.defaultPc, workspaceIndex.configurations]);
+
+  const sysActiveConfig = useMemo(() => {
+    if (!sysResolvedConfigFile || sysResolvedConfigFile === '__default_slots__') return null;
+    return (workspaceIndex.configurations || []).find(c => c.fileName === sysResolvedConfigFile) || null;
+  }, [sysResolvedConfigFile, workspaceIndex.configurations]);
+
+  const sysRootPart = useMemo(() => {
+    if (sysActiveConfig?.mainPartName && workspaceIndex.partsMap?.[sysActiveConfig.mainPartName]) {
+      return sysActiveConfig.mainPartName;
+    }
+    return activeRootPart || workspaceIndex.rootParts?.[0]?.partName || '';
+  }, [sysActiveConfig, activeRootPart, workspaceIndex.partsMap, workspaceIndex.rootParts]);
+
+  const sysConfigParts = sysActiveConfig?.parts || EMPTY_ASSEMBLY_MAP;
+  const sysConfigVars = sysActiveConfig?.vars || activeConfigVars || EMPTY_ASSEMBLY_MAP;
+  const sysConfigPaints = (sysActiveConfig?.paints?.length ? sysActiveConfig.paints : activeAssemblyTab?.paints) || null;
+
+  const sysTree = useMemo(() => {
+    if (!sysRootPart || !workspaceIndex.partsMap?.[sysRootPart]) return null;
+    return resolveAssemblyTree(
+      sysRootPart,
+      workspaceIndex.partsMap,
+      workspaceIndex.slotTypeMap,
+      sysConfigParts
+    );
+  }, [sysRootPart, workspaceIndex, sysConfigParts]);
+  const mechRootPart = useMemo(
+    () => workspaceIndex.rootParts?.[0]?.partName || '',
+    [workspaceIndex.rootParts]
+  );
+
+  // Global Multi-File Undo / Redo History
+  const historyManagerRef = useRef(null);
+  if (!historyManagerRef.current) {
+    historyManagerRef.current = new HistoryManager(200);
+  }
+  const isApplyingHistoryRef = useRef(false);
+  const [, setHistoryVersion] = useState(0);
+  const bumpHistoryVersion = useCallback(() => setHistoryVersion(v => v + 1), []);
   const [viewportSource, setViewportSource] = useState('activeDocument'); // 'activeDocument', 'openTabs' (Multi-Part Linkage), or 'assembly'
+  const handleSelectWorkspace = useCallback((nextWorkspaceId) => {
+    if (!VALID_WORKSPACE_IDS.includes(nextWorkspaceId)) return;
+    setWorkspacePrefs(prev => {
+      const current = prev.activeWorkspace || 'jbeam';
+      if (current === nextWorkspaceId) return prev;
+      if (current === 'jbeam') {
+        prevJbeamViewportSourceRef.current = viewportSource;
+      }
+      if (nextWorkspaceId === 'assembly' && compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0) {
+        setViewportSource('assembly');
+      } else if (nextWorkspaceId === 'jbeam' && prevJbeamViewportSourceRef.current) {
+        setViewportSource(prevJbeamViewportSourceRef.current);
+      }
+      return { ...prev, activeWorkspace: nextWorkspaceId };
+    });
+  }, [viewportSource, compositeVehicleParts]);
   const [nonActiveViewType, setNonActiveViewType] = useState('cadWire'); // 'cadWire', 'mountPoints', 'crossBeams', 'ghost', 'wireframe', 'dimmed'
   const [codeHoveredElement, setCodeHoveredElement] = useState(null);
   const [codeSelectedElements, setCodeSelectedElements] = useState(null);
@@ -234,7 +373,6 @@ function App() {
   const [splitRatio, setSplitRatio] = useState(initialLayout.splitRatio); // percentage for code editor width
   const [rightTab, setRightTab] = useState(initialLayout.rightTab); // 'structure', 'inspector'
   const [bottomPanelOpen, setBottomPanelOpen] = useState(initialLayout.bottomPanelOpen);
-  const [bottomPanelTab, setBottomPanelTab] = useState('problems'); // 'problems' | 'mechanical'
   const [leftSidebarOpen, setLeftSidebarOpen] = useState(initialLayout.leftSidebarOpen);
   const [rightSidebarOpen, setRightSidebarOpen] = useState(initialLayout.rightSidebarOpen);
   const [leftSidebarWidth, setLeftSidebarWidth] = useState(initialLayout.leftSidebarWidth);
@@ -282,6 +420,12 @@ function App() {
     const startRightW = rightSidebarWidth;
     const startBottomH = bottomPanelHeight;
     const startRatio = splitRatio;
+    const startWsAsmLeft = workspacePrefs.assembly.leftWidth;
+    const startWsAsmRight = workspacePrefs.assembly.rightWidth;
+    const startWsMechLeft = workspacePrefs.mechanical.leftWidth;
+    const startWsMechRight = workspacePrefs.mechanical.rightWidth;
+    const startWsSysLeft = workspacePrefs.systems?.leftWidth ?? 280;
+    const startWsSysRight = workspacePrefs.systems?.rightWidth ?? 335;
 
     const onPointerMove = (moveEvent) => {
       if (type === 'left-sidebar') {
@@ -290,6 +434,42 @@ function App() {
       } else if (type === 'right-sidebar') {
         const delta = startX - moveEvent.clientX;
         setRightSidebarWidth(Math.max(200, Math.min(520, startRightW + delta)));
+      } else if (type === 'ws-assembly-left') {
+        const delta = moveEvent.clientX - startX;
+        setWorkspacePrefs(prev => ({
+          ...prev,
+          assembly: { ...prev.assembly, leftWidth: Math.max(260, Math.min(560, startWsAsmLeft + delta)) }
+        }));
+      } else if (type === 'ws-assembly-right') {
+        const delta = startX - moveEvent.clientX;
+        setWorkspacePrefs(prev => ({
+          ...prev,
+          assembly: { ...prev.assembly, rightWidth: Math.max(260, Math.min(520, startWsAsmRight + delta)) }
+        }));
+      } else if (type === 'ws-mechanical-left') {
+        const delta = moveEvent.clientX - startX;
+        setWorkspacePrefs(prev => ({
+          ...prev,
+          mechanical: { ...prev.mechanical, leftWidth: Math.max(220, Math.min(440, startWsMechLeft + delta)) }
+        }));
+      } else if (type === 'ws-mechanical-right') {
+        const delta = startX - moveEvent.clientX;
+        setWorkspacePrefs(prev => ({
+          ...prev,
+          mechanical: { ...prev.mechanical, rightWidth: Math.max(280, Math.min(820, startWsMechRight + delta)) }
+        }));
+      } else if (type === 'ws-systems-left') {
+        const delta = moveEvent.clientX - startX;
+        setWorkspacePrefs(prev => ({
+          ...prev,
+          systems: { ...prev.systems, leftWidth: Math.max(220, Math.min(440, startWsSysLeft + delta)) }
+        }));
+      } else if (type === 'ws-systems-right') {
+        const delta = startX - moveEvent.clientX;
+        setWorkspacePrefs(prev => ({
+          ...prev,
+          systems: { ...prev.systems, rightWidth: Math.max(260, Math.min(520, startWsSysRight + delta)) }
+        }));
       } else if (type === 'bottom-panel') {
         const delta = startY - moveEvent.clientY;
         setBottomPanelHeight(Math.max(80, Math.min(450, startBottomH + delta)));
@@ -311,7 +491,7 @@ function App() {
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
-  }, [leftSidebarWidth, rightSidebarWidth, bottomPanelHeight, splitRatio, leftSidebarOpen, rightSidebarOpen]);
+  }, [leftSidebarWidth, rightSidebarWidth, bottomPanelHeight, splitRatio, leftSidebarOpen, rightSidebarOpen, workspacePrefs]);
 
   // App Settings & Diagnostics State
   const [appSettings, setAppSettings] = useState(() => loadAppSettings());
@@ -326,6 +506,25 @@ function App() {
       setGridSnap(Number(saved.defaultGridSnap) || 0.1);
     }
   }, [appSettings.defaultSymmetry, appSettings.defaultGridSnap]);
+
+  // Auto-detect BeamNG.drive installation on startup
+  useEffect(() => {
+    if (appSettings.beamngCommonAccess === 'denied' || appSettings.beamngGamePath) return;
+    if (!window.jbeamAPI?.detectBeamngInstall) return;
+    let cancelled = false;
+    window.jbeamAPI.detectBeamngInstall()
+      .then((res) => {
+        if (!cancelled && res?.found && res.gamePath) {
+          handleUpdateAppSettings({
+            ...appSettings,
+            beamngCommonAccess: 'granted',
+            beamngGamePath: res.gamePath
+          });
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [appSettings.beamngCommonAccess, appSettings.beamngGamePath]);
   const [symmetryEnabled, setSymmetryEnabled] = useState(() => appSettings.defaultSymmetry !== false);
   const [activeTool, setActiveTool] = useState('select'); // 'select', 'addNode', 'addBeam', 'addTri', 'batchRename'
   const [gridSnap, setGridSnap] = useState(() => Number(appSettings.defaultGridSnap) || 0.1);
@@ -338,8 +537,24 @@ function App() {
 
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
+  const monacoDisposablesRef = useRef([]);
+  const monacoHoverRafRef = useRef(0);
   const activeViewportPartsRef = useRef(null);
   const clearSelectionRef = useRef(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (monacoHoverRafRef.current) {
+        cancelAnimationFrame(monacoHoverRafRef.current);
+        monacoHoverRafRef.current = 0;
+      }
+      for (const d of monacoDisposablesRef.current) {
+        try { d?.dispose?.(); } catch (_) {}
+      }
+      monacoDisposablesRef.current = [];
+    };
+  }, []);
 
   const {
     tabs,
@@ -377,29 +592,22 @@ function App() {
     setLayoutMode
   });
 
-  // Switch Left Sidebar Tab with automatic Assembly / Mechanical viewport restore
+  // Switch Left Sidebar Tab (Files / Meshes; Assembly & Mechanical route to their dedicated Workspaces)
   const handleSwitchLeftTab = useCallback((targetTab) => {
-    if (targetTab === 'assembly' || targetTab === 'meshes') {
-      setLeftTab(targetTab);
+    if (targetTab === 'assembly' || targetTab === 'mechanical') {
+      handleSelectWorkspace(targetTab);
+      return;
+    }
+    if (targetTab === 'meshes') {
+      setLeftTab('meshes');
       startTransition(() => {
-        openSpecialTab(targetTab);
+        openSpecialTab('meshes');
       });
       return;
     }
     setLeftTab(prevTab => {
       if (prevTab === targetTab) return prevTab;
-      if (targetTab === 'mechanical') {
-        if (prevTab !== 'assembly' && viewportSource !== 'assembly') {
-          prevViewportSourceBeforeAssemblyRef.current = viewportSource;
-        }
-        startTransition(() => {
-          if (compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0) {
-            setViewportSource('assembly');
-          } else if (tabs.length > 1) {
-            setViewportSource('openTabs');
-          }
-        });
-      } else if (prevTab === 'assembly' || prevTab === 'mechanical') {
+      if (prevTab === 'assembly' || prevTab === 'mechanical') {
         const restored = (prevViewportSourceBeforeAssemblyRef.current && prevViewportSourceBeforeAssemblyRef.current !== 'assembly')
           ? prevViewportSourceBeforeAssemblyRef.current
           : 'activeDocument';
@@ -409,7 +617,7 @@ function App() {
       }
       return targetTab;
     });
-  }, [openSpecialTab, viewportSource, compositeVehicleParts, tabs.length]);
+  }, [handleSelectWorkspace, openSpecialTab]);
 
   const symmetryEnabledRef = useRef(symmetryEnabled);
   useEffect(() => { symmetryEnabledRef.current = symmetryEnabled; }, [symmetryEnabled]);
@@ -572,10 +780,11 @@ function App() {
     }
   }, [handleUploadDaeFile]);
 
-  // Studio Tools State (Blueprints & Wavefront OBJ Converter)
+  // Studio Tools State (Blueprints, Wavefront OBJ Converter, & 0.40 Placers)
   const [blueprintConfig, setBlueprintConfig] = useState(DEFAULT_BLUEPRINT_CONFIG);
   const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
   const [objModalOpen, setObjModalOpen] = useState(false);
+  const [systemPlacerModalOpen, setSystemPlacerModalOpen] = useState(false);
 
   // Recursively extract all .dae Collada files discovered in the active workspace
   const discoveredDaeFiles = useMemo(() => {
@@ -654,14 +863,19 @@ function App() {
     }
   }, [discoveredDaeFiles, handleLoadDaeContent, handleUnloadDae, handleSelectAllDiscoveredDae]);
 
-  // Auto-select and load discovered DAE file in workspace on initial load (unless user explicitly selected none)
+  // Auto-select and load discovered DAE files in workspace on initial load (all models if multiple exist)
   useEffect(() => {
     if (selectedDaePath === '__none__') return;
     if (discoveredDaeFiles && discoveredDaeFiles.length > 0 && !visualMeshDaeText && !selectedDaePath) {
-      const daePath = discoveredDaeFiles[0].path;
-      handleSelectDiscoveredDae(daePath);
+      if (discoveredDaeFiles.length > 1 && window.jbeamAPI?.readFile) {
+        setSelectedDaePath('__all__');
+        handleSelectAllDiscoveredDae();
+      } else {
+        const daePath = discoveredDaeFiles[0].path;
+        handleSelectDiscoveredDae(daePath);
+      }
     }
-  }, [discoveredDaeFiles, visualMeshDaeText, selectedDaePath, handleSelectDiscoveredDae]);
+  }, [discoveredDaeFiles, visualMeshDaeText, selectedDaePath, handleSelectDiscoveredDae, handleSelectAllDiscoveredDae]);
 
   const {
     validationResult,
@@ -735,8 +949,13 @@ function App() {
     monacoRef.current = monaco;
     setSymmetryGetter(() => symmetryEnabledRef.current);
 
+    for (const d of monacoDisposablesRef.current) {
+      try { d?.dispose?.(); } catch (_) {}
+    }
+    monacoDisposablesRef.current = [];
+
     // Synchronize selection: single cursor click or multi-line range selection selects elements in 3D & Inspector
-    editor.onDidChangeCursorSelection((e) => {
+    const selDisposable = editor.onDidChangeCursorSelection((e) => {
       if (isSelectingFromViewportRef.current) return;
       const selection = e.selection;
       const model = editor.getModel();
@@ -908,44 +1127,71 @@ function App() {
     });
 
     // Live Code-Hover Focus (hovering node, beam, tri, quad in Monaco focuses in 3D viewport)
-    editor.onMouseMove((e) => {
+    const moveDisposable = editor.onMouseMove((e) => {
+      if (monacoHoverRafRef.current) {
+        cancelAnimationFrame(monacoHoverRafRef.current);
+        monacoHoverRafRef.current = 0;
+      }
       if (!e.target || !e.target.position) {
         setCodeHoveredElement(null);
         return;
       }
       const pos = e.target.position;
-      const model = editor.getModel();
-      if (!model) return;
-
-      const element = resolveHoveredJBeamElement(model, pos.lineNumber, pos.column, validationResultRef.current);
-      setCodeHoveredElement(element);
+      monacoHoverRafRef.current = requestAnimationFrame(() => {
+        monacoHoverRafRef.current = 0;
+        const model = editor.getModel();
+        if (!model) return;
+        const element = resolveHoveredJBeamElement(model, pos.lineNumber, pos.column, validationResultRef.current);
+        setCodeHoveredElement(element);
+      });
     });
 
-    editor.onMouseLeave(() => {
+    const leaveDisposable = editor.onMouseLeave(() => {
+      if (monacoHoverRafRef.current) {
+        cancelAnimationFrame(monacoHoverRafRef.current);
+        monacoHoverRafRef.current = 0;
+      }
       setCodeHoveredElement(null);
     });
+
+    monacoDisposablesRef.current = [selDisposable, moveDisposable, leaveDisposable].filter(Boolean);
 
     if (activeTab) {
       runValidation(activeTab.content, activeTab.filePath || activeTab.title);
     }
   };
 
-  // Editor Content Change Handler (Code -> Viewport sync)
+  // Editor Content Change Handler (Code -> Viewport sync + Global Typing History)
   const handleEditorChange = (newContent) => {
     if (newContent === undefined) return;
     const curId = activeTabIdRef.current || activeTabId;
-    setTabs(prev => {
-      const target = prev.find(t => t.id === curId);
-      if (!target || target.content === newContent) return prev;
-      return prev.map(tab =>
-        tab.id === curId
-          ? { ...tab, content: newContent, isDirty: true }
-          : tab
-      );
-    });
+    const curTabs = tabsRef.current || tabs || [];
+    const target = curTabs.find(t => t.id === curId);
+    if (!target || target.content === newContent) return;
+
+    if (!isApplyingHistoryRef.current && historyManagerRef.current) {
+      historyManagerRef.current.recordEdit({
+        tabId: curId,
+        filePath: target.filePath || null,
+        beforeText: target.content ?? '',
+        afterText: newContent,
+        label: 'Typing',
+        typing: true
+      });
+      bumpHistoryVersion();
+    }
+
+    const updatedTabs = curTabs.map(tab =>
+      tab.id === curId
+        ? { ...tab, content: newContent, isDirty: true }
+        : tab
+    );
+    if (tabsRef.current) tabsRef.current = updatedTabs;
+    setTabs(updatedTabs);
   };
 
   const {
+    applyBatchEdits,
     applyEditToTab,
     applyDocumentEdit,
     resolveTabForPartOrNode,
@@ -979,6 +1225,7 @@ function App() {
     editorRef,
     validationResult,
     validationResultRef,
+    compositeVehiclePartsRef,
     runValidation,
     symmetryEnabled,
     symmetryEnabledRef,
@@ -992,7 +1239,10 @@ function App() {
     batchRenameIndex,
     setBatchRenameIndex,
     setLastRenamedFeedback,
-    setMultiPartFeedback
+    setMultiPartFeedback,
+    historyManagerRef,
+    isApplyingHistoryRef,
+    onHistoryStateChange: bumpHistoryVersion
   });
 
   // Jump to line in editor with optional cross-file resolution
@@ -1024,35 +1274,118 @@ function App() {
     }
   };
 
-  // Undo & Redo Action Triggers for Monaco Editor and 3D edits
+  // Global Multi-File Undo & Redo Actions (works across JBeam, Assembly & Mechanical workspaces)
+  const applyHistoryGroup = useCallback((group, isUndo) => {
+    if (!group || !Array.isArray(group.entries) || group.entries.length === 0) return false;
+    const allTabs = tabsRef.current || tabs || [];
+    const curActiveId = activeTabIdRef.current || activeTabId;
+    const patchMap = new Map();
+
+    for (const en of group.entries) {
+      const targetText = isUndo ? en.beforeText : en.afterText;
+      if (en.tabId && targetText !== undefined) {
+        patchMap.set(en.tabId, targetText);
+      }
+    }
+    if (patchMap.size === 0) return false;
+
+    isApplyingHistoryRef.current = true;
+    try {
+      const nextTabs = allTabs.map(t => (
+        patchMap.has(t.id)
+          ? { ...t, content: patchMap.get(t.id), isDirty: true }
+          : t
+      ));
+      if (tabsRef.current) tabsRef.current = nextTabs;
+      setTabs(nextTabs);
+
+      if (patchMap.has(curActiveId)) {
+        const activeNextText = patchMap.get(curActiveId);
+        const curTab = nextTabs.find(t => t.id === curActiveId);
+        if (activeTabRef.current && curTab) {
+          activeTabRef.current = curTab;
+        }
+        if (editorRef.current) {
+          const model = editorRef.current.getModel();
+          if (model && model.getValue() !== activeNextText) {
+            editorRef.current.executeEdits(isUndo ? 'global-undo' : 'global-redo', [
+              { range: model.getFullModelRange(), text: activeNextText }
+            ]);
+            editorRef.current.pushUndoStop();
+          }
+        }
+        if (curTab) {
+          runValidation(activeNextText, curTab.filePath || curTab.title);
+        }
+      }
+    } finally {
+      isApplyingHistoryRef.current = false;
+      bumpHistoryVersion();
+    }
+    return true;
+  }, [activeTabId, tabs, runValidation, bumpHistoryVersion]);
+
   const handleUndo = useCallback(() => {
+    const hm = historyManagerRef.current;
+    if (hm && hm.canUndo) {
+      const group = hm.undo();
+      if (group && applyHistoryGroup(group, true)) {
+        return;
+      }
+    }
     if (editorRef.current) {
       const undoAction = editorRef.current.getAction('undo');
-      if (undoAction) {
-        undoAction.run();
-      } else {
-        editorRef.current.trigger('toolbar', 'undo', null);
-      }
+      if (undoAction) undoAction.run();
+      else editorRef.current.trigger('toolbar', 'undo', null);
     }
-  }, []);
+  }, [applyHistoryGroup]);
 
   const handleRedo = useCallback(() => {
-    if (editorRef.current) {
-      const redoAction = editorRef.current.getAction('redo');
-      if (redoAction) {
-        redoAction.run();
-      } else {
-        editorRef.current.trigger('toolbar', 'redo', null);
+    const hm = historyManagerRef.current;
+    if (hm && hm.canRedo) {
+      const group = hm.redo();
+      if (group && applyHistoryGroup(group, false)) {
+        return;
       }
     }
-  }, []);
+    if (editorRef.current) {
+      const redoAction = editorRef.current.getAction('redo');
+      if (redoAction) redoAction.run();
+      else editorRef.current.trigger('toolbar', 'redo', null);
+    }
+  }, [applyHistoryGroup]);
 
-  // Global Undo / Redo Shortcuts (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z)
+  // Global Undo / Redo Shortcuts (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) & Workspace Switch (Ctrl+Alt+1/2/3)
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.altKey) {
+        if (e.code === 'Digit1' || e.key === '1') {
+          e.preventDefault();
+          handleSelectWorkspace('jbeam');
+          return;
+        }
+        if (e.code === 'Digit2' || e.key === '2') {
+          e.preventDefault();
+          handleSelectWorkspace('assembly');
+          return;
+        }
+        if (e.code === 'Digit3' || e.key === '3') {
+          e.preventDefault();
+          handleSelectWorkspace('mechanical');
+          return;
+        }
+        if (e.code === 'Digit4' || e.key === '4') {
+          e.preventDefault();
+          handleSelectWorkspace('systems');
+          return;
+        }
+      }
+
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-        const tag = document.activeElement?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        const activeEl = document.activeElement;
+        const tag = activeEl?.tagName;
+        const isMonacoInput = Boolean(activeEl?.closest?.('.monaco-editor'));
+        if (tag === 'INPUT' || (tag === 'TEXTAREA' && !isMonacoInput)) return;
 
         if (e.key === 'z' || e.key === 'Z') {
           e.preventDefault();
@@ -1072,7 +1405,7 @@ function App() {
 
     window.addEventListener('keydown', handleGlobalKeyDown, true);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown, true);
-  }, [handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo, handleSelectWorkspace]);
 
   // Jump to declared powertrain device in active editor or across vehicle files
   const handleJumpToPowertrainDevice = (deviceName, partName = null) => {
@@ -1254,10 +1587,13 @@ function App() {
     }
   };
 
-  // Read part file content from open tab, common parts cache, native IPC, or browser workspace
+  // Read part file content from open tab (slash/case-normalized), common parts cache, native IPC, or browser workspace
   const readPartFileContent = useCallback(async (filePath) => {
-    const openTab = tabs.find(t => t.filePath === filePath);
-    if (openTab) return openTab.content;
+    if (!filePath) return null;
+    const normTarget = String(filePath).replace(/\\/g, '/').toLowerCase();
+    const curTabs = tabsRef.current || tabs || [];
+    const openTab = curTabs.find(t => t.filePath && String(t.filePath).replace(/\\/g, '/').toLowerCase() === normTarget);
+    if (openTab && openTab.content !== undefined) return openTab.content;
 
     if (commonPartsContentRef.current[filePath] !== undefined) {
       return commonPartsContentRef.current[filePath];
@@ -1474,8 +1810,10 @@ function App() {
   // Scan and Index vehicle mod directory for parts, slots, and .pc configs
   const scanAndIndexWorkspace = useCallback(async (folderPath) => {
     fileTextCacheRef.current = {};
+    setMechSlotOverrides({});
     if (!folderPath) {
       setWorkspaceIndex({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [], nodeToPartMap: {} });
+      setMechCompositeParts(null);
       setAssemblyTabs([]);
       setActiveAssemblyTabId(null);
       setCompareAssemblyTabId(null);
@@ -1492,7 +1830,13 @@ function App() {
         setWorkspaceIndex(index);
         const defaultRoot = index.rootParts.length > 0 ? index.rootParts[0].partName : '';
         if (index.configurations.length > 0) {
-          const firstCfg = index.configurations[0];
+          const defaultPcNorm = (index.defaultPc || '').toLowerCase().replace(/\.pc$/i, '');
+          const firstCfg = (defaultPcNorm
+            ? index.configurations.find(c =>
+                (c.fileName || '').toLowerCase().replace(/\.pc$/i, '') === defaultPcNorm ||
+                (c.configurationName || '').toLowerCase() === defaultPcNorm
+              )
+            : null) || index.configurations[0];
           const resolvedRoot = (firstCfg.mainPartName && index.partsMap[firstCfg.mainPartName])
             ? firstCfg.mainPartName
             : defaultRoot;
@@ -1647,9 +1991,13 @@ function App() {
       activeRootPart,
       workspaceIndex.partsMap,
       workspaceIndex.slotTypeMap,
-      activeSlotSelections
+      activeSlotSelections,
+      new Set(),
+      0,
+      null,
+      activeConfigVars
     );
-  }, [activeRootPart, workspaceIndex, activeSlotSelections]);
+  }, [activeRootPart, workspaceIndex, activeSlotSelections, activeConfigVars]);
 
   // Asynchronously build composite vehicle parts data for 3D viewport
   useEffect(() => {
@@ -1662,7 +2010,7 @@ function App() {
     const buildComposite = async () => {
       setIsAssembling(true);
       try {
-        const activeParts = getActiveAssembledParts(assemblyTree, partVisibility);
+        const activeParts = getAssembledPartsWithVisibility(assemblyTree, partVisibility);
         const composite = await buildCompositeVehicleData(activeParts, readPartFileContent, activeConfigVars);
         if (isMounted) {
           setCompositeVehicleParts(composite);
@@ -2100,6 +2448,7 @@ function App() {
           partName: pDesc.partName,
           filePath: pDesc.filePath,
           slotType: pDesc.slotType,
+          slotTypes: pDesc.slotTypes,
           slots: pDesc.slots,
           nodeCount: pDesc.nodeCount,
           beamCount: pDesc.beamCount,
@@ -2151,7 +2500,7 @@ function App() {
         if (filtered.length > 0) modSlotTypeMap[st] = filtered;
       }
 
-      if (!hasCatalog || !activeRootPart) {
+      if (!hasCatalog || (!activeRootPart && !mechRootPart && Object.keys(modPartsMap).length === 0)) {
         commonPartsContentRef.current = {};
         if (Object.keys(modPartsMap).length === Object.keys(prev.partsMap || {}).length) {
           return prev;
@@ -2159,38 +2508,54 @@ function App() {
         return { ...prev, partsMap: modPartsMap, slotTypeMap: modSlotTypeMap };
       }
 
-      // 2. Walk activeRootPart + activeSlotSelections + defaults to find ONLY used common parts
+      // 2. Walk Assembly, Mechanical, and loose/default mod slots to find used common parts
       const neededCommon = {};
       const usedList = [];
       const visited = new Set();
 
-      function walkSlots(partName) {
-        if (!partName || visited.has(partName)) return;
-        visited.add(partName);
+      const recordCommon = (chosen, slotName) => {
+        if (!chosen || chosen === 'none' || typeof chosen !== 'string') return;
+        if (!modPartsMap[chosen] && catalogParts[chosen] && !neededCommon[chosen]) {
+          neededCommon[chosen] = { ...catalogParts[chosen], isCommonPart: true };
+          usedList.push({
+            partName: chosen,
+            slotName: slotName || chosen,
+            slotType: catalogParts[chosen].slotType || '',
+            filePath: catalogParts[chosen].filePath
+          });
+        }
+      };
+
+      function walkSlots(partName, selections) {
+        if (!partName || visited.has(`${partName}::${selections === mechSlotOverrides ? 'm' : 'a'}`)) return;
+        visited.add(`${partName}::${selections === mechSlotOverrides ? 'm' : 'a'}`);
         const partInfo = modPartsMap[partName] || catalogParts[partName];
         if (!partInfo) return;
 
         for (const slot of partInfo.slots || []) {
-          let chosen = activeSlotSelections?.[slot.name];
+          let chosen = selections?.[slot.name];
           if (chosen === undefined) chosen = slot.default;
-          if (!chosen || chosen === 'none') continue;
+          if (!chosen || chosen === 'none' || (typeof chosen === 'string' && chosen.startsWith('$='))) continue;
 
-          if (!modPartsMap[chosen] && catalogParts[chosen]) {
-            if (!neededCommon[chosen]) {
-              neededCommon[chosen] = { ...catalogParts[chosen], isCommonPart: true };
-              usedList.push({
-                partName: chosen,
-                slotName: slot.name,
-                slotType: catalogParts[chosen].slotType || '',
-                filePath: catalogParts[chosen].filePath
-              });
-            }
-          }
-          walkSlots(chosen);
+          recordCommon(chosen, slot.name);
+          walkSlots(chosen, selections);
         }
       }
 
-      walkSlots(activeRootPart);
+      if (activeRootPart) walkSlots(activeRootPart, activeSlotSelections);
+      if (mechRootPart) walkSlots(mechRootPart, mechSlotOverrides);
+      if (sysRootPart) walkSlots(sysRootPart, sysConfigParts);
+      // Also resolve common defaults referenced anywhere in modPartsMap when loose-mod or Systems 'all' scope is active
+      if (!activeRootPart || sysPartScope === 'all') {
+        for (const pInfo of Object.values(modPartsMap)) {
+          for (const slot of pInfo?.slots || []) {
+            if (slot?.default && !slot.default.startsWith('$=')) {
+              recordCommon(slot.default, slot.name);
+              walkSlots(slot.default, mechSlotOverrides);
+            }
+          }
+        }
+      }
       computedUsedList = usedList;
 
       // 3. Keep only used common parts in cache (evict unused ones to keep memory low)
@@ -2205,10 +2570,12 @@ function App() {
       const mergedParts = { ...modPartsMap, ...neededCommon };
       const mergedSlotTypes = { ...modSlotTypeMap };
       for (const pDesc of Object.values(neededCommon)) {
-        const st = pDesc.slotType || 'main';
-        if (!mergedSlotTypes[st]) mergedSlotTypes[st] = [];
-        if (!mergedSlotTypes[st].some(x => x.partName === pDesc.partName)) {
-          mergedSlotTypes[st] = [...mergedSlotTypes[st], pDesc];
+        const types = pDesc.slotTypes && pDesc.slotTypes.length > 0 ? pDesc.slotTypes : [pDesc.slotType || 'main'];
+        for (const st of types) {
+          if (!mergedSlotTypes[st]) mergedSlotTypes[st] = [];
+          if (!mergedSlotTypes[st].some(x => x.partName === pDesc.partName)) {
+            mergedSlotTypes[st] = [...mergedSlotTypes[st], pDesc];
+          }
         }
       }
 
@@ -2225,9 +2592,9 @@ function App() {
       return computedUsedList;
     });
     setBeamngCommonCount(computedUsedList.length);
-  }, [activeRootPart, activeSlotSelections, commonCatalogVersion, appSettings.beamngCommonAccess]);
+  }, [activeRootPart, activeSlotSelections, mechRootPart, mechSlotOverrides, sysRootPart, sysConfigParts, sysPartScope, commonCatalogVersion, appSettings.beamngCommonAccess]);
 
-  // On-demand exact-folder DAE loader keyed by stable directory signature so swapping unrelated slots never re-parses DAE XML
+  // On-demand exact-folder & mesh-indexed DAE loader (loads wheel/tire/common DAEs needed by active flexbodies)
   const usedCommonDaeDirsKey = React.useMemo(() => {
     if (!usedCommonParts || usedCommonParts.length === 0) return '';
     const dirs = Array.from(new Set(
@@ -2241,33 +2608,6 @@ function App() {
     )).sort();
     return dirs.join('|');
   }, [usedCommonParts]);
-
-  useEffect(() => {
-    if (
-      appSettings.beamngCommonAccess !== 'granted' ||
-      !appSettings.beamngGamePath ||
-      !usedCommonDaeDirsKey ||
-      !window.jbeamAPI?.readBeamngCommonDaesExact
-    ) {
-      setCommonDaeModels(prev => (prev.length === 0 ? prev : []));
-      return;
-    }
-
-    let cancelled = false;
-    const dirs = usedCommonDaeDirsKey.split('|').filter(Boolean);
-
-    window.jbeamAPI.readBeamngCommonDaesExact(appSettings.beamngGamePath, dirs)
-      .then((res) => {
-        if (!cancelled && res?.success && Array.isArray(res.files)) {
-          setCommonDaeModels(res.files);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setCommonDaeModels(prev => (prev.length === 0 ? prev : []));
-      });
-
-    return () => { cancelled = true; };
-  }, [usedCommonDaeDirsKey, appSettings.beamngCommonAccess, appSettings.beamngGamePath]);
 
   const effectiveVisualMeshDaeText = React.useMemo(() => {
     if (!commonDaeModels || commonDaeModels.length === 0) {
@@ -2511,7 +2851,13 @@ function App() {
               setWorkspaceIndex(index);
               const defaultRoot = index.rootParts.length > 0 ? index.rootParts[0].partName : '';
               if (index.configurations.length > 0) {
-                const firstCfg = index.configurations[0];
+                const defaultPcNorm = (index.defaultPc || '').toLowerCase().replace(/\.pc$/i, '');
+                const firstCfg = (defaultPcNorm
+                  ? index.configurations.find(c =>
+                      (c.fileName || '').toLowerCase().replace(/\.pc$/i, '') === defaultPcNorm ||
+                      (c.configurationName || '').toLowerCase() === defaultPcNorm
+                    )
+                  : null) || index.configurations[0];
                 const resolvedRoot = (firstCfg.mainPartName && index.partsMap[firstCfg.mainPartName])
                   ? firstCfg.mainPartName
                   : defaultRoot;
@@ -2524,6 +2870,8 @@ function App() {
                   rootPart: resolvedRoot,
                   slotSelections: { ...(firstCfg.parts || {}) },
                   configVars: { ...(firstCfg.vars || {}) },
+                  paints: Array.isArray(firstCfg.paints) ? firstCfg.paints.map(p => ({ ...p })) : [],
+                  licenseName: firstCfg.licenseName || '',
                   partVisibility: {},
                   filterQuery: '',
                   subTab: 'slots',
@@ -2577,10 +2925,16 @@ function App() {
     scanAndIndexWorkspace(null);
     setWorkspaceIndex({ partsMap: {}, slotTypeMap: {}, configurations: [], rootParts: [], nodeToPartMap: {} });
     setCompositeVehicleParts(null);
+    setMechCompositeParts(null);
+    setSysAllCompositeParts(null);
     setAssemblyTabs([]);
     setActiveAssemblyTabId(null);
     setCompareAssemblyTabId(null);
     setValidationResult({ isValid: true, problems: [], parts: {} });
+    bgValidationCacheRef.current.clear();
+    historyManagerRef.current?.clear();
+    commonPartsContentRef.current = {};
+    fileTextCacheRef.current = {};
     setSelectedNodeId(null);
     setSelectedBeamInfo(null);
     setSelectedSurfaceInfo(null);
@@ -2596,9 +2950,9 @@ function App() {
     if (mainJBeamContent) {
       openContentAsTab(`${vehicleId}.jbeam`, mainJBeamPath, mainJBeamContent);
     }
-    openSpecialTab('assembly');
+    handleSelectWorkspace('assembly');
     setViewportSource('assembly');
-  }, [scanAndIndexWorkspace, openContentAsTab, handleLoadDaeContent, openSpecialTab]);
+  }, [scanAndIndexWorkspace, openContentAsTab, handleLoadDaeContent, handleSelectWorkspace]);
 
   const handleSave = async () => {
     if (!activeTab) return;
@@ -2664,21 +3018,17 @@ function App() {
     setCodeSelectedElements(null);
   }, [activeTabId]);
 
-  // Toggle Settings tab on Ctrl+,
+  // Toggle App-Wide Settings Overlay on Ctrl+,
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === ',') {
         e.preventDefault();
-        if (activeTab?.tabType === 'settings') {
-          handleCloseTab(activeTab.id);
-        } else {
-          openSpecialTab('settings');
-        }
+        setIsSettingsOpen(prev => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTab, openSpecialTab, handleCloseTab]);
+  }, []);
 
   // Sync viewportSource and left sidebar controls when switching into/out of Assembly or Meshes editor tabs
   const prevActiveTabTypeRef = useRef(activeTab?.tabType || 'file');
@@ -2689,8 +3039,7 @@ function App() {
     if (nextType === prevType) return;
 
     if (nextType === 'assembly') {
-      setLeftTab('assembly');
-      setLeftSidebarOpen(true);
+      handleSelectWorkspace('assembly');
       if (viewportSource !== 'assembly') {
         prevViewportSourceBeforeAssemblyRef.current = viewportSource;
       }
@@ -2714,7 +3063,7 @@ function App() {
         setViewportSource(restored);
       }
     }
-  }, [activeTab?.tabType, viewportSource]);
+  }, [activeTab?.tabType, viewportSource, handleSelectWorkspace]);
 
   const handleCreateWorkspaceFile = useCallback(async (fileName, customContent = null, targetDir = null) => {
     if (!fileName || !fileName.trim()) return;
@@ -2855,6 +3204,14 @@ function App() {
   });
 
   const bgValidationCacheRef = useRef(new Map());
+  useEffect(() => {
+    const openIds = new Set((tabs || []).map(t => t.id));
+    for (const key of bgValidationCacheRef.current.keys()) {
+      if (!openIds.has(key)) {
+        bgValidationCacheRef.current.delete(key);
+      }
+    }
+  }, [tabs]);
 
   // Determine active parts for 3D Viewport & Inspector (Single Document vs Open Tabs vs Assembled Vehicle)
   const activeViewportParts = useMemo(() => {
@@ -2987,20 +3344,60 @@ function App() {
   }, [viewportSource, compositeVehicleParts, validationResult, tabs, activeTabId, activeTab]);
   activeViewportPartsRef.current = activeViewportParts;
 
-  // Compute element counts for status bar
-  let nodeCount = 0;
-  let beamCount = 0;
-  let triangleCount = 0;
-  let quadCount = 0;
-  if (activeViewportParts) {
-    for (const pKey of Object.keys(activeViewportParts).filter(k => k !== '__meta')) {
-      const p = activeViewportParts[pKey];
-      if (p?.nodes) nodeCount += Object.keys(p.nodes).filter(k => k !== '__meta').length;
-      if (p?.beams) beamCount += Object.keys(p.beams).filter(k => k !== '__meta').length;
-      if (p?.triangles) triangleCount += Object.keys(p.triangles).filter(k => k !== '__meta').length;
-      if (p?.quads) quadCount += Object.keys(p.quads).filter(k => k !== '__meta').length;
+  const neededCommonMeshNamesKey = React.useMemo(() => {
+    const sources = [compositeVehicleParts, mechCompositeParts, sysAllCompositeParts, activeViewportParts].filter(Boolean);
+    const names = new Set();
+    for (const partsObj of sources) {
+      if (typeof partsObj !== 'object') continue;
+      for (const [k, part] of Object.entries(partsObj)) {
+        if (k === '__meta' || !part || typeof part !== 'object') continue;
+        if (part.flexbodies && typeof part.flexbodies === 'object') {
+          for (const fb of Object.values(part.flexbodies)) {
+            if (fb && typeof fb === 'object' && typeof fb.mesh === 'string' && fb.mesh.trim()) {
+              names.add(fb.mesh.trim());
+            }
+          }
+        }
+        if (part.props && typeof part.props === 'object') {
+          for (const pr of Object.values(part.props)) {
+            if (!pr || typeof pr !== 'object') continue;
+            const m = typeof pr.mesh === 'string' ? pr.mesh.trim() : '';
+            if (m && m !== 'SPOTLIGHT' && m !== 'POINTLIGHT') names.add(m);
+            if (typeof pr.flareName === 'string' && pr.flareName.trim()) names.add(pr.flareName.trim());
+          }
+        }
+      }
     }
-  }
+    return Array.from(names).sort().join('|');
+  }, [compositeVehicleParts, mechCompositeParts, sysAllCompositeParts, activeViewportParts]);
+
+  useEffect(() => {
+    if (
+      appSettings.beamngCommonAccess !== 'granted' ||
+      !appSettings.beamngGamePath ||
+      (!usedCommonDaeDirsKey && !neededCommonMeshNamesKey) ||
+      !window.jbeamAPI?.readBeamngCommonDaesExact
+    ) {
+      setCommonDaeModels(prev => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    let cancelled = false;
+    const dirs = usedCommonDaeDirsKey ? usedCommonDaeDirsKey.split('|').filter(Boolean) : [];
+    const meshNames = neededCommonMeshNamesKey ? neededCommonMeshNamesKey.split('|').filter(Boolean) : [];
+
+    window.jbeamAPI.readBeamngCommonDaesExact(appSettings.beamngGamePath, dirs, meshNames)
+      .then((res) => {
+        if (!cancelled && res?.success && Array.isArray(res.files)) {
+          setCommonDaeModels(res.files);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCommonDaeModels(prev => (prev.length === 0 ? prev : []));
+      });
+
+    return () => { cancelled = true; };
+  }, [usedCommonDaeDirsKey, neededCommonMeshNamesKey, appSettings.beamngCommonAccess, appSettings.beamngGamePath]);
 
   const { nodeCollisionCount, collidingNodes, suggestedPrefix, openTabsBackgroundParts } = useMemo(() => {
     const bgParts = {};
@@ -3194,10 +3591,1148 @@ function App() {
     return true;
   }, [workspacePath, activeTab, scanAndIndexWorkspace]);
 
+  const handleInsertPlacerSections = useCallback((batches) => {
+    if (!Array.isArray(batches) || batches.length === 0) return;
+    const partEntries = Object.entries(activeViewportParts || {}).filter(([k, p]) => k !== '__meta' && p && typeof p === 'object');
+    const targetPartKey = partEntries[0]?.[0] || 'main';
+    const targetTab = resolveTabForPartOrNode?.({ partName: targetPartKey }) || activeTab;
+    if (!targetTab || targetTab.tabType !== 'code') return;
+
+    let text = targetTab.content || '';
+    for (const batch of batches) {
+      if (!batch?.sectionName || !Array.isArray(batch.rows) || batch.rows.length === 0) continue;
+      const res = insertRowsIntoSectionLossless(text, targetPartKey, batch.sectionName, batch.rows, batch.defaultHeader);
+      if (res && !res.error && res.updatedText) {
+        text = res.updatedText;
+      }
+    }
+    if (text !== targetTab.content) {
+      applyEditToTab(targetTab.id, text, 'system-placer');
+      if (targetTab.id === activeTab?.id) {
+        runValidation(text, targetTab.id);
+      }
+    }
+  }, [activeViewportParts, resolveTabForPartOrNode, activeTab, applyEditToTab, runValidation]);
+
+  // Dedicated Mechanical Workspace State (100% independent of Assembly .pc configs)
+  const [mechSelectedCategory, setMechSelectedCategory] = useState(null);
+  const [mechSelectedItemId, setMechSelectedItemId] = useState(null);
+  const [mechSelectedItemData, setMechSelectedItemData] = useState(null);
+  const [mechCodeFilePath, setMechCodeFilePath] = useState(null);
+  const [mechCodeRevealTarget, setMechCodeRevealTarget] = useState(null);
+  const [mechFocusTrigger, setMechFocusTrigger] = useState(null);
+  const [mechPickMode, setMechPickMode] = useState(false);
+  const [mechPickedNodes, setMechPickedNodes] = useState([]);
+
+  // Open or look up a JBeam tab silently WITHOUT hijacking JBeam workspace's activeTabId
+  const resolveOrOpenTabForPart = useCallback(async (targetPartKey, preferredPath = null) => {
+    const normPath = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const curTabs = tabsRef.current || tabs || [];
+
+    if (preferredPath) {
+      const normPref = normPath(preferredPath);
+      const byPref = curTabs.find(t => t.filePath && normPath(t.filePath) === normPref);
+      if (byPref) return byPref;
+    }
+
+    const resolved = resolveTabForPartOrNode?.({ partName: targetPartKey });
+    if (resolved?.tab && !resolved.isFallback && (resolved.tab.tabType === 'code' || !resolved.tab.tabType)) {
+      return resolved.tab;
+    }
+
+    const filePath = preferredPath ||
+      workspaceIndex?.partsMap?.[targetPartKey]?.filePath ||
+      compositeVehicleParts?.[targetPartKey]?.__filePath;
+
+    if (filePath) {
+      const norm = normPath(filePath);
+      const byPath = curTabs.find(t => t.filePath && normPath(t.filePath) === norm);
+      if (byPath) return byPath;
+
+      const content = await readPartFileContent(filePath);
+      if (content !== null && content !== undefined) {
+        const fileName = filePath.split(/[\\/]/).pop();
+        const newTab = {
+          id: `tab-mech-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: fileName,
+          filePath,
+          content,
+          tabType: 'code',
+          isDirty: false
+        };
+        if (tabsRef.current && !tabsRef.current.some(t => t.filePath && normPath(t.filePath) === norm)) {
+          tabsRef.current = [...tabsRef.current, newTab];
+        }
+        setTabs(prev => {
+          if (prev.some(t => t.filePath && normPath(t.filePath) === norm)) return prev;
+          return [...prev, newTab];
+        });
+        return newTab;
+      }
+    }
+
+    return resolved?.tab || (activeTab && (activeTab.tabType === 'code' || !activeTab.tabType) ? activeTab : null);
+  }, [resolveTabForPartOrNode, workspaceIndex, compositeVehicleParts, tabs, readPartFileContent, activeTab]);
+
+  const handleCommitTorquePoint = useCallback(async (partName, secName, tableKey, idx, rpm, torque) => {
+    const refParts = activeWorkspace === 'mechanical' ? compositeVehicleParts || activeViewportParts : activeViewportParts;
+    const partEntries = Object.entries(refParts || {}).filter(([k, p]) => k !== '__meta' && k !== '__mergedDicts' && p && typeof p === 'object');
+    const targetPartKey = partName || partEntries[0]?.[0] || 'main';
+    const targetTab = await resolveOrOpenTabForPart(targetPartKey);
+    if (!targetTab) return;
+
+    const res = updateTorqueTablePointLossless(targetTab.content || '', targetPartKey, secName || 'mainEngine', tableKey || 'torque', idx, rpm, torque);
+    if (res && !res.error && res.updatedText && res.updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, res.updatedText, 'dyno-curve-drag');
+      if (targetTab.id === activeTab?.id) {
+        runValidation(res.updatedText, targetTab.id);
+      }
+    }
+  }, [activeWorkspace, compositeVehicleParts, activeViewportParts, resolveOrOpenTabForPart, applyEditToTab, activeTab, runValidation]);
+
+  const handleScaleTorqueLayer = useCallback(async (partName, secName, tableKey, scale) => {
+    const refParts = activeWorkspace === 'mechanical' ? compositeVehicleParts || activeViewportParts : activeViewportParts;
+    const partEntries = Object.entries(refParts || {}).filter(([k, p]) => k !== '__meta' && k !== '__mergedDicts' && p && typeof p === 'object');
+    let targetPartKey = partName || partEntries[0]?.[0] || 'main';
+    for (const [k, partObj] of partEntries) {
+      if (partObj?.[secName || 'mainEngine']?.[tableKey]) {
+        targetPartKey = k;
+        break;
+      }
+    }
+    const targetTab = await resolveOrOpenTabForPart(targetPartKey);
+    if (!targetTab) return;
+
+    const res = scaleTorqueTableLossless(targetTab.content || '', targetPartKey, secName || 'mainEngine', tableKey || 'torque', scale);
+    if (res && !res.error && res.updatedText && res.updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, res.updatedText, 'dyno-layer-scale');
+      if (targetTab.id === activeTab?.id) {
+        runValidation(res.updatedText, targetTab.id);
+      }
+    }
+  }, [activeWorkspace, compositeVehicleParts, activeViewportParts, resolveOrOpenTabForPart, applyEditToTab, activeTab, runValidation]);
+
+  const handleCommitMechanicalSectionProp = useCallback(async (partName, sectionName, propKey, newValue) => {
+    if (!partName || !sectionName || !propKey) return false;
+    const targetTab = await resolveOrOpenTabForPart(partName);
+    if (!targetTab) return false;
+    const res = updateSectionPropertyLossless(targetTab.content || '', partName, sectionName, propKey, newValue);
+    if (res && res.modified && res.updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, res.updatedText, `mech-${sectionName}-${propKey}`);
+      if (targetTab.id === activeTab?.id) {
+        runValidation(res.updatedText, targetTab.id);
+      }
+      return true;
+    }
+    return false;
+  }, [resolveOrOpenTabForPart, applyEditToTab, activeTab, runValidation]);
+
+  // Dedicated Mechanical Workspace Assembly & Overview (with loose-mod fallback when no "main" root exists, e.g. props like piano)
+  const mechTree = useMemo(() => {
+    if (!mechRootPart || !workspaceIndex.partsMap?.[mechRootPart]) return null;
+    return resolveAssemblyTree(
+      mechRootPart,
+      workspaceIndex.partsMap,
+      workspaceIndex.slotTypeMap,
+      mechSlotOverrides
+    );
+  }, [mechRootPart, workspaceIndex, mechSlotOverrides]);
+
+  useEffect(() => {
+    if (activeWorkspace !== 'mechanical' && activeWorkspace !== 'systems') return;
+    const looseList = !mechTree && workspaceIndex?.partsMap
+      ? Object.values(workspaceIndex.partsMap)
+          .filter(p => p && p.partName && !p.isCommonPart)
+          .map(p => ({ partName: p.partName, filePath: p.filePath }))
+      : null;
+
+    if (!mechTree && (!looseList || looseList.length === 0)) {
+      setMechCompositeParts(null);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const activeParts = mechTree ? getActiveAssembledParts(mechTree, {}) : looseList;
+        const composite = await buildCompositeVehicleData(activeParts, readPartFileContent, activeConfigVars || {});
+        if (alive) setMechCompositeParts(composite);
+      } catch (err) {
+        console.warn('[MechanicalWorkspace] Error building independent mechanical parts:', err);
+      }
+    }, 80);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [activeWorkspace, mechTree, workspaceIndex.partsMap, readPartFileContent, activeConfigVars, tabs]);
+
+  // Systems Workspace independent .pc / Root Part assembled composite builder
+  useEffect(() => {
+    if (activeWorkspace !== 'systems' || sysPartScope === 'all') {
+      if (sysPartScope === 'all') setSysAssembledCompositeParts(null);
+      return;
+    }
+    const looseList = !sysTree && workspaceIndex?.partsMap
+      ? Object.values(workspaceIndex.partsMap)
+          .filter(p => p && p.partName && !p.isCommonPart)
+          .map(p => ({ partName: p.partName, filePath: p.filePath }))
+      : null;
+
+    if (!sysTree && (!looseList || looseList.length === 0)) {
+      setSysAssembledCompositeParts(null);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const activeParts = sysTree ? getActiveAssembledParts(sysTree, {}) : looseList;
+        const composite = await buildCompositeVehicleData(activeParts, readPartFileContent, sysConfigVars || {});
+        if (alive) setSysAssembledCompositeParts(composite);
+      } catch (err) {
+        console.warn('[SystemsWorkspace] Error building assembled systems parts:', err);
+      }
+    }, 80);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [activeWorkspace, sysPartScope, sysTree, workspaceIndex.partsMap, readPartFileContent, sysConfigVars, tabs]);
+
+  // Auto-load project .dae meshes when entering Systems workspace
+  useEffect(() => {
+    if (activeWorkspace !== 'systems') return;
+    if (!discoveredDaeFiles || discoveredDaeFiles.length === 0) return;
+    const hasLoadedDae = Array.isArray(visualMeshDaeText) ? visualMeshDaeText.length > 0 : Boolean(visualMeshDaeText);
+    if (discoveredDaeFiles.length > 1) {
+      if (!hasLoadedDae || !visualMeshName || !visualMeshName.startsWith('All Project Models')) {
+        handleSelectAllDiscoveredDae();
+      }
+    } else if (!hasLoadedDae) {
+      handleSelectDiscoveredDae(discoveredDaeFiles[0].path);
+    }
+  }, [activeWorkspace, visualMeshDaeText, visualMeshName, discoveredDaeFiles]);
+
+  // Systems Workspace 'All Workspace Parts (+Upfits)' composite builder
+  useEffect(() => {
+    if (activeWorkspace !== 'systems') return;
+    if (sysPartScope !== 'all' || !workspaceIndex?.partsMap) {
+      setSysAllCompositeParts(null);
+      return;
+    }
+    const allList = Object.values(workspaceIndex.partsMap)
+      .filter(p => p && p.partName)
+      .map(p => ({ partName: p.partName, filePath: p.filePath }));
+    if (allList.length === 0) {
+      setSysAllCompositeParts(null);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const composite = await buildCompositeVehicleData(allList, readPartFileContent, activeConfigVars || {});
+        if (alive) setSysAllCompositeParts(composite);
+      } catch (err) {
+        console.warn('[SystemsWorkspace] Error building all-parts composite:', err);
+      }
+    }, 80);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [activeWorkspace, sysPartScope, workspaceIndex.partsMap, readPartFileContent, activeConfigVars, tabs]);
+
+  const mechVariantSlots = useMemo(() => {
+    if (!mechTree || !workspaceIndex?.slotTypeMap) return [];
+    const mechSlotRe = /(engine|transmission|gearbox|transfer|diff|intake|turbo|supercharger|exhaust|suspension|coilover|spring|shock|swaybar|brake|steering|axle|radiator|fueltank)/i;
+    const list = [];
+    const seen = new Set();
+    const walk = (node) => {
+      if (!node || !Array.isArray(node.slots)) return;
+      for (const s of node.slots) {
+        if (!s?.slotName || seen.has(s.slotName)) continue;
+        const allow = Array.isArray(s.allowTypes) ? s.allowTypes : [s.slotName];
+        if (mechSlotRe.test(s.slotName) || allow.some(t => mechSlotRe.test(t))) {
+          const opts = new Set();
+          for (const t of allow) {
+            for (const p of (workspaceIndex.slotTypeMap[t] || [])) {
+              if (p?.partName) opts.add(p.partName);
+            }
+          }
+          if (opts.size >= 2) {
+            seen.add(s.slotName);
+            list.push({
+              slotName: s.slotName,
+              slotType: allow[0] || s.slotName,
+              description: s.description || s.slotName,
+              currentPart: s.chosenPart || '',
+              options: Array.from(opts).sort()
+            });
+          }
+        }
+        if (s.child) walk(s.child);
+      }
+    };
+    walk(mechTree);
+    return list;
+  }, [mechTree, workspaceIndex?.slotTypeMap]);
+
+  const openTabsMergedForMech = useMemo(() => ({
+    ...(openTabsBackgroundParts || {}),
+    ...(activeViewportParts || {})
+  }), [openTabsBackgroundParts, activeViewportParts]);
+  const hasOpenTabsForMech = Object.keys(openTabsMergedForMech).filter(k => k !== '__meta').length > 0;
+
+  const mechWorkspaceTargetParts = useMemo(() => {
+    if (mechCompositeParts && Object.keys(mechCompositeParts).filter(k => k !== '__meta').length > 0) {
+      return mechCompositeParts;
+    }
+    if (hasOpenTabsForMech) return openTabsMergedForMech;
+    return activeViewportParts || {};
+  }, [mechCompositeParts, hasOpenTabsForMech, openTabsMergedForMech, activeViewportParts]);
+
+  const mechWorkspaceActivePartKey = useMemo(
+    () => Object.keys(mechWorkspaceTargetParts || {}).filter(k => k !== '__meta')[0] || 'main',
+    [mechWorkspaceTargetParts]
+  );
+
+  const mechWorkspaceOverview = useMemo(
+    () => extractMechanicalOverview(mechWorkspaceTargetParts || {}, mechWorkspaceActivePartKey),
+    [mechWorkspaceTargetParts, mechWorkspaceActivePartKey]
+  );
+
+  const handleMechSelectSlotVariant = useCallback((slotName, partName) => {
+    if (!slotName) return;
+    setMechSlotOverrides(prev => ({ ...prev, [slotName]: partName }));
+  }, []);
+
+  const handleMechCreatePart = useCallback(async (cfg) => {
+    try {
+      const created = generateSingleMechanicalPart(cfg);
+      await handleCreateWorkspaceFile(created.fileName, created.content);
+      if (created.slotType) {
+        setMechSlotOverrides(prev => ({ ...prev, [created.slotType]: created.partName }));
+      }
+      const baseDir = workspacePath;
+      const expectedPath = baseDir ? `${baseDir}\\${created.fileName}` : created.fileName;
+      setMechCodeFilePath(expectedPath);
+      setMechCodeRevealTarget({ filePath: expectedPath, lineNumber: 1, searchToken: created.partName, seq: Date.now() });
+      return true;
+    } catch (err) {
+      console.warn('[MechanicalWorkspace] Failed to create part:', err);
+      return false;
+    }
+  }, [handleCreateWorkspaceFile, workspacePath]);
+
+  // Dedicated Systems Workspace (Triggers, Lights/Cones, GlowMaps, Props, Cameras & Openables)
+  const [sysSelectedItem, setSysSelectedItem] = useState(null);
+  const [sysToolMode, setSysToolMode] = useState('select');
+  const [sysGizmoMode, setSysGizmoMode] = useState('translate');
+  const [sysLayerVis, setSysLayerVis] = useState({
+    triggers: true,
+    lights: true,
+    props: true,
+    cameras: true,
+    meshes: true
+  });
+  const [sysMeshRenderMode, setSysMeshRenderMode] = useState('shaded');
+  const [sysLightSwitches, setSysLightSwitches] = useState({
+    ignition: false,
+    drl: false,
+    lowbeam: false,
+    highbeam: false,
+    fog: false,
+    brakelights: false,
+    reverse: false,
+    signal_L: false,
+    signal_R: false,
+    hazard: false,
+    lightbar: false,
+    interior: false
+  });
+  const [sysPendingPlacement, setSysPendingPlacement] = useState(null);
+  const [sysBlinkOn, setSysBlinkOn] = useState(true);
+  const [sysOpenablesProgress, setSysOpenablesProgress] = useState({});
+  const [sysPropSim, setSysPropSim] = useState({
+    steering: 0,
+    rpm: 0,
+    wheelspeed: 0,
+    throttle: 0,
+    brake: 0,
+    turnsignal: 0,
+    sunvisor: 0
+  });
+  const [sysSuspensionSim, setSysSuspensionSim] = useState({
+    mode: 'bounce', // 'bounce' | 'steer' | 'roll' | 'bump'
+    playing: false,
+    steering: 0,
+    compression: 0
+  });
+  const sysOpenablesProgressRef = useRef(sysOpenablesProgress);
+  sysOpenablesProgressRef.current = sysOpenablesProgress;
+  const sysOpenablesAnimRef = useRef(new Map());
+  const [sysHiddenParts, setSysHiddenParts] = useState(() => new Set());
+  const [sysSoloPart, setSysSoloPart] = useState(null);
+  const [sysFocusTrigger, setSysFocusTrigger] = useState(null);
+  const [sysCodeFilePath, setSysCodeFilePath] = useState(null);
+  const [sysCodeRevealTarget, setSysCodeRevealTarget] = useState(null);
+
+  useEffect(() => {
+    const anyBlinking = sysLightSwitches.signal_L || sysLightSwitches.signal_R || sysLightSwitches.hazard;
+    if (activeWorkspace !== 'systems' || !anyBlinking) {
+      setSysBlinkOn(true);
+      return;
+    }
+    const id = setInterval(() => setSysBlinkOn(prev => !prev), 500);
+    return () => clearInterval(id);
+  }, [activeWorkspace, sysLightSwitches.signal_L, sysLightSwitches.signal_R, sysLightSwitches.hazard]);
+
+  const effectiveSysLightSwitches = useMemo(
+    () => ({ ...sysLightSwitches, blinkOn: sysBlinkOn }),
+    [sysLightSwitches, sysBlinkOn]
+  );
+
+  const systemsTargetParts = useMemo(() => {
+    if (sysPartScope === 'all' && sysAllCompositeParts && Object.keys(sysAllCompositeParts).filter(k => k !== '__meta').length > 0) {
+      return sysAllCompositeParts;
+    }
+    const base = (sysAssembledCompositeParts && Object.keys(sysAssembledCompositeParts).filter(k => k !== '__meta').length > 0)
+      ? sysAssembledCompositeParts
+      : mechWorkspaceTargetParts;
+    if (sysPartScope === 'systems' && base && typeof base === 'object') {
+      const filtered = {};
+      for (const [k, v] of Object.entries(base)) {
+        if (k === '__meta' || k === '__mergedDicts') {
+          filtered[k] = v;
+          continue;
+        }
+        if (v && typeof v === 'object' && (
+          v.triggers || v.triggers2 || v.props || v.camerasInternal || v.mirrors || v.glowMap || v.spotLights || v.pointLights
+        )) {
+          filtered[k] = v;
+        }
+      }
+      if (Object.keys(filtered).filter(k => k !== '__meta' && k !== '__mergedDicts').length > 0) {
+        return filtered;
+      }
+    }
+    return base;
+  }, [sysPartScope, sysAllCompositeParts, sysAssembledCompositeParts, mechWorkspaceTargetParts]);
+
+  const systemsOverview = useMemo(
+    () => extractSystemsOverview(systemsTargetParts || {}),
+    [systemsTargetParts]
+  );
+
+  const sysVisiblePartsSet = useMemo(() => {
+    if (sysSoloPart) return new Set([sysSoloPart]);
+    if (sysHiddenParts.size === 0) return null;
+    const allNames = (systemsOverview.partSummaries || []).map(p => p.partName);
+    const pool = allNames.length > 0 ? allNames : (systemsOverview.partNames || []);
+    return new Set(pool.filter(pn => !sysHiddenParts.has(pn)));
+  }, [sysSoloPart, sysHiddenParts, systemsOverview]);
+
+  const handleToggleSysPartVisible = useCallback((partName) => {
+    setSysSoloPart(null);
+    setSysHiddenParts(prev => {
+      const next = new Set(prev);
+      if (next.has(partName)) next.delete(partName);
+      else next.add(partName);
+      return next;
+    });
+  }, []);
+
+  const handleShowOnlySysSystemParts = useCallback(() => {
+    setSysSoloPart(null);
+    const hidden = new Set();
+    for (const ps of systemsOverview.partSummaries || []) {
+      if (ps.systemCount === 0) hidden.add(ps.partName);
+    }
+    setSysHiddenParts(hidden);
+  }, [systemsOverview]);
+
+  // Keep selected Systems item fresh across edits
+  const activeSysSelectedItem = useMemo(() => {
+    if (!sysSelectedItem) return null;
+    const all = [
+      ...(systemsOverview.triggers || []),
+      ...(systemsOverview.lights || []),
+      ...(systemsOverview.props || []),
+      ...(systemsOverview.cameras || []),
+      ...(systemsOverview.mirrors || []),
+      ...(systemsOverview.glowMaps || [])
+    ];
+    return all.find(x => x.uid === sysSelectedItem.uid) || sysSelectedItem;
+  }, [sysSelectedItem, systemsOverview]);
+
+  const handleSysSelectItem = useCallback((item) => {
+    setSysSelectedItem(item || null);
+    if (!item) return;
+    const fp = item.filePath || workspaceIndex?.partsMap?.[item.partName]?.filePath;
+    if (fp) {
+      setSysCodeFilePath(fp);
+      setSysCodeRevealTarget({
+        filePath: fp,
+        lineNumber: item.__meta?.range ? item.__meta.range[0] + 1 : null,
+        searchToken: item.id || item.mesh || item.name || item.materialKey,
+        seq: Date.now()
+      });
+    }
+    // Live SimConnection: highlight reference nodes in BeamNG when connected
+    if (simStatus === 'connected') {
+      const refIds = [
+        item.idRef,
+        item.idX,
+        item.idY,
+        ...(Array.isArray(item.refNodes) ? item.refNodes : [])
+      ].filter(Boolean);
+      if (refIds.length > 0) {
+        selectNodesInSim(refIds);
+      }
+    }
+  }, [workspaceIndex, simStatus]);
+
+  const handleSysFocus3D = useCallback((item) => {
+    if (!item) return;
+    setSysSelectedItem(item);
+    setSysFocusTrigger({
+      pos: item.origin || item.pos || item.center || [0, 0, 0.7],
+      seq: Date.now()
+    });
+  }, []);
+
+  const handleSysJumpToCode = useCallback((item) => {
+    if (!item) return;
+    setSysSelectedItem(item);
+    const fp = item.filePath || workspaceIndex?.partsMap?.[item.partName]?.filePath;
+    if (fp) {
+      setSysCodeFilePath(fp);
+      setSysCodeRevealTarget({
+        filePath: fp,
+        lineNumber: item.__meta?.range ? item.__meta.range[0] + 1 : null,
+        searchToken: item.id || item.name || item.materialKey,
+        seq: Date.now()
+      });
+    }
+    setWorkspacePrefs(prev => ({
+      ...prev,
+      systems: { ...prev.systems, viewMode: 'split' }
+    }));
+  }, [workspaceIndex]);
+
+  const animateSysOpenables = useCallback((targetsMap) => {
+    if (!targetsMap || typeof targetsMap !== 'object') return;
+    const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+    for (const [opId, targetVal] of Object.entries(targetsMap)) {
+      const existingRaf = sysOpenablesAnimRef.current.get(opId);
+      if (existingRaf) cancelAnimationFrame(existingRaf);
+
+      const startVal = Number(sysOpenablesProgressRef.current?.[opId]) || 0;
+      const endVal = Math.max(0, Math.min(1, Number(targetVal) || 0));
+      if (Math.abs(endVal - startVal) < 0.005) {
+        setSysOpenablesProgress(prev => ({ ...prev, [opId]: endVal }));
+        continue;
+      }
+
+      const opInfo = (systemsOverview?.openables || []).find(o => o.id === opId);
+      const baseDur = opInfo?.animDurationMs || 800;
+      const duration = Math.max(180, Math.round(baseDur * Math.abs(endVal - startVal)));
+      const startTime = performance.now();
+
+      const step = (now) => {
+        const elapsed = now - startTime;
+        const t = Math.min(1, elapsed / duration);
+        const eased = easeInOutCubic(t);
+        const cur = startVal + (endVal - startVal) * eased;
+        setSysOpenablesProgress(prev => ({ ...prev, [opId]: cur }));
+        if (t < 1) {
+          sysOpenablesAnimRef.current.set(opId, requestAnimationFrame(step));
+        } else {
+          sysOpenablesAnimRef.current.delete(opId);
+        }
+      };
+      sysOpenablesAnimRef.current.set(opId, requestAnimationFrame(step));
+    }
+  }, [systemsOverview?.openables]);
+
+  useEffect(() => {
+    if (activeWorkspace !== 'systems' || !sysSuspensionSim.playing) return;
+    let rafId = null;
+    const start = performance.now();
+    const tick = (now) => {
+      const t = (now - start) * 0.001;
+      let steering = 0;
+      let compression = 0;
+      if (sysSuspensionSim.mode === 'bounce') {
+        compression = Math.sin(t * 2.6) * 0.65;
+      } else if (sysSuspensionSim.mode === 'steer') {
+        steering = Math.sin(t * 2.0);
+      } else if (sysSuspensionSim.mode === 'roll') {
+        steering = Math.sin(t * 1.8) * 0.65;
+        compression = Math.cos(t * 1.8) * 0.4;
+      } else {
+        compression = Math.abs(Math.sin(t * 3.1)) * 0.85;
+      }
+      setSysSuspensionSim(prev => (prev.playing ? { ...prev, steering, compression } : prev));
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => { if (rafId) cancelAnimationFrame(rafId); };
+  }, [activeWorkspace, sysSuspensionSim.playing, sysSuspensionSim.mode]);
+
+  const handleSysToggleOpenable = useCallback((openableId) => {
+    if (!openableId) return;
+    const cur = Number(sysOpenablesProgressRef.current?.[openableId]) || 0;
+    animateSysOpenables({ [openableId]: cur > 0.1 ? 0 : 1 });
+  }, [animateSysOpenables]);
+
+  const handleSysUpdateItemTransform = useCallback(async (item, updates = {}) => {
+    if (!item) return false;
+    const tab = await resolveOrOpenTabForPart(item.partName, item.filePath);
+    if (!tab) return false;
+
+    const astUpdates = { ...updates };
+    if (updates.absBng && (item.kind === 'trigger' || item.kind === 'light' || item.kind === 'prop')) {
+      const origin = item.origin || item.center || [0, 0, 0];
+      const delta = updates.deltaBng || [
+        updates.absBng[0] - origin[0],
+        updates.absBng[1] - origin[1],
+        updates.absBng[2] - origin[2]
+      ];
+      if (item.usesGlobal || !item.idRef) {
+        astUpdates.baseTranslationGlobal = updates.absBng;
+      } else if (item.kind === 'trigger' && item.frame) {
+        const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const bt = item.baseTranslation || [0, 0, 0];
+        astUpdates.baseTranslation = [
+          bt[0] + dot(delta, item.frame.nx),
+          bt[1] + dot(delta, item.frame.camUp),
+          bt[2] + dot(delta, item.frame.nz)
+        ];
+      } else if (item.kind === 'light' || item.kind === 'prop') {
+        const bt = item.baseTranslation || [0, 0, 0];
+        const ax = item.axes;
+        if (ax) {
+          const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+          astUpdates.baseTranslation = [
+            bt[0] + dot(delta, ax.X),
+            bt[1] + dot(delta, ax.Y),
+            bt[2] + dot(delta, ax.Z)
+          ];
+        } else {
+          astUpdates.baseTranslationGlobal = updates.absBng;
+        }
+      }
+    } else if (updates.absBng && item.kind === 'bulb') {
+      astUpdates.origin = updates.absBng;
+    } else if (updates.absBng && item.kind === 'camera') {
+      astUpdates.pos = updates.absBng;
+    }
+
+    if (updates.rotDeltaDeg && (item.kind === 'light' || item.kind === 'prop' || item.kind === 'trigger' || item.kind === 'bulb')) {
+      const curRot = item.rot || item.baseRotationGlobal || item.baseRotation || [0, 0, 0];
+      const nextRot = [
+        curRot[0] + updates.rotDeltaDeg[0],
+        curRot[1] + updates.rotDeltaDeg[1],
+        curRot[2] + updates.rotDeltaDeg[2]
+      ];
+      if (item.kind === 'bulb') astUpdates.rot = nextRot;
+      else if (item.baseRotationGlobal) astUpdates.baseRotationGlobal = nextRot;
+      else astUpdates.baseRotation = nextRot;
+    }
+
+    const res = updateSystemItemInText(tab.content || '', item, astUpdates);
+    if (res && !res.error && res.modified && res.updatedText !== tab.content) {
+      applyEditToTab(tab.id, res.updatedText, `sys-edit-${item.kind}`);
+      return true;
+    }
+    return false;
+  }, [resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleSysPlaceNewItem = useCallback(async ({ toolMode, posBng, nearestNodes, ownerPart, immediate = false }) => {
+    const defaultPart =
+      ownerPart ||
+      systemsOverview.partNames.find(n => /body|cab|dash|headlight|main/i.test(n)) ||
+      systemsOverview.partNames[0] ||
+      'main';
+    if (!immediate) {
+      setSysPendingPlacement({ toolMode, posBng, nearestNodes, ownerPart: defaultPart });
+      return true;
+    }
+    const tab = await resolveOrOpenTabForPart(defaultPart);
+    if (!tab) return false;
+    const refs = nearestNodes || ['main', 'main', 'main'];
+    let res = null;
+    let searchToken = '';
+
+    if (toolMode === 'place_trigger') {
+      const uidNum = (systemsOverview.triggers?.length || 0) + 1;
+      searchToken = `custom_trigger_${uidNum}`;
+      res = insertTriggerLossless(tab.content || '', defaultPart, {
+        id: searchToken,
+        idRef: refs[0],
+        idX: refs[1],
+        idY: refs[2],
+        type: 'box',
+        pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
+        size: { x: 0.14, y: 0.04, z: 0.09 }
+      });
+    } else if (toolMode === 'place_light') {
+      searchToken = 'SPOTLIGHT';
+      res = insertPropLossless(tab.content || '', defaultPart, {
+        mesh: 'SPOTLIGHT',
+        func: 'lowhighbeam',
+        idRef: refs[0],
+        idX: refs[1],
+        idY: refs[2],
+        pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
+        rot: { x: 0, y: 0, z: posBng[1] > 0 ? 0 : 180 },
+        outerAngle: 55,
+        range: 65
+      });
+    } else if (toolMode === 'place_prop') {
+      searchToken = 'custom_prop';
+      res = insertPropLossless(tab.content || '', defaultPart, {
+        mesh: searchToken,
+        func: 'steering',
+        idRef: refs[0],
+        idX: refs[1],
+        idY: refs[2],
+        pos: { x: posBng[0], y: posBng[1], z: posBng[2] }
+      });
+    } else if (toolMode === 'place_camera') {
+      searchToken = `cam_${(systemsOverview.cameras?.length || 0) + 1}`;
+      res = insertCameraLossless(tab.content || '', defaultPart, {
+        camType: searchToken,
+        x: posBng[0],
+        y: posBng[1],
+        z: posBng[2],
+        fov: 65,
+        refNodes: [refs[0], refs[1], refs[2], refs[0], refs[1], refs[2]]
+      });
+    }
+
+    if (res && !res.error && res.updatedText && res.updatedText !== tab.content) {
+      applyEditToTab(tab.id, res.updatedText, `sys-place-${toolMode}`);
+      if (tab.filePath) {
+        setSysCodeFilePath(tab.filePath);
+        setSysCodeRevealTarget({ filePath: tab.filePath, searchToken, seq: Date.now() });
+      }
+      setSysPendingPlacement(null);
+      setSysToolMode('select');
+      return true;
+    }
+    return false;
+  }, [systemsOverview, resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleSysCreateFromForm = useCallback(async (def) => {
+    const partName = def?.partName || systemsOverview.partNames?.[0] || 'main';
+    const tab = await resolveOrOpenTabForPart(partName);
+    if (!tab) return false;
+
+    // Compute dynamic vehicle bounding box fallback when no 3D pick was made (works on any vehicle/prop, never hardcoded Bastion)
+    let fallbackPos = [0, 0, 0.8];
+    const allNodes = Object.values(systemsOverview.mergedNodesMap || {});
+    if (allNodes.length > 0) {
+      let sx = 0, sy = 0, sz = 0;
+      for (const n of allNodes) {
+        sx += Number(n.posX ?? n.pos?.[0]) || 0;
+        sy += Number(n.posY ?? n.pos?.[1]) || 0;
+        sz += Number(n.posZ ?? n.pos?.[2]) || 0;
+      }
+      fallbackPos = [sx / allNodes.length, sy / allNodes.length, sz / allNodes.length];
+    }
+    const posArr = Array.isArray(def.posBng) && def.posBng.length >= 3 ? def.posBng : fallbackPos;
+    const nodeKeys = Array.isArray(def.nearestNodes) && def.nearestNodes.length >= 3
+      ? def.nearestNodes
+      : Object.keys(systemsTargetParts?.[partName]?.nodes || systemsOverview.mergedNodesMap || {}).filter(k => k !== '__meta');
+    const r0 = nodeKeys[0] || 'main';
+    const r1 = nodeKeys[1] || r0;
+    const r2 = nodeKeys[2] || r1;
+    let res = null;
+    if (def.kind === 'trigger') {
+      res = insertTriggerLossless(tab.content || '', partName, {
+        id: def.id,
+        idRef: r0,
+        idX: r1,
+        idY: r2,
+        action: def.action,
+        pos: { x: posArr[0], y: posArr[1], z: posArr[2] },
+        size: { x: 0.14, y: 0.04, z: 0.08 }
+      });
+    } else if (def.kind === 'spotlight' || def.kind === 'prop') {
+      res = insertPropLossless(tab.content || '', partName, {
+        mesh: def.kind === 'spotlight' ? 'SPOTLIGHT' : def.id,
+        func: def.kind === 'spotlight' ? def.electric : 'steering',
+        idRef: r0,
+        idX: r1,
+        idY: r2,
+        pos: { x: posArr[0], y: posArr[1], z: posArr[2] },
+        ...(def.kind === 'spotlight' ? { rot: { x: 0, y: 0, z: posArr[1] > 0 ? 0 : 180 } } : {})
+      });
+    } else if (def.kind === 'bulb') {
+      res = insertBulbSlotLossless(tab.content || '', partName, {
+        slotName: def.id,
+        bulb: def.bulb,
+        description: def.id,
+        electric: def.electric,
+        nodeRef: r0,
+        nodeX: r1,
+        nodeY: r2,
+        deformGroup: '',
+        pos: { x: posArr[0], y: posArr[1], z: posArr[2] },
+        rot: { x: 0, y: 0, z: posArr[1] > 0 ? 0 : 180 },
+        shadow: true
+      });
+    } else if (def.kind === 'camera') {
+      res = insertCameraLossless(tab.content || '', partName, {
+        camType: def.id,
+        x: posArr[0],
+        y: posArr[1],
+        z: posArr[2],
+        fov: 65,
+        refNodes: [r0, r1, r2, r0, r1, r2]
+      });
+    }
+    if (res && !res.error && res.updatedText && res.updatedText !== tab.content) {
+      applyEditToTab(tab.id, res.updatedText, `sys-new-${def.kind}`);
+      if (tab.filePath) {
+        setSysCodeFilePath(tab.filePath);
+        setSysCodeRevealTarget({ filePath: tab.filePath, searchToken: def.id, seq: Date.now() });
+      }
+      setSysPendingPlacement(null);
+      return true;
+    }
+    return false;
+  }, [systemsOverview, systemsTargetParts, resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleSysDeleteItem = useCallback(async (item) => {
+    if (!item) return false;
+    const tab = await resolveOrOpenTabForPart(item.partName, item.filePath);
+    if (!tab) return false;
+    const res = deleteSystemItemInText(tab.content || '', item);
+    if (res && !res.error && res.modified && res.updatedText !== tab.content) {
+      applyEditToTab(tab.id, res.updatedText, `sys-del-${item.kind}`);
+      setSysSelectedItem(null);
+      return true;
+    }
+    return false;
+  }, [resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleMechHoverItem = useCallback((item) => {
+    if (!item) {
+      setCodeHoveredElement(null);
+      return;
+    }
+    if (item.id1 && item.id2) {
+      setCodeHoveredElement({ type: 'beam', id1: item.id1, id2: item.id2, partName: item.partName });
+    } else if (item.boundNodes && item.boundNodes.length > 0) {
+      setCodeHoveredElement({
+        nodes: item.boundNodes.map(id => ({ type: 'node', id, partName: item.partName }))
+      });
+    } else if (item.id1) {
+      setCodeHoveredElement({ type: 'node', id: item.id1, partName: item.partName });
+    } else {
+      setCodeHoveredElement(null);
+    }
+  }, []);
+
+  const handleMechSelectItem = useCallback((category, id, data) => {
+    setMechSelectedCategory(category);
+    setMechSelectedItemId(id);
+    setMechSelectedItemData(data);
+    if (!data) return;
+    const targetPart = data.partName || mechWorkspaceActivePartKey;
+    const resolvedFilePath = data.filePath || workspaceIndex?.partsMap?.[targetPart]?.filePath || compositeVehicleParts?.[targetPart]?.__filePath;
+    if (resolvedFilePath) {
+      setMechCodeFilePath(resolvedFilePath);
+    }
+    // Highlight inside dedicated MechanicalViewport3D without switching away from user's current view
+    setMechFocusTrigger({
+      boundNodes: data.boundNodes || null,
+      id1: data.id1 || null,
+      id2: data.id2 || null,
+      boundMeshes: data.boundMeshes || null,
+      seq: Date.now()
+    });
+  }, [mechWorkspaceActivePartKey, workspaceIndex, compositeVehicleParts]);
+
+  const handleMechFocus3D = useCallback((category, item) => {
+    if (!item) return;
+    setMechSelectedCategory(category);
+    setMechSelectedItemData(item);
+    setWorkspacePrefs(prev => ({
+      ...prev,
+      mechanical: {
+        ...prev.mechanical,
+        companionTab: 'split'
+      }
+    }));
+    setMechFocusTrigger({
+      boundNodes: item.boundNodes || null,
+      id1: item.id1 || null,
+      id2: item.id2 || null,
+      boundMeshes: item.boundMeshes || null,
+      seq: Date.now()
+    });
+  }, []);
+
+  const handleMechJumpToCode = useCallback((category, item) => {
+    if (!item) return;
+    const targetName =
+      category === 'device' ? item.name :
+      category === 'part' ? item.partName :
+      category === 'hydro' ? (item.beamName || item.id1) :
+      category === 'variable' ? item.name :
+      category === 'brakes' ? item.name :
+      (item.breakGroup || item.id1 || item.name);
+
+    const targetPart = item.partName || mechWorkspaceActivePartKey;
+    const resolvedFilePath = item.filePath || workspaceIndex?.partsMap?.[targetPart]?.filePath || compositeVehicleParts?.[targetPart]?.__filePath;
+    const targetLine = item.__meta?.range ? item.__meta.range[0] + 1 : null;
+
+    setWorkspacePrefs(prev => ({
+      ...prev,
+      mechanical: {
+        ...prev.mechanical,
+        companionTab: 'split'
+      }
+    }));
+    if (resolvedFilePath) {
+      setMechCodeFilePath(resolvedFilePath);
+      setMechCodeRevealTarget({
+        filePath: resolvedFilePath,
+        lineNumber: targetLine,
+        searchToken: targetName,
+        seq: Date.now()
+      });
+    }
+  }, [mechWorkspaceActivePartKey, workspaceIndex, compositeVehicleParts]);
+
+  const handleMechRevealPartInCode = useCallback((partName, sectionName = null, propKey = null) => {
+    if (!partName) return;
+    const resolvedFilePath =
+      workspaceIndex?.partsMap?.[partName]?.filePath ||
+      compositeVehicleParts?.[partName]?.__filePath;
+    setWorkspacePrefs(prev => ({
+      ...prev,
+      mechanical: {
+        ...prev.mechanical,
+        companionTab: 'split'
+      }
+    }));
+    if (resolvedFilePath) {
+      setMechCodeFilePath(resolvedFilePath);
+      setMechCodeRevealTarget({
+        filePath: resolvedFilePath,
+        lineNumber: null,
+        searchToken: propKey || sectionName || partName,
+        seq: Date.now()
+      });
+    }
+  }, [workspaceIndex, compositeVehicleParts]);
+
+  const handleMechChangeFileText = useCallback(async (filePath, newText) => {
+    if (!filePath || newText === undefined) return;
+    const norm = String(filePath).replace(/\\/g, '/').toLowerCase();
+    const curTabs = tabsRef.current || tabs || [];
+    const existing = curTabs.find(t => t.filePath && String(t.filePath).replace(/\\/g, '/').toLowerCase() === norm);
+    if (existing) {
+      if (existing.content === newText) return;
+      if (!isApplyingHistoryRef.current && historyManagerRef.current) {
+        historyManagerRef.current.recordEdit({
+          tabId: existing.id,
+          filePath: existing.filePath || filePath,
+          beforeText: existing.content ?? '',
+          afterText: newText,
+          label: 'Mechanical Code Edit',
+          typing: true
+        });
+        bumpHistoryVersion();
+      }
+      applyEditToTab(existing.id, newText, 'mech-code-edit', { skipHistory: true });
+      return;
+    }
+    const beforeContent = (await readPartFileContent(filePath)) ?? '';
+    const fileName = filePath.split(/[\\/]/).pop();
+    const newId = `tab-mech-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newTab = { id: newId, title: fileName, filePath, content: newText, tabType: 'code', isDirty: true };
+    if (!isApplyingHistoryRef.current && historyManagerRef.current) {
+      historyManagerRef.current.recordEdit({
+        tabId: newId,
+        filePath,
+        beforeText: beforeContent,
+        afterText: newText,
+        label: 'Mechanical Code Edit',
+        typing: true
+      });
+      bumpHistoryVersion();
+    }
+    if (tabsRef.current && !tabsRef.current.some(t => t.filePath && String(t.filePath).replace(/\\/g, '/').toLowerCase() === norm)) {
+      tabsRef.current = [...tabsRef.current, newTab];
+    }
+    setTabs(prev => {
+      if (prev.some(t => t.filePath && String(t.filePath).replace(/\\/g, '/').toLowerCase() === norm)) {
+        return prev.map(t => (t.filePath && String(t.filePath).replace(/\\/g, '/').toLowerCase() === norm) ? { ...t, content: newText, isDirty: true } : t);
+      }
+      return [...prev, newTab];
+    });
+  }, [tabs, applyEditToTab, readPartFileContent, bumpHistoryVersion]);
+
+  const handleMechSaveFilePath = useCallback(async (filePath, currentText) => {
+    if (!filePath) return false;
+    const norm = String(filePath).replace(/\\/g, '/').toLowerCase();
+    if (window.jbeamAPI?.saveDirectFile) {
+      const res = await window.jbeamAPI.saveDirectFile(filePath, currentText);
+      if (res?.success) {
+        setTabs(prev => prev.map(t => (t.filePath && String(t.filePath).replace(/\\/g, '/').toLowerCase() === norm) ? { ...t, content: currentText, isDirty: false } : t));
+        return true;
+      }
+    }
+    return false;
+  }, []);
+
+  // Mechanical Powertrain & Suspension Authoring Callbacks
+  const handleMechAddDevice = useCallback(async ({ type, name, inputName, inputIndex, targetPartName }) => {
+    if (!type || !name) return false;
+    const partKey = targetPartName || mechWorkspaceActivePartKey;
+    const targetTab = await resolveOrOpenTabForPart(partKey);
+    if (!targetTab) return false;
+    const updatedText = addPowertrainDeviceInText(targetTab.content || '', {
+      type,
+      name,
+      inputName: inputName || 'dummy',
+      inputIndex: inputIndex ?? 1
+    });
+    if (updatedText && updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, updatedText, 'mech-add-device');
+      if (targetTab.filePath) {
+        setMechCodeFilePath(targetTab.filePath);
+        setMechCodeRevealTarget({ filePath: targetTab.filePath, searchToken: name, seq: Date.now() });
+      }
+      return true;
+    }
+    return false;
+  }, [mechWorkspaceActivePartKey, resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleMechConnectDevice = useCallback(async (deviceItem, nextInput, nextPort) => {
+    if (!deviceItem?.name) return false;
+    const targetPart = deviceItem.partName || mechWorkspaceActivePartKey;
+    const targetTab = await resolveOrOpenTabForPart(targetPart, deviceItem.filePath);
+    if (!targetTab) return false;
+    const updatedText = connectPowertrainDeviceInText(targetTab.content || '', deviceItem.name, nextInput || 'dummy', nextPort ?? 1);
+    if (updatedText && updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, updatedText, 'mech-connect-device');
+      return true;
+    }
+    return false;
+  }, [mechWorkspaceActivePartKey, resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleMechRemoveDevice = useCallback(async (deviceItem) => {
+    if (!deviceItem?.name) return false;
+    const targetPart = deviceItem.partName || mechWorkspaceActivePartKey;
+    const targetTab = await resolveOrOpenTabForPart(targetPart, deviceItem.filePath);
+    if (!targetTab) return false;
+    const updatedText = removePowertrainDeviceInText(targetTab.content || '', deviceItem.name);
+    if (updatedText && updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, updatedText, 'mech-remove-device');
+      return true;
+    }
+    return false;
+  }, [mechWorkspaceActivePartKey, resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleMechUpdateGearboxRatios = useCallback(async ({ gearboxName, partName, ratios, finalDrive }) => {
+    const targetPart = partName || mechWorkspaceActivePartKey;
+    const targetTab = await resolveOrOpenTabForPart(targetPart);
+    if (!targetTab) return false;
+    const primaryDiffName = (mechWorkspaceOverview?.diffSpecs || []).find(d => d.gearRatio > 0)?.name || mechWorkspaceOverview?.diffSpecs?.[0]?.name || 'differential_R';
+    const updatedText = updateGearboxRatiosInText(targetTab.content || '', gearboxName || 'gearbox', ratios, finalDrive, primaryDiffName);
+    if (updatedText && updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, updatedText, 'mech-gearbox-ratios');
+      return true;
+    }
+    return false;
+  }, [mechWorkspaceActivePartKey, mechWorkspaceOverview, resolveOrOpenTabForPart, applyEditToTab]);
+
+  const handleMechGeneratePowertrainPack = useCallback(async (cfg) => {
+    try {
+      const files = generateModularPowertrainFiles(cfg);
+      if (!Array.isArray(files) || files.length === 0) return false;
+      for (const f of files) {
+        await handleCreateWorkspaceFile(f.fileName, f.content);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [handleCreateWorkspaceFile]);
+
+  const handleMechAddAnchor = useCallback(async ({ kind, id1, id2, beamSpring, beamDamp, factor }) => {
+    const targetPart = mechWorkspaceActivePartKey;
+    const targetTab = await resolveOrOpenTabForPart(targetPart);
+    if (!targetTab) return false;
+    let sectionName = 'beams';
+    let rowStr = '';
+    if (kind === 'hydro') {
+      sectionName = 'hydros';
+      rowStr = `["${id1}", "${id2}", {"factor": ${factor ?? 0.14}, "inRate": 1.25, "outRate": 1.25}]`;
+    } else if (kind === 'bounded') {
+      sectionName = 'beams';
+      rowStr = `["${id1}", "${id2}", {"beamType": "|BOUNDED", "beamSpring": ${beamSpring ?? 35000}, "beamDamp": ${beamDamp ?? 3500}, "longBoundRange": 0.12, "shortBoundRange": 0.12}]`;
+    } else {
+      sectionName = 'beams';
+      rowStr = `["${id1}", "${id2}", {"breakGroup": "engine_mount", "beamSpring": ${beamSpring ?? 850000}, "beamDamp": ${beamDamp ?? 1200}, "beamDeform": 25000, "beamStrength": 75000}]`;
+    }
+    const res = insertRowsIntoSectionLossless(targetTab.content || '', targetPart, sectionName, [rowStr]);
+    if (res && !res.error && res.updatedText && res.updatedText !== targetTab.content) {
+      applyEditToTab(targetTab.id, res.updatedText, `mech-add-${kind}`);
+      setMechPickedNodes([]);
+      return true;
+    }
+    return false;
+  }, [mechWorkspaceActivePartKey, resolveOrOpenTabForPart, applyEditToTab]);
+
+  // Compute element counts for status bar dynamically matching active workspace target parts
+  const statusBarParts = activeWorkspace === 'mechanical' ? mechWorkspaceTargetParts : activeViewportParts;
+  let partCount = 0;
+  let nodeCount = 0;
+  let beamCount = 0;
+  let triangleCount = 0;
+  let quadCount = 0;
+  if (statusBarParts) {
+    const partKeys = Object.keys(statusBarParts).filter(k => k !== '__meta' && k !== '__mergedDicts');
+    partCount = partKeys.length;
+    for (const pKey of partKeys) {
+      const p = statusBarParts[pKey];
+      if (!p || typeof p !== 'object') continue;
+      if (p.nodes) nodeCount += Object.keys(p.nodes).filter(k => k !== '__meta').length;
+      if (p.beams) beamCount += Object.keys(p.beams).filter(k => k !== '__meta').length;
+      if (p.triangles) triangleCount += Object.keys(p.triangles).filter(k => k !== '__meta').length;
+      if (p.quads) quadCount += Object.keys(p.quads).filter(k => k !== '__meta').length;
+    }
+  }
+
+  const handleUpdateMechanicalBeam = useCallback(async (item, updates) => {
+    if (!item?.id1 || !item?.id2) return false;
+    const targetPart = item.partName || mechWorkspaceActivePartKey;
+    const matchingTab = await resolveOrOpenTabForPart(targetPart, item.filePath);
+    if (matchingTab) {
+      const res = updateBeamPropertiesLossless(matchingTab.content || '', targetPart, item.id1, item.id2, updates, symmetryEnabled);
+      if (!res.error && res.updatedText && res.updatedText !== matchingTab.content) {
+        applyEditToTab(matchingTab.id, res.updatedText, `mech-beam-${item.id1}-${item.id2}`);
+        if (matchingTab.id === activeTab?.id) {
+          runValidation(res.updatedText, matchingTab.id);
+        }
+        return true;
+      }
+    }
+    return false;
+  }, [mechWorkspaceActivePartKey, resolveOrOpenTabForPart, applyEditToTab, symmetryEnabled, activeTab, runValidation]);
+
   const renderViewportContent = () => {
     return (
       <JBeamViewport
-        jbeamParts={activeViewportParts}
+        jbeamParts={activeWorkspace === 'mechanical' ? mechWorkspaceTargetParts : activeViewportParts}
         selectedNodeId={selectedNodeId}
         selectedBeamKey={selectedBeamInfo?.beamKey}
         selectedBeamInfo={selectedBeamInfo}
@@ -3252,13 +4787,10 @@ function App() {
         onUpdateSubmeshDetails={setVisualMeshSubmeshDetails}
         spawnedMeshNames={spawnedMeshNames}
         isMeshesTabActive={!isViewportDetached && activeTab?.tabType === 'meshes'}
-        isMechanicalTabActive={leftTab === 'mechanical'}
+        isMechanicalTabActive={activeWorkspace === 'mechanical'}
+        activeWorkspace={activeWorkspace}
         focusCameraTrigger={focusCameraTrigger}
-        onOpenMechanicalWorkspace={() => {
-          setLeftTab('mechanical');
-          setBottomPanelTab('mechanical');
-          setLeftSidebarOpen(true);
-        }}
+        onOpenMechanicalWorkspace={() => handleSelectWorkspace('mechanical')}
         meshOpacity={meshOpacity}
         onMeshOpacityChange={setMeshOpacity}
         meshWireframe={meshWireframe}
@@ -3266,7 +4798,7 @@ function App() {
         isolateMatchingMesh={isolateMatchingMesh}
         onToggleIsolateMesh={() => setIsolateMatchingMesh(prev => !prev)}
         viewportSource={viewportSource}
-      readOnly={viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
+        readOnly={activeWorkspace !== 'jbeam' || viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
         hasAssembly={Boolean(compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0)}
         compositeVehicleParts={compositeVehicleParts}
         onChangeViewportSource={(src) => {
@@ -3290,6 +4822,9 @@ function App() {
         openTabsBackgroundParts={openTabsBackgroundParts}
         multiPartFeedback={multiPartFeedback}
         onDismissMultiPartFeedback={() => setMultiPartFeedback(null)}
+        workspacePath={workspacePath}
+        beamngFolder={appSettings?.beamngGamePath || ''}
+        activeConfigPaints={activeAssemblyTab?.paints || null}
       />
     );
   };
@@ -3334,6 +4869,8 @@ function App() {
       spawnedMeshNames: Array.from(spawnedMeshNames),
       meshOpacity,
       meshWireframe,
+      beamngFolder: appSettings?.beamngGamePath || '',
+      activeConfigPaints: activeAssemblyTab?.paints || null,
       appSettings,
       selectedWheelInfo,
       selectedTorsionBarInfo,
@@ -3455,19 +4992,7 @@ function App() {
         />
       )}
       <div className={isCenter ? 'main-code-editor' : 'sidebar-code-editor'}>
-        {activeTab?.tabType === 'settings' ? (
-          <SettingsModal
-            variant="tab"
-            isOpen={true}
-            onClose={() => handleCloseTab(activeTab.id)}
-            settings={appSettings}
-            onUpdateSettings={handleUpdateAppSettings}
-            onResetBetaNotice={() => {
-              localStorage.removeItem('jbeam_beta_caution_suppressed_version');
-              setShowBetaCaution(true);
-            }}
-          />
-        ) : activeTab ? (
+        {activeTab ? (
           <Editor
             height="100%"
             path={activeTab.filePath || activeTab.id}
@@ -3640,69 +5165,6 @@ function App() {
     />
   );
 
-  const renderAssemblyManager = () => (
-    <AssemblyManager
-      configurations={workspaceIndex.configurations}
-      partsMap={workspaceIndex.partsMap}
-      assemblyTabs={assemblyTabs}
-      activeAssemblyTab={activeAssemblyTab}
-      compareAssemblyTabId={compareAssemblyTabId}
-      onSelectAssemblyTab={handleSelectAssemblyTab}
-      onCloseAssemblyTab={handleCloseAssemblyTab}
-      onCloseOtherAssemblyTabs={handleCloseOtherAssemblyTabs}
-      onCloseAllAssemblyTabs={handleCloseAllAssemblyTabs}
-      onCreateNewAssemblyTab={handleCreateNewAssemblyTab}
-      onDuplicateAssemblyTab={handleDuplicateAssemblyTab}
-      onRevertAssemblyTab={handleRevertAssemblyTab}
-      onSaveAssemblyTab={handleSaveAssemblyTab}
-      onSaveAllAssemblyTabs={handleSaveAllAssemblyTabs}
-      onPruneDefaultSlots={handlePruneDefaultSlots}
-      onJumpToSlotDeclaration={handleJumpToSlotDeclaration}
-      onHoverAssemblyPart={handleHoverAssemblyPart}
-      onSelectAssemblyPartIn3D={handleSelectAssemblyPartIn3D}
-      selectedPartIn3D={selectedPartIn3D}
-      commonPartsBySlotType={commonPartsBySlotType}
-      onSetCompareAssemblyTab={setCompareAssemblyTabId}
-      onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
-      onUpdateAssemblyVar={handleUpdateAssemblyVar}
-      onResetAssemblyVars={handleResetAssemblyVars}
-      onCopySlotsToTab={handleCopySlotsToTab}
-      onCopyVarsToTab={handleCopyVarsToTab}
-      onOpenAllConfigurations={handleOpenAllConfigurations}
-      onSoloPart={handleSoloAssemblyPart}
-      beamngCommonAccess={appSettings.beamngCommonAccess}
-      beamngCommonCount={beamngCommonCount}
-      usedCommonParts={usedCommonParts}
-      beamngCommonStatus={beamngCommonStatus}
-      beamngCommonDeclinedNotice={beamngCommonDeclinedNotice}
-      onDismissCommonDeclinedNotice={() => setBeamngCommonDeclinedNotice(false)}
-      onGrantBeamngCommonAccess={handleGrantBeamngCommonAccess}
-      onDenyBeamngCommonAccess={handleDenyBeamngCommonAccess}
-      onOpenSettings={() => openSpecialTab('settings')}
-      activeConfigName={activeConfigName}
-      onSelectConfiguration={handleSelectConfiguration}
-      rootParts={workspaceIndex.rootParts}
-      activeRootPart={activeRootPart}
-      onSelectRootPart={handleSelectRootPart}
-      assemblyTree={assemblyTree}
-      compositeVehicleParts={compositeVehicleParts}
-      partVisibility={partVisibility}
-      onTogglePartVisibility={handleTogglePartVisibility}
-      onToggleAllVisibility={handleToggleAllVisibility}
-      onSelectPartForSlot={handleSelectPartForSlot}
-      onOpenPartInEditor={handleOpenPartInEditor}
-      isAssembling={isAssembling}
-      viewportSource={viewportSource}
-      readOnly={viewportSource === 'assembly' || (!isViewportDetached && activeTab?.tabType === 'meshes')}
-      onChangeViewportSource={setViewportSource}
-      totalAssembledStats={{
-        parts: compositeVehicleParts ? Object.keys(compositeVehicleParts).length : 0,
-        nodes: nodeCount,
-        beams: beamCount
-      }}
-    />
-  );
-
   const renderDaeMeshPanel = () => (
     <DaeMeshPanel
       workspacePath={workspacePath}
@@ -3734,54 +5196,6 @@ function App() {
       }}
     />
   );
-
-  const renderMechanicalWorkspace = () => {
-    const activePartKey = Object.keys(activeViewportParts || {}).filter(k => k !== '__meta')[0] || 'main';
-    const openTabsMerged = { ...(openTabsBackgroundParts || {}), ...(activeViewportParts || {}) };
-    return (
-      <MechanicalWorkspace
-        jbeamParts={activeViewportParts}
-        compositeVehicleParts={compositeVehicleParts}
-        openTabsParts={Object.keys(openTabsMerged).filter(k => k !== '__meta').length > 0 ? openTabsMerged : null}
-        workspaceIndex={workspaceIndex}
-        activeDocumentText={activeTab?.content || ''}
-        activePartName={activePartKey}
-        workspacePath={workspacePath}
-        onNavigateToElement={handleJumpToMechanicalElement}
-        onFocusNodeIn3D={handleFocusMechanicalIn3D}
-        onHoverElement={setCodeHoveredElement}
-        onUpdateBeamProperties={(item, updates) => {
-          if (!item?.id1 || !item?.id2) return false;
-          const normPath = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
-          const targetPart = item.partName || activePartKey;
-          const targetPath = item.filePath ||
-            workspaceIndex?.partsMap?.[targetPart]?.filePath ||
-            compositeVehicleParts?.[targetPart]?.__filePath;
-
-          // Find matching open tab by exact filePath, or fall back to activeTab if part exists there
-          const matchingTab = targetPath
-            ? tabs.find(t => normPath(t.filePath) === normPath(targetPath))
-            : activeTab;
-
-          if (matchingTab) {
-            const res = updateBeamPropertiesLossless(matchingTab.content, targetPart, item.id1, item.id2, updates, symmetryEnabled);
-            if (!res.error && res.updatedText !== matchingTab.content) {
-              setTabs(prev => prev.map(t => t.id === matchingTab.id ? { ...t, content: res.updatedText, isDirty: true } : t));
-              return true;
-            }
-          }
-          return false;
-        }}
-        onSelectSubmesh={(meshName) => {
-          setHighlightedSubmesh(meshName);
-        }}
-        onIsolateMesh={(meshName) => {
-          setHighlightedSubmesh(meshName);
-          setIsolateMatchingMesh(true);
-        }}
-      />
-    );
-  };
 
   const renderInspector = () => (
     <ElementInspector
@@ -3847,9 +5261,20 @@ function App() {
     />
   );
 
+  const a11yClasses = [
+    'app-container',
+    appSettings.highContrastUi ? 'a11y-high-contrast' : '',
+    appSettings.reducedMotion ? 'a11y-reduced-motion' : '',
+    appSettings.alwaysShowFocusRings ? 'a11y-focus-rings' : '',
+    appSettings.largeHitTargets ? 'a11y-large-targets' : ''
+  ].filter(Boolean).join(' ');
+
   return (
-    <div className="app-container">
-      {/* Top Application Header Bar: Unified VS Code Titlebar (Image 2 Alignment) */}
+    <div
+      className={a11yClasses}
+      style={appSettings.uiScale && appSettings.uiScale !== 1 ? { zoom: appSettings.uiScale } : undefined}
+    >
+      {/* Top Application Header Bar */}
       <Toolbar
         leftSidebarOpen={isViewportDetached ? false : leftSidebarOpen}
         onToggleLeftSidebar={() => {
@@ -3862,7 +5287,15 @@ function App() {
         problemCount={validationResult.problems.length}
         rightSidebarOpen={rightSidebarOpen}
         onToggleRightSidebar={() => setRightSidebarOpen(prev => !prev)}
-        activeTabTitle={activeTab?.title || ''}
+        activeTabTitle={
+          activeWorkspace === 'assembly'
+            ? (activeAssemblyTab?.configFileName || activeAssemblyTab?.title || 'Assembly')
+            : activeWorkspace === 'mechanical'
+            ? 'Mechanical Studio'
+            : activeWorkspace === 'systems'
+            ? 'Systems & Lighting Studio'
+            : (activeTab?.title || '')
+        }
         workspacePath={workspacePath}
         onNewFile={handleNewFile}
         onOpenFile={handleOpenFileDialog}
@@ -3873,6 +5306,7 @@ function App() {
         onNewVehicle={() => setIsNewVehicleModalOpen(true)}
         onOpenBlueprintModal={() => setBlueprintModalOpen(true)}
         onOpenObjModal={() => setObjModalOpen(true)}
+        onOpenSystemPlacerModal={() => setSystemPlacerModalOpen(true)}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onReloadVehicleInSim={handleReloadActiveVehicle}
@@ -3885,16 +5319,24 @@ function App() {
           setIsolateMatchingMesh(true);
         }}
         onSelectLeftTab={(tab) => {
+          if (tab === 'assembly' || tab === 'mechanical') {
+            handleSelectWorkspace(tab);
+            return;
+          }
           setLeftTab(tab);
-          if (tab === 'mechanical') setBottomPanelTab('mechanical');
           setLeftSidebarOpen(true);
         }}
-        onOpenSettings={() => openSpecialTab('settings')}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         layoutMode={layoutMode}
         onChangeLayoutMode={setLayoutMode}
         onSelectAll={handleSelectAll}
         onClearSelection={handleClearSelection}
         isDirty={Boolean(activeTab?.isDirty)}
+        activeWorkspace={activeWorkspace}
+        onSelectWorkspace={handleSelectWorkspace}
+        activeConfigName={activeConfigName}
+        configurations={workspaceIndex.configurations}
+        onSelectConfiguration={handleSelectConfiguration}
         isViewportDetached={isViewportDetached}
         onDetachViewport={handleToggleDetachViewport}
         onCheckForUpdates={async () => {
@@ -3933,10 +5375,13 @@ function App() {
           }
         }}
       >
-        {/* Left Sidebar: Primary Workspace Navigation (Files in Detached, Full Suite in Docked) with Smooth Ease-Out Transition */}
+        {/* Left Sidebar: Primary JBeam Workspace Navigation */}
         <aside
           className={`left-sidebar ${leftSidebarOpen ? 'is-expanded' : 'is-collapsed'}`}
-          style={{ width: leftSidebarOpen ? `${leftSidebarWidth}px` : '46px' }}
+          style={{
+            display: activeWorkspace === 'jbeam' ? undefined : 'none',
+            width: leftSidebarOpen ? `${leftSidebarWidth}px` : '46px'
+          }}
         >
           {/* Full Expanded Sidebar Content */}
           <div
@@ -3955,24 +5400,14 @@ function App() {
                   <span>Files</span>
                 </button>
                 {!isViewportDetached && (
-                  <>
-                    <button
-                      onClick={() => handleSwitchLeftTab('assembly')}
-                      className={`sidebar-tab-btn ${leftTab === 'assembly' ? 'active' : ''}`}
-                      title="Vehicle Assembly & Slots"
-                    >
-                      <AssemblyIcon size={17} />
-                      <span>Assembly {workspaceIndex.configurations.length > 0 ? `(${workspaceIndex.configurations.length})` : ''}</span>
-                    </button>
-                    <button
-                      onClick={() => handleSwitchLeftTab('meshes')}
-                      className={`sidebar-tab-btn ${leftTab === 'meshes' ? 'active' : ''}`}
-                      title="3D Models & DAE Submeshes"
-                    >
-                      <CubeIcon size={17} />
-                      <span>Meshes</span>
-                    </button>
-                  </>
+                  <button
+                    onClick={() => handleSwitchLeftTab('meshes')}
+                    className={`sidebar-tab-btn ${leftTab === 'meshes' ? 'active' : ''}`}
+                    title="3D Models & DAE Submeshes"
+                  >
+                    <CubeIcon size={17} />
+                    <span>Meshes</span>
+                  </button>
                 )}
               </div>
               <button
@@ -3990,32 +5425,19 @@ function App() {
                 style={{
                   display:
                     leftTab === 'files' ||
-                    ((leftTab === 'assembly' || leftTab === 'meshes') && isViewportDetached)
+                    (leftTab === 'meshes' && isViewportDetached)
                       ? 'flex'
                       : 'none'
                 }}
               >
                 {renderProjectFiles()}
               </div>
-              {!isViewportDetached && mountedLeftTabs.has('assembly') && (
-                <div
-                  className="sidebar-tab-pane"
-                  style={{ display: leftTab === 'assembly' ? 'flex' : 'none' }}
-                >
-                  {renderAssemblyManager()}
-                </div>
-              )}
               {!isViewportDetached && mountedLeftTabs.has('meshes') && (
                 <div
                   className="sidebar-tab-pane"
                   style={{ display: leftTab === 'meshes' ? 'flex' : 'none' }}
                 >
                   {renderDaeMeshPanel()}
-                </div>
-              )}
-              {leftTab === 'mechanical' && (
-                <div className="sidebar-tab-pane" style={{ display: 'flex' }}>
-                  {renderMechanicalWorkspace()}
                 </div>
               )}
             </div>
@@ -4040,30 +5462,17 @@ function App() {
                 <FolderIcon size={18} />
               </button>
               {!isViewportDetached && (
-                <>
-                  <button
-                    className={`collapsed-tab-btn ${leftTab === 'assembly' ? 'active' : ''}`}
-                    onClick={() => {
-                      handleSwitchLeftTab('assembly');
-                      setLeftSidebarOpen(true);
-                    }}
-                    title={`Vehicle Assembly & Slots ${workspaceIndex.configurations.length > 0 ? `(${workspaceIndex.configurations.length})` : ''}`}
-                    aria-label="Vehicle Assembly"
-                  >
-                    <AssemblyIcon size={18} />
-                  </button>
-                  <button
-                    className={`collapsed-tab-btn ${leftTab === 'meshes' ? 'active' : ''}`}
-                    onClick={() => {
-                      handleSwitchLeftTab('meshes');
-                      setLeftSidebarOpen(true);
-                    }}
-                    title="3D Models & DAE Submeshes"
-                    aria-label="3D Meshes"
-                  >
-                    <CubeIcon size={18} />
-                  </button>
-                </>
+                <button
+                  className={`collapsed-tab-btn ${leftTab === 'meshes' ? 'active' : ''}`}
+                  onClick={() => {
+                    handleSwitchLeftTab('meshes');
+                    setLeftSidebarOpen(true);
+                  }}
+                  title="3D Models & DAE Submeshes"
+                  aria-label="3D Meshes"
+                >
+                  <CubeIcon size={18} />
+                </button>
               )}
             </div>
 
@@ -4079,14 +5488,141 @@ function App() {
           </div>
         </aside>
 
-        {/* Resizer Handle between Left Sidebar and Center */}
-        <div
-          className={`resizer-col left-resizer ${leftSidebarOpen ? 'is-open' : 'is-collapsed'}`}
-          onPointerDown={leftSidebarOpen ? (e) => handleStartResize('left-sidebar', e) : undefined}
-          title={leftSidebarOpen ? "Drag to resize left sidebar" : undefined}
-        />
+        {/* Resizer Handle between Left Sidebar and Center (JBeam Workspace) */}
+        {activeWorkspace === 'jbeam' && (
+          <div
+            className={`resizer-col left-resizer ${leftSidebarOpen ? 'is-open' : 'is-collapsed'}`}
+            onPointerDown={leftSidebarOpen ? (e) => handleStartResize('left-sidebar', e) : undefined}
+            title={leftSidebarOpen ? "Drag to resize left sidebar" : undefined}
+          />
+        )}
 
-        {/* Center Main Workspace: Central Document Workspace (Document-Centric 3D | Split | Code) */}
+        {/* Assembly Workspace: Left Wide Slot Tree */}
+        {activeWorkspace === 'assembly' && (
+          <>
+            <div
+              className="assembly-ws-left-column"
+              style={{ width: `${workspacePrefs.assembly.leftWidth}px` }}
+            >
+              <AssemblySlotsPane
+                partsMap={workspaceIndex.partsMap}
+                activeAssemblyTab={activeAssemblyTab}
+                compareAssemblyTab={assemblyTabs.find(t => t.id === compareAssemblyTabId) || null}
+                rootParts={workspaceIndex.rootParts}
+                activeRootPart={activeRootPart}
+                onSelectRootPart={handleSelectRootPart}
+                assemblyTree={assemblyTree}
+                compositeVehicleParts={compositeVehicleParts}
+                partVisibility={partVisibility}
+                onTogglePartVisibility={handleTogglePartVisibility}
+                onToggleAllVisibility={handleToggleAllVisibility}
+                onSelectPartForSlot={handleSelectPartForSlot}
+                onOpenPartInEditor={handleOpenPartInEditor}
+                onSwitchToJBeamWorkspace={() => handleSelectWorkspace('jbeam')}
+                onJumpToSlotDeclaration={handleJumpToSlotDeclaration}
+                onHoverAssemblyPart={handleHoverAssemblyPart}
+                onSelectAssemblyPartIn3D={handleSelectAssemblyPartIn3D}
+                selectedPartIn3D={selectedPartIn3D}
+                commonPartsBySlotType={commonPartsBySlotType}
+                beamngCommonAccess={appSettings.beamngCommonAccess}
+                includeCommonInDropdowns={Boolean(appSettings.includeCommonInSlotDropdowns)}
+                beamngCommonCount={beamngCommonCount}
+                beamngCommonStatus={beamngCommonStatus}
+                beamngCommonDeclinedNotice={beamngCommonDeclinedNotice}
+                onDismissCommonDeclinedNotice={() => setBeamngCommonDeclinedNotice(false)}
+                onGrantBeamngCommonAccess={handleGrantBeamngCommonAccess}
+                onDenyBeamngCommonAccess={handleDenyBeamngCommonAccess}
+                onOpenSettings={() => setIsSettingsOpen(true)}
+                onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
+                isAssembling={isAssembling}
+                rawPcText={activeAssemblyTab ? serializeAssemblyTabToPc(activeAssemblyTab) : ''}
+                onSaveAssemblyTab={handleSaveAssemblyTab}
+              />
+            </div>
+            <div
+              className="resizer-col is-open"
+              onPointerDown={(e) => handleStartResize('ws-assembly-left', e)}
+              title="Drag to resize slot browser"
+            />
+          </>
+        )}
+
+        {/* Mechanical Workspace: Left System Tree */}
+        {activeWorkspace === 'mechanical' && (
+          <>
+            <div
+              className="mechanical-ws-left-column"
+              style={{ width: `${workspacePrefs.mechanical.leftWidth}px` }}
+            >
+              <MechanicalLeftPane
+                overview={mechWorkspaceOverview}
+                selectedItemId={mechSelectedItemId}
+                selectedCategory={mechSelectedCategory}
+                onSelectItem={handleMechSelectItem}
+                centerView={workspacePrefs.mechanical.centerView || 'powertrain'}
+                variantSlots={mechVariantSlots}
+                onSelectSlotVariant={handleMechSelectSlotVariant}
+                onCreateMechPart={handleMechCreatePart}
+                onFocus3D={handleMechFocus3D}
+                onJumpToCode={handleMechJumpToCode}
+                onHoverItem={handleMechHoverItem}
+              />
+            </div>
+            <div
+              className="resizer-col is-open"
+              onPointerDown={(e) => handleStartResize('ws-mechanical-left', e)}
+              title="Drag to resize mechanical system tree"
+            />
+          </>
+        )}
+
+        {/* Systems Workspace: Left Tree */}
+        {activeWorkspace === 'systems' && (
+          <>
+            <div
+              className="mechanical-ws-left-column"
+              style={{ width: `${workspacePrefs.systems?.leftWidth || 280}px` }}
+            >
+              <SystemsLeftPane
+                overview={systemsOverview}
+                selectedItem={activeSysSelectedItem}
+                activeFilter={workspacePrefs.systems?.activeFilter || 'all'}
+                onChangeFilter={(filter) =>
+                  setWorkspacePrefs(prev => ({
+                    ...prev,
+                    systems: { ...prev.systems, activeFilter: filter }
+                  }))
+                }
+                onSelectItem={handleSysSelectItem}
+                onFocus3D={handleSysFocus3D}
+                onJumpToCode={handleSysJumpToCode}
+                onCreateSystemItem={handleSysCreateFromForm}
+                toolMode={sysToolMode}
+                onChangeToolMode={setSysToolMode}
+                pendingPlacement={sysPendingPlacement}
+                onClearPendingPlacement={() => setSysPendingPlacement(null)}
+                openablesProgress={sysOpenablesProgress}
+                onToggleOpenable={handleSysToggleOpenable}
+                visiblePartsSet={sysVisiblePartsSet}
+                soloPart={sysSoloPart}
+                onTogglePartVisible={handleToggleSysPartVisible}
+                onSoloPart={(pn) => setSysSoloPart(pn)}
+                onShowAllParts={() => {
+                  setSysSoloPart(null);
+                  setSysHiddenParts(new Set());
+                }}
+                onShowOnlySystemParts={handleShowOnlySysSystemParts}
+              />
+            </div>
+            <div
+              className="resizer-col is-open"
+              onPointerDown={(e) => handleStartResize('ws-systems-left', e)}
+              title="Drag to resize systems panel"
+            />
+          </>
+        )}
+
+        {/* Center Main Workspace */}
         <div className="center-workspace">
           <div className="workspace-surface" style={{ flex: 1, height: '100%', minHeight: 0, minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column' }}>
             {isViewportDetached ? (
@@ -4099,28 +5635,307 @@ function App() {
                 !(activeTab.filePath || activeTab.title || '').toLowerCase().endsWith('.jbeam')
               );
               const effectiveLayoutMode = is3DOnlyTab ? 'viewport' : isNonGeometryTab ? 'code' : layoutMode;
+              const mechCompanionTab = workspacePrefs.mechanical.companionTab === 'inspector' ? 'inspector' : 'split';
+              // JBeam / Assembly keep-alive code & viewport panes stay hidden in Mechanical
+              // (Mechanical uses its own dedicated MechanicalViewport3D + decoupled MechanicalCodeViewer)
+              const showCodePane = activeWorkspace === 'jbeam' && effectiveLayoutMode !== 'viewport';
+              const showViewportPane =
+                activeWorkspace === 'assembly' ||
+                (activeWorkspace === 'jbeam' && effectiveLayoutMode !== 'code');
+              const showMech3D = activeWorkspace === 'mechanical' && mechCompanionTab === 'split';
+              const showMechCode = activeWorkspace === 'mechanical' && mechCompanionTab === 'split';
+
               return (
                 <>
-                  <EditorTabs
-                    tabs={tabs}
-                    activeTabId={activeTabId}
-                    onSelectTab={handleSelectDocumentTab}
-                    onCloseTab={handleCloseTab}
-                    onCloseOtherTabs={handleCloseOtherTabs}
-                    onCloseAllTabs={handleCloseAllTabs}
-                    layoutMode={layoutMode}
-                    onChangeLayoutMode={setLayoutMode}
-                    isNonGeometryTab={isNonGeometryTab}
-                    is3DOnlyTab={is3DOnlyTab}
-                    onTogglePinTab={handleTogglePinTab}
-                    onDoubleClickTab={handleDoubleClickDocumentTab}
-                  />
-                  <div className="document-workspace-body">
-                    {/* Code Editor Document Pane (kept mounted to preserve Monaco state & editorRef) */}
+                  {activeWorkspace === 'assembly' && (
+                    <AssemblyWorkspaceHeader
+                      configurations={workspaceIndex.configurations}
+                      assemblyTabs={assemblyTabs}
+                      activeAssemblyTab={activeAssemblyTab}
+                      onSelectAssemblyTab={handleSelectAssemblyTab}
+                      onCloseAssemblyTab={handleCloseAssemblyTab}
+                      onCreateNewAssemblyTab={handleCreateNewAssemblyTab}
+                      onDuplicateAssemblyTab={handleDuplicateAssemblyTab}
+                      onRevertAssemblyTab={handleRevertAssemblyTab}
+                      onSaveAssemblyTab={handleSaveAssemblyTab}
+                      onSaveAllAssemblyTabs={handleSaveAllAssemblyTabs}
+                      onPruneDefaultSlots={handlePruneDefaultSlots}
+                      onSelectConfiguration={handleSelectConfiguration}
+                      onOpenAllConfigurations={handleOpenAllConfigurations}
+                      onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
+                      onOpenPartInEditor={handleOpenPartInEditor}
+                      compositeVehicleParts={compositeVehicleParts}
+                      totalAssembledStats={{
+                        parts: compositeVehicleParts ? Object.keys(compositeVehicleParts).length : 0,
+                        nodes: nodeCount,
+                        beams: beamCount
+                      }}
+                      onSwitchToJBeamWorkspace={() => handleSelectWorkspace('jbeam')}
+                    />
+                  )}
+                  {activeWorkspace === 'jbeam' && (
+                    <EditorTabs
+                      tabs={tabs}
+                      activeTabId={activeTabId}
+                      onSelectTab={handleSelectDocumentTab}
+                      onCloseTab={handleCloseTab}
+                      onCloseOtherTabs={handleCloseOtherTabs}
+                      onCloseAllTabs={handleCloseAllTabs}
+                      layoutMode={layoutMode}
+                      onChangeLayoutMode={setLayoutMode}
+                      isNonGeometryTab={isNonGeometryTab}
+                      is3DOnlyTab={is3DOnlyTab}
+                      onTogglePinTab={handleTogglePinTab}
+                      onDoubleClickTab={handleDoubleClickDocumentTab}
+                    />
+                  )}
+                  <div
+                    className={`document-workspace-body ${activeWorkspace === 'mechanical' ? `is-mechanical-grid companion-${mechCompanionTab}` : ''}`}
+                    style={activeWorkspace === 'mechanical' ? { '--mech-right-w': `${workspacePrefs.mechanical.rightWidth}px` } : undefined}
+                  >
+                    {/* Mechanical Center Workbench */}
+                    {activeWorkspace === 'mechanical' && (
+                      <div className="mech-grid-center">
+                        <MechanicalCenterCanvas
+                          overview={mechWorkspaceOverview}
+                          targetParts={mechWorkspaceTargetParts}
+                          centerView={workspacePrefs.mechanical.centerView}
+                          onChangeCenterView={(view) =>
+                            setWorkspacePrefs(prev => ({
+                              ...prev,
+                              mechanical: { ...prev.mechanical, centerView: view }
+                            }))
+                          }
+                          selectedItem={mechSelectedItemData}
+                          onSelectDevice={(dev) => handleMechSelectItem('device', `device:${dev.name}`, dev)}
+                          kinematicsPreview={mechanicalKinematicsPreview}
+                          onPreviewKinematics={setMechanicalKinematicsPreview}
+                          onCommitTorquePoint={handleCommitTorquePoint}
+                          onScaleTorqueLayer={handleScaleTorqueLayer}
+                          onCommitSectionProperty={handleCommitMechanicalSectionProp}
+                          onRevealPartInCode={handleMechRevealPartInCode}
+                          companionTab={mechCompanionTab}
+                          onOpenXrayCompanion={() =>
+                            setWorkspacePrefs(prev => ({
+                              ...prev,
+                              mechanical: { ...prev.mechanical, companionTab: 'split' }
+                            }))
+                          }
+                          assemblyTabs={assemblyTabs}
+                          activeAssemblyTabId={activeAssemblyTab?.id || null}
+                          workspaceIndex={workspaceIndex}
+                          commonPartsMap={commonCatalogRef.current?.partsMap || null}
+                          readPartFileContent={readPartFileContent}
+                          onSelectAssemblyTab={handleSelectAssemblyTab}
+                          onOpenAllConfigurations={handleOpenAllConfigurations}
+                          onAddPowertrainDevice={handleMechAddDevice}
+                          onGeneratePowertrainPack={handleMechGeneratePowertrainPack}
+                          onUpdateGearboxRatios={handleMechUpdateGearboxRatios}
+                          onAddMechanicalAnchor={handleMechAddAnchor}
+                          onCreateMechPart={handleMechCreatePart}
+                          variantSlots={mechVariantSlots}
+                          pickMode={{ active: mechPickMode }}
+                          onTogglePickMode={(active) => {
+                            setMechPickMode(Boolean(active));
+                            setMechPickedNodes([]);
+                            if (active) {
+                              setWorkspacePrefs(prev => ({
+                                ...prev,
+                                mechanical: {
+                                  ...prev.mechanical,
+                                  companionTab: 'split'
+                                }
+                              }));
+                            }
+                          }}
+                          pickedNodeIds={mechPickedNodes}
+                        />
+                      </div>
+                    )}
+
+                    {/* Mechanical Companion Resizer + Header + Inspector */}
+                    {activeWorkspace === 'mechanical' && (
+                      <>
+                        <div
+                          className="resizer-col is-open mech-grid-resizer"
+                          onPointerDown={(e) => handleStartResize('ws-mechanical-right', e)}
+                          title="Drag to resize companion panel"
+                        />
+                        <div className="mech-grid-companion-header">
+                          <MechanicalCompanionHeader
+                            companionTab={mechCompanionTab}
+                            onChangeCompanionTab={(tab) =>
+                              setWorkspacePrefs(prev => ({
+                                ...prev,
+                                mechanical: { ...prev.mechanical, companionTab: tab }
+                              }))
+                            }
+                          />
+                        </div>
+                        {mechCompanionTab === 'inspector' && (
+                          <div className="mech-grid-companion-inspector">
+                            <MechanicalRightInspector
+                              selectedCategory={mechSelectedCategory}
+                              selectedItem={mechSelectedItemData}
+                              allDevices={mechWorkspaceOverview?.devicesList || []}
+                              onFocus3D={handleMechFocus3D}
+                              onJumpToCode={handleMechJumpToCode}
+                              onIsolateMesh={(meshName) => {
+                                setWorkspacePrefs(prev => ({
+                                  ...prev,
+                                  mechanical: {
+                                    ...prev.mechanical,
+                                    companionTab: 'split'
+                                  }
+                                }));
+                                setMechFocusTrigger({
+                                  boundMeshes: [meshName],
+                                  seq: Date.now()
+                                });
+                              }}
+                              onUpdateBeamProperties={handleUpdateMechanicalBeam}
+                              onCommitSectionProperty={handleCommitMechanicalSectionProp}
+                              onConnectDevice={handleMechConnectDevice}
+                              onRemoveDevice={handleMechRemoveDevice}
+                              onDeselect={() => {
+                                setMechSelectedItemId(null);
+                                setMechSelectedCategory(null);
+                                setMechSelectedItemData(null);
+                              }}
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {/* Dedicated Mechanical 3D Hardware & Kinematics Viewport */}
+                    {activeWorkspace === 'mechanical' && (
+                      <div
+                        className={`mech-companion-pane document-viewport-pane mech-pane-${mechCompanionTab}`}
+                        style={{ display: showMech3D ? 'flex' : 'none', minWidth: 0, minHeight: 0, height: '100%' }}
+                      >
+                        <MechanicalViewport3D
+                          viewportBg={appSettings?.viewportBg || 'editorGray'}
+                          targetParts={mechWorkspaceTargetParts}
+                          overview={mechWorkspaceOverview}
+                          selectedCategory={mechSelectedCategory}
+                          selectedItem={mechSelectedItemData}
+                          kinematicsPreview={mechanicalKinematicsPreview}
+                          focusTrigger={mechFocusTrigger}
+                          visualMeshDaeText={effectiveVisualMeshDaeText}
+                          visualMeshName={visualMeshName}
+                          workspacePath={workspacePath}
+                          beamngFolder={appSettings?.beamngGamePath || ''}
+                          activeConfigPaints={activeAssemblyTab?.paints || null}
+                          suggestedLayer={workspacePrefs.mechanical.centerView === 'suspension' ? 'suspension' : (workspacePrefs.mechanical.centerView === 'powertrain' ? 'all' : null)}
+                          pickMode={{ active: mechPickMode, label: 'Click 2 nodes in 3D to anchor hydro / shock / mount' }}
+                          pickedNodeIds={mechPickedNodes}
+                          onNodeClicked={(nid) => {
+                            if (mechPickMode) {
+                              setMechPickedNodes(prev => (prev.length >= 2 ? [prev[1], nid] : [...prev, nid]));
+                            }
+                          }}
+                          onClearSelection={() => {
+                            if (!mechPickMode) setMechFocusTrigger(null);
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Independent Mechanical JBeam Code Viewer (decoupled from JBeam tabs) */}
+                    {activeWorkspace === 'mechanical' && (
+                      <div
+                        className={`mech-companion-pane document-code-pane mech-pane-${mechCompanionTab}`}
+                        style={{ display: showMechCode ? 'flex' : 'none', minWidth: 0, minHeight: 0, height: '100%' }}
+                      >
+                        <MechanicalCodeViewer
+                          overview={mechWorkspaceOverview}
+                          targetParts={mechWorkspaceTargetParts}
+                          selectedFilePath={mechCodeFilePath}
+                          onSelectFilePath={setMechCodeFilePath}
+                          revealTarget={mechCodeRevealTarget}
+                          tabs={tabs}
+                          readPartFileContent={readPartFileContent}
+                          onChangeFileText={handleMechChangeFileText}
+                          onSaveFilePath={handleMechSaveFilePath}
+                          onBeforeMount={handleEditorWillMount}
+                        />
+                      </div>
+                    )}
+
+                    {/* Dedicated Systems Workspace Center Stage (3D & Code Split) */}
+                    {activeWorkspace === 'systems' && (
+                        <div className="systems-split-wrap">
+                          <div className="systems-split-top">
+                            <SystemsViewport3D
+                                viewportBg={appSettings?.viewportBg || 'editorGray'}
+                                targetParts={systemsTargetParts}
+                                overview={systemsOverview}
+                                selectedItem={activeSysSelectedItem}
+                                onSelectItem={handleSysSelectItem}
+                                toolMode={sysToolMode}
+                                onChangeToolMode={setSysToolMode}
+                                gizmoMode={sysGizmoMode}
+                                onChangeGizmoMode={setSysGizmoMode}
+                                layerVis={sysLayerVis}
+                                onToggleLayerVis={(k) => setSysLayerVis(prev => ({ ...prev, [k]: !prev[k] }))}
+                                meshRenderMode={sysMeshRenderMode}
+                                onChangeMeshRenderMode={setSysMeshRenderMode}
+                                lightSwitches={effectiveSysLightSwitches}
+                                onToggleLightSwitch={(k) => setSysLightSwitches(prev => ({ ...prev, [k]: !prev[k] }))}
+                                openablesProgress={sysOpenablesProgress}
+                                onToggleOpenable={handleSysToggleOpenable}
+                                propSim={sysPropSim}
+                                suspensionSim={sysSuspensionSim}
+                                pendingPlacement={sysPendingPlacement}
+                                visiblePartsSet={sysVisiblePartsSet}
+                                soloSelectedPart={Boolean(sysSoloPart)}
+                                onToggleSoloSelectedPart={() => {
+                                  if (sysSoloPart) setSysSoloPart(null);
+                                  else if (activeSysSelectedItem?.partName) setSysSoloPart(activeSysSelectedItem.partName);
+                                }}
+                                focusTrigger={sysFocusTrigger}
+                                visualMeshDaeText={effectiveVisualMeshDaeText}
+                                visualMeshName={visualMeshName}
+                                workspacePath={workspacePath}
+                                beamngFolder={appSettings?.beamngGamePath || ''}
+                                activeConfigPaints={sysConfigPaints}
+                                onUpdateItemTransform={handleSysUpdateItemTransform}
+                                onPlaceNewItem={handleSysPlaceNewItem}
+                                onCreateSystemItem={handleSysCreateFromForm}
+                                onClearPendingPlacement={() => setSysPendingPlacement(null)}
+                                onDeleteItem={handleSysDeleteItem}
+                                configurations={workspaceIndex.configurations || []}
+                                activeConfigFile={sysResolvedConfigFile}
+                                onSelectConfigFile={(cfgFile) => {
+                                  setSysConfigFile(cfgFile);
+                                  setSysSoloPart(null);
+                                  setSysHiddenParts(new Set());
+                                }}
+                              />
+                            </div>
+                          <div className="systems-split-bottom">
+                            <MechanicalCodeViewer
+                              overview={systemsOverview}
+                              targetParts={systemsTargetParts}
+                              selectedFilePath={sysCodeFilePath}
+                              onSelectFilePath={setSysCodeFilePath}
+                              revealTarget={sysCodeRevealTarget}
+                              tabs={tabs}
+                              readPartFileContent={readPartFileContent}
+                              onChangeFileText={handleMechChangeFileText}
+                              onSaveFilePath={handleMechSaveFilePath}
+                              onBeforeMount={handleEditorWillMount}
+                            />
+                          </div>
+                        </div>
+                    )}
+
+                    {/* Code Editor Document Pane (JBeam Workspace keep-alive) */}
                     <div
                       className="document-code-pane"
                       style={{
-                        display: effectiveLayoutMode === 'viewport' ? 'none' : 'flex',
+                        display: showCodePane ? 'flex' : 'none',
                         flex: effectiveLayoutMode === 'hybrid' ? `0 0 ${splitRatio}%` : '1 1 0%',
                         minWidth: 0,
                         minHeight: 0,
@@ -4130,8 +5945,8 @@ function App() {
                       {renderCodeEditorPanel(true, false)}
                     </div>
 
-                    {/* Resizable Split Divider */}
-                    {effectiveLayoutMode === 'hybrid' && (
+                    {/* Resizable Split Divider (JBeam Split Mode) */}
+                    {activeWorkspace === 'jbeam' && effectiveLayoutMode === 'hybrid' && (
                       <div
                         className="resizer-col split-resizer"
                         onPointerDown={(e) => handleStartResize('split-pane', e)}
@@ -4139,11 +5954,11 @@ function App() {
                       />
                     )}
 
-                    {/* Persistent 3D Viewport Document Pane (kept mounted to preserve WebGL context & camera) */}
+                    {/* Persistent JBeam / Assembly 3D Viewport (kept mounted cleanly) */}
                     <div
                       className="viewport-container document-viewport-pane"
                       style={{
-                        display: effectiveLayoutMode === 'code' ? 'none' : 'flex',
+                        display: showViewportPane ? 'flex' : 'none',
                         flex: '1 1 0%',
                         minWidth: 0,
                         minHeight: 0,
@@ -4158,8 +5973,8 @@ function App() {
             })()}
           </div>
 
-          {/* Bottom Panel Resizer Handle */}
-          {bottomPanelOpen && (
+          {/* Bottom Panel Resizer Handle (JBeam Workspace) */}
+          {activeWorkspace === 'jbeam' && bottomPanelOpen && (
             <div
               className="resizer-row bottom-resizer"
               onPointerDown={(e) => handleStartResize('bottom-panel', e)}
@@ -4167,19 +5982,15 @@ function App() {
             />
           )}
 
-          {/* Bottom Panel: Problems, Validation & Mechanical Instruments */}
-          {bottomPanelOpen && (
+          {/* Bottom Panel: Problems & Diagnostics Console */}
+          {activeWorkspace === 'jbeam' && bottomPanelOpen && (
             <div className="bottom-panel" style={{ height: `${bottomPanelHeight}px` }}>
               <div className="bottom-panel-header">
                 <div className="bottom-panel-tabs">
-                  <button
-                    type="button"
-                    className="panel-tab active"
-                    onClick={() => setBottomPanelTab('problems')}
-                  >
+                  <div className="panel-tab active">
                     <span>Problems</span>
                     <span className="panel-tab-badge">{validationResult.problems.length}</span>
-                  </button>
+                  </div>
                 </div>
                 <button
                   onClick={() => setBottomPanelOpen(false)}
@@ -4201,8 +6012,8 @@ function App() {
           )}
         </div>
 
-        {/* Right Sidebar & Resizer (Only in Docked Mode: Inspector & Structure for 3D Viewport) */}
-        {!isViewportDetached && (
+        {/* Right Sidebar & Resizer (JBeam Workspace: Inspector & Structure for 3D Viewport) */}
+        {activeWorkspace === 'jbeam' && !isViewportDetached && (
           <div
             className={`resizer-col right-resizer ${rightSidebarOpen ? 'is-open' : 'is-collapsed'}`}
             onPointerDown={rightSidebarOpen ? (e) => handleStartResize('right-sidebar', e) : undefined}
@@ -4210,7 +6021,7 @@ function App() {
           />
         )}
 
-        {!isViewportDetached && (
+        {activeWorkspace === 'jbeam' && !isViewportDetached && (
           <aside
             className={`right-sidebar ${rightSidebarOpen ? 'is-expanded' : 'is-collapsed'}`}
             style={{ width: rightSidebarOpen ? `${rightSidebarWidth}px` : '46px' }}
@@ -4299,12 +6110,114 @@ function App() {
             </div>
           </aside>
         )}
+
+        {/* Assembly Workspace: Right Studio (Tuning | Paints & Info | Compare) */}
+        {activeWorkspace === 'assembly' && (
+          <>
+            <div
+              className="resizer-col is-open"
+              onPointerDown={(e) => handleStartResize('ws-assembly-right', e)}
+              title="Drag to resize assembly studio"
+            />
+            <div
+              className="assembly-ws-right-column"
+              style={{ width: `${workspacePrefs.assembly.rightWidth}px` }}
+            >
+              <AssemblyStudioPane
+                activeAssemblyTab={activeAssemblyTab}
+                assemblyTabs={assemblyTabs}
+                compareAssemblyTabId={compareAssemblyTabId}
+                onSetCompareAssemblyTab={setCompareAssemblyTabId}
+                assemblyTree={assemblyTree}
+                compositeVehicleParts={compositeVehicleParts}
+                partsMap={workspaceIndex.partsMap}
+                commonPartsMap={commonCatalogRef.current?.partsMap || null}
+                readPartFileContent={readPartFileContent}
+                usedCommonParts={usedCommonParts}
+                onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
+                onUpdateAssemblyVar={handleUpdateAssemblyVar}
+                onResetAssemblyVars={handleResetAssemblyVars}
+                onCopyVarsToTab={handleCopyVarsToTab}
+                onSelectPartForSlot={handleSelectPartForSlot}
+                activeSubTab={workspacePrefs.assembly.rightSubTab}
+                onChangeSubTab={(subTab) =>
+                  setWorkspacePrefs(prev => ({
+                    ...prev,
+                    assembly: { ...prev.assembly, rightSubTab: subTab }
+                  }))
+                }
+              />
+            </div>
+          </>
+        )}
+
+        {/* Systems Workspace: Right Animator & Inspector */}
+        {activeWorkspace === 'systems' && (
+          <>
+            <div
+              className="resizer-col is-open"
+              onPointerDown={(e) => handleStartResize('ws-systems-right', e)}
+              title="Drag to resize systems inspector"
+            />
+            <div
+              className="assembly-ws-right-column"
+              style={{ width: `${workspacePrefs.systems?.rightWidth || 335}px` }}
+            >
+              <SystemsRightInspector
+                overview={systemsOverview}
+                selectedItem={activeSysSelectedItem}
+                lightSwitches={effectiveSysLightSwitches}
+                onToggleLightSwitch={(k) => setSysLightSwitches(prev => ({ ...prev, [k]: !prev[k] }))}
+                onResetLights={() => setSysLightSwitches({
+                  ignition: false, drl: false, lowbeam: false, highbeam: false,
+                  fog: false, brakelights: false, reverse: false,
+                  signal_L: false, signal_R: false, hazard: false, lightbar: false, interior: false
+                })}
+                openablesProgress={sysOpenablesProgress}
+                onSetOpenableProgress={(id, val, animate = false) => {
+                  if (animate) {
+                    animateSysOpenables({ [id]: val });
+                  } else {
+                    const existingRaf = sysOpenablesAnimRef.current.get(id);
+                    if (existingRaf) {
+                      cancelAnimationFrame(existingRaf);
+                      sysOpenablesAnimRef.current.delete(id);
+                    }
+                    setSysOpenablesProgress(prev => ({ ...prev, [id]: val }));
+                  }
+                }}
+                onSetAllOpenables={(val) => {
+                  const targets = {};
+                  for (const op of systemsOverview.openables || []) targets[op.id] = val;
+                  animateSysOpenables(targets);
+                }}
+                propSim={sysPropSim}
+                onChangePropSim={setSysPropSim}
+                suspensionSim={sysSuspensionSim}
+                onChangeSuspensionSim={setSysSuspensionSim}
+                onUpdateSelectedItem={handleSysUpdateItemTransform}
+                onDeleteSelectedItem={handleSysDeleteItem}
+                onFocus3D={handleSysFocus3D}
+                onJumpToCode={handleSysJumpToCode}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {/* Bottom Status Bar */}
       <StatusBar
-        activeFile={activeTab}
+        activeFile={
+          activeWorkspace === 'assembly' && activeAssemblyTab
+            ? { title: activeAssemblyTab.configFileName || `${activeAssemblyTab.title}.pc`, isDirty: Boolean(activeAssemblyTab.isDirty) }
+            : activeWorkspace === 'mechanical'
+            ? { title: (mechCodeFilePath ? mechCodeFilePath.split(/[\\/]/).pop() : '') || (activeTab?.tabType !== 'meshes' ? activeTab?.title : '') || 'Mechanical Studio', isDirty: Boolean(activeTab?.tabType !== 'meshes' && activeTab?.isDirty) }
+            : activeWorkspace === 'systems'
+            ? { title: (sysCodeFilePath ? sysCodeFilePath.split(/[\\/]/).pop() : '') || 'Systems Studio', isDirty: Boolean(activeTab?.tabType !== 'meshes' && activeTab?.isDirty) }
+            : activeTab
+        }
         problems={validationResult.problems}
+        partCount={partCount}
         nodeCount={nodeCount}
         beamCount={beamCount}
         triangleCount={triangleCount}
@@ -4339,6 +6252,30 @@ function App() {
         onClose={() => setObjModalOpen(false)}
         activePartData={activeViewportParts ? Object.values(activeViewportParts).filter(p => p && typeof p === 'object')[0] : null}
         onImportJBeamText={(importedText, pName) => openContentAsTab(`${pName || 'imported'}.jbeam`, `${pName || 'imported'}.jbeam`, importedText)}
+      />
+
+      {/* 0.40 System Placers Modal (Triggers, Modular Bulbs, Occupants) */}
+      <SystemPlacerModal
+        isOpen={systemPlacerModalOpen}
+        onClose={() => setSystemPlacerModalOpen(false)}
+        activePartName={Object.keys(activeViewportParts || {}).filter(k => k !== '__meta')[0] || 'main'}
+        activePartData={activeViewportParts ? Object.entries(activeViewportParts).filter(([k, p]) => k !== '__meta' && p && typeof p === 'object').map(([, p]) => p)[0] : null}
+        selectedNodeId={selectedNodeId}
+        multiSelectedNodes={multiSelectedNodes}
+        onInsertSectionRows={handleInsertPlacerSections}
+      />
+
+      {/* App-Wide Settings Overlay (available from any workspace without affecting editor tabs) */}
+      <SettingsModal
+        variant="modal"
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        settings={appSettings}
+        onUpdateSettings={handleUpdateAppSettings}
+        onResetBetaNotice={() => {
+          localStorage.removeItem('jbeam_beta_caution_suppressed_version');
+          setShowBetaCaution(true);
+        }}
       />
 
       {/* Early Beta Safety Caution Notice Modal */}

@@ -9,13 +9,12 @@ import {
   RestoreIcon,
   CloseIcon,
   SettingsIcon,
-  SaveIcon,
-  UndoIcon,
-  RedoIcon,
   CubeIcon,
   SplitIcon,
-  CodeIcon
+  CodeIcon,
+  ChevronDownIcon
 } from './Icons.jsx';
+import { WORKSPACES, FUTURE_WORKSPACE_TEMPLATES } from '../features/workspaces/workspaceRegistry.js';
 
 export function Toolbar({
   leftSidebarOpen = true,
@@ -36,6 +35,7 @@ export function Toolbar({
   onNewVehicle = null,
   onOpenBlueprintModal = null,
   onOpenObjModal = null,
+  onOpenSystemPlacerModal = null,
   onUndo = null,
   onRedo = null,
   onReloadVehicleInSim = null,
@@ -53,7 +53,12 @@ export function Toolbar({
   onChangeLayoutMode = null,
   onSelectAll = null,
   onClearSelection = null,
-  isDirty = false
+  isDirty = false,
+  activeWorkspace = 'jbeam',
+  onSelectWorkspace = null,
+  activeConfigName = '',
+  configurations = [],
+  onSelectConfiguration = null
 }) {
   const [openMenu, setOpenMenu] = useState(null);
   const [isMaximized, setIsMaximized] = useState(false);
@@ -120,7 +125,7 @@ export function Toolbar({
   };
 
   return (
-    <header className="app-top-header window-titlebar">
+    <header className="app-top-header window-titlebar" data-workspace={activeWorkspace}>
       {/* Left Section: Logo & Top Menu Bar (Image 2 Alignment) */}
       <div className="titlebar-left" ref={menuBarRef}>
         <div className="titlebar-brand" title="JBeam.editor">
@@ -281,6 +286,22 @@ export function Toolbar({
             </button>
             {openMenu === 'view' && (
               <div className="titlebar-menu-dropdown">
+                {onSelectWorkspace && (
+                  <>
+                    {WORKSPACES.map((ws) => (
+                      <button
+                        key={ws.id}
+                        type="button"
+                        className="menu-dropdown-item"
+                        onClick={() => executeMenuAction(() => onSelectWorkspace(ws.id))}
+                      >
+                        <span>{activeWorkspace === ws.id ? '✓ ' : ''}{ws.label} Workspace</span>
+                        <span className="item-shortcut">{ws.shortcut}</span>
+                      </button>
+                    ))}
+                    <div className="menu-dropdown-separator" />
+                  </>
+                )}
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -291,7 +312,7 @@ export function Toolbar({
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(() => onSelectLeftTab && onSelectLeftTab('assembly'))}
+                  onClick={() => executeMenuAction(() => (onSelectWorkspace ? onSelectWorkspace('assembly') : onSelectLeftTab && onSelectLeftTab('assembly')))}
                 >
                   <span>Vehicle Assembly Workspace</span>
                 </button>
@@ -414,6 +435,13 @@ export function Toolbar({
                 >
                   <span>Wavefront OBJ Converter...</span>
                 </button>
+                <button
+                  type="button"
+                  className="menu-dropdown-item"
+                  onClick={() => executeMenuAction(onOpenSystemPlacerModal)}
+                >
+                  <span>0.40 Placers (Triggers / Bulbs / Occupants)...</span>
+                </button>
               </div>
             )}
           </div>
@@ -471,42 +499,64 @@ export function Toolbar({
           </div>
         </nav>
 
-        {/* Global Quick Actions: Save, Undo, Redo */}
-        <div className="titlebar-quick-actions">
-          {onSaveFile && (
-            <button
-              type="button"
-              onClick={onSaveFile}
-              className={`titlebar-quick-btn ${isDirty ? 'is-dirty' : ''}`}
-              title={isDirty ? 'Save Active File (Ctrl+S) — Unsaved changes' : 'Save Active File (Ctrl+S)'}
-              aria-label="Save File"
-            >
-              <SaveIcon size={13} />
-            </button>
-          )}
-          {onUndo && (
-            <button
-              type="button"
-              onClick={onUndo}
-              className="titlebar-quick-btn"
-              title="Undo (Ctrl+Z)"
-              aria-label="Undo"
-            >
-              <UndoIcon size={13} />
-            </button>
-          )}
-          {onRedo && (
-            <button
-              type="button"
-              onClick={onRedo}
-              className="titlebar-quick-btn"
-              title="Redo (Ctrl+Y)"
-              aria-label="Redo"
-            >
-              <RedoIcon size={13} />
-            </button>
-          )}
-        </div>
+        {/* Workspace Switcher Strip */}
+        {onSelectWorkspace && (
+          <div className="titlebar-workspaces" role="tablist" aria-label="Editor Workspaces">
+            {WORKSPACES.map((ws) => {
+              const isActive = activeWorkspace === ws.id;
+              return (
+                <button
+                  key={ws.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`titlebar-workspace-tab ${isActive ? 'active' : ''}`}
+                  onClick={() => onSelectWorkspace(ws.id)}
+                  title={`${ws.label} Workspace (${ws.shortcut}) — ${ws.description}`}
+                >
+                  <span>{ws.label}</span>
+                </button>
+              );
+            })}
+
+            {/* Extensible Future Workspaces Indicator (+) */}
+            <div className="menu-item-wrapper">
+              <button
+                type="button"
+                className={`titlebar-workspace-add-btn ${openMenu === 'workspaces-more' ? 'active' : ''}`}
+                onClick={() => setOpenMenu(prev => (prev === 'workspaces-more' ? null : 'workspaces-more'))}
+                title="Planned & extensible workspaces"
+                aria-label="More workspaces"
+              >
+                +
+              </button>
+              {openMenu === 'workspaces-more' && (
+                <div className="titlebar-menu-dropdown workspace-more-dropdown">
+                  <div className="workspace-dropdown-heading">Active Workspaces</div>
+                  {WORKSPACES.map((ws) => (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => executeMenuAction(() => onSelectWorkspace(ws.id))}
+                    >
+                      <span>{activeWorkspace === ws.id ? '✓ ' : ''}{ws.label}</span>
+                      <span className="item-shortcut">{ws.shortcut}</span>
+                    </button>
+                  ))}
+                  <div className="menu-dropdown-separator" />
+                  <div className="workspace-dropdown-heading">Upcoming Registry Slots</div>
+                  {FUTURE_WORKSPACE_TEMPLATES.map((fw) => (
+                    <div key={fw.id} className="workspace-planned-item" title={fw.description}>
+                      <span>{fw.label}</span>
+                      <span className="workspace-planned-badge">Soon</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Center Section: Window Title & Document Name */}
@@ -562,18 +612,20 @@ export function Toolbar({
           >
             <SidebarRightIcon size={16} open={rightSidebarOpen} />
           </button>
-          {onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="layout-icon-btn"
-              title="Application Settings (Ctrl+,)"
-              aria-label="Open Settings"
-            >
-              <SettingsIcon size={15} />
-            </button>
-          )}
         </div>
+
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="layout-icon-btn"
+            title="Application Settings (Ctrl+,)"
+            aria-label="Open Settings"
+            style={{ marginRight: 6 }}
+          >
+            <SettingsIcon size={15} />
+          </button>
+        )}
 
         {/* Window Control Buttons: Minimize, Maximize, Close */}
         <div className="window-controls-group">

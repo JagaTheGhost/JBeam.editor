@@ -60,7 +60,7 @@ export function matchesSubmeshName(daeSubmeshName, jbeamMeshName) {
   const quoted = j.match(/^['"]([^'"]+)['"]$/);
   if (quoted) j = quoted[1];
 
-  // Strip Blender duplicate (.001) and LOD (_lod0) suffixes
+  // Strip duplicate (.001) and LOD (_lod0) suffixes
   const normD = d.replace(/\.\d+$/, '').replace(/_lod\d+$/i, '');
   const normJ = j.replace(/\.\d+$/, '').replace(/_lod\d+$/i, '');
 

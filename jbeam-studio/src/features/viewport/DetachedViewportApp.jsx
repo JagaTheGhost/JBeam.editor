@@ -39,6 +39,8 @@ export function DetachedViewportApp() {
     setActiveTool,
     liveCoords,
     workspacePath,
+    beamngFolder,
+    activeConfigPaints,
     discoveredDaeFiles,
     selectedDaePath,
     spawnedMeshNames,
@@ -507,6 +509,9 @@ export function DetachedViewportApp() {
               viewportSource={viewportSource}
               onChangeViewportSource={handleChangeViewportSource}
               hasAssembly={Boolean(compositeVehicleParts && Object.keys(compositeVehicleParts).length > 0)}
+              workspacePath={workspacePath}
+              beamngFolder={beamngFolder}
+              activeConfigPaints={activeConfigPaints}
               hiddenPartNames={hiddenPartNames}
               onTogglePartVisibility={handleTogglePartVisibility}
               onUndo={handleUndo}
