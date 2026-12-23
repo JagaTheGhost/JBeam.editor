@@ -26,6 +26,8 @@ export const EXTERNAL_LINKS = {
     'https://github.com/JagaTheGhost/JBeam.editor/blob/main/docs/legal/CONTRIBUTOR_GUIDELINES.md',
   githubFeedbackDocs:
     'https://github.com/JagaTheGhost/JBeam.editor/blob/main/docs/FEEDBACK_AND_DIAGNOSTICS.md',
+  githubBrandGuidelines:
+    'https://github.com/JagaTheGhost/JBeam.editor/blob/main/BRAND_GUIDELINES.md',
   githubSecurity: 'https://github.com/JagaTheGhost/JBeam.editor/blob/main/SECURITY.md',
   githubCodeOfConduct: 'https://github.com/JagaTheGhost/JBeam.editor/blob/main/CODE_OF_CONDUCT.md',
   githubSponsors: 'https://github.com/sponsors/JagaTheGhost',
@@ -152,6 +154,11 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
         label: 'Feedback & Diagnostics',
         href: '/legal/feedback-and-diagnostics',
         icon: '/images/icons/issue.png',
+      },
+      {
+        label: 'Brand Guidelines',
+        href: '/brand-guidelines',
+        icon: '/images/icons/license.png',
       },
       {
         label: 'Contact',

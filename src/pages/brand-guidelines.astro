@@ -1,0 +1,81 @@
+---
+import LegalLayout from '../layouts/LegalLayout.astro';
+import { EXTERNAL_LINKS, SITE } from '../config/site';
+---
+
+<LegalLayout
+  title="Brand & Identity Guidelines"
+  description="How JBeam.editor separates its permissive MIT open-source software license from its official project identity, name, and logo usage."
+  githubUrl={EXTERNAL_LINKS.githubBrandGuidelines}
+  githubLabel="BRAND_GUIDELINES.md"
+>
+  <h2>1. Official Project Identity</h2>
+  <p>
+    <strong>{SITE.name}</strong> is the official name of the community-developed desktop workspace
+    for BeamNG.drive <code>.jbeam</code> vehicle physics and modding workflows. Official releases
+    are maintained and published through the canonical project channels:
+  </p>
+  <ul>
+    <li>
+      <strong>Canonical Source Repository:</strong>{' '}
+      <a href={EXTERNAL_LINKS.github} target="_blank" rel="noopener noreferrer">
+        github.com/JagaTheGhost/JBeam.editor
+      </a>
+    </li>
+    <li>
+      <strong>Official Website:</strong>{' '}
+      <a href="https://jagatheghost.github.io/JBeam.editor/" target="_blank" rel="noopener noreferrer">
+        jagatheghost.github.io/JBeam.editor
+      </a>
+    </li>
+    <li>
+      <strong>Official Microsoft Store Listing:</strong>{' '}
+      <a href={EXTERNAL_LINKS.microsoftStore} target="_blank" rel="noopener noreferrer">
+        Microsoft Store (9PCD44K9GSBQ)
+      </a>
+    </li>
+  </ul>
+
+  <h2>2. Open-Source MIT License vs. Branding</h2>
+  <p>
+    JBeam.editor&apos;s source code is licensed under the{' '}
+    <a href={EXTERNAL_LINKS.githubLicense} target="_blank" rel="noopener noreferrer">
+      MIT License
+    </a>
+    . Anyone may copy, modify, fork, and redistribute the source code—including for commercial or
+    non-commercial use—under MIT&apos;s conditions.
+  </p>
+  <p>
+    The MIT License governs copyright permissions for the software; it does not automatically grant
+    trademark rights or permission to use the <strong>{SITE.name}</strong> name or logo to
+    represent an independently modified version as an official release. This policy is a
+    community brand-identity guideline and does not claim formal trademark registration.
+  </p>
+
+  <h2>3. Community Forks &amp; Name/Logo Usage</h2>
+  <p>
+    Community forks, derivatives, and upstream contributions are welcome. Under the MIT License,
+    you may fork the repository, modify the code, and redistribute your own builds.
+  </p>
+  <ul>
+    <li>
+      Modified distributions should use their own distinctive product name, application icon, and
+      branding when distributed independently to avoid confusion with official releases.
+    </li>
+    <li>
+      Using the <strong>{SITE.name}</strong> name or logo must not imply that a modified build is
+      an official release or is endorsed by the original project.
+    </li>
+    <li>
+      You may accurately state that your project is forked from or based on JBeam.editor.
+    </li>
+  </ul>
+
+  <h2>4. Third-Party Assets &amp; Non-Affiliation</h2>
+  <p>
+    Not all icons or visual assets bundled in the repository or website share the same copyright
+    ownership as the source code. JBeam.editor is an independent community-developed project and
+    is not affiliated with, endorsed by, or sponsored by BeamNG GmbH. BeamNG.drive and related
+    trademarks belong to their respective owners.
+  </p>
+</LegalLayout>
