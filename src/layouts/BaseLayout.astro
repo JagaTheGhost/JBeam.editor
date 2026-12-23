@@ -111,22 +111,5 @@ const ogImageURL = new URL(withBase(ogImage), siteOrigin);
         els.forEach(function (el) { io.observe(el); });
       })();
     </script>
-    <script is:inline>
-      (function () {
-        var initialLoad = true;
-        document.addEventListener('astro:page-load', function () {
-          if (initialLoad) {
-            initialLoad = false;
-            return;
-          }
-          window.dataLayer = window.dataLayer || [];
-          window.dataLayer.push({
-            event: 'astro_page_view',
-            page_path: window.location.pathname,
-            page_title: document.title
-          });
-        });
-      })();
-    </script>
   </body>
 </html>
