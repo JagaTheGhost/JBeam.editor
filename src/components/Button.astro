@@ -1,0 +1,55 @@
+---
+import { withBase } from '../config/paths';
+
+interface Props {
+  href?: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  size?: 'sm' | 'md' | 'lg';
+  external?: boolean;
+  class?: string;
+  ariaLabel?: string;
+}
+
+const {
+  href,
+  variant = 'primary',
+  size = 'md',
+  external = false,
+  class: className = '',
+  ariaLabel,
+} = Astro.props;
+
+const baseStyles =
+  'inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 active:translate-y-[1px] rounded-[4px] border whitespace-nowrap select-none cursor-pointer';
+
+const sizeStyles = {
+  sm: 'h-8 px-3 text-xs',
+  md: 'h-10 px-4 text-sm',
+  lg: 'h-11 px-5 text-sm sm:text-base',
+}[size];
+
+const variantStyles = {
+  primary:
+    'bg-[#2b6cb0] hover:bg-[#357ac4] active:bg-[#245c99] border-transparent text-white font-semibold',
+  secondary:
+    'bg-[#1e2126] hover:bg-[#2b3038] border-transparent text-[#e6ecf4]',
+  ghost:
+    'bg-transparent hover:bg-white/5 border-transparent text-[#a4b0c0] hover:text-[#e6ecf4]',
+}[variant];
+
+const classes = [baseStyles, sizeStyles, variantStyles, className].filter(Boolean).join(' ');
+const externalProps = external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+const resolvedHref = href ? (external ? href : withBase(href)) : undefined;
+---
+
+{
+  resolvedHref ? (
+    <a href={resolvedHref} class={classes} aria-label={ariaLabel} {...externalProps}>
+      <slot />
+    </a>
+  ) : (
+    <button type="button" class={classes} aria-label={ariaLabel}>
+      <slot />
+    </button>
+  )
+}

@@ -1,0 +1,95 @@
+---
+import { withBase } from '../config/paths';
+
+interface Props {
+  title: string;
+  description: string;
+  href: string;
+  source: 'Official BeamNG' | 'JBeam.editor';
+  external?: boolean;
+}
+
+const { title, description, href, source, external = false } = Astro.props;
+const isOfficial = source === 'Official BeamNG';
+const resolvedHref = external ? href : withBase(href);
+---
+
+<a
+  href={resolvedHref}
+  {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+  class="group jb-card flex flex-col justify-between p-5 rounded-[6px] h-full focus-visible:outline-2 focus-visible:outline-[#5b9bdf] focus-visible:outline-offset-2"
+>
+  <div>
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <span
+        class={`inline-flex items-center px-2 py-0.5 rounded-[3px] font-mono text-[11px] uppercase tracking-wider ${
+          isOfficial
+            ? 'bg-[#22262e] text-[#9fb0c4]'
+            : 'bg-[#5b9bdf]/12 text-[#5b9bdf]'
+        }`}
+      >
+        {source}
+      </span>
+
+      <span
+        class="inline-flex items-center gap-1 font-mono text-[11px] text-[#7b8798] group-hover:text-[#5b9bdf] transition-colors"
+        aria-hidden="true"
+      >
+        {
+          external ? (
+            <>
+              <span>External</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M15 3h6v6" />
+                <path d="M10 14 21 3" />
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              </svg>
+            </>
+          ) : (
+            <>
+              <span>Internal</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </>
+          )
+        }
+      </span>
+    </div>
+
+    <h3 class="text-base sm:text-[17px] font-semibold text-[#e6ecf4] group-hover:text-white transition-colors leading-snug">
+      {title}
+    </h3>
+
+    <p class="mt-2 text-xs sm:text-sm text-[#929eae] leading-relaxed">
+      {description}
+    </p>
+  </div>
+
+  <div class="mt-4 pt-3 border-t border-white/[0.04] flex items-center justify-between text-xs font-mono text-[#7b8798] group-hover:text-[#5b9bdf] transition-colors">
+    <span>{external ? 'Visit resource' : 'Open page'}</span>
+    <span aria-hidden="true" class="transition-transform duration-150 group-hover:translate-x-0.5">→</span>
+    {external && <span class="sr-only"> (opens in a new tab)</span>}
+  </div>
+</a>

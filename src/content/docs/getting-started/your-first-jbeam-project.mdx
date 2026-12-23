@@ -1,0 +1,41 @@
+---
+title: Your First JBeam Project
+description: Complete your first edit-and-test cycle—open a vehicle folder, move a node in 3D, check diagnostics, save, and reload in BeamNG.drive.
+group: Getting Started
+order: 6
+---
+
+This tutorial walks through a complete beginner workflow using an unpacked BeamNG.drive vehicle mod folder.
+
+## Step 1: Open Your Vehicle Folder
+
+1. Click **File → Open Folder...** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>).
+2. Select your vehicle's folder (`vehicles/<vehicle_id>/`).
+3. The **Files** sidebar populates with `.jbeam`, `.dae`, and `.pc` files, and the 3D viewport loads your vehicle structure.
+
+## Step 2: Open a `.jbeam` Part and Inspect It in 3D
+
+1. In the **Files** sidebar, click a part file such as `my_car_frame.jbeam` or `my_car_bumper_F.jbeam`.
+2. In the **3D Viewport**, click any node sphere using **Select & Move** (<kbd>W</kbd> or <kbd>V</kbd>).
+3. You will see:
+   - A 3-axis translation gizmo (`X`, `Y`, `Z`) on the selected node.
+   - Node coordinates (`posX`, `posY`, `posZ`), `nodeWeight`, `group`, and connected beams in the **Inspector**.
+   - The corresponding row highlighted in the Monaco editor.
+
+## Step 3: Make a Lossless Edit
+
+1. Drag an axis arrow on the 3D gizmo or edit `posX` / `posY` / `posZ` in the **Inspector**.
+2. Only that node's numeric coordinate in the `.jbeam` file updates—your `//` comments, indentation, and table headers remain untouched.
+3. Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> anytime to undo across files.
+
+## Step 4: Check the Problems Panel
+
+1. Press <kbd>Ctrl</kbd>+<kbd>&#96;</kbd> to open the bottom panel and switch to **Problems**.
+2. Confirm there are no red **Errors** (such as missing node references or SJSON syntax errors).
+3. Click any diagnostic row to jump straight to that line in Monaco.
+
+## Step 5: Save and Test in BeamNG.drive
+
+1. Press <kbd>Ctrl</kbd>+<kbd>S</kbd> to save your modified `.jbeam` file.
+2. Launch **BeamNG.drive**, load **Gridmap v2**, and spawn your vehicle.
+3. Press <kbd>Ctrl</kbd>+<kbd>R</kbd> in BeamNG.drive (or in JBeam.editor when **SimConnection** is active) to reload the vehicle.

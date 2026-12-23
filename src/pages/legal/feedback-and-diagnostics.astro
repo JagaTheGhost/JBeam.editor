@@ -1,0 +1,60 @@
+---
+import LegalLayout from '../../layouts/LegalLayout.astro';
+import { EXTERNAL_LINKS } from '../../config/site';
+import { withBase } from '../../config/paths';
+---
+
+<LegalLayout
+  title="Feedback & Diagnostics Center"
+  description="How to report bugs, crashes, hangs, and feature requests using JBeam.editor's privacy-respecting Feedback & Diagnostics Center."
+  githubUrl={EXTERNAL_LINKS.githubFeedbackDocs}
+  githubLabel="FEEDBACK_AND_DIAGNOSTICS.md"
+>
+  <h2>1. Opening the Feedback &amp; Diagnostics Center</h2>
+  <ul>
+    <li>Open <strong>Help &rarr; Feedback &amp; Diagnostics Center...</strong> from the top menu bar.</li>
+    <li>If JBeam.editor recovers from an unexpected crash, hang, or unclean shutdown, a yellow recovery banner appears at the top of the window with a <strong>Review &amp; Report...</strong> button.</li>
+  </ul>
+  <p>
+    <a href={`${EXTERNAL_LINKS.githubFeedbackDocs}#1-user-guide`} target="_blank" rel="noopener noreferrer">
+      User Guide section on GitHub &rarr;
+    </a>
+  </p>
+
+  <h2>2. Reporting Bugs, Crashes, and Feature Requests</h2>
+  <ol>
+    <li>Select a <strong>Report Category</strong> (<code>Bug</code>, <code>Crash</code>, <code>Hang / Freeze</code>, <code>Runtime Error</code>, <code>Usability Difficulty</code>, <code>Feature Request</code>, or <code>General Feedback</code>).</li>
+    <li>Enter a <strong>Short Title</strong> (4–200 characters) and <strong>Detailed Description</strong> (10–8,000 characters).</li>
+    <li>Optionally add <strong>Steps to Reproduce</strong>, <strong>Expected Behavior</strong>, and <strong>Actual Behavior</strong>.</li>
+    <li>Optionally check <strong>Attach sanitized diagnostic logs &amp; environment info</strong> (unchecked by default) and inspect lines in <strong>Diagnostics Preview</strong>.</li>
+    <li>Click <strong>Review Report</strong> to inspect the exact payload before saving locally or submitting.</li>
+  </ol>
+
+  <h2>3. Saving Locally vs. Submitting to GitHub</h2>
+  <ul>
+    <li><strong>Save Locally Only:</strong> Stores the report in your local history without contacting GitHub.</li>
+    <li><strong>Check &amp; Submit to GitHub:</strong> Checks for matching open or closed issues on <a href={EXTERNAL_LINKS.github} target="_blank" rel="noopener noreferrer">JagaTheGhost/JBeam.editor</a> so you can attach to an existing issue, reopen/comment, or create a new issue.</li>
+    <li><strong>Offline &amp; Retry Safety:</strong> Failed or offline submissions are preserved locally as <code>submission-failed</code> with their original <code>idempotencyKey</code> so retries never create duplicate issues.</li>
+  </ul>
+
+  <h2>4. Managing Privacy Settings &amp; Local Data</h2>
+  <p>
+    Open <strong>Settings &rarr; Privacy &amp; Diagnostics</strong> to configure diagnostic attachment
+    defaults (off by default), adjust log retention (2 / 5 / 10 files) and crash dump retention
+    (0 / 3 / 5 dumps), or clear local logs, crash dumps, and submitted report history. See also{' '}
+    <a href={withBase('/legal/privacy-policy')}>Privacy Policy</a> and <a href={withBase('/legal/data-retention')}>Data Retention</a>.
+  </p>
+
+  <h2>5. Architecture &amp; Packaging Notes</h2>
+  <p>
+    Context isolation (<code>contextIsolation: true</code>, <code>nodeIntegration: false</code>) is
+    enforced between Electron main and renderer processes. All writable diagnostics live under{' '}
+    <code>app.getPath(&apos;userData&apos;)</code> so both portable ZIP and Microsoft Store MSIX
+    packages remain read-only safe.
+  </p>
+  <p>
+    <a href={EXTERNAL_LINKS.githubFeedbackDocs} target="_blank" rel="noopener noreferrer">
+      Full Feedback &amp; Diagnostics documentation on GitHub &rarr;
+    </a>
+  </p>
+</LegalLayout>

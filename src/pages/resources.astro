@@ -1,0 +1,282 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SectionHeader from '../components/SectionHeader.astro';
+import ResourceCard from '../components/ResourceCard.astro';
+import { BEAMNG_LINKS, EXTERNAL_LINKS } from '../config/site';
+
+const beamngGameResources = [
+  {
+    title: 'Official BeamNG Website',
+    description:
+      'News, development updates, and an overview of BeamNG.drive’s real-time soft-body vehicle physics engine.',
+    href: BEAMNG_LINKS.website,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'BeamNG.drive on Steam',
+    description:
+      'Official Steam store page for purchasing, installing, and keeping BeamNG.drive updated on Windows.',
+    href: BEAMNG_LINKS.steam,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Official BeamNG Documentation',
+    description:
+      'Central official knowledge base covering vehicle physics, JBeam format references, art pipelines, and game tools.',
+    href: BEAMNG_LINKS.docs,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+];
+
+const jbeamDocResources = [
+  {
+    title: 'Introduction to JBeam',
+    description:
+      'Learn how JBeam JSON-like files define soft-body physics skeletons using nodes, beams, triangles, and parts.',
+    href: BEAMNG_LINKS.introJbeam,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Vehicle System Overview',
+    description:
+      'Understand how BeamNG’s vehicle architecture connects JBeam structures, slot hierarchies, flexbodies, and subsystems.',
+    href: BEAMNG_LINKS.vehicleSystem,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'JBeam Sections Reference',
+    description:
+      'Reference for standard JBeam sections including nodes, beams, triangles, quads, flexbodies, slots, and cameras.',
+    href: BEAMNG_LINKS.jbeamSections,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+];
+
+const moddingDevResources = [
+  {
+    title: 'Vehicle Modding Documentation',
+    description:
+      'Official guides for building, structuring, and packaging custom vehicles and parts for BeamNG.drive.',
+    href: BEAMNG_LINKS.vehicleModding,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Materials & Texturing (PBR)',
+    description:
+      'Official reference for Materials v1.5, .materials.json definitions, and mapping vehicle textures to .dae meshes.',
+    href: BEAMNG_LINKS.materials,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Programming & Lua Scripting',
+    description:
+      'Documentation for vehicle and game Lua scripting, custom controllers, electrics, and simulation extensions.',
+    href: BEAMNG_LINKS.programming,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'BeamNG Modding Portal',
+    description:
+      'Top-level modding hub linking vehicle, terrain, material, and tooling documentation across BeamNG.drive.',
+    href: BEAMNG_LINKS.moddingPortal,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Official Modding Guidelines',
+    description:
+      'Publishing standards, folder structure requirements, naming conventions, and content rules for BeamNG mods.',
+    href: BEAMNG_LINKS.moddingGuidelines,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+];
+
+const beamngCommunityResources = [
+  {
+    title: 'Official BeamNG Forums',
+    description:
+      'Main discussion board for modders and players—includes vehicle creation threads, modding help, and devblogs.',
+    href: BEAMNG_LINKS.forums,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Official BeamNG Mod Repository',
+    description:
+      'Official mod-sharing platform where verified community vehicles, parts, maps, and skins are published.',
+    href: BEAMNG_LINKS.modRepository,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+  {
+    title: 'Official BeamNG Support',
+    description:
+      'Official support portal for game troubleshooting, installation issues, and account or bug assistance.',
+    href: BEAMNG_LINKS.support,
+    source: 'Official BeamNG' as const,
+    external: true,
+  },
+];
+
+const projectResources = [
+  {
+    title: 'JBeam.editor Documentation',
+    description:
+      'Complete user manual covering workspaces, JBeam editing, 3D viewport tools, DAE workflows, and SimConnection.',
+    href: '/docs',
+    source: 'JBeam.editor' as const,
+    external: false,
+  },
+  {
+    title: 'Videos & Tutorials',
+    description:
+      'Walkthroughs, feature demonstrations, and modding workflows from the @GHOST_J005 YouTube channel.',
+    href: '/videos',
+    source: 'JBeam.editor' as const,
+    external: false,
+  },
+  {
+    title: 'Community Hub',
+    description:
+      'Connect with JBeam.editor users and contributors, read contribution guidelines, and find feedback channels.',
+    href: '/community',
+    source: 'JBeam.editor' as const,
+    external: false,
+  },
+  {
+    title: 'GitHub Repository',
+    description:
+      'Browse the open-source MIT codebase, review releases, and follow ongoing desktop editor development.',
+    href: EXTERNAL_LINKS.github,
+    source: 'JBeam.editor' as const,
+    external: true,
+  },
+  {
+    title: 'GitHub Issues & Bug Reports',
+    description:
+      'Report reproducible bugs, share diagnostic details, or propose new features for JBeam.editor.',
+    href: EXTERNAL_LINKS.githubIssues,
+    source: 'JBeam.editor' as const,
+    external: true,
+  },
+  {
+    title: 'Discord Community',
+    description:
+      'Chat with fellow BeamNG vehicle modders and JBeam.editor users, ask questions, and share progress.',
+    href: EXTERNAL_LINKS.discord,
+    source: 'JBeam.editor' as const,
+    external: true,
+  },
+];
+---
+
+<BaseLayout
+  title="Resources"
+  description="Official BeamNG.drive documentation, JBeam references, modding guidelines, community forums, and JBeam.editor learning resources."
+>
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-14 sm:py-18">
+      <div class="max-w-3xl jb-hero-stagger">
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4] leading-tight">
+          Resources
+        </h1>
+        <p class="mt-4 text-base sm:text-lg text-[#a4b0c0] leading-relaxed">
+          Everything you need to explore BeamNG.drive modding. Discover official documentation,
+          technical references and community resources alongside tools and tutorials from
+          JBeam.editor.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- A. BeamNG.drive -->
+  <section class="bg-[#111317] py-12 sm:py-14">
+    <div class="jb-container" data-reveal>
+      <SectionHeader
+        eyebrow="01 · Platform"
+        title="BeamNG.drive"
+        description="BeamNG.drive is a soft-body vehicle simulation platform built around modular .jbeam physics skeletons, Collada .dae meshes, and Lua subsystems."
+      />
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {beamngGameResources.map((item) => <ResourceCard {...item} />)}
+      </div>
+    </div>
+  </section>
+
+  <!-- B. JBeam Documentation -->
+  <section class="bg-[#141619] py-12 sm:py-14">
+    <div class="jb-container" data-reveal>
+      <SectionHeader
+        eyebrow="02 · Core Format"
+        title="JBeam Documentation"
+        description="Official BeamNG.drive references explaining the JBeam data format, vehicle slot architecture, and physics section schemas."
+      />
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {jbeamDocResources.map((item) => <ResourceCard {...item} />)}
+      </div>
+    </div>
+  </section>
+
+  <!-- C. Modding and Development -->
+  <section class="bg-[#111317] py-12 sm:py-14">
+    <div class="jb-container" data-reveal>
+      <SectionHeader
+        eyebrow="03 · Technical References"
+        title="Modding and Development"
+        description="Official guides covering vehicle creation, PBR materials, Lua scripting, and mod publishing guidelines."
+      />
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {moddingDevResources.map((item) => <ResourceCard {...item} />)}
+      </div>
+    </div>
+  </section>
+
+  <!-- D. BeamNG Community -->
+  <section class="bg-[#141619] py-12 sm:py-14">
+    <div class="jb-container" data-reveal>
+      <SectionHeader
+        eyebrow="04 · Official Destinations"
+        title="BeamNG Community"
+        description="Official BeamNG.drive forums, mod repository, and support channels operated by BeamNG GmbH."
+      />
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {beamngCommunityResources.map((item) => <ResourceCard {...item} />)}
+      </div>
+    </div>
+  </section>
+
+  <!-- E. JBeam.editor Resources -->
+  <section class="bg-[#111317] py-12 sm:py-14">
+    <div class="jb-container" data-reveal>
+      <SectionHeader
+        eyebrow="05 · Project Links"
+        title="JBeam.editor Resources"
+        description="Documentation, video walkthroughs, source code, and community channels for JBeam.editor."
+      />
+      <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {projectResources.map((item) => <ResourceCard {...item} />)}
+      </div>
+
+      <aside
+        aria-label="Independence notice"
+        class="mt-12 p-5 rounded-[6px] bg-[#141619] text-xs sm:text-sm text-[#8a97a8] leading-relaxed"
+      >
+        <p>
+          JBeam.editor is an independent community-developed project and is not affiliated with,
+          endorsed by, or sponsored by BeamNG GmbH. BeamNG.drive and related trademarks belong to
+          their respective owners.
+        </p>
+      </aside>
+    </div>
+  </section>
+</BaseLayout>

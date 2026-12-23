@@ -1,0 +1,16 @@
+---
+title: Gridmap Testing
+description: Set up a fast edit-save-reload testing loop between JBeam.editor and BeamNG.drive on Gridmap v2.
+group: BeamNG Integration
+order: 4
+---
+
+A fast iteration loop lets you verify structural changes, suspension travel, and collision hulls immediately in-game.
+
+## Recommended Testing Loop
+
+1. Keep your mod inside `<BeamNG userfolder>/mods/unpacked/<mod_name>/vehicles/<vehicle_id>/`.
+2. Open that folder in JBeam.editor (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>).
+3. Launch **BeamNG.drive**, load **Gridmap v2**, and spawn your vehicle.
+4. Edit nodes, beams, dyno curves, or slots in JBeam.editor, check **Problems** (<kbd>Ctrl</kbd>+<kbd>&#96;</kbd>), and save (<kbd>Ctrl</kbd>+<kbd>S</kbd>).
+5. Reload the vehicle in-game (<kbd>Ctrl</kbd>+<kbd>R</kbd> in BeamNG.drive, or <kbd>Ctrl</kbd>+<kbd>R</kbd> in JBeam.editor when **SimConnection** is connected) to test physics changes immediately.

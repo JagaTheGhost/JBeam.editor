@@ -1,0 +1,27 @@
+---
+title: Game Integration
+description: Use the companion jbeamStudioBridge GE Lua extension and the BeamNG Game Log viewer alongside JBeam.editor.
+group: BeamNG Integration
+order: 3
+---
+
+## Companion GE Lua Extension (`jbeamStudioBridge`)
+
+The repository includes an optional Game Engine Lua extension under `jbeam-studio/beamng-extension/` that enables `jbeam/loader`'s built-in editor cache (`setEditorCacheEnabled(true)`).
+
+### Setup
+
+1. Copy `jbeam-studio/beamng-extension/lua/` into `<BeamNG userfolder>/mods/unpacked/jbeam_studio_bridge/`.
+2. In BeamNG's GE Lua console, run:
+
+```lua
+extensions.load('jbeamStudioBridge')
+-- Reload your active vehicle (Ctrl+R), then dump a snapshot:
+jbeamStudioBridge.dumpSnapshot()
+```
+
+3. This writes `<userfolder>/temp/jbeam_studio_snapshot.json` with compiled bundle counts, live `prop.editorTransform` values, `.interaction.json` catalogs, and powertrain topology.
+
+## BeamNG Game Log Viewer
+
+Open the bottom panel (<kbd>Ctrl</kbd>+<kbd>&#96;</kbd>) and switch to **BeamNG Game Log** to inspect parsed `beamng.log` entries alongside your JBeam diagnostics.

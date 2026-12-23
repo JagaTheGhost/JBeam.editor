@@ -1,0 +1,17 @@
+---
+title: DAE Import
+description: Load Collada (.dae) visual meshes automatically from your vehicle folder or manually via File -> Load Visual Mesh.
+group: DAE Tools
+order: 1
+---
+
+BeamNG.drive separates physics (`.jbeam`) from visual 3D meshes (`.dae`). JBeam.editor parses Collada `.dae` files using worker-accelerated parsing.
+
+## Loading `.dae` Files
+
+- **Auto-Discovery**: Opening a vehicle folder (**File → Open Folder...**, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) automatically discovers `.dae` files in the project.
+- **Manual Load**: Press <kbd>Ctrl</kbd>+<kbd>M</kbd> (or **File → Load Visual Mesh (.dae)**) to load a specific `.dae` file.
+
+## Coordinate Orientation (`Y_UP` vs `Z_UP`)
+
+JBeam.editor's `.dae` parser handles both `Y_UP` (common in Blender and Maya exports) and BeamNG's `Z_UP` (`-Y` forward, `+Z` up) axes, along with multi-primitive geometries, `uv1` channels, and vertex colors.

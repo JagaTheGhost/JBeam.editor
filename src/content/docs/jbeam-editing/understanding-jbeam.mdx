@@ -1,0 +1,37 @@
+---
+title: Understanding JBeam
+description: Learn the SJSON syntax, part structure, TableSchema headers, and inline state modifiers used in BeamNG.drive .jbeam files.
+group: JBeam Editing
+order: 1
+---
+
+A `.jbeam` file uses **SJSON** (Simplified JSON): commas are optional, `//` and `/* ... */` comments are supported, and root objects define one or more named **parts**.
+
+```jsonc
+{
+  "my_car_bumper_F": {
+    "information": {
+      "authors": "YourName",
+      "name": "Front Bumper",
+      "value": 250
+    },
+    "slotType": "my_car_bumper_F",
+    "flexbodies": [
+      ["mesh", "[group]:", "nonFlexMaterials"],
+      ["my_car_bumper_F", ["my_car_bumper_F"]]
+    ],
+    "nodes": [
+      ["id", "posX", "posY", "posZ"],
+      {"nodeWeight": 1.2},
+      {"group": "my_car_bumper_F"},
+      ["fb1r", -0.75, -2.05, 0.45]
+    ]
+  }
+}
+```
+
+## TableSchema & State Modifiers
+
+Sections such as `nodes`, `beams`, `triangles`, and `quads` start with a **header row** (e.g., `["id", "posX", "posY", "posZ"]`). Any `{ ... }` object placed between data rows acts as a **state modifier** that applies to subsequent rows until overridden or reset (for example `{"group": ""}` or `{"breakGroup": ""}`).
+
+JBeam.editor evaluates these sequential state modifiers accurately and patches only the targeted rows when you make visual edits.

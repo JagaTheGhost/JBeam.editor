@@ -1,0 +1,35 @@
+---
+import { withBase } from '../config/paths';
+
+interface Props {
+  src: string;
+  alt: string;
+  caption?: string;
+  label?: string;
+  priority?: boolean;
+  class?: string;
+}
+
+const { src, alt, caption, priority = false, class: className = '' } = Astro.props;
+---
+
+<figure
+  class={`rounded-[6px] bg-[#141619] overflow-hidden shadow-2xl shadow-black/50 ${className}`}
+>
+  <div class="bg-[#111317]">
+    <img
+      src={withBase(src)}
+      alt={alt}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      class="w-full h-auto block"
+    />
+  </div>
+  {
+    caption && (
+      <figcaption class="px-4 py-2.5 text-xs text-[#8a97a8] bg-[#16181c]">
+        {caption}
+      </figcaption>
+    )
+  }
+</figure>

@@ -1,0 +1,22 @@
+---
+title: Triangles and Quads
+description: Define collision hulls and aerodynamic surfaces using triangles and quads, and verify outward surface normals.
+group: JBeam Editing
+order: 4
+---
+
+**Triangles** (`["id1:", "id2:", "id3:"]`) and **Quads** (`["id1:", "id2:", "id3:", "id4:"]`) define collision hulls, ground contact surfaces, and aerodynamic drag/lift faces.
+
+## Creating Surfaces
+
+- **Add Triangle (<kbd>T</kbd>)**: Click 3 nodes in order to create a triangle.
+- **Add Quad (<kbd>Q</kbd>)**: Click 4 nodes in order to create a quad.
+- **Quick Connect (<kbd>F</kbd>)**: Select 3 nodes (triangle) or 4 nodes (quad) and press <kbd>F</kbd>.
+
+## Surface Normals & Winding Order
+
+BeamNG.drive determines the outward-facing side of a collision triangle using vertex winding order. Inverted normals can cause vehicles or objects to snag or pass through surfaces.
+
+- Inspect surface normals visually in the 3D viewport.
+- Select a triangle or quad and click **Flip Normal** in the **Inspector** to reverse its vertex winding order losslessly in `.jbeam`.
+- Edit `dragCoef`, `liftCoef`, and `groundModel` in the Inspector.

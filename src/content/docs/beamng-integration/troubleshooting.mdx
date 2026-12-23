@@ -1,0 +1,18 @@
+---
+title: Troubleshooting
+description: Resolve common BeamNG.drive integration issues including missing common parts, SimConnection reload failures, and unpacked mod paths.
+group: BeamNG Integration
+order: 6
+---
+
+## Missing `common` Parts in Assembly
+
+- **Symptom**: Wheels, tires, or shared parts appear missing in **Assembly** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>2</kbd>).
+- **Likely Cause**: Your `BeamNG.drive` installation folder is not linked or access to `content/vehicles/common.zip` was not granted.
+- **Resolution**: Open **Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>) → **General & BeamNG** (or click **Link BeamNG Common Parts** in Assembly) and select your `BeamNG.drive` folder.
+
+## `Ctrl+R` Does Not Reload in BeamNG.drive
+
+- **Symptom**: Pressing <kbd>Ctrl</kbd>+<kbd>R</kbd> in JBeam.editor does not reload the vehicle in-game.
+- **Likely Cause**: BeamNG.drive is not running, **SimConnection** is disconnected, your mod is packed as a `.zip` instead of unpacked, or SimConnection settings do not match your local setup.
+- **Resolution**: Verify **SimConnection** is connected in the status bar/toolbar and confirm your mod lives inside `<BeamNG userfolder>/mods/unpacked/`.

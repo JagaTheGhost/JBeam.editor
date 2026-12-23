@@ -1,0 +1,71 @@
+---
+title: Keyboard Shortcuts
+description: Complete reference of verified keyboard shortcuts for file operations, workspaces, Monaco editing, 3D modeling, and simulation.
+group: Reference
+order: 1
+---
+
+All shortcuts below are verified against the current **JBeam.editor** handlers.
+
+## Global & File Operations
+
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>Ctrl</kbd>+<kbd>N</kbd> | New JBeam file |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> | New Vehicle Project wizard |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open JBeam file |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> | Open Vehicle folder |
+| <kbd>Ctrl</kbd>+<kbd>M</kbd> | Load Visual Mesh (`.dae`) |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save active file |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save As... |
+| <kbd>Ctrl</kbd>+<kbd>W</kbd> | Close active tab |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open Settings |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Multi-file Undo |
+| <kbd>Ctrl</kbd>+<kbd>Y</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Multi-file Redo |
+
+## Workspaces & Layout
+
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> | Switch to **JBeam** workspace |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>2</kbd> | Switch to **Assembly** workspace |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>3</kbd> | Switch to **Mechanical** workspace |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>4</kbd> | Switch to **Systems** workspace |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>5</kbd> | Switch to **Parts Library** workspace _(inline)_ |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd> | Toggle Left Sidebar (`Files` / `Meshes`) |
+| <kbd>Ctrl</kbd>+<kbd>J</kbd> | Toggle Right Sidebar (`Inspector` / `Structure`) |
+| <kbd>Ctrl</kbd>+<kbd>&#96;</kbd> | Toggle Bottom Panel (`Problems` / `BeamNG Game Log`) |
+| <kbd>Ctrl</kbd>+<kbd>&#92;</kbd> | Cycle layout (`Split` / `Code` / `3D`) |
+
+## Monaco Code Editor
+
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>F2</kbd> | Cascading Node Rename (with optional `X-Mirror` symmetry) |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Find / Replace in active file |
+
+## 3D Viewport & Modeling (`JBeam` Workspace)
+
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>W</kbd> or <kbd>V</kbd> | **Select & Move** tool |
+| <kbd>B</kbd> | **Box / Marquee Select** tool (<kbd>Shift</kbd>+Drag also works in Select mode) |
+| <kbd>Shift</kbd>+Click | Multi-select nodes |
+| <kbd>N</kbd> | **Add Node** tool |
+| <kbd>C</kbd> | **Add Beam** tool |
+| <kbd>T</kbd> | **Add Triangle** tool |
+| <kbd>Q</kbd> | **Add Quad** tool |
+| <kbd>R</kbd> | **Batch Renamer** tool |
+| <kbd>E</kbd> | **Extrude** selected node(s) |
+| <kbd>F</kbd> | **Quick Connect** selected nodes (2 → beam, 3 → triangle, 4 → quad) |
+| <kbd>G</kbd> | Cycle Grid Snap step (if Grid Snap active) or toggle DAE Vertex Snap |
+| <kbd>Alt</kbd>+<kbd>F</kbd> | _(Experimental)_ Toggle **Connected Topology Focus** |
+| <kbd>.</kbd> or <kbd>Home</kbd> | Fit camera to active structure |
+| <kbd>Delete</kbd> | Delete selected node(s), beam, triangle, or quad |
+| <kbd>Esc</kbd> | Cancel active creation tool / clear pending nodes |
+
+## Simulation
+
+| Shortcut | Action |
+| :--- | :--- |
+| <kbd>Ctrl</kbd>+<kbd>R</kbd> | Reload active vehicle in BeamNG.drive (when SimConnection is active) |

@@ -1,0 +1,30 @@
+---
+title: Troubleshooting
+description: Symptom-based troubleshooting for vehicle loading, DAE meshes, WebGL viewport performance, validation errors, and crash diagnostics.
+group: Reference
+order: 4
+---
+
+## Opening a single `.jbeam` file does not show other parts or `.dae` meshes
+
+- **Cause**: Opening a single file does not index the surrounding vehicle folder.
+- **Resolution**: Use **File → Open Folder...** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>) and select `vehicles/<vehicle_id>/`.
+
+## `.dae` meshes appear rotated or materials show no textures
+
+- **Cause**: Missing `materials.json` / `.dds` files in the workspace or an unlinked BeamNG `common` folder.
+- **Resolution**: Ensure `materials.json` and `.dds` textures sit in your vehicle folder (or linked `common` archive). Switch between **Wireframe**, **Flat**, and **Shaded** in the **Meshes** panel.
+
+## Blank 3D viewport, sluggish orbit, or WebGL context loss
+
+- **Cause**: Outdated GPU drivers, too many simultaneous WebGL views, or high pixel-ratio settings.
+- **Resolution**: Lower **Render Quality Preset** or **Pixel Ratio Cap** in **Settings → 3D Viewport & Shapes** (<kbd>Ctrl</kbd>+<kbd>,</kbd>) and close unused secondary windows.
+
+## Unexpected red errors in `Problems` (<kbd>Ctrl</kbd>+<kbd>&#96;</kbd>)
+
+- **Cause**: Dangling node reference after deleting a node, unclosed brace, or `pressureWheels` missing spindle nodes.
+- **Resolution**: Click the diagnostic row in **Problems** to jump to the exact line in Monaco, or press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo.
+
+## Application crash, freeze, or unhandled error
+
+- **Resolution**: Open **Help → Feedback & Diagnostics Center...** (or click **Review & Report...** in the crash recovery banner) to save a local report or submit a duplicate-checked GitHub issue with optional redacted diagnostic logs.

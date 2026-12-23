@@ -1,0 +1,88 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Button from '../components/Button.astro';
+import { stripBase, withBase } from '../config/paths';
+
+interface Props {
+  title: string;
+  description: string;
+  githubUrl: string;
+  githubLabel: string;
+  effectiveDate?: string;
+}
+
+const {
+  title,
+  description,
+  githubUrl,
+  githubLabel,
+  effectiveDate = 'December 22, 2026',
+} = Astro.props;
+
+const currentPath = stripBase(Astro.url.pathname);
+
+const legalNav = [
+  { label: 'Privacy Policy', href: '/legal/privacy-policy' },
+  { label: 'Terms of Use', href: '/legal/terms-of-use' },
+  { label: 'Data Retention', href: '/legal/data-retention' },
+  { label: 'Contributor Guidelines', href: '/legal/contributor-guidelines' },
+  { label: 'Feedback & Diagnostics', href: '/legal/feedback-and-diagnostics' },
+];
+---
+
+<BaseLayout title={title} description={description}>
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-12 sm:py-16">
+      <div class="max-w-3xl space-y-4">
+        <p class="font-mono text-xs uppercase tracking-[0.14em] text-[#5b9bdf]">
+          Project Policies &amp; Architecture
+        </p>
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4] leading-tight">
+          {title}
+        </h1>
+        <p class="text-base text-[#a4b0c0] leading-relaxed">
+          {description}
+        </p>
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <Button href={githubUrl} external variant="secondary" size="sm">
+            <img src={withBase('/images/icons/github.png')} alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-85" aria-hidden="true" />
+            <span>View {githubLabel} on GitHub &rarr;</span>
+          </Button>
+          <span class="font-mono text-xs text-[#7b8798]">
+            Effective: {effectiveDate}
+          </span>
+        </div>
+      </div>
+
+      <nav aria-label="Legal & policy documents" class="mt-8 flex flex-wrap gap-2">
+        {
+          legalNav.map((item) => {
+            const active =
+              currentPath === item.href || currentPath === `${item.href}/`;
+            return (
+              <a
+                href={withBase(item.href)}
+                aria-current={active ? 'page' : undefined}
+                class={`px-3 py-1.5 rounded-[4px] font-mono text-xs transition-colors ${
+                  active
+                    ? 'bg-[#2b6cb0] text-white font-medium'
+                    : 'bg-[#1e2126] hover:bg-[#2b3038] text-[#a4b0c0] hover:text-[#e6ecf4]'
+                }`}
+              >
+                {item.label}
+              </a>
+            );
+          })
+        }
+      </nav>
+    </div>
+  </section>
+
+  <section class="py-10 sm:py-14 bg-[#111317]">
+    <div class="jb-container max-w-4xl">
+      <div class="jb-prose">
+        <slot />
+      </div>
+    </div>
+  </section>
+</BaseLayout>

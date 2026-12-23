@@ -1,0 +1,27 @@
+---
+title: Beams
+description: Connect nodes with structural, support, hydro, and bounded beams, and tune beamSpring, beamDamp, beamDeform, and beamStrength.
+group: JBeam Editing
+order: 3
+---
+
+**Beams** are spring-damper constraints connecting two nodes (`id1:`, `id2:`). They give a vehicle structure its rigidity, deformation behavior, and detachment joints.
+
+## Key Beam Properties
+
+- `beamSpring` (N/m): Stiffness of the beam.
+- `beamDamp` (N·s/m): Damping resistance.
+- `beamDeform` (N): Force threshold at which permanent plastic deformation begins.
+- `beamStrength` (N): Force threshold at which the beam breaks (or `"FLT_MAX"` for unbreakable).
+- `beamType`: `|NORMAL`, `|SUPPORT`, `|HYDRO`, `|BOUNDED`, `|ANISOTROPIC`, `|PRESSURED`, `|LBEAM`, or `|TIRESIDE`.
+- `breakGroup` / `deformGroup`: Named detachment and damage/glass zones.
+
+## Beam Editing Tools
+
+- **Add Beam (<kbd>C</kbd>)**: Click two nodes in 3D to connect them.
+- **Quick Connect (<kbd>F</kbd>)**: Select 2 nodes and press <kbd>F</kbd> to create a beam.
+- **Inspector**: Apply stiffness presets, toggle `FLT_MAX`, or **Subdivide** a beam into two segments with an intermediate node.
+
+<Callout type="warning" title="Physics sanity check">
+  Setting <code>beamSpring</code> or <code>beamDamp</code> too high relative to connected <code>nodeWeight</code> values can cause physics instability in BeamNG.drive. JBeam.editor flags extreme ratios in the Inspector.
+</Callout>

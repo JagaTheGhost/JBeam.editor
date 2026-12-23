@@ -1,0 +1,203 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Button from '../components/Button.astro';
+import FeatureShowcaseRow from '../components/FeatureShowcaseRow.astro';
+import { EXTERNAL_LINKS } from '../config/site';
+import { withBase } from '../config/paths';
+
+const features = [
+  {
+    id: 'jbeam-editor',
+    index: '01',
+    category: 'SJSON Source & AST',
+    title: 'JBeam Editor',
+    summary:
+      'Monaco-powered SJSON editor with JBeam syntax highlighting, context-aware autocomplete, F2 cascading rename, and lossless AST patching.',
+    docsHref: '/docs/workspaces/jbeam-editor',
+    screenshot: {
+      src: '/images/screenshots/mechanical-suspension-kinematics.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'node-beam-editing',
+    index: '02',
+    category: '3D Physics Modeling',
+    title: 'Node and Beam Editing',
+    summary:
+      'Place, move, extrude, connect, subdivide, X-mirror, and batch-rename nodes, beams, triangles, and quads directly in 3D space.',
+    docsHref: '/docs/jbeam-editing/nodes',
+    screenshot: {
+      src: '/images/screenshots/jbeam-workspace-3d-multi-part.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: '3d-viewport',
+    index: '03',
+    category: 'Three.js / WebGL',
+    title: '3D Viewport',
+    summary:
+      'WebGL viewport with Blender-style orientation gizmo, Perspective/Orthographic toggle, 2D Blueprints, and multi-monitor detachment.',
+    docsHref: '/docs/workspaces/3d-viewport',
+    screenshot: {
+      src: '/images/screenshots/assembly-slot-tree-showcase.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'dae-submesh-explorer',
+    index: '04',
+    category: 'Collada (.dae) & PBR',
+    title: 'DAE Submesh Explorer',
+    summary:
+      'Browse .dae submeshes, toggle wireframe/flat/shaded PBR modes, highlight flexbody driver nodes, snap to vertices, and scaffold starter JBeam.',
+    docsHref: '/docs/dae-tools/submesh-explorer',
+    screenshot: {
+      src: '/images/screenshots/parts-library-donor-vehicles.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'parts-library',
+    index: '05',
+    category: 'Donor Vehicles & Subtrees',
+    title: 'Parts Library',
+    summary:
+      'Browse donor vehicles and .pc configs from your BeamNG.drive installation, preview parts in 3D, and import single parts or slot subtrees.',
+    docsHref: '/docs/workspaces/parts-library',
+    screenshot: {
+      src: '/images/screenshots/parts-library-subtree-inspector.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'part-isolation',
+    index: '06',
+    category: 'Focused Inspection',
+    title: 'Part Isolation',
+    summary:
+      'Isolate individual parts, component families, or flexbodies with 1-click Solo and Structure Tree hover highlighting.',
+    docsHref: '/docs/3d-tools/part-isolation',
+    screenshot: {
+      src: '/images/screenshots/jbeam-workspace-3d-multi-part.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'multi-part-isolation',
+    index: '07',
+    category: 'Cross-Part Context',
+    title: 'Multi-Part Isolation',
+    summary:
+      'Inspect multiple open .jbeam tabs together with CAD Wire, Joints, or Cross background styles, Auto-Mount beams, and Clash Inspector.',
+    docsHref: '/docs/3d-tools/multi-part-isolation',
+    screenshot: {
+      src: '/images/screenshots/assembly-slot-tree-showcase.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'structural-visualization',
+    index: '08',
+    category: 'Physics & Diagnostics HUD',
+    title: 'Structural Visualization',
+    summary:
+      'Color-code beams, breakGroups, deformGroups, mass/stiffness heatmaps, Ghost Wheels, and Systems light/trigger previews.',
+    docsHref: '/docs/3d-tools/view-modes',
+    screenshot: {
+      src: '/images/screenshots/systems-lighting-switchboard.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'validation-tools',
+    index: '09',
+    category: 'Real-Time Diagnostics',
+    title: 'Validation Tools',
+    summary:
+      'Catch SJSON syntax errors, broken node references, and physics sanity warnings in the Problems panel with jump-to-line navigation.',
+    docsHref: '/docs/jbeam-editing/validation-and-diagnostics',
+    screenshot: {
+      src: '/images/screenshots/feedback-diagnostics-center.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+  {
+    id: 'beamng-integration',
+    index: '10',
+    category: 'SimConnection & Lua Bridge',
+    title: 'BeamNG Integration',
+    summary:
+      'Link your BeamNG.drive folder for on-demand common parts, Gridmap reload testing via SimConnection, and BeamNG Game Log inspection.',
+    docsHref: '/docs/beamng-integration/simconnection',
+    screenshot: {
+      src: '/images/screenshots/mechanical-suspension-kinematics.jpg',
+      alt: 'Visual preview of the JBeam.editor interface',
+    },
+  },
+];
+---
+
+<BaseLayout
+  title="Features"
+  description="Explore the core features of JBeam.editor: SJSON JBeam editing, 3D node and beam modeling, Collada DAE exploration, Parts Library, Part Isolation, Structural Visualization, Validation, and BeamNG.drive integration."
+>
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-14 sm:py-18">
+      <div class="max-w-3xl">
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4] leading-tight">
+          Built for BeamNG vehicle structures
+        </h1>
+        <p class="mt-4 text-base sm:text-lg text-[#a4b0c0] leading-relaxed">
+          A quick overview of JBeam.editor&apos;s core tools—follow each link to the documentation
+          for full guides and shortcuts.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="bg-[#111317]">
+    <div class="jb-container">
+      {
+        features.map((feature, idx) => (
+          <FeatureShowcaseRow
+            id={feature.id}
+            index={feature.index}
+            category={feature.category}
+            title={feature.title}
+            summary={feature.summary}
+            docsHref={feature.docsHref}
+            screenshot={feature.screenshot}
+            reverse={idx % 2 === 1}
+          />
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="bg-[#141619] py-14 sm:py-16">
+    <div class="jb-container flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+      <div>
+        <h2 class="text-2xl font-bold text-[#e6ecf4]">Ready to try JBeam.editor?</h2>
+        <p class="mt-1.5 text-sm text-[#929eae]">
+          Install from the Microsoft Store or explore the source code on GitHub.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="md">
+          <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4" aria-hidden="true" />
+          <span>Get it from Microsoft Store</span>
+        </Button>
+        <Button href="/download" variant="secondary" size="md">
+          <img src={withBase('/images/icons/install.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
+          <span>Install Guide</span>
+        </Button>
+        <Button href="/docs" variant="ghost" size="md">
+          <img src={withBase('/images/icons/document.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-80" aria-hidden="true" />
+          <span>Read Documentation</span>
+        </Button>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

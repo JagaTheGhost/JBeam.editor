@@ -1,0 +1,25 @@
+---
+title: JBeam Editor
+description: Work with the Monaco SJSON editor, lossless AST patching, context-aware autocomplete, and cascading node renaming.
+group: Workspaces
+order: 2
+badge: Ctrl+Alt+1
+---
+
+The **JBeam** workspace pairs a Monaco SJSON code editor with the 3D physics viewport.
+
+## Layout Controls
+
+Press <kbd>Ctrl</kbd>+<kbd>&#92;</kbd> (or use the center header toggle) to cycle between:
+
+- **Split**: Code editor and 3D viewport side by side.
+- **Code**: Full-width Monaco editor.
+- **3D**: Full-width 3D viewport.
+
+## Editor Capabilities
+
+- **JBeam Syntax Highlighting**: Custom SJSON grammar tailored for `.jbeam` files.
+- **Context-Aware Autocomplete**: Suggests declared node IDs, `$variables`, BeamNG section names, `beamType` enums (`|NORMAL`, `|SUPPORT`, `|HYDRO`, `|BOUNDED`, `|ANISOTROPIC`, `|PRESSURED`, `|LBEAM`, `|TIRESIDE`), and physics properties.
+- **Hover Documentation**: Hover over section headers and properties to inspect parameter descriptions.
+- **Cascading Rename (<kbd>F2</kbd>)**: Rename a node ID in Monaco and update references across beams, triangles, quads, and physics sections, with optional `X-Mirror` symmetry.
+- **Lossless AST Patching**: Visual edits in 3D or the Inspector update only targeted numeric or string ranges, preserving comments and formatting.

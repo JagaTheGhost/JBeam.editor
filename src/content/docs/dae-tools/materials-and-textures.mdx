@@ -1,0 +1,15 @@
+---
+title: Materials and Textures
+description: Inspect BeamNG materials.json v1.5 PBR materials, decoded .dds textures, and live .pc car-paint tinting.
+group: DAE Tools
+order: 3
+---
+
+JBeam.editor parses BeamNG.drive's `materials.json` (version 1.5 PBR stages) and decodes `.dds` textures directly for shaded 3D inspection.
+
+## Supported Formats & Features
+
+- **`.dds` Texture Decoding**: Supports DXT1/BC1, DXT3/BC2, DXT5/BC3, BC4/BC5/BC7, and uncompressed formats.
+- **Shaded PBR Rendering**: Inspect shaded materials across **Assembly**, **Systems**, **Mechanical**, and **JBeam** modes.
+- **Live Paint Tinting**: In **Assembly**, `.pc` config paint slots (`baseColor`, `metallic`, `roughness`, `clearcoat`) tint car-paint materials live.
+- **VFS & `common` Resolution**: When your `BeamNG.drive` installation is linked, shared materials and textures from `common.zip` resolve automatically.

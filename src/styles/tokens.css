@@ -1,0 +1,43 @@
+:root {
+  /* Foundation Surfaces — Deep Navy & Charcoal matching JBeam.editor */
+  --jb-bg-root: #111317;
+  --jb-bg-canvas: #141619;
+  --jb-bg-panel: #181a1d;
+  --jb-surface-primary: #1e2126;
+  --jb-surface-secondary: #24282f;
+  --jb-surface-elevated: #2b3038;
+
+  /* Borders */
+  --jb-border-subtle: rgba(255, 255, 255, 0.07);
+  --jb-border-default: rgba(255, 255, 255, 0.12);
+  --jb-border-strong: rgba(255, 255, 255, 0.22);
+
+  /* Text Hierarchy */
+  --jb-text-primary: #e6ecf4;
+  --jb-text-secondary: #a4b0c0;
+  --jb-text-muted: #7b8798;
+  --jb-text-on-accent: #ffffff;
+
+  /* Official Blue Accents */
+  --jb-accent-primary: #5b9bdf;
+  --jb-accent-hover: #74afe8;
+  --jb-accent-fill: #2b6cb0;
+  --jb-accent-fill-hover: #357ac4;
+  --jb-accent-subtle: rgba(91, 155, 223, 0.12);
+  --jb-accent-border: rgba(91, 155, 223, 0.38);
+
+  /* Semantic Status */
+  --jb-status-success: #4bae7a;
+  --jb-status-warning: #d6a44c;
+  --jb-status-error: #e06c75;
+
+  /* Typography */
+  --jb-font-sans: 'Saira', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --jb-font-heading: 'Rajdhani', 'Saira', -apple-system, BlinkMacSystemFont, sans-serif;
+  --jb-font-mono: 'IBM Plex Mono', 'JetBrains Mono', Consolas, 'Courier New', monospace;
+
+  /* Radii — Sharp engineering tool geometry */
+  --jb-radius-sm: 4px;
+  --jb-radius-md: 6px;
+  --jb-radius-lg: 8px;
+}

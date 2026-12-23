@@ -1,0 +1,25 @@
+---
+title: Camera and Navigation
+description: Orbit, pan, zoom, frame structures, snap to orthogonal views with the orientation gizmo, and detach the viewport.
+group: 3D Tools
+order: 5
+---
+
+## Camera Controls
+
+- **Orbit**: Middle-mouse drag (or Left-drag on empty space in Select mode).
+- **Pan**: <kbd>Shift</kbd> + Middle-mouse drag (or Right-drag).
+- **Zoom**: Mouse scroll wheel.
+- **Fit to Structure**: Press <kbd>.</kbd> or <kbd>Home</kbd> to frame the active structure.
+
+## Orientation Gizmo & Projections
+
+Click the **X / -X / Y / -Y / Z / -Z** axis spheres on the top-right Blender-style orientation gizmo to snap to Front (`-Y`), Rear (`+Y`), Left (`+X`), Right (`-X`), Top (`+Z`), or Bottom (`-Z`) views. Toggle between **Perspective** and **Orthographic** projection in the viewport UI.
+
+<Callout type="info" title="Note on camera shortcuts">
+  Numpad camera shortcuts are not bound in the current release; use the orientation gizmo spheres and the Perspective/Orthographic UI toggle instead.
+</Callout>
+
+## Snapping (`G`)
+
+Grid snapping and DAE vertex snapping are mutually exclusive. Press <kbd>G</kbd> to cycle grid snap steps (when Grid Snap is active) or toggle DAE vertex snapping.

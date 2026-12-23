@@ -1,0 +1,18 @@
+---
+title: Mechanical Workspace
+description: Author powertrain device graphs, tune engine dyno curves and gear ratios, and analyze suspension kinematics.
+group: Workspaces
+order: 5
+badge: Ctrl+Alt+3
+---
+
+![Mechanical workspace showing Suspension & Kinematics and 3D X-Ray viewport](/images/screenshots/mechanical-suspension-kinematics.jpg)
+
+Open the **Mechanical** workspace from the top workspace switcher or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>3</kbd>.
+
+## Main Tools & Panels
+
+- **Powertrain Flow & Device Authoring**: Add, rewire (`inputName`, `inputIndex`), or remove `combustionEngine`, `electricMotor`, `frictionClutch`, `torqueConverter`, `manualGearbox`, `automaticGearbox`, `dctGearbox`, `cvtGearbox`, `differential`, `shaft`, and `splitShaft`.
+- **Interactive Dyno**: Drag `[RPM, Nm]` torque points directly on the chart or scale torque/boost layers; edits write losslessly back to `"torque"` tables in `.jbeam`.
+- **Ratio & Sawtooth Tuner**: Visualize gear ratios, `finalDrive`, and tire radius as speed vs. RPM across gears.
+- **Suspension Kinematics & 2-Node Pick**: Scrub steering lock and suspension travel sliders in 3D X-Ray view, inspect weight distribution, brake bias, and ride frequencies, or click **Pick Nodes in 3D** to anchor `hydros`, `|BOUNDED` shocks, or mounts between two nodes.

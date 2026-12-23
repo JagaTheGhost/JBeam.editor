@@ -1,0 +1,32 @@
+---
+title: Installation
+description: Install JBeam.editor on Windows via the Microsoft Store or run the open-source Electron application from source.
+group: Getting Started
+order: 3
+---
+
+## Option A: Microsoft Store (Windows — Recommended)
+
+Install **JBeam.editor** from the [Microsoft Store](https://apps.microsoft.com/detail/9PCD44K9GSBQ).
+
+- Managed and updated automatically through Windows.
+- Uses MSIX-safe local `userData` paths for logs and diagnostics.
+
+## Option B: Run From Source (Developers)
+
+Requires **Node.js** (v18+ recommended) and **Git**:
+
+```bash
+git clone https://github.com/JagaTheGhost/JBeam.editor.git
+cd JBeam.editor/jbeam-studio
+npm install
+npm start
+```
+
+## Optional: Linking BeamNG.drive
+
+You can edit standalone `.jbeam` files without linking BeamNG.drive, but linking your `BeamNG.drive` installation folder in **Settings** (<kbd>Ctrl</kbd>+<kbd>,</kbd>) unlocks:
+
+- On-demand loading of official `vehicles/common` wheels, tires, brakes, and seats in **Assembly**.
+- Donor vehicle and part browsing in **Parts Library**.
+- **BeamNG Game Log** inspection and **SimConnection** workflows.

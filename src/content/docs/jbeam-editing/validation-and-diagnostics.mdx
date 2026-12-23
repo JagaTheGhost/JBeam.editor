@@ -1,0 +1,21 @@
+---
+title: Validation and Diagnostics
+description: Use the real-time Problems panel, physics sanity checks, and Feedback & Diagnostics Center to catch issues before launching BeamNG.drive.
+group: JBeam Editing
+order: 6
+---
+
+![Feedback and Diagnostics Center](/images/screenshots/feedback-diagnostics-center.jpg)
+
+## JBeam Diagnostics (`Problems` Panel)
+
+Open the bottom panel (<kbd>Ctrl</kbd>+<kbd>&#96;</kbd>) and select **Problems** to validate open `.jbeam` files in real time:
+
+- **Syntax Errors**: SJSON syntax errors, unclosed braces, and malformed rows.
+- **Broken References**: Missing node IDs in `beams`, `triangles`, `quads`, `torsionbars`, `rails`, `slidenodes`, `refNodes`, `camerasInternal`, and `pressureWheels`.
+- **Structural Warnings**: Duplicate node IDs, self-referencing beams (`id1 == id2`), `flexbodies` group/mesh mismatches, and `pressureWheels` configuration issues (`wheelDir`, `numRays`).
+- **Severity Filters**: Toggle **Errors**, **Warnings**, and **Notices** independently, and click any diagnostic row to jump to that line in Monaco.
+
+## Feedback & Diagnostics Center
+
+Open **Help → Feedback & Diagnostics Center...** to inspect local diagnostic logs, review crash recovery reports, save reports locally, or submit duplicate-checked GitHub issues with optional redacted diagnostics.

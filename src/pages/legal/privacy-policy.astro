@@ -1,0 +1,107 @@
+---
+import LegalLayout from '../../layouts/LegalLayout.astro';
+import { EXTERNAL_LINKS, SITE } from '../../config/site';
+import { withBase } from '../../config/paths';
+---
+
+<LegalLayout
+  title="Privacy Policy"
+  description="Developer-authored privacy policy describing JBeam.editor's local-first architecture, diagnostic redaction, and optional feedback submission."
+  githubUrl={EXTERNAL_LINKS.githubPrivacy}
+  githubLabel="PRIVACY_POLICY.md"
+>
+  <blockquote>
+    <strong>Developer-Authored Draft Notice:</strong> This Privacy Policy is an initial
+    developer-authored document describing JBeam.editor&apos;s actual technical behavior. It is not
+    a substitute for qualified legal advice.{' '}
+    <a href={EXTERNAL_LINKS.githubPrivacy} target="_blank" rel="noopener noreferrer">
+      Read source on GitHub &rarr;
+    </a>
+  </blockquote>
+
+  <h2>1. Project Identity &amp; Privacy Contact</h2>
+  <ul>
+    <li><strong>Application:</strong> {SITE.name}</li>
+    <li>
+      <strong>Repository:</strong>{' '}
+      <a href={EXTERNAL_LINKS.github} target="_blank" rel="noopener noreferrer">
+        {EXTERNAL_LINKS.github}
+      </a>
+    </li>
+    <li><strong>Maintainer / Individual Operator:</strong> {SITE.author} (<code>JagaTheGhost</code>), based in India</li>
+    <li>
+      <strong>Privacy Contact Email:</strong>{' '}
+      <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+    </li>
+  </ul>
+  <p>
+    <a href={`${EXTERNAL_LINKS.githubPrivacy}#1-project-identity--privacy-contact`} target="_blank" rel="noopener noreferrer">
+      Section source on GitHub &rarr;
+    </a>
+  </p>
+
+  <h2>2. Core Privacy Principle: Local-First Desktop Architecture</h2>
+  <p>
+    JBeam.editor is a <strong>local-first desktop application</strong>. Your vehicle mods,
+    <code>.jbeam</code> files, <code>.dae</code> 3D models, <code>.pc</code> configurations,
+    workspace directories, and project assets are processed locally on your device. JBeam.editor does{' '}
+    <strong>not</strong> run background telemetry, analytics trackers, or silent crash-dump uploads.
+  </p>
+
+  <h2>3. Information Processed Locally on Your Device</h2>
+  <p>
+    When you run JBeam.editor, the following information is created or stored locally under
+    Electron&apos;s <code>app.getPath(&apos;userData&apos;)</code>, renderer <code>localStorage</code>,
+    or Windows user registry:
+  </p>
+  <ol>
+    <li><strong>Application &amp; Runtime Context:</strong> App version, distribution channel (<code>microsoft-store</code>, <code>github-release</code>, or <code>development</code>), Electron/Chromium/Node.js versions, OS platform, OS release, and CPU architecture.</li>
+    <li><strong>Diagnostic Logs (<code>userData/logs/</code>):</strong> Structured JSONL runtime logs (warnings, errors, lifecycle events, and redacted stack traces).</li>
+    <li><strong>Crash &amp; Hang Metadata (<code>userData/diagnostics/</code>, <code>userData/crashDumps/</code>):</strong> <code>session-state.json</code>, <code>incidents.json</code>, and native Crashpad <code>.dmp</code> files configured with <code>uploadToServer: false</code> (never uploaded).</li>
+    <li><strong>Feedback Drafts &amp; Local History (<code>userData/feedback/</code>):</strong> Unsent drafts (<code>feedback-draft.json</code>) and locally saved or submitted report history (<code>feedback-reports.json</code>).</li>
+    <li><strong>Local Preferences (<code>localStorage</code>):</strong> UI layout, editor settings, recent/open tabs, workspace path, Beta notice suppression, and BeamNG.drive common-parts permission state.</li>
+    <li><strong>Windows GPU Preference Registry Entry (<code>HKCU\Software\Microsoft\DirectX\UserGpuPreferences</code>):</strong> Sets a per-user DirectX preference (<code>GpuPreference=2;</code>) for discrete GPU acceleration.</li>
+    <li><strong>Self-Hosted Fonts:</strong> All UI fonts (<code>IBM Plex Mono</code>, <code>Rajdhani</code>, <code>Saira</code>) are self-hosted locally; no external font CDN requests are made.</li>
+  </ol>
+
+  <h2>4. Diagnostic Redaction and Its Limitations</h2>
+  <p>
+    Before diagnostic logs or feedback drafts are written or submitted, JBeam.editor applies
+    client-side and server-side redaction to mask Windows user-profile paths, non-profile drive paths,
+    UNC/network share paths, macOS/Linux home paths, email addresses, Bearer tokens, GitHub personal
+    access tokens, and the OS username (3+ characters). Automated pattern-based redaction is
+    best-effort and cannot guarantee every custom vehicle/mod name or typed string is removed—always
+    review your report and diagnostic preview before submitting.
+  </p>
+
+  <h2>5. Feedback Submission, Preflight Duplicate Check &amp; Public GitHub Issues</h2>
+  <p>
+    Network transmission for feedback occurs <strong>only</strong> when you explicitly initiate it
+    in the <strong>Feedback &amp; Diagnostics Center</strong>:
+  </p>
+  <ol>
+    <li><strong>Save Locally Only:</strong> Stores your report on your device with zero network requests.</li>
+    <li><strong>Preflight Duplicate Check:</strong> Clicking <strong>Check &amp; Submit to GitHub</strong> sends your report draft (and, only if checked, redacted diagnostic logs) to check for existing duplicates on GitHub.</li>
+    <li><strong>Optional Hardware Specifications:</strong> Separately opt-in (unchecked by default) to attach normalized CPU model, GPU model, total RAM, and dedicated GPU VRAM.</li>
+    <li><strong>Public Visibility Warning:</strong> Issues and comments created in <code>JagaTheGhost/JBeam.editor</code> are <strong>publicly visible</strong>. Do not submit secrets, passwords, private keys, or confidential files.</li>
+  </ol>
+  <p>
+    <a href={EXTERNAL_LINKS.githubFeedbackDocs} target="_blank" rel="noopener noreferrer">
+      View Feedback &amp; Diagnostics documentation on GitHub &rarr;
+    </a>
+  </p>
+
+  <h2>6. Data Retention, Third-Party Providers &amp; Rights</h2>
+  <p>
+    Retention periods and deletion controls are detailed in{' '}
+    <a href={withBase('/legal/data-retention')}>Data Retention</a>. Network-connected features interact with
+    Cloudflare (Workers &amp; D1), GitHub (issues &amp; releases), and Microsoft (Store distribution).
+    The maintainer is based in India; regardless of jurisdiction, contact{' '}
+    <a href={`mailto:${SITE.email}`}>{SITE.email}</a> for privacy or redaction requests.
+  </p>
+  <p>
+    <a href={EXTERNAL_LINKS.githubPrivacy} target="_blank" rel="noopener noreferrer">
+      Full Privacy Policy on GitHub &rarr;
+    </a>
+  </p>
+</LegalLayout>

@@ -1,0 +1,17 @@
+---
+title: Editing Workflows
+description: Practical workflows for multi-selection, extruding structures, quick-connecting geometry, and keeping multi-file edits synchronized.
+group: JBeam Editing
+order: 5
+---
+
+Combining keyboard shortcuts with the **Inspector** and **Monaco** editor makes structural authoring fast and predictable.
+
+## Recommended Modeling Loop
+
+1. **Frame & Snap**: Press <kbd>.</kbd> or <kbd>Home</kbd> to frame your active part, and press <kbd>G</kbd> to cycle grid snap or enable DAE vertex snapping.
+2. **Block Out Nodes**: Use **Add Node** (<kbd>N</kbd>) or **Extrude** (<kbd>E</kbd>) with **X-Mirror** enabled for symmetric chassis/body structures.
+3. **Cross-Brace Beams**: Use **Add Beam** (<kbd>C</kbd>) or select 2 nodes and press <kbd>F</kbd> to triangulate and brace bays.
+4. **Add Collision Hull**: Use **Add Triangle** (<kbd>T</kbd>) or **Add Quad** (<kbd>Q</kbd>), then verify outward normals.
+5. **Batch Tune & Rename**: Use **Box Select** (<kbd>B</kbd> or <kbd>Shift</kbd>+Drag) to select multiple nodes, batch-edit `nodeWeight` or `group`, or rename with **Batch Renamer** (<kbd>R</kbd>).
+6. **Multi-File Undo/Redo**: Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> to undo or redo edits across open files.

@@ -1,0 +1,370 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Button from '../components/Button.astro';
+import SectionHeader from '../components/SectionHeader.astro';
+import HeroStats from '../components/HeroStats';
+import { EXTERNAL_LINKS, FOOTER_COMMUNITY_ICONS } from '../config/site';
+import { getAnnouncements, getContributors } from '../lib/discussions';
+import { withBase } from '../config/paths';
+
+const [announcements, contributors] = await Promise.all([
+  getAnnouncements(),
+  getContributors(),
+]);
+
+const appIconLinks = FOOTER_COMMUNITY_ICONS.filter((item) => item.external);
+
+const participationWays = [
+  {
+    num: '01',
+    title: 'Test on real vehicle mods',
+    text: 'Use JBeam.editor on your BeamNG.drive projects and share where workflows feel fast or rough.',
+  },
+  {
+    num: '02',
+    title: 'Report parser & 3D edge cases',
+    text: 'Log reproducible .jbeam syntax, viewport, or SimConnection issues via GitHub Issues or the in-app Feedback Center.',
+  },
+  {
+    num: '03',
+    title: 'Contribute code & tools',
+    text: 'Expand .jbeam validation rules, Three.js viewport tools, or Electron integrations through pull requests.',
+  },
+  {
+    num: '04',
+    title: 'Improve guides & docs',
+    text: 'Refine workspace tutorials, clarify BeamNG modding workflows, and share discoveries with fellow modders.',
+  },
+];
+---
+
+<BaseLayout
+  title="Community"
+  description="Join the JBeam.editor community on GitHub, Discord, Reddit, and YouTube. Follow maintainer announcements, report issues, and contribute to the open-source BeamNG.drive modding IDE."
+>
+  <!-- Hero & Community Channels -->
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-14 sm:py-16">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+        <div class="lg:col-span-8 max-w-2xl jb-hero-stagger">
+          <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4] leading-tight">
+            Built with the BeamNG modding community
+          </h1>
+          <p class="mt-4 text-base sm:text-lg text-[#a4b0c0] leading-relaxed">
+            JBeam.editor is shaped by vehicle modders and open-source contributors. Follow
+            project updates, report edge cases, or contribute directly to the editor and its
+            documentation.
+          </p>
+
+          <div class="mt-6 flex flex-wrap items-center gap-3">
+            <Button href={EXTERNAL_LINKS.github} external variant="primary" size="md">
+              <img src={withBase('/images/icons/github.png')} alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
+              <span>Contribute on GitHub</span>
+            </Button>
+            <Button href={EXTERNAL_LINKS.githubDiscussions} external variant="secondary" size="md">
+              <span>GitHub Discussions</span>
+            </Button>
+            <Button href={EXTERNAL_LINKS.githubIssues} external variant="ghost" size="md">
+              <img src={withBase('/images/icons/issue.png')} alt="" width="15" height="15" class="w-4 h-4 opacity-80" aria-hidden="true" />
+              <span>Report an Issue &rarr;</span>
+            </Button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 flex flex-col items-start lg:items-end gap-6">
+          <HeroStats client:visible mode="community" />
+
+          <div class="flex flex-col items-start lg:items-end gap-2 lg:w-full lg:max-w-[260px] lg:ml-auto">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-[#7b8798]">
+              Community Channels
+            </span>
+            <nav aria-label="Community app links" class="flex items-center gap-3">
+              {
+                appIconLinks.map((item) => (
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={item.label}
+                    title={item.label}
+                    data-community-btn
+                    class="group relative inline-flex items-center justify-center w-9 h-9 bg-transparent transition-transform duration-150 active:scale-90 data-[clicked=true]:scale-95"
+                  >
+                    <img
+                      src={withBase(item.icon)}
+                      alt=""
+                      width="24"
+                      height="24"
+                      class="w-6 h-6 opacity-75 transition-all duration-150 group-hover:opacity-0 group-active:opacity-0 group-data-[clicked=true]:opacity-0"
+                      aria-hidden="true"
+                    />
+                    <img
+                      src={withBase(item.colorIcon)}
+                      alt=""
+                      width="24"
+                      height="24"
+                      class="w-6 h-6 absolute opacity-0 scale-90 transition-all duration-150 group-hover:opacity-100 group-hover:scale-110 group-active:opacity-100 group-active:scale-115 group-data-[clicked=true]:opacity-100 group-data-[clicked=true]:scale-115"
+                      aria-hidden="true"
+                    />
+                  </a>
+                ))
+              }
+            </nav>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Announcements & Contributors -->
+  <section class="py-12 sm:py-16 bg-[#111317]">
+    <div class="jb-container grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+      <div class="lg:col-span-8 space-y-6" data-reveal>
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <SectionHeader
+            eyebrow="Announcements"
+            title="What&apos;s happening in JBeam.editor"
+            description="Maintainer updates from GitHub Discussions. Reply or join Q&A directly on GitHub."
+          />
+          <Button href={EXTERNAL_LINKS.githubAnnouncements} external variant="ghost" size="sm" class="shrink-0">
+            All Announcements &rarr;
+          </Button>
+        </div>
+
+        {
+          announcements.length > 0 ? (
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {announcements.map((item) => (
+                <article class="jb-card p-5 flex flex-col justify-between gap-4">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2 text-xs font-mono text-[#8a97a8]">
+                      <span class="text-[#5b9bdf]">Announcement</span>
+                      <time datetime={item.publishedAt}>{item.formattedDate}</time>
+                    </div>
+                    <h3 class="text-base sm:text-lg font-semibold text-[#e6ecf4] leading-snug">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="hover:text-[#5b9bdf] transition-colors"
+                      >
+                        {item.title}
+                      </a>
+                    </h3>
+                    {item.excerpt && (
+                      <p class="text-sm text-[#929eae] leading-relaxed line-clamp-3">{item.excerpt}</p>
+                    )}
+                  </div>
+                  <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/[0.04]">
+                    <span class="font-mono text-xs text-[#7b8798]">By {item.author}</span>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="text-xs font-mono text-[#5b9bdf] hover:text-[#74afe8] transition-colors"
+                    >
+                      Discuss &rarr;
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div class="rounded-[6px] bg-[#181a1d] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <p class="text-sm text-[#929eae]">
+                Follow project announcements and join community Q&amp;A on GitHub Discussions.
+              </p>
+              <Button href={EXTERNAL_LINKS.githubAnnouncements} external variant="secondary" size="sm">
+                View Announcements &rarr;
+              </Button>
+            </div>
+          )
+        }
+      </div>
+
+      <!-- Sidebar: How to Participate & Contributors -->
+      <aside class="lg:col-span-4 space-y-6" data-reveal>
+        <div class="rounded-[6px] bg-[#181a1d] p-6 space-y-4">
+          <p class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf]">
+            Get Involved
+          </p>
+          <ul class="space-y-4">
+            {
+              participationWays.map((item) => (
+                <li class="flex items-start gap-3">
+                  <span class="font-mono text-xs text-[#5b9bdf] mt-0.5 shrink-0">{item.num}</span>
+                  <div>
+                    <h3 class="text-sm font-semibold text-[#e6ecf4]">{item.title}</h3>
+                    <p class="mt-0.5 text-xs text-[#929eae] leading-relaxed">{item.text}</p>
+                  </div>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        {
+          contributors.length > 0 && (
+            <div class="rounded-[6px] bg-[#181a1d] p-6 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf]">
+                  Contributors
+                </p>
+                <a
+                  href={EXTERNAL_LINKS.githubContributing}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-xs font-mono text-[#7b8798] hover:text-[#5b9bdf] transition-colors"
+                >
+                  Join &rarr;
+                </a>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                {contributors.map((c) => (
+                  <a
+                    href={c.profileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#1e2126] hover:bg-[#24282f] text-xs text-[#dce3ec] transition-colors"
+                  >
+                    <img
+                      src={c.avatarUrl}
+                      alt={`${c.login} avatar`}
+                      width="20"
+                      height="20"
+                      loading="lazy"
+                      class="w-5 h-5 rounded-full"
+                    />
+                    <span class="font-mono">{c.login}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )
+        }
+      </aside>
+    </div>
+  </section>
+
+  <!-- Contributing & Feedback Workbench -->
+  <section class="py-12 sm:py-16 bg-[#141619]">
+    <div class="jb-container grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+      <!-- Contributing -->
+      <article class="lg:col-span-7 rounded-[6px] bg-[#181a1d] p-6 sm:p-8 flex flex-col justify-between space-y-6" data-reveal>
+        <div class="space-y-5">
+          <div>
+            <p class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf] mb-2">
+              Contributing
+            </p>
+            <h2 class="text-2xl font-bold text-[#e6ecf4]">
+              Contributor-friendly development
+            </h2>
+            <p class="mt-2.5 text-sm text-[#a4b0c0] leading-relaxed">
+              Contributions are submitted under the repository&apos;s MIT License and follow the
+              project&apos;s layer boundaries and lossless AST editing guarantees.
+            </p>
+          </div>
+
+          <ul class="space-y-2.5 text-sm text-[#dce3ec]">
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5b9bdf] shrink-0" />
+              <span>
+                Create a focused branch from <code class="font-mono text-[#5b9bdf]">main</code>
+                (<code class="font-mono text-xs">feat/</code>, <code class="font-mono text-xs">fix/</code>, <code class="font-mono text-xs">ui/</code>, <code class="font-mono text-xs">refactor/</code>).
+              </span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5b9bdf] shrink-0" />
+              <span>
+                Keep pure JBeam domain parsers free of React, Three.js, Monaco, and Electron dependencies.
+              </span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5b9bdf] shrink-0" />
+              <span>
+                Verify formatting, ESLint, Vitest tests, and the Vite build before opening a pull request.
+              </span>
+            </li>
+          </ul>
+
+          <div class="rounded-[4px] bg-[#141619] p-3.5 overflow-x-auto">
+            <pre class="text-xs font-mono text-[#dce3ec] leading-relaxed"><code>npm run format:check --prefix jbeam-studio
+npm run lint --prefix jbeam-studio
+npm test --prefix jbeam-studio
+npm run build --prefix jbeam-studio</code></pre>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3 pt-2">
+          <Button href={EXTERNAL_LINKS.githubContributing} external variant="primary" size="sm">
+            Read CONTRIBUTING.md &rarr;
+          </Button>
+          <Button href={EXTERNAL_LINKS.githubCodeOfConduct} external variant="secondary" size="sm">
+            Code of Conduct
+          </Button>
+          <Button href={EXTERNAL_LINKS.githubSecurity} external variant="ghost" size="sm">
+            Security Policy
+          </Button>
+        </div>
+      </article>
+
+      <!-- Reporting Feedback -->
+      <article class="lg:col-span-5 rounded-[6px] bg-[#181a1d] p-6 sm:p-8 flex flex-col justify-between space-y-6" data-reveal>
+        <div class="space-y-5">
+          <div>
+            <p class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf] mb-2">
+              Feedback Guidelines
+            </p>
+            <h2 class="text-2xl font-bold text-[#e6ecf4]">
+              Writing useful reports
+            </h2>
+            <p class="mt-2.5 text-sm text-[#a4b0c0] leading-relaxed">
+              Clear reports help isolate `.jbeam` parser edge cases and 3D viewport issues quickly.
+              Submit issues on GitHub or via{' '}
+              <strong class="text-[#dce3ec] font-medium">Help &rarr; Feedback &amp; Diagnostics Center...</strong>{' '}
+              inside the app.
+            </p>
+          </div>
+
+          <ul class="space-y-3 text-sm text-[#929eae]">
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono text-[#5b9bdf] mt-0.5">1.</span>
+              <span>
+                <strong class="text-[#dce3ec] font-medium">Include your version &amp; OS:</strong>{' '}
+                Note the JBeam.editor version (Store or portable) and Windows version.
+              </span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono text-[#5b9bdf] mt-0.5">2.</span>
+              <span>
+                <strong class="text-[#dce3ec] font-medium">Provide steps to reproduce:</strong>{' '}
+                List the workspace, tool, and actions that triggered the issue.
+              </span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono text-[#5b9bdf] mt-0.5">3.</span>
+              <span>
+                <strong class="text-[#dce3ec] font-medium">Attach snippets or screenshots:</strong>{' '}
+                Include minimal `.jbeam` snippets or screenshots when relevant.
+              </span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="font-mono text-[#5b9bdf] mt-0.5">4.</span>
+              <span>
+                <strong class="text-[#dce3ec] font-medium">Separate bugs from ideas:</strong>{' '}
+                Use the Bug Report or JBeam Parser Bug template for defects, and Feature Request for enhancements.
+              </span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-2">
+          <Button href={EXTERNAL_LINKS.githubIssues} external variant="secondary" size="md" class="w-full justify-center">
+            <img src={withBase('/images/icons/issue.png')} alt="" width="15" height="15" class="w-4 h-4 opacity-85" aria-hidden="true" />
+            <span>Choose an Issue Template &rarr;</span>
+          </Button>
+        </div>
+      </article>
+    </div>
+  </section>
+</BaseLayout>

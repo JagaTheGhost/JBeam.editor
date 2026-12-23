@@ -1,0 +1,67 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className = '' } = Astro.props;
+---
+
+<div
+  class={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+  aria-hidden="true"
+>
+  <!-- JBeam.editor CAD Viewport Grid: minor cells, major subdivisions, and intersection nodes -->
+  <div class="jb-editor-grid absolute -inset-36"></div>
+
+  <!-- Subtle radial viewport vignette -->
+  <div
+    class="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_30%,transparent_0%,rgba(17,19,23,0.45)_100%)]"
+  ></div>
+
+  <!-- Top fade: blends seamlessly from the #141619 header -->
+  <div
+    class="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#141619] via-[#141619]/70 to-transparent"
+  ></div>
+
+  <!-- Bottom fade: blends seamlessly into the #111317 next section -->
+  <div
+    class="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent via-[#111317]/80 to-[#111317]"
+  ></div>
+</div>
+
+<style>
+  .jb-editor-grid {
+    background-image:
+      /* Intersection node dots at major grid corners (144px) */
+      radial-gradient(circle at 0 0, rgba(91, 155, 223, 0.34) 1.5px, transparent 1.6px),
+      /* Major CAD subdivision lines (144px) */
+      linear-gradient(to right, rgba(91, 155, 223, 0.085) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(91, 155, 223, 0.085) 1px, transparent 1px),
+      /* Minor grid cells (36px) */
+      linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+    background-size:
+      144px 144px,
+      144px 144px,
+      144px 144px,
+      36px 36px,
+      36px 36px;
+    animation: jb-cad-grid-drift 32s linear infinite;
+    will-change: transform;
+  }
+
+  @keyframes jb-cad-grid-drift {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(144px, 144px, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .jb-editor-grid {
+      animation: none;
+    }
+  }
+</style>

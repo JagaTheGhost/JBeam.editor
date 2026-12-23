@@ -1,0 +1,81 @@
+---
+import LegalLayout from '../../layouts/LegalLayout.astro';
+import { EXTERNAL_LINKS, SITE } from '../../config/site';
+---
+
+<LegalLayout
+  title="Data Retention & Deletion Policy"
+  description="Exact local desktop and feedback backend retention, rotation, and deletion behavior implemented in JBeam.editor."
+  githubUrl={EXTERNAL_LINKS.githubDataRetention}
+  githubLabel="DATA_RETENTION.md"
+>
+  <blockquote>
+    <strong>Developer-Authored Draft Notice:</strong> This document describes the exact retention,
+    rotation, and deletion behavior implemented in JBeam.editor.{' '}
+    <a href={EXTERNAL_LINKS.githubDataRetention} target="_blank" rel="noopener noreferrer">
+      Read source on GitHub &rarr;
+    </a>
+  </blockquote>
+
+  <h2>1. Local Desktop Data</h2>
+  <p>
+    All local diagnostic and feedback files live under Electron&apos;s <code>app.getPath(&apos;userData&apos;)</code>{' '}
+    (virtualized by Microsoft Store MSIX under <code>%LOCALAPPDATA%\Packages\&lt;PFN&gt;\LocalCache\Roaming\JBeam.editor</code>)
+    or renderer <code>localStorage</code>:
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Data Store</th>
+        <th>Retention Limit / Rule</th>
+        <th>User Deletion Control</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Diagnostic Logs</strong></td>
+        <td>Rotated at 2 MB per file; retains 5 files by default (2 / 5 / 10 in Settings)</td>
+        <td>Settings &rarr; Privacy &amp; Diagnostics &rarr; Clear Logs...</td>
+      </tr>
+      <tr>
+        <td><strong>Native Crash Dumps</strong></td>
+        <td>Retains up to 5 <code>.dmp</code> files by default (0 / 3 / 5 in Settings); never uploaded</td>
+        <td>Settings &rarr; Privacy &amp; Diagnostics &rarr; Clear Dumps...</td>
+      </tr>
+      <tr>
+        <td><strong>Crash &amp; Hang Incidents</strong></td>
+        <td>Capped at 20 most recent incident records</td>
+        <td>Clear Incidents... (preserves active-session recovery)</td>
+      </tr>
+      <tr>
+        <td><strong>Local Feedback History</strong></td>
+        <td>Capped at 100 most recent reports</td>
+        <td>Clear History... (preserves unsent local drafts)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>2. Feedback Backend Retention</h2>
+  <p>
+    A daily scheduled cleanup job (<code>03:00 UTC</code>) purges expired rate-limit windows
+    (15 minutes), idempotency records (30 days for submitted, 7 days for failed, 60 minutes for
+    in-progress), and aged fingerprint associations (90 days).
+  </p>
+
+  <h2>3. Public GitHub Issues &amp; Deletion Requests</h2>
+  <p>
+    Once submitted to{' '}
+    <a href={EXTERNAL_LINKS.github} target="_blank" rel="noopener noreferrer">
+      JagaTheGhost/JBeam.editor
+    </a>
+    , issues become part of a public GitHub repository. To request redaction or removal of personal
+    information inadvertently included in a public issue, contact{' '}
+    <a href={`mailto:${SITE.email}`}>{SITE.email}</a> with the issue number.
+  </p>
+  <p>
+    <a href={EXTERNAL_LINKS.githubDataRetention} target="_blank" rel="noopener noreferrer">
+      Full Data Retention Policy on GitHub &rarr;
+    </a>
+  </p>
+</LegalLayout>

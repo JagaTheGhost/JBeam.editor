@@ -1,0 +1,14 @@
+---
+title: View Modes
+description: Use the View Modes floating HUD to inspect parts, element types, crash zones, engineering heatmaps, and live $variables in 3D.
+group: 3D Tools
+order: 1
+---
+
+Click **View Modes** in the top viewport bar to open the floating inspection HUD with five specialized tabs:
+
+- **`Parts` Tab**: Groups parts by File (in Multi-Part mode), Component Family, Variant, and bound `.dae` submeshes.
+- **`Type` Tab**: Color-codes and filters Beams (`Normal`, `Hydro`, `Aniso`, `External`, `Support`, `Bounded`, `Pressure`), Nodes (`Collision`, `Non-Coll`, `Mount`, `External`, `Self-Coll`, `Wheel Hub`, `Fixed`), and Surfaces (`Collision Hull`, `Aero Only`, `Pressure`).
+- **`Crash` Tab**: Decodes `breakGroup` (detachment joints) and `deformGroup` (damage/glass zones) with _All Zones / Break / Deform_ filters and 1-click soloing.
+- **`Heat` Tab**: Applies color ramps for **Mass** (`nodeWeight`), **Stiffness** (`beamSpring`), **Deform** (`beamDeform`), and **Strength** (`beamStrength`).
+- **`Variables` Tab**: Live-tune `$variables` exposed by active parts and preview `"$=..."` node positions and `nodeOffset` expressions immediately in 3D.

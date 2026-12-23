@@ -1,0 +1,23 @@
+---
+title: What is JBeam.editor?
+description: Understand how JBeam.editor differs from general 3D modeling software and how it fits into BeamNG.drive vehicle modding.
+group: Getting Started
+order: 2
+---
+
+JBeam.editor is a specialized development environment built specifically for BeamNG.drive's `.jbeam` vehicle physics format.
+
+## JBeam.editor vs. Traditional 3D Modeling Software
+
+JBeam.editor is **not** a Blender replacement or a general-purpose 3D mesh modeling tool:
+
+- **Traditional 3D tools (Blender, Maya, etc.)** author high-poly visual geometry, UVs, and rigged Collada (`.dae`) meshes.
+- **JBeam.editor** focuses on **BeamNG.drive's JBeam vehicle structure and physics**—nodes, beams, collision and aerodynamic triangles/quads, `slots`/`slots2` assemblies, powertrains, suspension kinematics, `pressureWheels`, lighting/triggers, and how those structural elements bind to `.dae` `flexbodies`.
+
+## Lossless AST Patching
+
+Every visual edit in the 3D viewport or Inspector patches only the exact AST ranges needed in your `.jbeam` file. Your existing `//` and `/* ... */` comments, indentation, and table headers remain intact.
+
+## Local-First Architecture
+
+JBeam.editor runs locally on your Windows desktop. Your `.jbeam`, `.dae`, `.pc`, and `.zip` mod files stay on your machine.

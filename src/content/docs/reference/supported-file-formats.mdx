@@ -1,0 +1,17 @@
+---
+title: Supported File Formats
+description: Reference of BeamNG.drive vehicle, mesh, material, texture, and configuration file formats supported by JBeam.editor.
+group: Reference
+order: 2
+---
+
+| Format | Role in BeamNG Modding | Support in JBeam.editor |
+| :--- | :--- | :--- |
+| `.jbeam` | Vehicle physics, slots, powertrains, systems (SJSON) | Full Monaco editor, lossless AST patching, 3D visualization, and real-time validation |
+| `.dae` | Collada 3D visual meshes (`flexbodies`) | Worker-accelerated parsing (`Y_UP` & `Z_UP`), submesh explorer, vertex snapping, and JBeam scaffolding |
+| `.pc` | Saved vehicle configurations & paint presets (JSON) | Assembly configurator tabs, tuning sliders, paint editor, and side-by-side diffing |
+| `materials.json` | BeamNG v1.5 PBR material definitions | Parsed for shaded 3D rendering in Assembly, Systems, Mechanical, and JBeam modes |
+| `.dds` | Compressed PBR textures | Decoded directly (DXT1/BC1, DXT3/BC2, DXT5/BC3, BC4/BC5/BC7, uncompressed) |
+| `info.json` | Vehicle metadata (Name, Brand, Type, Country, Year) | Indexed on folder open and scaffolded by New Vehicle Project |
+| `.obj` | Wavefront 3D mesh | Bidirectional import/export via **Tools → OBJ Converter** |
+| `beamng.log` | BeamNG.drive runtime log | Parsed and displayed in the **BeamNG Game Log** bottom tab |

@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DocsSearch from '../../components/DocsSearch';
+import DocsSidebar from '../../components/DocsSidebar.astro';
+import { DOCS_NAV_GROUPS } from '../../config/docsNav';
+import { withBase } from '../../config/paths';
+---
+
+<BaseLayout
+  title="Documentation"
+  description="Official JBeam.editor documentation: getting started, workspaces, JBeam editing, 3D tools, Collada DAE workflows, BeamNG integration, and keyboard shortcuts."
+>
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-12 sm:py-16">
+      <div class="max-w-2xl">
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4]">
+          JBeam.editor User Manual
+        </h1>
+        <p class="mt-3 text-base text-[#a4b0c0] leading-relaxed">
+          Learn how to author `.jbeam` physics structures, inspect `.dae` meshes, configure
+          vehicle assemblies, and test directly in BeamNG.drive.
+        </p>
+        <div class="mt-6 max-w-md">
+          <DocsSearch client:load />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-10 lg:py-12 bg-[#111317]">
+    <div class="jb-container grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <aside class="lg:col-span-3 lg:sticky lg:top-20">
+        <DocsSidebar />
+      </aside>
+
+      <div class="lg:col-span-9 space-y-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <a
+            href={withBase('/docs/getting-started/introduction')}
+            class="jb-card p-5 block group"
+          >
+            <span class="font-mono text-[11px] uppercase tracking-wider text-[#5b9bdf]">
+              Start Here
+            </span>
+            <h2 class="mt-1.5 text-xl font-bold text-[#e6ecf4] group-hover:text-[#5b9bdf]">
+              Introduction &amp; Installation
+            </h2>
+            <p class="mt-1.5 text-sm text-[#929eae]">
+              Install JBeam.editor on Windows, understand BeamNG mod folder layout, and open your
+              first vehicle project.
+            </p>
+          </a>
+
+          <a
+            href={withBase('/docs/getting-started/your-first-jbeam-project')}
+            class="jb-card p-5 block group"
+          >
+            <span class="font-mono text-[11px] uppercase tracking-wider text-[#5b9bdf]">
+              Tutorial
+            </span>
+            <h2 class="mt-1.5 text-xl font-bold text-[#e6ecf4] group-hover:text-[#5b9bdf]">
+              Your First JBeam Project
+            </h2>
+            <p class="mt-1.5 text-sm text-[#929eae]">
+              Complete a full edit-and-test cycle: move a node in 3D, verify Problems, save, and
+              reload in BeamNG.drive.
+            </p>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {
+            DOCS_NAV_GROUPS.map((group) => (
+              <div class="rounded-[6px] bg-[#181a1d] p-5">
+                <h2 class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf] mb-3">
+                  {group.title}
+                </h2>
+                <ul class="space-y-1.5 text-sm">
+                  {group.items.map((item) => (
+                    <li>
+                      <a
+                        href={withBase(`/docs/${item.slug}`)}
+                        class="text-[#dce3ec] hover:text-[#5b9bdf] transition-colors"
+                      >
+                        {item.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

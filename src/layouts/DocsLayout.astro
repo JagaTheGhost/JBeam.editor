@@ -1,0 +1,188 @@
+---
+import type { MarkdownHeading } from 'astro';
+import BaseLayout from './BaseLayout.astro';
+import DocsSidebar from '../components/DocsSidebar.astro';
+import DocsSearch from '../components/DocsSearch';
+import { getPrevNextDocs } from '../config/docsNav';
+import { withBase } from '../config/paths';
+
+interface Props {
+  title: string;
+  description: string;
+  group: string;
+  slug: string;
+  badge?: string;
+  headings?: MarkdownHeading[];
+}
+
+const { title, description, group, slug, badge, headings = [] } = Astro.props;
+const { prev, next } = getPrevNextDocs(slug);
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+<BaseLayout title={`${title} · ${group} — Docs`} description={description}>
+  <div class="bg-[#141619]">
+    <div class="jb-container py-3 flex items-center justify-between gap-4">
+      <!-- Breadcrumbs -->
+      <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-mono text-[#8a97a8] min-w-0">
+        <a href={withBase('/docs')} class="hover:text-[#e6ecf4] transition-colors shrink-0">Docs</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-[#929eae] truncate">{group}</span>
+        <span aria-hidden="true">/</span>
+        <span class="text-[#e6ecf4] truncate">{title}</span>
+      </nav>
+
+      <!-- Mobile Docs Sidebar Toggle -->
+      <button
+        id="docs-drawer-toggle"
+        type="button"
+        class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#1e2126] text-xs font-mono text-[#e6ecf4] cursor-pointer shrink-0"
+        aria-expanded="false"
+        aria-controls="docs-sidebar-panel"
+      >
+        <span>Docs Menu</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="jb-container py-8 lg:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Left Sidebar -->
+      <aside
+        id="docs-sidebar-panel"
+        class="hidden lg:block lg:col-span-3 lg:sticky lg:top-20 space-y-4 rounded-[6px] lg:rounded-none bg-[#141619] lg:bg-transparent p-4 lg:p-0 max-h-[82vh] overflow-y-auto"
+      >
+        <DocsSearch client:load />
+        <DocsSidebar currentSlug={slug} />
+      </aside>
+
+      <!-- Main Article Content -->
+      <article class="lg:col-span-6 xl:col-span-7 min-w-0">
+        <header class="pb-6">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf]">
+              {group}
+            </span>
+            {
+              badge && (
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded-[3px] bg-[#1e2126] border border-white/12 text-[#929eae]">
+                  {badge}
+                </span>
+              )
+            }
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[#e6ecf4]">
+            {title}
+          </h1>
+          <p class="mt-2.5 text-sm sm:text-base text-[#929eae] leading-relaxed">
+            {description}
+          </p>
+        </header>
+
+        <div class="jb-prose mt-6">
+          <slot />
+        </div>
+
+        <!-- Prev / Next Article Navigation -->
+        <nav
+          aria-label="Article Pagination"
+          class="mt-12 pt-6 grid grid-cols-1 sm:grid-cols-2 gap-4"
+        >
+          {
+            prev ? (
+              <a
+                href={withBase(`/docs/${prev.slug}`)}
+                class="group rounded-[6px] bg-[#181a1d] hover:bg-[#1e2126] p-4 transition-colors"
+              >
+                <span class="font-mono text-[11px] uppercase tracking-wider text-[#7b8798] block">
+                  &larr; Previous · {prev.group}
+                </span>
+                <span class="mt-1 block text-sm font-semibold text-[#e6ecf4] group-hover:text-[#5b9bdf]">
+                  {prev.title}
+                </span>
+              </a>
+            ) : (
+              <div />
+            )
+          }
+
+          {
+            next && (
+              <a
+                href={withBase(`/docs/${next.slug}`)}
+                class="group rounded-[6px] bg-[#181a1d] hover:bg-[#1e2126] p-4 text-left sm:text-right transition-colors"
+              >
+                <span class="font-mono text-[11px] uppercase tracking-wider text-[#7b8798] block">
+                  {next.group} · Next &rarr;
+                </span>
+                <span class="mt-1 block text-sm font-semibold text-[#e6ecf4] group-hover:text-[#5b9bdf]">
+                  {next.title}
+                </span>
+              </a>
+            )
+          }
+        </nav>
+      </article>
+
+      <!-- Right Table of Contents -->
+      <aside class="hidden xl:block xl:col-span-2 sticky top-20">
+        {
+          tocHeadings.length > 0 && (
+            <nav aria-label="On this page" class="space-y-2 pl-4">
+              <p class="font-mono text-[11px] uppercase tracking-wider text-[#e6ecf4]">
+                On this page
+              </p>
+              <ul class="space-y-1.5 text-xs">
+                {tocHeadings.map((h) => (
+                  <li class={h.depth === 3 ? 'pl-3' : ''}>
+                    <a
+                      href={`#${h.slug}`}
+                      class="text-[#8a97a8] hover:text-[#5b9bdf] transition-colors block leading-snug"
+                    >
+                      {h.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )
+        }
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  // Mobile docs sidebar toggle
+  const drawerToggle = document.getElementById('docs-drawer-toggle');
+  const sidebarPanel = document.getElementById('docs-sidebar-panel');
+  drawerToggle?.addEventListener('click', () => {
+    if (!sidebarPanel || !drawerToggle) return;
+    const isHidden = sidebarPanel.classList.contains('hidden');
+    sidebarPanel.classList.toggle('hidden', !isHidden);
+    drawerToggle.setAttribute('aria-expanded', String(isHidden));
+  });
+
+  // Add Copy buttons to all code blocks
+  document.querySelectorAll('.jb-prose pre').forEach((pre) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.className =
+      'absolute top-2.5 right-2.5 px-2 py-1 rounded-[3px] bg-[#1e2126] hover:bg-[#2b3038] font-mono text-[11px] text-[#a4b0c0] hover:text-[#e6ecf4] transition-colors cursor-pointer';
+    btn.setAttribute('aria-label', 'Copy code snippet');
+    btn.addEventListener('click', async () => {
+      const code = pre.querySelector('code')?.innerText ?? pre.textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(code.trimEnd());
+        btn.textContent = 'Copied';
+        window.setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1500);
+      } catch {
+        btn.textContent = 'Error';
+      }
+    });
+    pre.appendChild(btn);
+  });
+</script>

@@ -1,0 +1,198 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Button from '../components/Button.astro';
+import { EXTERNAL_LINKS, SITE } from '../config/site';
+import { withBase } from '../config/paths';
+---
+
+<BaseLayout
+  title="Download"
+  description="Download JBeam.editor for Windows via the Microsoft Store or explore the open-source repository on GitHub."
+>
+  <!-- Header -->
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-14 sm:py-18">
+      <div class="max-w-3xl">
+        <div class="jb-badge mb-4">
+          <span>Desktop Application</span>
+          <span class="text-[#7b8798]">·</span>
+          <span>Windows (x64)</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4] leading-tight">
+          Download JBeam.editor
+        </h1>
+        <p class="mt-4 text-base sm:text-lg text-[#a4b0c0] leading-relaxed">
+          The Microsoft Store is the primary, recommended distribution channel for Windows users.
+          Developers and contributors can also inspect the source code or test optional
+          development builds on GitHub.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Primary & Secondary Installation Options -->
+  <section class="py-14 sm:py-18 bg-[#111317]">
+    <div class="jb-container grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <!-- Primary: Microsoft Store -->
+      <article class="lg:col-span-7 rounded-[6px] bg-[#181a1d] p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <span class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf]">
+              Recommended · Windows (x64)
+            </span>
+            <span class="font-mono text-xs px-2 py-0.5 rounded-[3px] bg-[#2b6cb0]/25 border border-[#5b9bdf]/40 text-[#e6ecf4]">
+              Primary Channel
+            </span>
+          </div>
+
+          <h2 class="text-2xl sm:text-3xl font-bold text-[#e6ecf4]">
+            Microsoft Store
+          </h2>
+          <p class="mt-3 text-sm sm:text-base text-[#a4b0c0] leading-relaxed">
+            Installing JBeam.editor from the official Microsoft Store listing provides a
+            convenient, Windows-managed installation and automatic background updates as new
+            releases are certified.
+          </p>
+
+          <ul class="mt-5 space-y-2.5 text-sm text-[#dce3ec]">
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5b9bdf] shrink-0" />
+              <span>Automatic Store-managed updates without manual archive extraction</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5b9bdf] shrink-0" />
+              <span>Clean MSIX install and uninstall through Windows Settings</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5b9bdf] shrink-0" />
+              <span>MSIX-safe local userData logging and diagnostics storage</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="mt-8 pt-6 flex flex-wrap items-center gap-4">
+          <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="lg">
+            <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
+            <span>Get it from Microsoft Store &rarr;</span>
+          </Button>
+          <span class="font-mono text-xs text-[#7b8798]">
+            Store ID: 9PCD44K9GSBQ
+          </span>
+        </div>
+      </article>
+
+      <!-- Secondary: GitHub Repository & Optional Preview Builds -->
+      <article class="lg:col-span-5 rounded-[6px] bg-[#1e2126] p-6 sm:p-8 flex flex-col justify-between">
+        <div>
+          <span class="font-mono text-xs uppercase tracking-wider text-[#8a97a8] block mb-4">
+            Developers &amp; Contributors · {SITE.license} License
+          </span>
+
+          <h2 class="text-2xl font-bold text-[#e6ecf4]">
+            GitHub Repository
+          </h2>
+          <p class="mt-3 text-sm text-[#a4b0c0] leading-relaxed">
+            GitHub hosts the Electron, React, Three.js, and Monaco source code, issue tracker, and
+            contributor documentation.
+          </p>
+
+          <div class="mt-5 rounded-[4px] bg-[#141619] p-3.5 text-xs text-[#929eae] leading-relaxed">
+            <strong class="font-mono uppercase tracking-wider text-[#dce3ec] block mb-1">
+              Optional Development &amp; Preview Builds
+            </strong>
+            Looking to test preview builds or follow development releases? Explore{' '}
+            <a
+              href={EXTERNAL_LINKS.githubReleases}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-[#5b9bdf] hover:underline"
+            >
+              GitHub Releases
+            </a>
+            . These builds may contain experimental features and may be less stable than the
+            Microsoft Store version.
+          </div>
+        </div>
+
+        <div class="mt-8 pt-6 flex flex-wrap gap-3">
+          <Button href={EXTERNAL_LINKS.github} external variant="secondary" size="md">
+            <img src={withBase('/images/icons/github.png')} alt="" width="16" height="16" class="w-4 h-4 opacity-85" aria-hidden="true" />
+            <span>View source code &rarr;</span>
+          </Button>
+          <Button href={EXTERNAL_LINKS.githubReleases} external variant="ghost" size="md">
+            Preview Releases
+          </Button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Installation & Run From Source + System Requirements -->
+  <section class="py-14 sm:py-18 bg-[#141619]">
+    <div class="jb-container grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- Developer Run From Source -->
+      <div class="lg:col-span-7 space-y-5">
+        <h2 class="text-2xl font-bold text-[#e6ecf4]">Run from source (Developers)</h2>
+        <p class="text-sm text-[#a4b0c0] leading-relaxed">
+          To run or contribute to the desktop application locally, you need
+          <strong class="text-[#dce3ec] font-medium">Node.js</strong> (v18+ recommended) and
+          <strong class="text-[#dce3ec] font-medium">Git</strong>.
+        </p>
+
+        <div class="rounded-[6px] bg-[#111317] overflow-hidden">
+          <div class="px-4 py-2 bg-[#181a1d] flex items-center justify-between">
+            <span class="font-mono text-xs text-[#929eae]">Shell</span>
+            <span class="font-mono text-[11px] text-[#7b8798]">jbeam-studio</span>
+          </div>
+          <pre class="p-4 text-xs sm:text-sm font-mono text-[#dce3ec] overflow-x-auto leading-relaxed"><code>git clone https://github.com/JagaTheGhost/JBeam.editor.git
+cd JBeam.editor/jbeam-studio
+npm install
+npm start</code></pre>
+        </div>
+
+        <p class="text-xs text-[#8a97a8] leading-relaxed">
+          After installing, see <a href={withBase('/docs')} class="text-[#5b9bdf] hover:underline">Documentation</a> for
+          instructions on opening unpacked BeamNG.drive vehicle folders and linking official
+          <code class="font-mono text-[#dce3ec]">common</code> parts.
+        </p>
+      </div>
+
+      <!-- Verified Version & System Requirements -->
+      <div class="lg:col-span-5 space-y-5">
+        <h2 class="text-2xl font-bold text-[#e6ecf4]">Release &amp; Platform Details</h2>
+
+        <div class="rounded-[6px] bg-[#181a1d] space-y-1 text-sm">
+          <div class="p-4 flex items-center justify-between gap-4">
+            <span class="text-[#929eae]">Latest Public Release</span>
+            <span class="font-mono text-[#e6ecf4]">v0.5.0</span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-4">
+            <span class="text-[#929eae]">Next Release</span>
+            <span class="font-mono text-[#d6a44c]">v{SITE.version} (Pending Certification)</span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-4">
+            <span class="text-[#929eae]">Supported OS</span>
+            <span class="font-mono text-[#e6ecf4]">Windows (64-bit / x64)</span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-4">
+            <span class="text-[#929eae]">Language</span>
+            <span class="font-mono text-[#e6ecf4]">English (en-US)</span>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-4">
+            <span class="text-[#929eae]">License</span>
+            <span class="font-mono text-[#e6ecf4]">{SITE.license}</span>
+          </div>
+          <div class="p-4 space-y-1">
+            <span class="text-[#929eae] block">Optional Integration</span>
+            <span class="text-xs text-[#a4b0c0] block leading-relaxed">
+              A local <strong class="text-[#dce3ec] font-medium">BeamNG.drive</strong> installation
+              is optional for standalone `.jbeam` editing, and required for Parts Library donor
+              scanning, official <code class="font-mono text-[#dce3ec]">common</code> parts, and
+              SimConnection live reloads.
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

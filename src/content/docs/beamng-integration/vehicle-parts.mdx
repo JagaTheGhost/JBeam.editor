@@ -1,0 +1,16 @@
+---
+title: Vehicle Parts
+description: Understand how official common parts, slots, slots2, and Parts Library imports integrate with your mod folder.
+group: BeamNG Integration
+order: 2
+---
+
+BeamNG.drive vehicles frequently reference shared parts from `BeamNG.drive/content/vehicles/common.zip` (such as wheels, tires, brakes, and seats) via `slots` or `slots2`.
+
+## On-Demand `common` Loading
+
+Once your BeamNG.drive folder is configured, JBeam.editor indexes the `common` catalog and loads only the specific `common` parts and `.dae` meshes used by your active `.pc` configuration on demand.
+
+## Importing Donor Parts
+
+To adapt or customize a donor vehicle's part inside your own mod, use **Parts Library** (**Tools → Parts Library...** or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>5</kbd>) to tailor a single part or slot subtree into your active mod folder.

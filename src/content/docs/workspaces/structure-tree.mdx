@@ -1,0 +1,26 @@
+---
+title: Structure Tree
+description: Navigate nodes, beams, triangles, and quads in the searchable Structure Tree and edit properties in the Element Inspector.
+group: Workspaces
+order: 4
+badge: Ctrl+J
+---
+
+The right sidebar (<kbd>Ctrl</kbd>+<kbd>J</kbd>) houses two complementary tabs: **Structure** and **Inspector**.
+
+## Structure Tree (`Structure` Tab)
+
+Displays a searchable hierarchy of the active part's **Nodes**, **Beams**, **Triangles**, and **Quads**:
+
+- Click any section header (`NODES`, `BEAMS`, `TRIS`, `QUADS`) once to expand or collapse it.
+- Hovering over a row highlights that element in 3D and dims the rest of the vehicle for focused inspection.
+- In **Multi-Part** mode, elements are grouped by file name for faster navigation across open `.jbeam` tabs.
+
+## Element Inspector (`Inspector` Tab)
+
+Selecting an element in 3D or the Structure Tree opens its card in the **Inspector**:
+
+- **Nodes**: Edit coordinates (`posX`, `posY`, `posZ`), `nodeWeight` (kg), `frictionCoef`, `nodeMaterial`, `collision`, `selfCollision`, and `group`.
+- **Beams**: Edit `beamSpring`, `beamDamp`, `beamDeform`, `beamStrength` (including 1-click `FLT_MAX`), `beamType`, `breakGroup`, `deformGroup`, apply stiffness presets, or subdivide.
+- **Surfaces (`triangles` / `quads`)**: Inspect `dragCoef`, `liftCoef`, `groundModel`, click **Flip Normal**, or delete.
+- **Physics Entities**: Inspect `pressureWheels`, `torsionbars`, `slidenodes`, and mechanisms with **Jump to Code**.

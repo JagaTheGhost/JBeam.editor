@@ -1,0 +1,65 @@
+---
+import LegalLayout from '../../layouts/LegalLayout.astro';
+import { EXTERNAL_LINKS, SITE } from '../../config/site';
+---
+
+<LegalLayout
+  title="Contributor Guidelines"
+  description="Licensing, third-party attribution, security disclosure, and code of conduct guidelines for contributing to JBeam.editor."
+  githubUrl={EXTERNAL_LINKS.githubContributorGuidelines}
+  githubLabel="CONTRIBUTOR_GUIDELINES.md"
+>
+  <p>
+    Thank you for contributing to <strong>{SITE.name}</strong>. For development setup, layer
+    boundaries, and pull request workflow, see{' '}
+    <a href={EXTERNAL_LINKS.githubContributing} target="_blank" rel="noopener noreferrer">
+      CONTRIBUTING.md on GitHub &rarr;
+    </a>
+    .
+  </p>
+
+  <h2>1. Copyright &amp; Licensing of Contributions</h2>
+  <ul>
+    <li><strong>You Retain Your Copyright:</strong> No copyright assignment or CLA is required.</li>
+    <li>
+      <strong>Inbound = Outbound (MIT License):</strong> By submitting a pull request or patch, you
+      agree your contribution is licensed under the repository&apos;s{' '}
+      <a href={EXTERNAL_LINKS.githubLicense} target="_blank" rel="noopener noreferrer">
+        MIT License
+      </a>
+      .
+    </li>
+    <li><strong>Right to Submit:</strong> You represent that you have authority to submit your contribution under the MIT License.</li>
+  </ul>
+
+  <h2>2. Third-Party Code &amp; Assets</h2>
+  <p>
+    Do not include third-party code, fonts, icons, or 3D models unless their license is compatible
+    with the MIT License and complete attribution is included for <code>THIRD_PARTY_NOTICES.md</code>.
+    Never submit proprietary game assets or unlicensed files.
+  </p>
+
+  <h2>3. Prohibited Submissions &amp; Security Disclosure</h2>
+  <p>
+    Never commit private keys, API tokens, passwords, or personal data. Do <strong>not</strong> open
+    public GitHub issues for security vulnerabilities—follow the private reporting process in{' '}
+    <a href={EXTERNAL_LINKS.githubSecurity} target="_blank" rel="noopener noreferrer">
+      SECURITY.md on GitHub &rarr;
+    </a>
+    .
+  </p>
+
+  <h2>4. Code of Conduct &amp; Contact</h2>
+  <p>
+    All participants are expected to follow{' '}
+    <a href={EXTERNAL_LINKS.githubCodeOfConduct} target="_blank" rel="noopener noreferrer">
+      CODE_OF_CONDUCT.md on GitHub &rarr;
+    </a>
+    . For licensing or attribution questions, contact <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.
+  </p>
+  <p>
+    <a href={EXTERNAL_LINKS.githubContributorGuidelines} target="_blank" rel="noopener noreferrer">
+      Full Contributor Guidelines on GitHub &rarr;
+    </a>
+  </p>
+</LegalLayout>

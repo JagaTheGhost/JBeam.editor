@@ -1,0 +1,95 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FeaturedVideoPlayer from '../components/FeaturedVideoPlayer';
+import VideosExplorer from '../components/VideosExplorer';
+import { YOUTUBE_CONFIG } from '../config/youtube';
+import { formatVideoDate, getChannelVideos } from '../lib/youtube';
+import { withBase } from '../config/paths';
+
+const feed = await getChannelVideos();
+
+const videosWithDates = feed.videos.map((v) => ({
+  ...v,
+  formattedDate: formatVideoDate(v.publishedAt),
+}));
+
+const featuredVideo =
+  (YOUTUBE_CONFIG.featuredVideoId
+    ? videosWithDates.find((v) => v.id === YOUTUBE_CONFIG.featuredVideoId)
+    : undefined) ?? videosWithDates[0];
+
+const topViewedVideos = videosWithDates
+  .filter((v) => v.id !== featuredVideo?.id)
+  .sort((a, b) => (b.viewCount ?? -1) - (a.viewCount ?? -1))
+  .slice(0, 3);
+---
+
+<BaseLayout
+  title="Videos & Tutorials"
+  description="Explore JBeam.editor, learn new workflows, and discover what is possible with BeamNG.drive vehicle modding through videos and tutorials."
+>
+  <!-- Header -->
+  <section class="jb-section-fade jb-grid-bg">
+    <div class="jb-container py-14 sm:py-16">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+        <div class="max-w-2xl jb-hero-stagger">
+          <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#e6ecf4] leading-tight">
+            Videos &amp; Tutorials
+          </h1>
+          <p class="mt-4 text-base sm:text-lg text-[#a4b0c0] leading-relaxed">
+            Development updates, feature walkthroughs, and BeamNG.drive vehicle modding tutorials.
+          </p>
+        </div>
+
+        <a
+          href={YOUTUBE_CONFIG.channelUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${YOUTUBE_CONFIG.channelHandle} on YouTube`}
+          title={`Open ${YOUTUBE_CONFIG.channelHandle} on YouTube`}
+          data-community-btn
+          class="group relative inline-flex items-center justify-center w-10 h-10 bg-transparent transition-transform duration-150 active:scale-90 data-[clicked=true]:scale-95 shrink-0"
+        >
+          <img
+            src={withBase('/images/icons/youtube.png')}
+            alt=""
+            width="28"
+            height="28"
+            class="w-7 h-7 opacity-80 transition-all duration-150 group-hover:opacity-0 group-active:opacity-0 group-data-[clicked=true]:opacity-0"
+            aria-hidden="true"
+          />
+          <img
+            src={withBase('/images/icons/youtube-color.png')}
+            alt=""
+            width="28"
+            height="28"
+            class="w-7 h-7 absolute opacity-0 scale-90 transition-all duration-150 group-hover:opacity-100 group-hover:scale-110 group-active:opacity-100 group-active:scale-115 group-data-[clicked=true]:opacity-100 group-data-[clicked=true]:scale-115"
+            aria-hidden="true"
+          />
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured Video & Top Videos -->
+  <section class="py-10 sm:py-14 bg-[#111317]">
+    <div class="jb-container space-y-12">
+      {
+        featuredVideo && (
+          <FeaturedVideoPlayer
+            client:visible
+            video={featuredVideo}
+            formattedDate={featuredVideo.formattedDate}
+          />
+        )
+      }
+
+      <VideosExplorer
+        client:load
+        videos={topViewedVideos}
+        channelUrl={YOUTUBE_CONFIG.channelUrl}
+        feedSource={feed.source}
+      />
+    </div>
+  </section>
+</BaseLayout>

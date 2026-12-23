@@ -1,0 +1,19 @@
+---
+title: DAE to JBeam Workflow
+description: Scaffold starter .jbeam parts directly from .dae submeshes or convert low-poly .obj cages with the OBJ Converter.
+group: DAE Tools
+order: 4
+---
+
+JBeam.editor provides two direct paths for scaffolding `.jbeam` geometry from 3D meshes.
+
+## Method A: DAE Submesh → JBeam Generator
+
+1. Open the **Meshes** tab in the left sidebar (<kbd>Ctrl</kbd>+<kbd>B</kbd>).
+2. Select one or more `.dae` submeshes.
+3. Use **Generate JBeam from Submesh** to scaffold a starter `.jbeam` part containing bounding/structural nodes, cross-braced beams, triangles, and matching `flexbodies` + `group` tags.
+
+## Method B: Wavefront `.obj` ↔ JBeam (`Tools → OBJ Converter`)
+
+- **OBJ → JBeam**: Import a low-poly `.obj` cage with configurable vertex welding tolerance.
+- **JBeam → OBJ**: Export active JBeam nodes, triangles, and quads to `.obj` for reference modeling in Blender.

@@ -1,0 +1,152 @@
+---
+import { FOOTER_COLUMNS, FOOTER_COMMUNITY_ICONS, SITE } from "../config/site";
+import { withBase } from "../config/paths";
+---
+
+<footer class="mt-auto bg-[#141619] text-[#a4b0c0]">
+  <div class="jb-container py-12">
+    <div class="grid grid-cols-1 gap-10 md:grid-cols-12">
+      <div class="md:col-span-4 space-y-3">
+        <a href={withBase('/')} class="inline-flex items-center gap-2.5 text-[#e6ecf4]">
+          <img
+            src={withBase('/images/logo-128.png')}
+            alt=""
+            width="24"
+            height="24"
+            class="h-6 w-6 rounded-[4px]"
+          />
+          <span class="font-['Rajdhani'] text-lg font-bold tracking-wide">
+            JBeam<span class="text-[#5b9bdf]">.editor</span>
+          </span>
+        </a>
+        <p class="text-xs sm:text-sm text-[#8a97a8] leading-relaxed max-w-xs">
+          Open-source desktop IDE for BeamNG.drive vehicle structures, physics
+          skeletons, and Collada mesh workflows.
+        </p>
+        <p class="font-mono text-[11px] text-[#7b8798]">
+          Licensed under the {SITE.license} License.
+        </p>
+      </div>
+
+      <div class="md:col-span-8 grid grid-cols-1 sm:grid-cols-3 gap-8">
+        {FOOTER_COLUMNS.map((col) => (
+          <div>
+            <h3 class="font-mono text-xs uppercase tracking-wider text-[#e6ecf4] mb-3.5">
+              {col.title}
+            </h3>
+            <ul class="space-y-2.5 text-xs sm:text-sm">
+              {col.links.map((item) => (
+                <li>
+                  <a
+                    href={item.external ? item.href : withBase(item.href)}
+                    {...(item.external
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
+                    class="inline-flex items-center gap-2 text-[#929eae] hover:text-[#5b9bdf] transition-colors whitespace-nowrap"
+                  >
+                    {item.icon && (
+                      <img
+                        src={withBase(item.icon)}
+                        alt=""
+                        width="14"
+                        height="14"
+                        loading="lazy"
+                        class="w-3.5 h-3.5 opacity-75 shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="mt-10 pt-6 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 text-xs text-[#7b8798]">
+      <div class="space-y-1.5">
+        <p class="inline-flex items-center gap-1.5">
+          <img
+            src={withBase('/images/icons/copyright.png')}
+            alt=""
+            width="13"
+            height="13"
+            loading="lazy"
+            class="w-3.5 h-3.5 opacity-70"
+            aria-hidden="true"
+          />
+          <span>
+            {new Date().getFullYear()} {SITE.author} &amp; {SITE.name}{" "}
+            Contributors.
+          </span>
+        </p>
+        <p>
+          Built for the BeamNG.drive modding community. Not affiliated with
+          BeamNG GmbH.{" "}
+          <a
+            href="https://icons8.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:text-[#a4b0c0] underline decoration-white/20"
+          >
+            Icons by Icons8
+          </a>
+          .
+        </p>
+      </div>
+
+      <!-- Community icon-only linear row (bottom-right) -->
+      <nav
+        aria-label="Community links"
+        class="flex items-center gap-3 self-start md:self-auto"
+      >
+        {FOOTER_COMMUNITY_ICONS.map((item) => (
+          <a
+            href={item.external ? item.href : withBase(item.href)}
+            {...(item.external
+              ? { target: "_blank", rel: "noopener noreferrer" }
+              : {})}
+            aria-label={item.label}
+            title={item.label}
+            data-community-btn
+            class="group relative inline-flex items-center justify-center w-9 h-9 bg-transparent transition-transform duration-150 active:scale-90 data-[clicked=true]:scale-95"
+          >
+            <img
+              src={withBase(item.icon)}
+              alt=""
+              width="24"
+              height="24"
+              loading="lazy"
+              class="w-6 h-6 opacity-75 transition-all duration-150 group-hover:opacity-0 group-active:opacity-0 group-data-[clicked=true]:opacity-0"
+              aria-hidden="true"
+            />
+            <img
+              src={withBase(item.colorIcon)}
+              alt=""
+              width="24"
+              height="24"
+              loading="lazy"
+              class="w-6 h-6 absolute opacity-0 scale-90 transition-all duration-150 group-hover:opacity-100 group-hover:scale-110 group-active:opacity-100 group-active:scale-115 group-data-[clicked=true]:opacity-100 group-data-[clicked=true]:scale-115"
+              aria-hidden="true"
+            />
+          </a>
+        ))}
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<script is:inline>
+  (function () {
+    document.querySelectorAll("[data-community-btn]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        btn.setAttribute("data-clicked", "true");
+        window.setTimeout(function () {
+          btn.removeAttribute("data-clicked");
+        }, 650);
+      });
+    });
+  })();
+</script>

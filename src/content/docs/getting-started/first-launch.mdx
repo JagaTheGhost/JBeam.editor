@@ -1,0 +1,34 @@
+---
+title: First Launch
+description: What to expect when opening JBeam.editor for the first time, including vehicle folder layout and opening your first mod.
+group: Getting Started
+order: 4
+---
+
+## BeamNG.drive Vehicle Mod Folder Layout
+
+In BeamNG.drive, a vehicle mod lives inside `vehicles/<vehicle_id>/` (typically under `<BeamNG userfolder>/mods/unpacked/<mod_name>/vehicles/<vehicle_id>/`):
+
+```text
+vehicles/my_car/
+├── info.json                 # Vehicle metadata (Name, Brand, Type, Country, Year)
+├── my_car.jbeam              # Root part ("slotType": "main") & top-level slots
+├── my_car_frame.jbeam        # Chassis / unibody nodes, beams, triangles
+├── my_car_suspension_F.jbeam # Front suspension, torsionbars, rails, hydros
+├── my_car_engine.jbeam       # Powertrain, torque curve, gearbox, differentials
+├── my_car_doors.jbeam        # Doors, triggers, openables, flexbodies
+├── my_car.dae                # Collada 3D visual meshes
+├── materials.json            # PBR material definitions & texture references
+├── *.dds                     # Compressed PBR textures
+└── sport.pc                  # Saved vehicle configuration (.pc JSON)
+```
+
+<Callout type="tip" title="Unpacked workflow">
+  Work directly inside an <strong>unpacked</strong> mod folder so you can edit in JBeam.editor, save (<kbd>Ctrl</kbd>+<kbd>S</kbd>), and reload the vehicle in BeamNG.drive without re-zipping.
+</Callout>
+
+## Opening a Project or Creating a Vehicle
+
+- **Open Vehicle Folder** (**File → Open Folder...** or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd>): Select your `vehicles/<vehicle_id>/` directory to index all `.jbeam`, `.pc`, `.dae`, and `info.json` files.
+- **Open Individual File** (**File → Open File...** or <kbd>Ctrl</kbd>+<kbd>O</kbd>): Open any standalone `.jbeam` file.
+- **New Vehicle Project** (**File → New Vehicle Project...** or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd>): Opens the **New Vehicle Wizard** to scaffold a starter vehicle mod.

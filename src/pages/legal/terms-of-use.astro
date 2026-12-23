@@ -1,0 +1,75 @@
+---
+import LegalLayout from '../../layouts/LegalLayout.astro';
+import { EXTERNAL_LINKS, SITE } from '../../config/site';
+import { withBase } from '../../config/paths';
+---
+
+<LegalLayout
+  title="Terms of Use"
+  description="Terms governing the use of the JBeam.editor desktop application, built-in documentation, and hosted Feedback & Diagnostics service."
+  githubUrl={EXTERNAL_LINKS.githubTerms}
+  githubLabel="TERMS_OF_USE.md"
+>
+  <blockquote>
+    <strong>Developer-Authored Draft Notice:</strong> These Terms of Use are an initial
+    developer-authored draft for JBeam.editor and are not a substitute for qualified legal advice.{' '}
+    <a href={EXTERNAL_LINKS.githubTerms} target="_blank" rel="noopener noreferrer">
+      Read source on GitHub &rarr;
+    </a>
+  </blockquote>
+
+  <h2>1. Acceptance &amp; Scope</h2>
+  <p>
+    These Terms govern your use of the <strong>{SITE.name}</strong> desktop application, its built-in
+    documentation, and its hosted Feedback &amp; Diagnostics backend. By using JBeam.editor, you
+    agree to these Terms and acknowledge the <a href={withBase('/legal/privacy-policy')}>Privacy Policy</a>.
+  </p>
+
+  <h2>2. Individual Ownership &amp; MIT License</h2>
+  <p>
+    JBeam.editor is an individually maintained open-source project by {SITE.author} (<code>JagaTheGhost</code>),
+    licensed under the{' '}
+    <a href={EXTERNAL_LINKS.githubLicense} target="_blank" rel="noopener noreferrer">
+      MIT License
+    </a>
+    . Nothing in these Terms restricts or narrows the permissions granted to recipients of the
+    source code under the MIT License.
+  </p>
+
+  <h2>3. Permitted Use &amp; User Responsibility</h2>
+  <ul>
+    <li>You may use JBeam.editor for personal, educational, community modding, or commercial vehicle-development workflows in accordance with the MIT License.</li>
+    <li>You are solely responsible for maintaining backup copies of your vehicle mods, <code>.jbeam</code> files, <code>.dae</code> meshes, and project folders, and for testing modified physics files in BeamNG.drive.</li>
+    <li>When using the hosted feedback service, do not bypass rate limits, automate spam, or upload malware, secrets, or unlawful content.</li>
+  </ul>
+
+  <h2>4. Ownership of User-Created Content &amp; Third-Party IP</h2>
+  <p>
+    <strong>You retain full ownership and all intellectual property rights</strong> in any{' '}
+    <code>.jbeam</code>, <code>.dae</code>, <code>.pc</code>, or mod files you create or edit.
+    <strong>BeamNG.drive</strong> and its trademarks belong to BeamNG GmbH; JBeam.editor is an
+    independent community tool not affiliated with or endorsed by BeamNG GmbH.
+  </p>
+  <p>
+    <a href="https://github.com/JagaTheGhost/JBeam.editor/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">
+      View NOTICE.md on GitHub &rarr;
+    </a>{' '}
+    ·{' '}
+    <a href="https://github.com/JagaTheGhost/JBeam.editor/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">
+      View THIRD_PARTY_NOTICES.md on GitHub &rarr;
+    </a>
+  </p>
+
+  <h2>5. Warranties, Liability &amp; Governing Law</h2>
+  <p>
+    Consistent with the MIT License, JBeam.editor and its hosted feedback service are provided{' '}
+    <strong>&ldquo;AS IS&rdquo;, WITHOUT WARRANTY OF ANY KIND</strong>. Subject to applicable
+    mandatory law in your jurisdiction, these Terms are governed by the laws of <strong>India</strong>.
+    Contact <a href={`mailto:${SITE.email}`}>{SITE.email}</a> for legal or licensing inquiries.
+  </p>
+  <p>
+    <a href={EXTERNAL_LINKS.githubTerms} target="_blank" rel="noopener noreferrer">
+      Full Terms of Use on GitHub &rarr;
+    </a>
+  </p>
+</LegalLayout>

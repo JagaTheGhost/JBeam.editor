@@ -1,0 +1,26 @@
+---
+title: FAQ
+description: Frequently asked questions about JBeam.editor's AST editing, privacy, BeamNG.drive compatibility, and open-source licensing.
+group: Reference
+order: 3
+---
+
+## Does JBeam.editor overwrite my `.jbeam` comments?
+
+No. Visual and Inspector edits use lossless AST range patching (`astUpdater.js`), updating only the targeted values so your `//` and `/* ... */` comments, indentation, and table headers remain intact.
+
+## Does JBeam.editor upload my mod files?
+
+No. JBeam.editor is local-first. Your `.jbeam`, `.dae`, `.pc`, and `.zip` files are never uploaded by the Feedback & Diagnostics Center. Diagnostic log attachments are opt-in and unchecked by default.
+
+## Do I need BeamNG.drive installed to edit `.jbeam` files?
+
+You can open and edit standalone `.jbeam` files without linking BeamNG.drive. A local `BeamNG.drive` installation is only needed for loading official `common` parts, browsing donor vehicles in **Parts Library**, viewing `beamng.log`, and using **SimConnection**.
+
+## Is JBeam.editor a replacement for Blender?
+
+No. Blender is used to model high-poly `.dae` visual meshes and UVs. JBeam.editor focuses on `.jbeam` physics skeletons, slot assemblies, powertrains, systems, and how they bind to `.dae` `flexbodies`.
+
+## What license is JBeam.editor released under?
+
+JBeam.editor is open-source software licensed under the **MIT License**.

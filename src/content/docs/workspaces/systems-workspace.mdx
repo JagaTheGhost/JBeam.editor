@@ -1,0 +1,18 @@
+---
+title: Systems Workspace
+description: Place and test triggers, spotLights, pointLights, glowMap materials, props, cockpit cameras, and openables.
+group: Workspaces
+order: 7
+badge: Ctrl+Alt+4
+---
+
+![Systems & Lighting Studio](/images/screenshots/systems-lighting-switchboard.jpg)
+
+Open the **Systems** workspace from the top workspace switcher or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>4</kbd>.
+
+## Main Tools & Panels
+
+- **Interactive Placement**: Place a **Trigger**, **Spotlight**, **Prop**, or **Camera**; JBeam.editor resolves the 3 nearest structural nodes (`idRef`, `idX`, `idY`) and inserts a lossless `.jbeam` row.
+- **Local-Frame Gizmo Projection**: Dragging or rotating an element in 3D projects world movement into its local `(idRef, idX, idY)` frame before updating `baseTranslation`, `baseRotation`, `origin`, or `pos`.
+- **Virtual Light Switchboard**: Toggle Ignition, DRL, Low/High Beam, Fog, Brake, Reverse, Left/Right Turn Signals, Hazard, Lightbar, and Interior lights to preview `glowMap` emissives and light cones.
+- **Openables & Prop Simulators**: Animate doors/hoods/trunks and scrub Steering, RPM, Wheel Speed, Throttle, Brake, and Sunvisor sliders.

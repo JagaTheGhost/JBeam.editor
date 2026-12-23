@@ -1,0 +1,277 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Button from '../components/Button.astro';
+import SectionHeader from '../components/SectionHeader.astro';
+import ScreenshotFrame from '../components/ScreenshotFrame.astro';
+import NodeBeamCanvas from '../components/NodeBeamCanvas.astro';
+import GitHubStats from '../components/GitHubStats';
+import HeroStats from '../components/HeroStats';
+import { EXTERNAL_LINKS } from '../config/site';
+import { YOUTUBE_CONFIG } from '../config/youtube';
+import { formatVideoDate, getChannelVideos } from '../lib/youtube';
+import { withBase } from '../config/paths';
+
+const feed = await getChannelVideos();
+const latestVideos = feed.videos.slice(0, YOUTUBE_CONFIG.homepageCount);
+
+const showcases = [
+  {
+    eyebrow: '01 · JBeam Studio',
+    title: 'Edit SJSON source and 3D physics together',
+    description:
+      'Work in Split, Code, or 3D views. Moving or extruding nodes in Three.js patches only the targeted AST ranges in your .jbeam file—preserving // comments, indentation, and table headers.',
+    image: '/images/screenshots/jbeam-workspace-3d-multi-part.jpg',
+    alt: 'JBeam.editor JBeam workspace showing multi-part 3D physics skeleton overlaid on a vehicle body with Project Explorer and Structure Tree.',
+    label: 'JBeam.editor — JBeam Workspace (Multi-Part)',
+  },
+  {
+    eyebrow: '02 · Assembly',
+    title: 'Configure full-vehicle slot trees and .pc setups',
+    description:
+      'Inspect slots and slots2 hierarchies, swap .pc presets, tune $variables with live sliders, edit PBR paints, and diff configurations before launching BeamNG.drive.',
+    image: '/images/screenshots/assembly-slot-tree-showcase.jpg',
+    alt: 'JBeam.editor Assembly workspace displaying the vehicle slot tree, 3D shaded preview, and tuning variables panel.',
+    label: 'JBeam.editor — Assembly Configurator',
+  },
+  {
+    eyebrow: '03 · Mechanical',
+    title: 'Analyze suspension kinematics and powertrains',
+    description:
+      'Author powertrain device graphs, drag torque/HP dyno curves, visualize gear ratios, and scrub steering lock or suspension travel in 3D X-Ray view.',
+    image: '/images/screenshots/mechanical-suspension-kinematics.jpg',
+    alt: 'JBeam.editor Mechanical Studio showing weight distribution, suspension kinematics solver controls, 3D X-Ray viewport, and JBeam source.',
+    label: 'JBeam.editor — Mechanical Studio',
+  },
+  {
+    eyebrow: '04 · Parts Library',
+    title: 'Browse donor vehicles and import slot subtrees',
+    description:
+      'Filter official BeamNG donor vehicles and parts, preview them in 3D against your active mod, and import single parts or full slot subtrees with materials and .dae submeshes.',
+    image: '/images/screenshots/parts-library-subtree-inspector.jpg',
+    alt: 'JBeam.editor Parts Library inspecting an engine slot subtree with a 3D preview and import controls.',
+    label: 'JBeam.editor — Parts Library & Subtree Importer',
+  },
+  {
+    eyebrow: '05 · Systems',
+    title: 'Author lights, triggers, props, and openables',
+    description:
+      'Place triggers, spotLights, cameras, and animated props, then test glowMap emissives and door/hood travel directly from the live electrics switchboard.',
+    image: '/images/screenshots/systems-lighting-switchboard.jpg',
+    alt: 'JBeam.editor Systems & Lighting Studio showing triggers, headlight cones, and electrics switchboard.',
+    label: 'JBeam.editor — Systems & Lighting Studio',
+  },
+];
+---
+
+<BaseLayout>
+  <!-- Hero Section -->
+  <section class="relative bg-[#141619] overflow-hidden">
+    <NodeBeamCanvas />
+    <div class="relative z-10 jb-container py-14 sm:py-20 lg:py-24">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+        <div class="lg:col-span-8 max-w-2xl jb-hero-stagger">
+          <h1 class="text-5xl sm:text-6xl lg:text-[4.25rem] xl:text-[4.5rem] font-bold tracking-tight text-[#e6ecf4] leading-[1.03]">
+            Make it. <span class="text-[#5b9bdf]">Drive it.</span>
+          </h1>
+
+          <p class="mt-4 text-base sm:text-lg text-[#a4b0c0] leading-relaxed">
+            A local-first desktop IDE pairing Monaco{' '}
+            <code class="text-[#5b9bdf] bg-[#1e2126] px-1.5 py-0.5 rounded-[3px] text-[0.9em]">.jbeam</code>{' '}
+            editing with a Three.js 3D physics viewport for BeamNG.drive vehicle modding.
+          </p>
+
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="lg">
+              <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
+              <span>Get it from Microsoft Store</span>
+            </Button>
+            <Button href="/docs" variant="secondary" size="lg">
+              <img src={withBase('/images/icons/document.png')} alt="" width="16" height="16" class="w-4 h-4 opacity-85" aria-hidden="true" />
+              <span>Read Documentation</span>
+            </Button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4">
+          <HeroStats client:load />
+        </div>
+      </div>
+
+      <div class="mt-12">
+        <ScreenshotFrame
+          src="/images/screenshots/jbeam-workspace-3d-multi-part.jpg"
+          alt="JBeam.editor main workspace displaying a 3D vehicle physics skeleton over a Collada mesh alongside Project Explorer and Structure Tree."
+          label="JBeam Workspace — Multi-Part View"
+          priority={true}
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- Product Showcase -->
+  <section class="py-16 sm:py-20 bg-[#111317]">
+    <div class="jb-container">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <SectionHeader
+          eyebrow="Workspaces"
+          title="Inside the JBeam.editor environment"
+          description="Five dedicated workspaces covering SJSON editing, slot assembly, powertrain & suspension tuning, donor parts, and vehicle systems."
+        />
+        <div class="shrink-0">
+          <Button href="/features" variant="secondary" size="md">
+            All 10 Features &rarr;
+          </Button>
+        </div>
+      </div>
+
+      <div class="mt-14 space-y-20">
+        {
+          showcases.map((item, idx) => {
+            const reverse = idx % 2 === 1;
+            return (
+              <div data-reveal class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                <div class={`lg:col-span-5 space-y-3.5 ${reverse ? 'lg:order-2' : ''}`}>
+                  <p class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf]">
+                    {item.eyebrow}
+                  </p>
+                  <h3 class="text-2xl sm:text-3xl font-bold text-[#e6ecf4] leading-tight">
+                    {item.title}
+                  </h3>
+                  <p class="text-sm sm:text-base text-[#a4b0c0] leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+
+                <div class={`lg:col-span-7 ${reverse ? 'lg:order-1' : ''}`}>
+                  <ScreenshotFrame src={item.image} alt={item.alt} label={item.label} />
+                </div>
+              </div>
+            );
+          })
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- From the Workshop (Latest YouTube Videos) -->
+  <section class="py-16 sm:py-20 bg-[#141619]">
+    <div class="jb-container">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <SectionHeader
+          eyebrow="Videos & Tutorials"
+          title="From the Workshop"
+          description="Development updates, feature walkthroughs and vehicle modding tutorials from the JBeam.editor channel."
+        />
+        <div class="shrink-0">
+          <Button href="/videos" variant="secondary" size="md">
+            <img src={withBase('/images/icons/youtube.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
+            <span>View All Videos &rarr;</span>
+          </Button>
+        </div>
+      </div>
+
+      {
+        latestVideos.length > 0 ? (
+          <div data-reveal class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {latestVideos.map((video) => (
+              <article class="jb-card overflow-hidden flex flex-col justify-between">
+                <div>
+                  <a
+                    href={video.watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="block aspect-video bg-[#111317] group overflow-hidden"
+                    aria-label={`Watch ${video.title} on YouTube`}
+                  >
+                    <img
+                      src={video.thumbnailUrl}
+                      alt={`${video.title} thumbnail`}
+                      loading="lazy"
+                      decoding="async"
+                      class="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                      onerror={`if(!this.dataset.fb){this.dataset.fb='1';this.src='${video.fallbackThumbnailUrl}';}`}
+                    />
+                  </a>
+                  <div class="p-4 space-y-2">
+                    <time datetime={video.publishedAt} class="block text-[11px] font-mono text-[#8a97a8]">
+                      {formatVideoDate(video.publishedAt)}
+                    </time>
+                    <h3 class="text-base font-semibold text-[#e6ecf4] leading-snug line-clamp-2">
+                      <a
+                        href={video.watchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="hover:text-[#5b9bdf] transition-colors"
+                      >
+                        {video.title}
+                      </a>
+                    </h3>
+                  </div>
+                </div>
+                <div class="px-4 pb-4 pt-1">
+                  <a
+                    href={video.watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 text-xs font-mono text-[#5b9bdf] hover:text-[#74afe8] transition-colors"
+                  >
+                    <span>Watch on YouTube &rarr;</span>
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div class="mt-10 rounded-[6px] bg-[#181a1d] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <p class="text-sm text-[#929eae]">
+              Watch development updates, feature walkthroughs, and tutorials directly on the{' '}
+              <strong class="text-[#dce3ec]">{YOUTUBE_CONFIG.channelHandle}</strong> YouTube
+              channel.
+            </p>
+            <Button href={YOUTUBE_CONFIG.channelUrl} external variant="secondary" size="sm">
+              Open YouTube Channel &rarr;
+            </Button>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <!-- Community & Download CTA -->
+  <section class="py-16 sm:py-20 bg-[#111317]">
+    <div class="jb-container">
+      <div class="rounded-[6px] bg-[#181a1d] p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <p class="font-mono text-xs uppercase tracking-wider text-[#5b9bdf]">
+            MIT Open Source · Windows (x64)
+          </p>
+          <h2 class="text-2xl sm:text-3xl font-bold text-[#e6ecf4]">
+            Start modding with JBeam.editor
+          </h2>
+          <p class="text-sm sm:text-base text-[#a4b0c0] leading-relaxed max-w-xl">
+            Install via the Microsoft Store for automatic updates, or join the community on GitHub,
+            Discord, and Reddit to share feedback and contribute.
+          </p>
+          <GitHubStats client:visible />
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col gap-3 w-full max-w-md lg:max-w-none lg:ml-auto">
+          <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="lg" class="w-full justify-center">
+            <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4" aria-hidden="true" />
+            <span>Get it from Microsoft Store</span>
+          </Button>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Button href="/download" variant="secondary" size="lg" class="w-full justify-center">
+              <img src={withBase('/images/icons/install.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
+              <span>Install Guide</span>
+            </Button>
+            <Button href="/community" variant="secondary" size="lg" class="w-full justify-center">
+              <img src={withBase('/images/icons/community.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-80" aria-hidden="true" />
+              <span>Community &rarr;</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

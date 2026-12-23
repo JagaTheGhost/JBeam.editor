@@ -1,0 +1,22 @@
+---
+title: Nodes
+description: Author, place, move, extrude, mirror, and batch-rename JBeam point-mass nodes in 3D and the Inspector.
+group: JBeam Editing
+order: 2
+---
+
+**Nodes** are the point-mass vertices of a BeamNG.drive physics skeleton. Each node has a unique `id`, 3D coordinates (`posX`, `posY`, `posZ`), and physical properties such as `nodeWeight` (kg), `frictionCoef`, `nodeMaterial`, `collision`, `selfCollision`, and `group`.
+
+## Coordinate System
+
+- `X`: Left (`+X`) / Right (`-X`)
+- `Y`: Rear (`+Y`) / Front (`-Y`)
+- `Z`: Up (`+Z`) / Down (`-Z`)
+
+## Creating & Editing Nodes
+
+- **Add Node (<kbd>N</kbd>)**: Click in the 3D viewport to place a node. Toggle **Grid Snap** or **DAE Vertex Snap** (<kbd>G</kbd>) for precision.
+- **Select & Move (<kbd>W</kbd> or <kbd>V</kbd>)**: Drag the 3-axis gizmo or edit `posX`, `posY`, `posZ` directly in the **Inspector**.
+- **Extrude (<kbd>E</kbd>)**: Extrude selected node(s) into new connected nodes and beams.
+- **X-Mirror**: Enable X-Mirror in the toolbar to mirror placement, movement, or <kbd>F2</kbd> renames across the `X = 0` plane (`_L`/`_R` or `l`/`r` naming).
+- **Batch Renamer (<kbd>R</kbd>)**: Select multiple nodes and apply pattern-based renaming in the Inspector.
