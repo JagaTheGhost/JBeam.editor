@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
 import { EXTERNAL_LINKS, SITE } from '../config/site';
+import { withBase } from '../config/paths';
 ---
 
 <BaseLayout
@@ -71,7 +72,7 @@ import { EXTERNAL_LINKS, SITE } from '../config/site';
 
         <div class="mt-8 pt-6 flex flex-wrap items-center gap-4">
           <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="lg">
-            <img src="/images/icons/microsoft-store.png" alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
+            <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
             <span>Get it from Microsoft Store &rarr;</span>
           </Button>
           <span class="font-mono text-xs text-[#7b8798]">
@@ -115,7 +116,7 @@ import { EXTERNAL_LINKS, SITE } from '../config/site';
 
         <div class="mt-8 pt-6 flex flex-wrap gap-3">
           <Button href={EXTERNAL_LINKS.github} external variant="secondary" size="md">
-            <img src="/images/icons/github.png" alt="" width="16" height="16" class="w-4 h-4 opacity-85" aria-hidden="true" />
+            <img src={withBase('/images/icons/github.png')} alt="" width="16" height="16" class="w-4 h-4 opacity-85" aria-hidden="true" />
             <span>View source code &rarr;</span>
           </Button>
           <Button href={EXTERNAL_LINKS.githubReleases} external variant="ghost" size="md">
@@ -150,7 +151,7 @@ npm start</code></pre>
         </div>
 
         <p class="text-xs text-[#8a97a8] leading-relaxed">
-          After installing, see <a href="/docs" class="text-[#5b9bdf] hover:underline">Documentation</a> for
+          After installing, see <a href={withBase('/docs')} class="text-[#5b9bdf] hover:underline">Documentation</a> for
           instructions on opening unpacked BeamNG.drive vehicle folders and linking official
           <code class="font-mono text-[#dce3ec]">common</code> parts.
         </p>

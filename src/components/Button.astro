@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../config/paths';
+
 interface Props {
   href?: string;
   variant?: 'primary' | 'secondary' | 'ghost';
@@ -37,11 +39,12 @@ const variantStyles = {
 
 const classes = [baseStyles, sizeStyles, variantStyles, className].filter(Boolean).join(' ');
 const externalProps = external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+const resolvedHref = href ? (external ? href : withBase(href)) : undefined;
 ---
 
 {
-  href ? (
-    <a href={href} class={classes} aria-label={ariaLabel} {...externalProps}>
+  resolvedHref ? (
+    <a href={resolvedHref} class={classes} aria-label={ariaLabel} {...externalProps}>
       <slot />
     </a>
   ) : (

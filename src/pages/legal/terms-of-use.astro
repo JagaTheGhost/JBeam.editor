@@ -1,6 +1,7 @@
 ---
 import LegalLayout from '../../layouts/LegalLayout.astro';
 import { EXTERNAL_LINKS, SITE } from '../../config/site';
+import { withBase } from '../../config/paths';
 ---
 
 <LegalLayout
@@ -21,7 +22,7 @@ import { EXTERNAL_LINKS, SITE } from '../../config/site';
   <p>
     These Terms govern your use of the <strong>{SITE.name}</strong> desktop application, its built-in
     documentation, and its hosted Feedback &amp; Diagnostics backend. By using JBeam.editor, you
-    agree to these Terms and acknowledge the <a href="/legal/privacy-policy">Privacy Policy</a>.
+    agree to these Terms and acknowledge the <a href={withBase('/legal/privacy-policy')}>Privacy Policy</a>.
   </p>
 
   <h2>2. Individual Ownership &amp; MIT License</h2>

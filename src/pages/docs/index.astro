@@ -3,6 +3,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import DocsSearch from '../../components/DocsSearch';
 import DocsSidebar from '../../components/DocsSidebar.astro';
 import { DOCS_NAV_GROUPS } from '../../config/docsNav';
+import { withBase } from '../../config/paths';
 ---
 
 <BaseLayout
@@ -35,7 +36,7 @@ import { DOCS_NAV_GROUPS } from '../../config/docsNav';
       <div class="lg:col-span-9 space-y-8">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <a
-            href="/docs/getting-started/introduction"
+            href={withBase('/docs/getting-started/introduction')}
             class="jb-card p-5 block group"
           >
             <span class="font-mono text-[11px] uppercase tracking-wider text-[#5b9bdf]">
@@ -51,7 +52,7 @@ import { DOCS_NAV_GROUPS } from '../../config/docsNav';
           </a>
 
           <a
-            href="/docs/getting-started/your-first-jbeam-project"
+            href={withBase('/docs/getting-started/your-first-jbeam-project')}
             class="jb-card p-5 block group"
           >
             <span class="font-mono text-[11px] uppercase tracking-wider text-[#5b9bdf]">
@@ -78,7 +79,7 @@ import { DOCS_NAV_GROUPS } from '../../config/docsNav';
                   {group.items.map((item) => (
                     <li>
                       <a
-                        href={`/docs/${item.slug}`}
+                        href={withBase(`/docs/${item.slug}`)}
                         class="text-[#dce3ec] hover:text-[#5b9bdf] transition-colors"
                       >
                         {item.title}

@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../config/paths';
+
 interface Props {
   title: string;
   description: string;
@@ -9,10 +11,11 @@ interface Props {
 
 const { title, description, href, source, external = false } = Astro.props;
 const isOfficial = source === 'Official BeamNG';
+const resolvedHref = external ? href : withBase(href);
 ---
 
 <a
-  href={href}
+  href={resolvedHref}
   {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
   class="group jb-card flex flex-col justify-between p-5 rounded-[6px] h-full focus-visible:outline-2 focus-visible:outline-[#5b9bdf] focus-visible:outline-offset-2"
 >

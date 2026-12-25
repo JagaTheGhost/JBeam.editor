@@ -3,6 +3,7 @@ import '../styles/global.css';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import { SITE } from '../config/site';
+import { withBase } from '../config/paths';
 
 interface Props {
   title?: string;
@@ -19,8 +20,9 @@ const {
 } = Astro.props;
 
 const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — ${SITE.tagline}`;
-const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://jagatheghost.github.io');
-const ogImageURL = new URL(ogImage, Astro.site ?? 'https://jagatheghost.github.io');
+const siteOrigin = Astro.site ?? 'https://jagatheghost.github.io';
+const canonicalURL = new URL(Astro.url.pathname, siteOrigin);
+const ogImageURL = new URL(withBase(ogImage), siteOrigin);
 ---
 
 <!doctype html>
@@ -40,9 +42,9 @@ const ogImageURL = new URL(ogImage, Astro.site ?? 'https://jagatheghost.github.i
     <link rel="canonical" href={canonicalURL.toString()} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
 
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" href="/images/logo-128.png" />
-    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="icon" href={withBase('/favicon.ico')} sizes="any" />
+    <link rel="icon" type="image/png" href={withBase('/images/logo-128.png')} />
+    <link rel="stylesheet" href={withBase('/fonts/fonts.css')} />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />

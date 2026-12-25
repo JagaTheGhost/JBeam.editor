@@ -1,6 +1,7 @@
 ---
 import LegalLayout from '../../layouts/LegalLayout.astro';
 import { EXTERNAL_LINKS, SITE } from '../../config/site';
+import { withBase } from '../../config/paths';
 ---
 
 <LegalLayout
@@ -93,7 +94,7 @@ import { EXTERNAL_LINKS, SITE } from '../../config/site';
   <h2>6. Data Retention, Third-Party Providers &amp; Rights</h2>
   <p>
     Retention periods and deletion controls are detailed in{' '}
-    <a href="/legal/data-retention">Data Retention</a>. Network-connected features interact with
+    <a href={withBase('/legal/data-retention')}>Data Retention</a>. Network-connected features interact with
     Cloudflare (Workers &amp; D1), GitHub (issues &amp; releases), and Microsoft (Store distribution).
     The maintainer is based in India; regardless of jurisdiction, contact{' '}
     <a href={`mailto:${SITE.email}`}>{SITE.email}</a> for privacy or redaction requests.

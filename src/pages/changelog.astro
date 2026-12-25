@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
 import { EXTERNAL_LINKS } from '../config/site';
+import { withBase } from '../config/paths';
 
 const entries = (await getCollection('changelog')).sort(
   (a, b) => a.data.order - b.data.order
@@ -42,15 +43,15 @@ const renderedEntries = await Promise.all(
 
         <div class="mt-6 flex flex-wrap gap-3">
           <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="sm">
-            <img src="/images/icons/microsoft-store.png" alt="" width="14" height="14" class="w-3.5 h-3.5" aria-hidden="true" />
+            <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="14" height="14" class="w-3.5 h-3.5" aria-hidden="true" />
             <span>Get it from Microsoft Store</span>
           </Button>
           <Button href={EXTERNAL_LINKS.githubReleases} external variant="secondary" size="sm">
-            <img src="/images/icons/github.png" alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
+            <img src={withBase('/images/icons/github.png')} alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
             <span>Developer Releases (GitHub) &rarr;</span>
           </Button>
           <Button href="/download" variant="ghost" size="sm">
-            <img src="/images/icons/install.png" alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
+            <img src={withBase('/images/icons/install.png')} alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
             <span>Install Guide</span>
           </Button>
         </div>

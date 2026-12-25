@@ -1,6 +1,7 @@
 ---
 import LegalLayout from '../../layouts/LegalLayout.astro';
 import { EXTERNAL_LINKS } from '../../config/site';
+import { withBase } from '../../config/paths';
 ---
 
 <LegalLayout
@@ -41,7 +42,7 @@ import { EXTERNAL_LINKS } from '../../config/site';
     Open <strong>Settings &rarr; Privacy &amp; Diagnostics</strong> to configure diagnostic attachment
     defaults (off by default), adjust log retention (2 / 5 / 10 files) and crash dump retention
     (0 / 3 / 5 dumps), or clear local logs, crash dumps, and submitted report history. See also{' '}
-    <a href="/legal/privacy-policy">Privacy Policy</a> and <a href="/legal/data-retention">Data Retention</a>.
+    <a href={withBase('/legal/privacy-policy')}>Privacy Policy</a> and <a href={withBase('/legal/data-retention')}>Data Retention</a>.
   </p>
 
   <h2>5. Architecture &amp; Packaging Notes</h2>

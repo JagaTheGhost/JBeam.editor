@@ -4,6 +4,7 @@ import BaseLayout from './BaseLayout.astro';
 import DocsSidebar from '../components/DocsSidebar.astro';
 import DocsSearch from '../components/DocsSearch';
 import { getPrevNextDocs } from '../config/docsNav';
+import { withBase } from '../config/paths';
 
 interface Props {
   title: string;
@@ -24,7 +25,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     <div class="jb-container py-3 flex items-center justify-between gap-4">
       <!-- Breadcrumbs -->
       <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-mono text-[#8a97a8] min-w-0">
-        <a href="/docs" class="hover:text-[#e6ecf4] transition-colors shrink-0">Docs</a>
+        <a href={withBase('/docs')} class="hover:text-[#e6ecf4] transition-colors shrink-0">Docs</a>
         <span aria-hidden="true">/</span>
         <span class="text-[#929eae] truncate">{group}</span>
         <span aria-hidden="true">/</span>
@@ -90,7 +91,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           {
             prev ? (
               <a
-                href={`/docs/${prev.slug}`}
+                href={withBase(`/docs/${prev.slug}`)}
                 class="group rounded-[6px] bg-[#181a1d] hover:bg-[#1e2126] p-4 transition-colors"
               >
                 <span class="font-mono text-[11px] uppercase tracking-wider text-[#7b8798] block">
@@ -108,7 +109,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           {
             next && (
               <a
-                href={`/docs/${next.slug}`}
+                href={withBase(`/docs/${next.slug}`)}
                 class="group rounded-[6px] bg-[#181a1d] hover:bg-[#1e2126] p-4 text-left sm:text-right transition-colors"
               >
                 <span class="font-mono text-[11px] uppercase tracking-wider text-[#7b8798] block">

@@ -1,5 +1,6 @@
 ---
 import { NAV_LINKS, SITE, EXTERNAL_LINKS } from '../config/site';
+import { stripBase, withBase } from '../config/paths';
 import Button from './Button.astro';
 
 interface Props {
@@ -7,10 +8,11 @@ interface Props {
 }
 
 const { currentPath = Astro.url.pathname } = Astro.props;
+const normalizedPath = stripBase(currentPath);
 
 function isActive(href: string): boolean {
-  if (href === '/') return currentPath === '/';
-  return currentPath === href || currentPath.startsWith(`${href}/`);
+  if (href === '/') return normalizedPath === '/';
+  return normalizedPath === href || normalizedPath.startsWith(`${href}/`);
 }
 ---
 
@@ -19,12 +21,12 @@ function isActive(href: string): boolean {
 >
   <div class="jb-container flex h-16 items-center justify-between gap-4">
     <a
-      href="/"
+      href={withBase('/')}
       class="group flex items-center gap-3 text-[#e6ecf4] hover:text-white transition-colors shrink-0"
       aria-label={`${SITE.name} Home`}
     >
       <img
-        src="/images/logo-128.png"
+        src={withBase('/images/logo-128.png')}
         alt=""
         width="40"
         height="40"
@@ -42,7 +44,7 @@ function isActive(href: string): boolean {
             const active = isActive(link.href);
             return (
               <a
-                href={link.href}
+                href={withBase(link.href)}
                 aria-current={active ? 'page' : undefined}
                 class={`jb-nav-link ${active ? 'is-active' : ''}`}
               >
@@ -62,7 +64,7 @@ function isActive(href: string): boolean {
         class="group inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono rounded-[4px] bg-[#1e2126] hover:bg-[#24282f] text-[#dce3ec] hover:text-white transition-all duration-150 whitespace-nowrap shrink-0"
       >
         <img
-          src="/images/icons/sponsor.png"
+          src={withBase('/images/icons/sponsor.png')}
           alt=""
           width="14"
           height="14"
@@ -78,11 +80,11 @@ function isActive(href: string): boolean {
         class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono text-[#a4b0c0] hover:text-[#e6ecf4] transition-colors whitespace-nowrap shrink-0"
         aria-label="View source code on GitHub"
       >
-        <img src="/images/icons/github.png" alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-80 shrink-0" aria-hidden="true" />
+        <img src={withBase('/images/icons/github.png')} alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-80 shrink-0" aria-hidden="true" />
         <span>GitHub</span>
       </a>
       <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="sm" class="whitespace-nowrap shrink-0">
-        <img src="/images/icons/microsoft-store.png" alt="" width="14" height="14" class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="14" height="14" class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>Get JBeam.editor</span>
       </Button>
     </div>
@@ -142,7 +144,7 @@ function isActive(href: string): boolean {
           const active = isActive(link.href);
           return (
             <a
-              href={link.href}
+              href={withBase(link.href)}
               aria-current={active ? 'page' : undefined}
               class={`px-3 py-2 text-sm rounded-[4px] ${
                 active
@@ -157,7 +159,7 @@ function isActive(href: string): boolean {
       }
       <div class="pt-2 mt-2 flex flex-wrap items-center gap-2">
         <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="md" class="flex-1">
-          <img src="/images/icons/microsoft-store.png" alt="" width="15" height="15" class="w-4 h-4" aria-hidden="true" />
+          <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="15" height="15" class="w-4 h-4" aria-hidden="true" />
           <span>Get from Microsoft Store</span>
         </Button>
         <a
@@ -166,7 +168,7 @@ function isActive(href: string): boolean {
           rel="noopener noreferrer"
           class="inline-flex items-center justify-center gap-1.5 h-10 px-3 text-xs font-mono rounded-[4px] bg-[#1e2126] hover:bg-[#2b3038] text-[#dce3ec] transition-colors"
         >
-          <img src="/images/icons/sponsor.png" alt="" width="14" height="14" class="w-3.5 h-3.5" aria-hidden="true" />
+          <img src={withBase('/images/icons/sponsor.png')} alt="" width="14" height="14" class="w-3.5 h-3.5" aria-hidden="true" />
           <span>Sponsor Me</span>
         </a>
       </div>

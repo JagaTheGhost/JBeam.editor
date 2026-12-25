@@ -1,5 +1,6 @@
 ---
 import { DOCS_NAV_GROUPS } from '../config/docsNav';
+import { withBase } from '../config/paths';
 
 interface Props {
   currentSlug?: string;
@@ -40,7 +41,7 @@ const { currentSlug = '' } = Astro.props;
               return (
                 <li>
                   <a
-                    href={`/docs/${item.slug}`}
+                    href={withBase(`/docs/${item.slug}`)}
                     aria-current={active ? 'page' : undefined}
                     class={`block px-2.5 py-1.5 text-xs sm:text-[13px] rounded-[4px] transition-colors ${
                       active

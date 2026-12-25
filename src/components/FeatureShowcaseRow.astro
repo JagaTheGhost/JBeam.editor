@@ -1,5 +1,6 @@
 ---
 import ScreenshotFrame from './ScreenshotFrame.astro';
+import { withBase } from '../config/paths';
 
 interface Props {
   id: string;
@@ -55,11 +56,11 @@ const {
 
       <div class="pt-1">
         <a
-          href={docsHref}
+          href={withBase(docsHref)}
           class="inline-flex items-center gap-2 text-xs sm:text-sm font-mono text-[#5b9bdf] hover:text-[#74afe8] transition-colors"
         >
           <img
-            src="/images/icons/document.png"
+            src={withBase('/images/icons/document.png')}
             alt=""
             width="14"
             height="14"

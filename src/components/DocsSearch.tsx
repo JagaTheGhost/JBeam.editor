@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X, FileText, ArrowRight } from 'lucide-react';
+import { withBase } from '../config/paths';
 
 interface SearchEntry {
   slug: string;
@@ -51,7 +52,7 @@ export default function DocsSearch() {
     if (open) {
       wasOpenRef.current = true;
       if (!loaded) {
-        fetch('/docs/search-index.json')
+        fetch(withBase('/docs/search-index.json'))
           .then((res) => res.json())
           .then((data: SearchEntry[]) => {
             setEntries(data);
@@ -137,7 +138,7 @@ export default function DocsSearch() {
       e.preventDefault();
       const chosen = results[activeIndex];
       if (chosen) {
-        window.location.href = `/docs/${chosen.slug}`;
+        window.location.href = withBase(`/docs/${chosen.slug}`);
       }
     }
   };
@@ -210,7 +211,7 @@ export default function DocsSearch() {
                     return (
                       <li key={item.slug} role="option" aria-selected={active}>
                         <a
-                          href={`/docs/${item.slug}`}
+                          href={withBase(`/docs/${item.slug}`)}
                           onMouseEnter={() => setActiveIndex(idx)}
                           className={`flex items-start justify-between gap-3 px-3 py-2.5 rounded-[4px] transition-colors ${
                             active
