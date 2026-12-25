@@ -1,0 +1,68 @@
+{
+  "videos": [
+    {
+      "id": "IpiMmtJsGsw",
+      "title": "JBeam.editor v0.5 (Now on Microsoft Store!)",
+      "publishedAt": "2026-12-11T04:28:42.000Z",
+      "publishedTimestamp": 1796963322000,
+      "viewCount": 339,
+      "watchUrl": "https://www.youtube.com/watch?v=IpiMmtJsGsw",
+      "thumbnailUrl": "https://i.ytimg.com/vi/IpiMmtJsGsw/maxresdefault.jpg",
+      "fallbackThumbnailUrl": "https://i2.ytimg.com/vi/IpiMmtJsGsw/hqdefault.jpg",
+      "channelTitle": "GHOST_J",
+      "category": "Development"
+    },
+    {
+      "id": "tWf_3XByOUg",
+      "title": "JBeam.editor V0.4Beta - UI OVERHAUL",
+      "publishedAt": "2026-12-01T12:30:18.000Z",
+      "publishedTimestamp": 1796128218000,
+      "viewCount": 226,
+      "watchUrl": "https://www.youtube.com/watch?v=tWf_3XByOUg",
+      "thumbnailUrl": "https://i.ytimg.com/vi/tWf_3XByOUg/maxresdefault.jpg",
+      "fallbackThumbnailUrl": "https://i1.ytimg.com/vi/tWf_3XByOUg/hqdefault.jpg",
+      "channelTitle": "GHOST_J",
+      "category": "Development"
+    },
+    {
+      "id": "5yPnICo_os4",
+      "title": "Faster BeamNG JBeam Editing: JBeam.editor Beta v0.3 Showcase",
+      "publishedAt": "2026-11-25T18:13:37.000Z",
+      "publishedTimestamp": 1795630417000,
+      "viewCount": 1410,
+      "watchUrl": "https://www.youtube.com/watch?v=5yPnICo_os4",
+      "thumbnailUrl": "https://i.ytimg.com/vi/5yPnICo_os4/maxresdefault.jpg",
+      "fallbackThumbnailUrl": "https://i2.ytimg.com/vi/5yPnICo_os4/hqdefault.jpg",
+      "channelTitle": "GHOST_J",
+      "category": "Showcases"
+    },
+    {
+      "id": "mlEUdA4MwD4",
+      "title": "JBeam.editor v0.2 Beta – Improved 3D Visualization, Mechanical Detection & More",
+      "publishedAt": "2026-11-19T08:46:49.000Z",
+      "publishedTimestamp": 1795078009000,
+      "viewCount": 110,
+      "watchUrl": "https://www.youtube.com/watch?v=mlEUdA4MwD4",
+      "thumbnailUrl": "https://i.ytimg.com/vi/mlEUdA4MwD4/maxresdefault.jpg",
+      "fallbackThumbnailUrl": "https://i2.ytimg.com/vi/mlEUdA4MwD4/hqdefault.jpg",
+      "channelTitle": "GHOST_J",
+      "category": "Development"
+    },
+    {
+      "id": "0QHGm84K3cQ",
+      "title": "Introducing JBeam.editor - The Modern Way to Mod BeamNG.drive Vehicles!",
+      "publishedAt": "2026-11-15T11:52:16.000Z",
+      "publishedTimestamp": 1794743536000,
+      "viewCount": 873,
+      "watchUrl": "https://www.youtube.com/watch?v=0QHGm84K3cQ",
+      "thumbnailUrl": "https://i.ytimg.com/vi/0QHGm84K3cQ/maxresdefault.jpg",
+      "fallbackThumbnailUrl": "https://i1.ytimg.com/vi/0QHGm84K3cQ/hqdefault.jpg",
+      "channelTitle": "GHOST_J",
+      "category": "Showcases"
+    }
+  ],
+  "channelTitle": "GHOST_J",
+  "channelUrl": "https://www.youtube.com/@GHOST_J005",
+  "source": "live",
+  "fetchedAt": "2026-12-23T09:23:18.775Z"
+}

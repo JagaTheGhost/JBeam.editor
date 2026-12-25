@@ -29,6 +29,9 @@ const CHANNEL_ID_RE = /^UC[a-zA-Z0-9_-]{22}$/;
 const CACHE_PATH = fileURLToPath(
   new URL('../../node_modules/.cache/jbeam-youtube.json', import.meta.url)
 );
+const FALLBACK_CACHE_PATH = fileURLToPath(
+  new URL('../data/youtube-cache.json', import.meta.url)
+);
 
 export function decodeXmlEntities(input: string): string {
   return input
@@ -178,20 +181,23 @@ async function resolveChannelId(): Promise<string | null> {
 }
 
 function readCache(): YouTubeFeedResult | null {
-  try {
-    if (!fs.existsSync(CACHE_PATH)) return null;
-    const parsed = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8'));
-    if (!Array.isArray(parsed?.videos)) return null;
-    return {
-      videos: parsed.videos,
-      channelTitle: parsed.channelTitle || YOUTUBE_CONFIG.channelHandle,
-      channelUrl: YOUTUBE_CONFIG.channelUrl,
-      source: 'cache',
-      fetchedAt: parsed.fetchedAt ?? null,
-    };
-  } catch {
-    return null;
+  for (const candidate of [CACHE_PATH, FALLBACK_CACHE_PATH]) {
+    try {
+      if (!fs.existsSync(candidate)) continue;
+      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+      if (!Array.isArray(parsed?.videos) || parsed.videos.length === 0) continue;
+      return {
+        videos: parsed.videos,
+        channelTitle: parsed.channelTitle || YOUTUBE_CONFIG.channelHandle,
+        channelUrl: YOUTUBE_CONFIG.channelUrl,
+        source: 'cache',
+        fetchedAt: parsed.fetchedAt ?? null,
+      };
+    } catch {
+      // Try next cache candidate
+    }
   }
+  return null;
 }
 
 function writeCache(result: YouTubeFeedResult): void {
