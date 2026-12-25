@@ -4,7 +4,6 @@ import FeaturedVideoPlayer from '../components/FeaturedVideoPlayer';
 import VideosExplorer from '../components/VideosExplorer';
 import { YOUTUBE_CONFIG } from '../config/youtube';
 import { formatVideoDate, getChannelVideos } from '../lib/youtube';
-import { withBase } from '../config/paths';
 
 const feed = await getChannelVideos();
 
@@ -51,7 +50,7 @@ const topViewedVideos = videosWithDates
           class="group relative inline-flex items-center justify-center w-10 h-10 bg-transparent transition-transform duration-150 active:scale-90 data-[clicked=true]:scale-95 shrink-0"
         >
           <img
-            src={withBase('/images/icons/youtube.png')}
+            src="/images/icons/youtube.png"
             alt=""
             width="28"
             height="28"
@@ -59,7 +58,7 @@ const topViewedVideos = videosWithDates
             aria-hidden="true"
           />
           <img
-            src={withBase('/images/icons/youtube-color.png')}
+            src="/images/icons/youtube-color.png"
             alt=""
             width="28"
             height="28"

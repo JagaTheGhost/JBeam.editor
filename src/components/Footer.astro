@@ -1,15 +1,14 @@
 ---
 import { FOOTER_COLUMNS, FOOTER_COMMUNITY_ICONS, SITE } from "../config/site";
-import { withBase } from "../config/paths";
 ---
 
 <footer class="mt-auto bg-[#141619] text-[#a4b0c0]">
   <div class="jb-container py-12">
     <div class="grid grid-cols-1 gap-10 md:grid-cols-12">
       <div class="md:col-span-4 space-y-3">
-        <a href={withBase('/')} class="inline-flex items-center gap-2.5 text-[#e6ecf4]">
+        <a href="/" class="inline-flex items-center gap-2.5 text-[#e6ecf4]">
           <img
-            src={withBase('/images/logo-128.png')}
+            src="/images/logo-128.png"
             alt=""
             width="24"
             height="24"
@@ -38,7 +37,7 @@ import { withBase } from "../config/paths";
               {col.links.map((item) => (
                 <li>
                   <a
-                    href={item.external ? item.href : withBase(item.href)}
+                    href={item.href}
                     {...(item.external
                       ? { target: "_blank", rel: "noopener noreferrer" }
                       : {})}
@@ -46,7 +45,7 @@ import { withBase } from "../config/paths";
                   >
                     {item.icon && (
                       <img
-                        src={withBase(item.icon)}
+                        src={item.icon}
                         alt=""
                         width="14"
                         height="14"
@@ -69,7 +68,7 @@ import { withBase } from "../config/paths";
       <div class="space-y-1.5">
         <p class="inline-flex items-center gap-1.5">
           <img
-            src={withBase('/images/icons/copyright.png')}
+            src="/images/icons/copyright.png"
             alt=""
             width="13"
             height="13"
@@ -104,7 +103,7 @@ import { withBase } from "../config/paths";
       >
         {FOOTER_COMMUNITY_ICONS.map((item) => (
           <a
-            href={item.external ? item.href : withBase(item.href)}
+            href={item.href}
             {...(item.external
               ? { target: "_blank", rel: "noopener noreferrer" }
               : {})}
@@ -114,7 +113,7 @@ import { withBase } from "../config/paths";
             class="group relative inline-flex items-center justify-center w-9 h-9 bg-transparent transition-transform duration-150 active:scale-90 data-[clicked=true]:scale-95"
           >
             <img
-              src={withBase(item.icon)}
+              src={item.icon}
               alt=""
               width="24"
               height="24"
@@ -123,7 +122,7 @@ import { withBase } from "../config/paths";
               aria-hidden="true"
             />
             <img
-              src={withBase(item.colorIcon)}
+              src={item.colorIcon}
               alt=""
               width="24"
               height="24"

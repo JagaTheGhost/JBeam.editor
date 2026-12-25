@@ -9,7 +9,6 @@ import HeroStats from '../components/HeroStats';
 import { EXTERNAL_LINKS } from '../config/site';
 import { YOUTUBE_CONFIG } from '../config/youtube';
 import { formatVideoDate, getChannelVideos } from '../lib/youtube';
-import { withBase } from '../config/paths';
 
 const feed = await getChannelVideos();
 const latestVideos = feed.videos.slice(0, YOUTUBE_CONFIG.homepageCount);
@@ -82,11 +81,11 @@ const showcases = [
 
           <div class="mt-8 flex flex-wrap items-center gap-3">
             <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="lg">
-              <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
+              <img src="/images/icons/microsoft-store.png" alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
               <span>Get it from Microsoft Store</span>
             </Button>
             <Button href="/docs" variant="secondary" size="lg">
-              <img src={withBase('/images/icons/document.png')} alt="" width="16" height="16" class="w-4 h-4 opacity-85" aria-hidden="true" />
+              <img src="/images/icons/document.png" alt="" width="16" height="16" class="w-4 h-4 opacity-85" aria-hidden="true" />
               <span>Read Documentation</span>
             </Button>
           </div>
@@ -164,7 +163,7 @@ const showcases = [
         />
         <div class="shrink-0">
           <Button href="/videos" variant="secondary" size="md">
-            <img src={withBase('/images/icons/youtube.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
+            <img src="/images/icons/youtube.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
             <span>View All Videos &rarr;</span>
           </Button>
         </div>
@@ -257,16 +256,16 @@ const showcases = [
 
         <div class="lg:col-span-5 flex flex-col gap-3 w-full max-w-md lg:max-w-none lg:ml-auto">
           <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="lg" class="w-full justify-center">
-            <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4" aria-hidden="true" />
+            <img src="/images/icons/microsoft-store.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4" aria-hidden="true" />
             <span>Get it from Microsoft Store</span>
           </Button>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Button href="/download" variant="secondary" size="lg" class="w-full justify-center">
-              <img src={withBase('/images/icons/install.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
+              <img src="/images/icons/install.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
               <span>Install Guide</span>
             </Button>
             <Button href="/community" variant="secondary" size="lg" class="w-full justify-center">
-              <img src={withBase('/images/icons/community.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-80" aria-hidden="true" />
+              <img src="/images/icons/community.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-80" aria-hidden="true" />
               <span>Community &rarr;</span>
             </Button>
           </div>

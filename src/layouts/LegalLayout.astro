@@ -1,7 +1,6 @@
 ---
 import BaseLayout from './BaseLayout.astro';
 import Button from '../components/Button.astro';
-import { stripBase, withBase } from '../config/paths';
 
 interface Props {
   title: string;
@@ -19,7 +18,7 @@ const {
   effectiveDate = 'December 22, 2026',
 } = Astro.props;
 
-const currentPath = stripBase(Astro.url.pathname);
+const currentPath = Astro.url.pathname;
 
 const legalNav = [
   { label: 'Privacy Policy', href: '/legal/privacy-policy' },
@@ -46,7 +45,7 @@ const legalNav = [
         </p>
         <div class="flex flex-wrap items-center gap-3 pt-1">
           <Button href={githubUrl} external variant="secondary" size="sm">
-            <img src={withBase('/images/icons/github.png')} alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-85" aria-hidden="true" />
+            <img src="/images/icons/github.png" alt="" width="14" height="14" class="w-3.5 h-3.5 opacity-85" aria-hidden="true" />
             <span>View {githubLabel} on GitHub &rarr;</span>
           </Button>
           <span class="font-mono text-xs text-[#7b8798]">
@@ -62,7 +61,7 @@ const legalNav = [
               currentPath === item.href || currentPath === `${item.href}/`;
             return (
               <a
-                href={withBase(item.href)}
+                href={item.href}
                 aria-current={active ? 'page' : undefined}
                 class={`px-3 py-1.5 rounded-[4px] font-mono text-xs transition-colors ${
                   active

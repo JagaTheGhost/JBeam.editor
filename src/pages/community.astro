@@ -5,7 +5,6 @@ import SectionHeader from '../components/SectionHeader.astro';
 import HeroStats from '../components/HeroStats';
 import { EXTERNAL_LINKS, FOOTER_COMMUNITY_ICONS } from '../config/site';
 import { getAnnouncements, getContributors } from '../lib/discussions';
-import { withBase } from '../config/paths';
 
 const [announcements, contributors] = await Promise.all([
   getAnnouncements(),
@@ -58,14 +57,14 @@ const participationWays = [
 
           <div class="mt-6 flex flex-wrap items-center gap-3">
             <Button href={EXTERNAL_LINKS.github} external variant="primary" size="md">
-              <img src={withBase('/images/icons/github.png')} alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
+              <img src="/images/icons/github.png" alt="" width="16" height="16" class="w-4 h-4" aria-hidden="true" />
               <span>Contribute on GitHub</span>
             </Button>
             <Button href={EXTERNAL_LINKS.githubDiscussions} external variant="secondary" size="md">
               <span>GitHub Discussions</span>
             </Button>
             <Button href={EXTERNAL_LINKS.githubIssues} external variant="ghost" size="md">
-              <img src={withBase('/images/icons/issue.png')} alt="" width="15" height="15" class="w-4 h-4 opacity-80" aria-hidden="true" />
+              <img src="/images/icons/issue.png" alt="" width="15" height="15" class="w-4 h-4 opacity-80" aria-hidden="true" />
               <span>Report an Issue &rarr;</span>
             </Button>
           </div>
@@ -91,7 +90,7 @@ const participationWays = [
                     class="group relative inline-flex items-center justify-center w-9 h-9 bg-transparent transition-transform duration-150 active:scale-90 data-[clicked=true]:scale-95"
                   >
                     <img
-                      src={withBase(item.icon)}
+                      src={item.icon}
                       alt=""
                       width="24"
                       height="24"
@@ -99,7 +98,7 @@ const participationWays = [
                       aria-hidden="true"
                     />
                     <img
-                      src={withBase(item.colorIcon)}
+                      src={item.colorIcon}
                       alt=""
                       width="24"
                       height="24"
@@ -360,7 +359,7 @@ npm run build --prefix jbeam-studio</code></pre>
 
         <div class="pt-2">
           <Button href={EXTERNAL_LINKS.githubIssues} external variant="secondary" size="md" class="w-full justify-center">
-            <img src={withBase('/images/icons/issue.png')} alt="" width="15" height="15" class="w-4 h-4 opacity-85" aria-hidden="true" />
+            <img src="/images/icons/issue.png" alt="" width="15" height="15" class="w-4 h-4 opacity-85" aria-hidden="true" />
             <span>Choose an Issue Template &rarr;</span>
           </Button>
         </div>

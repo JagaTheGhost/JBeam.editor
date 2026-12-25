@@ -1,6 +1,4 @@
 ---
-import { withBase } from '../config/paths';
-
 interface Props {
   src: string;
   alt: string;
@@ -18,7 +16,7 @@ const { src, alt, caption, priority = false, class: className = '' } = Astro.pro
 >
   <div class="bg-[#111317]">
     <img
-      src={withBase(src)}
+      src={src}
       alt={alt}
       loading={priority ? 'eager' : 'lazy'}
       decoding={priority ? 'sync' : 'async'}

@@ -3,7 +3,6 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Button from '../components/Button.astro';
 import FeatureShowcaseRow from '../components/FeatureShowcaseRow.astro';
 import { EXTERNAL_LINKS } from '../config/site';
-import { withBase } from '../config/paths';
 
 const features = [
   {
@@ -186,15 +185,15 @@ const features = [
       </div>
       <div class="flex flex-wrap gap-3">
         <Button href={EXTERNAL_LINKS.microsoftStore} external variant="primary" size="md">
-          <img src={withBase('/images/icons/microsoft-store.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4" aria-hidden="true" />
+          <img src="/images/icons/microsoft-store.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4" aria-hidden="true" />
           <span>Get it from Microsoft Store</span>
         </Button>
         <Button href="/download" variant="secondary" size="md">
-          <img src={withBase('/images/icons/install.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
+          <img src="/images/icons/install.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-85" aria-hidden="true" />
           <span>Install Guide</span>
         </Button>
         <Button href="/docs" variant="ghost" size="md">
-          <img src={withBase('/images/icons/document.png')} alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-80" aria-hidden="true" />
+          <img src="/images/icons/document.png" alt="" width="16" height="16" loading="lazy" class="w-4 h-4 opacity-80" aria-hidden="true" />
           <span>Read Documentation</span>
         </Button>
       </div>

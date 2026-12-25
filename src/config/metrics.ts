@@ -6,7 +6,7 @@
  * homepage Downloads statistic; the count-up animation parses its numeric prefix.
  */
 export const PROJECT_METRICS = {
-  monthlyDownloads: '150+',
+  monthlyDownloads: '200+',
   monthlyDownloadsLabel: 'Downloads last month',
 } as const;
 
