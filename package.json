@@ -6,6 +6,7 @@
   "description": "Official website for JBeam.editor — an open-source BeamNG.drive vehicle modding and JBeam development environment.",
   "scripts": {
     "dev": "astro dev",
+    "check": "astro check",
     "build": "astro check && astro build",
     "preview": "astro preview",
     "astro": "astro"
