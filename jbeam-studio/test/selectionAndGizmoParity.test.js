@@ -36,10 +36,10 @@ export async function runSelectionAndGizmoTests() {
     const nodesGroup = buildNodesGroup(testNodes, 'fr1r', 'type', null, ['fr1r']);
     const selectedMesh = nodesGroup.children.find((c) => c.userData?.id === 'fr1r');
     assert.ok(selectedMesh, 'Selected node mesh must exist in nodes group');
-    assert.strictEqual(selectedMesh.scale.x, 1.5, 'Selected node sphere must be scaled 1.5x');
+    assert.strictEqual(selectedMesh.scale.x, 1.22, 'Selected node sphere must be scaled 1.22x');
     assert.strictEqual(
       selectedMesh.material.color.getHex(),
-      0xffeb3b,
+      0xfef08a,
       'Selected node material must be gold/yellow selection color'
     );
     console.log('✓ Test 1: Single node selection visual highlight passed.');
@@ -52,10 +52,10 @@ export async function runSelectionAndGizmoTests() {
     for (const nid of multiIds) {
       const mesh = nodesGroup.children.find((c) => c.userData?.id === nid);
       assert.ok(mesh, `Multi-selected node "${nid}" mesh must exist`);
-      assert.strictEqual(mesh.scale.x, 1.5, `Multi-selected node "${nid}" must be scaled 1.5x`);
+      assert.strictEqual(mesh.scale.x, 1.22, `Multi-selected node "${nid}" must be scaled 1.22x`);
       assert.strictEqual(
         mesh.material.color.getHex(),
-        0xffeb3b,
+        0xfef08a,
         `Multi-selected node "${nid}" must be yellow`
       );
     }

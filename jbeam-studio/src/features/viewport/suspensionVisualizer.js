@@ -29,18 +29,67 @@ const SLIDENODE_COLLAR_COLOR = KINEMATIC_COLORS.SLIDENODE_CARRIAGE;
 const SLIDENODE_SELECTED_COLOR = KINEMATIC_COLORS.SELECTED;
 
 /**
- * Helper to create a 3D cylindrical segment between two Vector3 points.
+ * Helper to create a crisp 2D line segment between two Vector3 points.
  */
-function createCylinderSegment(pA, pB, radiusTop, radiusBottom, radialSegments, material) {
-  const dir = new THREE.Vector3().subVectors(pB, pA);
-  const len = dir.length();
-  if (len <= 0.0005) return null;
-  const geom = new THREE.CylinderGeometry(radiusTop, radiusBottom, len, radialSegments);
-  geom.translate(0, len / 2, 0);
-  const mesh = new THREE.Mesh(geom, material);
-  mesh.position.copy(pA);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-  return mesh;
+function create2DSegment(pA, pB, colorHex, opacity = 1.0, dashed = false) {
+  if (pA.distanceToSquared(pB) <= 1e-6) return null;
+  const geom = new THREE.BufferGeometry().setFromPoints([pA, pB]);
+  const mat = dashed
+    ? new THREE.LineDashedMaterial({
+        color: colorHex,
+        dashSize: 0.035,
+        gapSize: 0.02,
+        transparent: true,
+        opacity
+      })
+    : new THREE.LineBasicMaterial({
+        color: colorHex,
+        transparent: opacity < 1,
+        opacity
+      });
+  const line = new THREE.Line(geom, mat);
+  if (dashed) line.computeLineDistances();
+  return line;
+}
+
+/**
+ * Helper to create a crisp 2D ring (LineLoop) centered at `center` perpendicular to `normal`.
+ */
+function create2DRing(center, normal, radius, colorHex, opacity = 0.9, segments = 24) {
+  const pts = [];
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+  }
+  const geom = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({
+    color: colorHex,
+    transparent: opacity < 1,
+    opacity
+  });
+  const loop = new THREE.LineLoop(geom, mat);
+  loop.position.copy(center);
+  if (normal && normal.lengthSq() > 1e-6) {
+    loop.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal.clone().normalize());
+  }
+  return loop;
+}
+
+/**
+ * Helper to create a flat 2D diamond marker around `center`.
+ */
+function create2DDiamondMarker(center, radius, colorHex, opacity = 0.95) {
+  const pts = [
+    new THREE.Vector3(0, radius, 0),
+    new THREE.Vector3(radius, 0, 0),
+    new THREE.Vector3(0, -radius, 0),
+    new THREE.Vector3(-radius, 0, 0)
+  ];
+  const geom = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: opacity < 1, opacity });
+  const loop = new THREE.LineLoop(geom, mat);
+  loop.position.copy(center);
+  return loop;
 }
 
 /**
@@ -160,46 +209,14 @@ export function buildTorsionBarsGroup(torsionBars, nodesDict, options = {}) {
 
     if (axisLength > 0.001) {
       const midPoint = new THREE.Vector3().addVectors(p2, p3).multiplyScalar(0.5);
-      const axisMat = new THREE.MeshStandardMaterial({
-        color: axisColor,
-        roughness: 0.3,
-        metalness: 0.8,
-        emissive: isSelected ? 0x665500 : 0x093b35,
-        emissiveIntensity: 0.55
-      });
+      const axisLine = create2DSegment(p2, p3, axisColor, 0.95);
+      if (axisLine) {
+        axisLine.userData = tbUserData;
+        group.add(axisLine);
 
-      const axisMesh = createCylinderSegment(p2, p3, 0.017, 0.017, 14, axisMat);
-      if (axisMesh) {
-        axisMesh.castShadow = true;
-        axisMesh.receiveShadow = true;
-        axisMesh.userData = tbUserData;
-        group.add(axisMesh);
-
-        // Opposing double-arc torque twist indicator at midpoint
-        const arcGeom1 = new THREE.TorusGeometry(0.042, 0.0065, 8, 20, Math.PI * 0.78);
-        const arcGeom2 = new THREE.TorusGeometry(0.042, 0.0065, 8, 20, Math.PI * 0.78);
-        const ringMat = new THREE.MeshStandardMaterial({
-          color: clampColor,
-          roughness: 0.25,
-          metalness: 0.85,
-          emissive: axisColor,
-          emissiveIntensity: 0.35
-        });
-
-        const ring1 = new THREE.Mesh(arcGeom1, ringMat);
-        ring1.position.copy(midPoint);
-        ring1.quaternion.copy(axisMesh.quaternion);
-        ring1.rotateX(Math.PI / 2);
-        ring1.userData = tbUserData;
-        group.add(ring1);
-
-        const ring2 = new THREE.Mesh(arcGeom2, ringMat);
-        ring2.position.copy(midPoint);
-        ring2.quaternion.copy(axisMesh.quaternion);
-        ring2.rotateX(Math.PI / 2);
-        ring2.rotateZ(Math.PI);
-        ring2.userData = tbUserData;
-        group.add(ring2);
+        const torqueRing = create2DRing(midPoint, axisDir, 0.045, clampColor, 0.85, 24);
+        torqueRing.userData = tbUserData;
+        group.add(torqueRing);
       }
 
       // Billboard badge
@@ -217,70 +234,30 @@ export function buildTorsionBarsGroup(torsionBars, nodesDict, options = {}) {
       }
     }
 
-    // 2. 3D Tapered Tubular Lever Arms (id2 -> id1 and id3 -> id4) + End-Link Ball Joints
-    const armMat = new THREE.MeshStandardMaterial({
-      color: armColor,
-      roughness: 0.32,
-      metalness: 0.75,
-      emissive: isSelected ? 0x665500 : 0x062e29,
-      emissiveIntensity: 0.4
-    });
-
-    const arm1Mesh = createCylinderSegment(p2, p1, 0.013, 0.009, 10, armMat);
-    if (arm1Mesh) {
-      arm1Mesh.userData = tbUserData;
-      group.add(arm1Mesh);
+    // 2. Crisp 2D Lever Arms (id2 -> id1 and id3 -> id4) + 2D Joint Diamonds
+    const arm1 = create2DSegment(p2, p1, armColor, 0.92);
+    if (arm1) {
+      arm1.userData = tbUserData;
+      group.add(arm1);
+    }
+    const arm2 = create2DSegment(p3, p4, armColor, 0.92);
+    if (arm2) {
+      arm2.userData = tbUserData;
+      group.add(arm2);
     }
 
-    const arm2Mesh = createCylinderSegment(p3, p4, 0.013, 0.009, 10, armMat);
-    if (arm2Mesh) {
-      arm2Mesh.userData = tbUserData;
-      group.add(arm2Mesh);
+    for (const endPos of [p1, p4]) {
+      const jm = create2DDiamondMarker(endPos, 0.022, clampColor, 0.9);
+      jm.userData = tbUserData;
+      group.add(jm);
     }
 
-    // End-link ball joints at id1 and id4
-    const endJointGeom = new THREE.SphereGeometry(0.016, 10, 10);
-    const clampMat = new THREE.MeshStandardMaterial({
-      color: clampColor,
-      roughness: 0.25,
-      metalness: 0.9
-    });
-    const j1 = new THREE.Mesh(endJointGeom, clampMat);
-    j1.position.copy(p1);
-    j1.userData = tbUserData;
-    group.add(j1);
-
-    const j4 = new THREE.Mesh(endJointGeom, clampMat);
-    j4.position.copy(p4);
-    j4.userData = tbUserData;
-    group.add(j4);
-
-    // 3. Stepped Bushing Clamp Collars at pivots id2 and id3
+    // 3. 2D Pivot Rings at id2 and id3
     const axisNorm = axisLength > 0.001 ? axisDir.clone().normalize() : new THREE.Vector3(1, 0, 0);
-    const collarQuat = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      axisNorm
-    );
-    const bushingGeom = new THREE.CylinderGeometry(0.025, 0.025, 0.032, 12);
-    const bushingMat = new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      roughness: 0.75,
-      metalness: 0.25
-    });
-    const bandGeom = new THREE.CylinderGeometry(0.028, 0.028, 0.012, 12);
-
     for (const pivotPos of [p2, p3]) {
-      const bushing = new THREE.Mesh(bushingGeom, bushingMat);
-      bushing.position.copy(pivotPos);
-      bushing.quaternion.copy(collarQuat);
-      bushing.userData = tbUserData;
-      group.add(bushing);
-
-      const clampBand = new THREE.Mesh(bandGeom, clampMat);
-      clampBand.position.copy(pivotPos);
-      clampBand.quaternion.copy(collarQuat);
-      clampBand.userData = tbUserData;
-      group.add(clampBand);
+      const pRing = create2DRing(pivotPos, axisNorm, 0.028, clampColor, 0.88, 16);
+      pRing.userData = tbUserData;
+      group.add(pRing);
     }
   }
 
@@ -334,70 +311,52 @@ export function buildSlideNodesGroup(rails, slideNodes, nodesDict, options = {})
       const isSelected = selectedTarget && railName === selectedTarget;
       const railColor = isSelected ? SLIDENODE_SELECTED_COLOR : RAIL_PATH_COLOR;
 
-      // 4-sided chamfered square guide track (visually distinct from round |HYDRO cylinders)
-      const tubeGeom = new THREE.TubeGeometry(
-        curve,
-        Math.max(railPoints.length * 8, 12),
-        0.013,
-        4,
-        Boolean(rail.looped)
-      );
-      const tubeMat = new THREE.MeshStandardMaterial({
+      // Crisp 2D polyline guide track (replaces heavy 3D TubeGeometry)
+      const curvePts = curve.getPoints(Math.max(railPoints.length * 8, 12));
+      const railGeom = new THREE.BufferGeometry().setFromPoints(curvePts);
+      const railMat = new THREE.LineBasicMaterial({
         color: railColor,
-        roughness: 0.28,
-        metalness: 0.85,
-        flatShading: true,
-        emissive: isSelected ? 0x665500 : 0x0b2545,
-        emissiveIntensity: 0.45
+        transparent: true,
+        opacity: isSelected ? 1.0 : 0.92
       });
-
-      const tubeMesh = new THREE.Mesh(tubeGeom, tubeMat);
-      tubeMesh.userData = {
+      const railUserData = {
         type: 'rail',
         rail,
         railName,
         selectable: true
       };
-      group.add(tubeMesh);
+      const railLine = rail.looped
+        ? new THREE.LineLoop(railGeom, railMat)
+        : new THREE.Line(railGeom, railMat);
+      railLine.userData = railUserData;
+      group.add(railLine);
 
-      // Waypoint diamond markers at intermediate rail link nodes
+      // 2D diamond waypoint markers at intermediate rail link nodes
       if (railPoints.length > 2) {
-        const waypointGeom = new THREE.OctahedronGeometry(0.017, 0);
-        const waypointMat = new THREE.MeshStandardMaterial({
-          color: RAIL_CAP_COLOR,
-          metalness: 0.8,
-          roughness: 0.25
-        });
         const endIdx = rail.looped ? railPoints.length : railPoints.length - 1;
         for (let idx = rail.looped ? 0 : 1; idx < endIdx; idx++) {
-          const wp = new THREE.Mesh(waypointGeom, waypointMat);
-          wp.position.copy(railPoints[idx]);
-          wp.userData = tubeMesh.userData;
+          const wp = create2DDiamondMarker(railPoints[idx], 0.022, RAIL_CAP_COLOR, 0.9);
+          wp.userData = railUserData;
           group.add(wp);
         }
       }
 
-      // Perpendicular hex/disc end-stop flanges (if capped and not looped)
+      // 2D perpendicular end-stop rings (if capped and not looped)
       if (rail.capped !== false && !rail.looped) {
-        const flangeGeom = new THREE.CylinderGeometry(0.025, 0.025, 0.012, 6);
-        const capMat = new THREE.MeshStandardMaterial({
-          color: isSelected ? SLIDENODE_SELECTED_COLOR : RAIL_CAP_COLOR,
-          metalness: 0.9,
-          roughness: 0.2
-        });
-
-        const startTangent = curve.getTangent(0).normalize();
-        const startCap = new THREE.Mesh(flangeGeom, capMat);
-        startCap.position.copy(railPoints[0]);
-        startCap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), startTangent);
-        startCap.userData = tubeMesh.userData;
+        const capColor = isSelected ? SLIDENODE_SELECTED_COLOR : RAIL_CAP_COLOR;
+        const startCap = create2DRing(railPoints[0], curve.getTangent(0), 0.028, capColor, 0.9, 16);
+        startCap.userData = railUserData;
         group.add(startCap);
 
-        const endTangent = curve.getTangent(1).normalize();
-        const endCap = new THREE.Mesh(flangeGeom, capMat);
-        endCap.position.copy(railPoints[railPoints.length - 1]);
-        endCap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), endTangent);
-        endCap.userData = tubeMesh.userData;
+        const endCap = create2DRing(
+          railPoints[railPoints.length - 1],
+          curve.getTangent(1),
+          0.028,
+          capColor,
+          0.9,
+          16
+        );
+        endCap.userData = railUserData;
         group.add(endCap);
       }
     }
@@ -450,71 +409,28 @@ export function buildSlideNodesGroup(rails, slideNodes, nodesDict, options = {})
         selectable: true
       };
 
-      // Rail-aligned chamfered linear-bearing carriage sleeve
-      const carriageGeom = new THREE.CylinderGeometry(0.024, 0.024, 0.044, 6);
-      const collarMat = new THREE.MeshStandardMaterial({
-        color: collarColor,
-        roughness: 0.25,
-        metalness: 0.85,
-        flatShading: true,
-        emissive: isSelected ? 0x665500 : 0x4c1122,
-        emissiveIntensity: 0.5
-      });
+      // Crisp 2D linear-bearing ring + diamond marker (replaces 3D cylinder & cones)
+      const collarRing = create2DRing(pos, tangent, 0.032, collarColor, 0.95, 20);
+      collarRing.userData = snUserData;
+      group.add(collarRing);
 
-      const carriageMesh = new THREE.Mesh(carriageGeom, collarMat);
-      carriageMesh.position.copy(pos);
-      carriageMesh.quaternion.copy(carriageQuat);
-      carriageMesh.userData = snUserData;
-      group.add(carriageMesh);
+      const snMarker = create2DDiamondMarker(pos, 0.024, collarColor, 0.95);
+      snMarker.userData = snUserData;
+      group.add(snMarker);
 
-      // Opposing slide-direction chevrons (+/- along rail axis)
-      const coneGeom = new THREE.ConeGeometry(0.013, 0.018, 6);
-      const coneMat = new THREE.MeshStandardMaterial({
-        color: isSelected ? SLIDENODE_SELECTED_COLOR : 0xfda4af,
-        roughness: 0.25,
-        metalness: 0.85
-      });
-
-      const conePlus = new THREE.Mesh(coneGeom, coneMat);
-      conePlus.position.copy(pos).addScaledVector(tangent, 0.034);
-      conePlus.quaternion.copy(carriageQuat);
-      conePlus.userData = snUserData;
-      group.add(conePlus);
-
-      const coneMinus = new THREE.Mesh(coneGeom, coneMat);
-      coneMinus.position.copy(pos).addScaledVector(tangent, -0.034);
-      coneMinus.quaternion.setFromUnitVectors(upVec, tangent.clone().negate());
-      coneMinus.userData = snUserData;
-      group.add(coneMinus);
-
-      // Dotted alignment tether if SlideNode is offset from its rail curve
+      // 2D dashed alignment tether if SlideNode is offset from its rail curve
       if (closestOnRail && closestOnRail.distanceTo(pos) > 0.015) {
-        const tetherGeom = new THREE.BufferGeometry().setFromPoints([pos, closestOnRail]);
-        const tetherMat = new THREE.LineDashedMaterial({
-          color: collarColor,
-          dashSize: 0.02,
-          gapSize: 0.015,
-          transparent: true,
-          opacity: 0.8
-        });
-        const tetherLine = new THREE.Line(tetherGeom, tetherMat);
-        tetherLine.computeLineDistances();
-        tetherLine.userData = snUserData;
-        group.add(tetherLine);
+        const tetherLine = create2DSegment(pos, closestOnRail, collarColor, 0.85, true);
+        if (tetherLine) {
+          tetherLine.userData = snUserData;
+          group.add(tetherLine);
+        }
       }
 
-      // Tolerance halo if tolerance > 0
+      // 2D tolerance ring if tolerance > 0 (replaces heavy 3D wireframe sphere)
       if (sn.tolerance && sn.tolerance > 0.001) {
-        const tolGeom = new THREE.SphereGeometry(sn.tolerance, 12, 12);
-        const tolMat = new THREE.MeshBasicMaterial({
-          color: collarColor,
-          wireframe: true,
-          transparent: true,
-          opacity: isSelected ? 0.45 : 0.25
-        });
-        const tolMesh = new THREE.Mesh(tolGeom, tolMat);
-        tolMesh.position.copy(pos);
-        group.add(tolMesh);
+        const tolRing = create2DRing(pos, tangent, sn.tolerance, collarColor, isSelected ? 0.65 : 0.35, 24);
+        group.add(tolRing);
       }
     }
   }

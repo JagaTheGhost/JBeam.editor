@@ -9,7 +9,7 @@ import {
   insertRowsIntoSectionLossless,
   deleteRowFromSectionLossless
 } from '../jbeam/astUpdater.js';
-import { triggerRow, triggerLinkRows, bulbSlotRow } from '../jbeam/systemPlacers.js';
+import { triggerRow, triggerLinkRows, bulbSlotRow, needsActionsEnabled } from '../jbeam/systemPlacers.js';
 
 function fmtN(n, dec = 4) {
   const num = Number(n);
@@ -70,6 +70,19 @@ export function insertTriggerLossless(sourceText, partName, triggerDef) {
       );
       if (!linkRes.error && linkRes.updatedText) {
         res = linkRes;
+      }
+    }
+    const actRowStr = `[${JSON.stringify(triggerDef.action)}]`;
+    if (needsActionsEnabled(triggerDef.action) && !res.updatedText.includes(actRowStr)) {
+      const actRes = insertRowsIntoSectionLossless(
+        res.updatedText,
+        partName,
+        'actionsEnabled',
+        [actRowStr],
+        '["id"]'
+      );
+      if (!actRes.error && actRes.updatedText) {
+        res = actRes;
       }
     }
   }
@@ -163,6 +176,78 @@ export function insertCameraLossless(sourceText, partName, camDef) {
 }
 
 /**
+ * Inserts a new mirror row into `mirrors`.
+ */
+export function insertMirrorLossless(sourceText, partName, mirrorDef) {
+  const mesh = String(mirrorDef?.mesh || '').trim();
+  if (!sourceText || !partName || !mesh) {
+    return { updatedText: sourceText, error: 'Missing mirror mesh name or part' };
+  }
+  const idRef = String(mirrorDef?.idRef || 'main').trim() || 'main';
+  const idX = String(mirrorDef?.idX || idRef).trim() || idRef;
+  const idY = String(mirrorDef?.idY || idRef).trim() || idRef;
+  const t = mirrorDef?.refBaseTranslation || [0, 0, 0];
+  const r = mirrorDef?.baseRotationGlobal || [0, 0, 0];
+  const rowStr =
+    `[${JSON.stringify(mesh)}, ${JSON.stringify(idRef)}, ${JSON.stringify(idX)}, ${JSON.stringify(idY)}, ` +
+    `{"refBaseTranslation":${fmtVecObj(t, 4)}, "baseRotationGlobal":${fmtVecObj(r, 2)}}]`;
+
+  return insertRowsIntoSectionLossless(
+    sourceText,
+    partName,
+    'mirrors',
+    [rowStr],
+    '["mesh", "idRef:", "idX:", "idY:", "options"]'
+  );
+}
+
+/**
+ * Inserts a new GlowMap entry into `glowMap` dictionary of a JBeam part.
+ */
+export function insertGlowMapLossless(sourceText, partName, glowDef) {
+  const materialKey = String(glowDef?.materialKey || '').trim();
+  if (!sourceText || !partName || !materialKey) {
+    return { updatedText: sourceText, error: 'Missing GlowMap material key or part' };
+  }
+  const fnVal = String(glowDef?.simpleFunction || 'lowhighbeam').trim() || 'lowhighbeam';
+  const entryObj = {
+    simpleFunction: fnVal,
+    off: String(glowDef?.off ?? ''),
+    on: String(glowDef?.on ?? ''),
+    on_intense: String(glowDef?.on_intense ?? '')
+  };
+  const entryStr = `${JSON.stringify(materialKey)}: ${JSON.stringify(entryObj)}`;
+
+  // Check if glowMap section already exists in this part
+  const partRe = new RegExp(`(["']${partName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']\\s*:\\s*\\{)`, 'i');
+  const partMatch = partRe.exec(sourceText);
+  if (!partMatch) {
+    return { updatedText: sourceText, error: `Part "${partName}" not found in source` };
+  }
+
+  const afterPart = sourceText.slice(partMatch.index + partMatch[0].length);
+  const gmRe = /("glowMap"\s*:\s*\{)/;
+  const gmMatch = gmRe.exec(afterPart);
+  if (gmMatch) {
+    const insertAt = partMatch.index + partMatch[0].length + gmMatch.index + gmMatch[0].length;
+    const rest = sourceText.slice(insertAt).trimStart();
+    const needsComma = !rest.startsWith('}');
+    const updatedText =
+      sourceText.slice(0, insertAt) +
+      `\n        ${entryStr}${needsComma ? ',' : ''}` +
+      sourceText.slice(insertAt);
+    return { updatedText, error: null };
+  }
+
+  const insertAt = partMatch.index + partMatch[0].length;
+  const updatedText =
+    sourceText.slice(0, insertAt) +
+    `\n    "glowMap": {\n        ${entryStr}\n    },` +
+    sourceText.slice(insertAt);
+  return { updatedText, error: null };
+}
+
+/**
  * Replaces a top-level element inside a JSON/SJSON array row `[c0, c1, ...]` while preserving formatting.
  */
 function replaceRowArrayCell(slice, colIndex, replacementText) {
@@ -214,19 +299,29 @@ function replaceRowArrayCell(slice, colIndex, replacementText) {
 }
 
 /**
- * Replaces or inserts an `{...}` object literal key inside a single JBeam row/object snippet.
+ * Replaces or inserts any JSON value (string, number, boolean, or single-level {...}) for a key inside a JBeam row/object snippet.
  */
-function upsertObjectKeyInSlice(slice, keyName, objLiteralStr) {
+function upsertAnyValueKeyInSlice(slice, keyName, valueLiteralStr) {
   const escapedKey = keyName.replace('$', '\\$');
-  const re = new RegExp(`("${escapedKey}"\\s*:\\s*)\\{[^}]*\\}`, 'i');
+  const re = new RegExp(
+    `("${escapedKey}"\\s*:\\s*)(?:"(?:[^"\\\\]|\\\\.)*"|\\{[^}]*\\}|true|false|null|[-\\d.eE+]+)`,
+    'i'
+  );
   if (re.test(slice)) {
-    return slice.replace(re, `$1${objLiteralStr}`);
+    return slice.replace(re, `$1${valueLiteralStr}`);
   }
   const optObjClose = /\}(\s*\]?\s*)$/;
   if (optObjClose.test(slice)) {
-    return slice.replace(optObjClose, `, "${keyName}": ${objLiteralStr}}$1`);
+    return slice.replace(optObjClose, `, "${keyName}": ${valueLiteralStr}}$1`);
   }
   return slice;
+}
+
+/**
+ * Replaces or inserts an `{...}` object literal key inside a single JBeam row/object snippet.
+ */
+function upsertObjectKeyInSlice(slice, keyName, objLiteralStr) {
+  return upsertAnyValueKeyInSlice(slice, keyName, objLiteralStr);
 }
 
 /**
@@ -335,6 +430,67 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
       nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeX', String(updates.idX));
     if (updates.idY !== undefined)
       nextSlice = upsertBulbVarInSlice(nextSlice, '$nodeY', String(updates.idY));
+    if (updates.deformGroup !== undefined)
+      nextSlice = upsertBulbVarInSlice(nextSlice, '$deformGroup', String(updates.deformGroup));
+  } else if (item.kind === 'mirror') {
+    if (updates.mesh !== undefined && String(updates.mesh).trim()) {
+      nextSlice = replaceRowArrayCell(nextSlice, 0, JSON.stringify(String(updates.mesh).trim()));
+    }
+    if (updates.idRef !== undefined && String(updates.idRef).trim()) {
+      nextSlice = replaceRowArrayCell(nextSlice, 1, JSON.stringify(String(updates.idRef).trim()));
+    }
+    if (updates.idX !== undefined && String(updates.idX).trim()) {
+      nextSlice = replaceRowArrayCell(nextSlice, 2, JSON.stringify(String(updates.idX).trim()));
+    }
+    if (updates.idY !== undefined && String(updates.idY).trim()) {
+      nextSlice = replaceRowArrayCell(nextSlice, 3, JSON.stringify(String(updates.idY).trim()));
+    }
+    if (updates.refBaseTranslation) {
+      nextSlice = upsertObjectKeyInSlice(
+        nextSlice,
+        'refBaseTranslation',
+        fmtVecObj(updates.refBaseTranslation, 4)
+      );
+    }
+    if (updates.baseRotationGlobal) {
+      nextSlice = upsertObjectKeyInSlice(
+        nextSlice,
+        'baseRotationGlobal',
+        fmtVecObj(updates.baseRotationGlobal, 2)
+      );
+    }
+  } else if (item.kind === 'hydro') {
+    if (updates.inputSource !== undefined)
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'inputSource', String(updates.inputSource));
+    if (updates.inLimit !== undefined && Number.isFinite(Number(updates.inLimit)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'inLimit', Number(updates.inLimit));
+    if (updates.outLimit !== undefined && Number.isFinite(Number(updates.outLimit)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'outLimit', Number(updates.outLimit));
+    if (updates.inRate !== undefined && Number.isFinite(Number(updates.inRate)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'inRate', Number(updates.inRate));
+    if (updates.outRate !== undefined && Number.isFinite(Number(updates.outRate)))
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'outRate', Number(updates.outRate));
+  } else if (item.kind === 'glowMap') {
+    if (updates.off !== undefined) {
+      nextSlice = upsertAnyValueKeyInSlice(nextSlice, 'off', JSON.stringify(String(updates.off)));
+    }
+    if (updates.on !== undefined) {
+      nextSlice = upsertAnyValueKeyInSlice(nextSlice, 'on', JSON.stringify(String(updates.on)));
+    }
+    if (updates.on_intense !== undefined) {
+      nextSlice = upsertAnyValueKeyInSlice(
+        nextSlice,
+        'on_intense',
+        JSON.stringify(String(updates.on_intense))
+      );
+    }
+    if (updates.simpleFunction !== undefined) {
+      nextSlice = upsertAnyValueKeyInSlice(
+        nextSlice,
+        'simpleFunction',
+        JSON.stringify(updates.simpleFunction)
+      );
+    }
   } else if (item.kind === 'camera') {
     if (updates.pos) {
       const m = nextSlice.match(
@@ -528,6 +684,12 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
       nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightInnerAngle', updates.innerAngle);
     if (updates.brightness !== undefined && Number.isFinite(Number(updates.brightness)))
       nextSlice = upsertScalarKeyInSlice(nextSlice, 'lightBrightness', updates.brightness);
+    if (updates.deformGroup !== undefined)
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'deformGroup', String(updates.deformGroup));
+    if (updates.cookieName !== undefined)
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'cookieName', String(updates.cookieName));
+    if (updates.flareName !== undefined)
+      nextSlice = upsertScalarKeyInSlice(nextSlice, 'flareName', String(updates.flareName));
   }
 
   let updatedText =
@@ -566,6 +728,19 @@ export function updateSystemItemInText(sourceText, item, updates = {}) {
           updatedText = insRes.updatedText;
         }
       }
+      const actRowStr = `[${JSON.stringify(cleanAct)}]`;
+      if (needsActionsEnabled(cleanAct) && !updatedText.includes(actRowStr)) {
+        const actRes = insertRowsIntoSectionLossless(
+          updatedText,
+          item.partName,
+          'actionsEnabled',
+          [actRowStr],
+          '["id"]'
+        );
+        if (!actRes.error && actRes.updatedText) {
+          updatedText = actRes.updatedText;
+        }
+      }
     }
   }
 
@@ -585,14 +760,24 @@ export function deleteSystemItemInText(sourceText, item) {
     return { updatedText: sourceText, modified: false, error: 'Range out of bounds' };
   }
 
+  let startLine = sl;
+  let startCol = sc;
+  if (item.kind === 'glowMap' && item.materialKey) {
+    const prefix = lines[sl].slice(0, sc);
+    const keyMatch = prefix.match(/"[^"]+"\s*:\s*$/);
+    if (keyMatch) {
+      startCol = sc - keyMatch[0].length;
+    }
+  }
+
   // Expand through trailing comma and whitespace on same line if whole line is just this row
-  const before = lines[sl].slice(0, sc).trim();
+  const before = lines[startLine].slice(0, startCol).trim();
   let after = lines[el].slice(ec).trim();
   if (after.startsWith(',')) after = after.slice(1).trim();
 
   let updatedText = sourceText;
   if (before === '' && after === '') {
-    lines.splice(sl, el - sl + 1);
+    lines.splice(startLine, el - startLine + 1);
     updatedText = lines.join('\n');
   } else {
     // Otherwise blank only the exact slice + optional trailing comma
@@ -601,7 +786,7 @@ export function deleteSystemItemInText(sourceText, item) {
       const commaIdx = lines[el].indexOf(',', ec);
       if (commaIdx !== -1) endCol = commaIdx + 1;
     }
-    updatedText = replaceRangeInText(sourceText, [sl, sc, el, endCol], '');
+    updatedText = replaceRangeInText(sourceText, [startLine, startCol, el, endCol], '');
   }
 
   // Clean up any associated triggerEventLinks2 / triggerEventLinks rows when deleting a trigger

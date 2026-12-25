@@ -168,7 +168,10 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       hasPtTable || hasEnergy || modifiedPtSections.length > 0 || POWERTRAIN_PART_RE.test(partLabel)
     );
 
-    const hasHydros = Boolean(part.hydros && getRowsList(part.hydros).length > 0);
+    const hasHydros = Boolean(
+      (part.hydros && getRowsList(part.hydros).length > 0) ||
+        (part.torsionHydros && getRowsList(part.torsionHydros).length > 0)
+    );
     const hasTorsion = Boolean(part.torsionbars && getRowsList(part.torsionbars).length > 0);
     const hasRails = Boolean(part.rails && Object.keys(part.rails).some((k) => k !== '__meta'));
     const hasSlideNodes = Boolean(part.slidenodes && getRowsList(part.slidenodes).length > 0);
@@ -185,44 +188,79 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
     const partNodesCount = part.nodes
       ? Object.keys(part.nodes).filter((k) => k !== '__meta').length
       : 0;
+    const isNonSuspShellPart =
+      /(?:^|_)(?:body|cab|door|hood|trunk|tailgate|fender|bumper|roof|interior|seat|dash|glass|windshield|bed|cargo|frame_limo|sunroof|hatch)(?:_|$)/i.test(
+        partLabel
+      );
     const collectSuspArms = Boolean(
-      (SUSP_PART_RE.test(partLabel) && !BRAKE_WHEEL_RE.test(partLabel)) ||
-      ((hasHydros || hasTorsion || hasSlideNodes) && partNodesCount < 140)
+      !isNonSuspShellPart &&
+        ((SUSP_PART_RE.test(partLabel) && !BRAKE_WHEEL_RE.test(partLabel)) ||
+          ((hasHydros || hasTorsion || hasSlideNodes) && partNodesCount < 140))
     );
 
-    // 2. Extract Hydros (Steering racks, tilt actuators) - supports both raw arrays and tableSchema objects (id1:/id2:)
-    if (part.hydros && typeof part.hydros === 'object') {
-      for (const row of getRowsList(part.hydros)) {
+    // 2. Extract Hydros & TorsionHydros (nodeBeam.lua & hydros.lua) - carry forward localOptions like tableSchema.lua
+    for (const [hydroSectionKey, isTorsionHydro] of [
+      ['hydros', false],
+      ['torsionHydros', true]
+    ]) {
+      const hydroSec = part[hydroSectionKey];
+      if (!hydroSec || typeof hydroSec !== 'object') continue;
+      let hydroLocalOptions = {};
+      for (const row of getRowsList(hydroSec)) {
         if (!row || typeof row !== 'object') continue;
+        if (!Array.isArray(row) && !row['id1:'] && !row.id1 && !row['id2:'] && !row.id2) {
+          const { __meta, ...restOpts } = row;
+          hydroLocalOptions = { ...hydroLocalOptions, ...restOpts };
+          continue;
+        }
         const [id1, id2] = getRowEndpointIds(row);
         if (!id1 || !id2) continue;
 
-        const opts = Array.isArray(row)
+        const rowOpts = Array.isArray(row)
           ? typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1])
             ? row[row.length - 1]
             : {}
           : row;
+        const opts = { ...hydroLocalOptions, ...rowOpts };
+
+        const rawInRate =
+          opts.inRate !== undefined && !isNaN(Number(opts.inRate)) ? Number(opts.inRate) : 2;
+        const rawOutRate =
+          opts.outRate !== undefined && !isNaN(Number(opts.outRate))
+            ? Number(opts.outRate)
+            : rawInRate;
+        const hasFactor = opts.factor !== undefined && !isNaN(Number(opts.factor));
+        const rawFactor = hasFactor ? Number(opts.factor) : 1.0;
+        const rawInLimit =
+          opts.inLimit !== undefined && !isNaN(Number(opts.inLimit))
+            ? Number(opts.inLimit)
+            : hasFactor
+              ? 1 - Math.abs(rawFactor)
+              : 0;
+        const rawOutLimit =
+          opts.outLimit !== undefined && !isNaN(Number(opts.outLimit))
+            ? Number(opts.outLimit)
+            : hasFactor
+              ? 1 + Math.abs(rawFactor)
+              : 2;
+        const rawInputSource =
+          opts.inputSource === 'steering' || !opts.inputSource
+            ? 'steering_input'
+            : String(opts.inputSource);
 
         mechanicalNodeNames.add(id1);
         mechanicalNodeNames.add(id2);
         hydrosList.push({
           id1,
           id2,
-          beamName: opts.beamName || `hydro_${id1}_${id2}`,
-          factor:
-            opts.factor !== undefined && !isNaN(Number(opts.factor)) ? Number(opts.factor) : 1.0,
-          inRate:
-            opts.inRate !== undefined && !isNaN(Number(opts.inRate)) ? Number(opts.inRate) : 1.25,
-          outRate:
-            opts.outRate !== undefined && !isNaN(Number(opts.outRate))
-              ? Number(opts.outRate)
-              : 1.25,
-          inLimit:
-            opts.inLimit !== undefined && !isNaN(Number(opts.inLimit)) ? Number(opts.inLimit) : 0,
-          outLimit:
-            opts.outLimit !== undefined && !isNaN(Number(opts.outLimit))
-              ? Number(opts.outLimit)
-              : 0,
+          isTorsionHydro,
+          beamName: opts.beamName || `${isTorsionHydro ? 'torsionHydro' : 'hydro'}_${id1}_${id2}`,
+          inputSource: rawInputSource,
+          factor: rawFactor,
+          inRate: rawInRate,
+          outRate: rawOutRate,
+          inLimit: rawInLimit,
+          outLimit: rawOutLimit,
           steeringWheelLock: opts.steeringWheelLock || null,
           beamSpring: opts.beamSpring !== undefined ? Number(opts.beamSpring) : null,
           beamDamp: opts.beamDamp !== undefined ? Number(opts.beamDamp) : null,
@@ -235,33 +273,29 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
 
     // 3. Extract Mounts, BreakGroups & Suspension Beams (|BOUNDED shocks/springs, |SUPPORT bumpstops)
     if (part.beams && typeof part.beams === 'object') {
-      let currentBreakGroup = null;
-      let currentEngineGroup = null;
+      let beamLocalOptions = {};
 
       for (const row of getRowsList(part.beams)) {
         if (!row || typeof row !== 'object') continue;
 
-        if (!Array.isArray(row) && row.__meta?.type === 'object' && !row['id1:'] && !row.id1) {
-          if (row.breakGroup !== undefined) currentBreakGroup = row.breakGroup;
-          if (row.engineGroup !== undefined) currentEngineGroup = row.engineGroup;
+        if (!Array.isArray(row) && !row['id1:'] && !row.id1 && !row['id2:'] && !row.id2) {
+          const { __meta, ...restOpts } = row;
+          beamLocalOptions = { ...beamLocalOptions, ...restOpts };
           continue;
         }
 
         const [id1, id2] = getRowEndpointIds(row);
         if (!id1 || !id2) continue;
 
-        const inlineOptions = Array.isArray(row)
+        const rowOptions = Array.isArray(row)
           ? typeof row[row.length - 1] === 'object' && !Array.isArray(row[row.length - 1])
             ? row[row.length - 1]
             : {}
           : row;
+        const inlineOptions = { ...beamLocalOptions, ...rowOptions };
 
-        const rawBg =
-          inlineOptions.breakGroup !== undefined ? inlineOptions.breakGroup : currentBreakGroup;
-        const bg = normalizeBreakGroupText(rawBg);
-        const eg = normalizeBreakGroupText(
-          inlineOptions.engineGroup !== undefined ? inlineOptions.engineGroup : currentEngineGroup
-        );
+        const bg = normalizeBreakGroupText(inlineOptions.breakGroup);
+        const eg = normalizeBreakGroupText(inlineOptions.engineGroup);
         const normType = normalizeBeamTypeStr(inlineOptions.beamType);
 
         const isMountLike = Boolean(

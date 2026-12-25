@@ -16,12 +16,15 @@ export function useDaeMeshManager({
   const [visualMeshDaeText, setVisualMeshDaeText] = useState(null);
   const [visualMeshName, setVisualMeshName] = useState(null);
   const [highlightedSubmesh, setHighlightedSubmesh] = useState(null);
+  const [hoveredSubmesh, setHoveredSubmesh] = useState(null);
   const [visualMeshSubnames, setVisualMeshSubnames] = useState([]);
   const [visualMeshSubmeshDetails, setVisualMeshSubmeshDetails] = useState({});
   const [spawnedMeshNames, setSpawnedMeshNames] = useState(new Set());
   const [selectedDaePath, setSelectedDaePath] = useState('');
   const [meshOpacity, setMeshOpacity] = useState(0.45);
   const [meshWireframe, setMeshWireframe] = useState(false);
+  const [isLoadingMesh, setIsLoadingMesh] = useState(false);
+  const [loadingMeshName, setLoadingMeshName] = useState('');
 
   const handleToggleSpawnMesh = useCallback((meshNameOrList) => {
     setSpawnedMeshNames((prev) => {
@@ -61,6 +64,7 @@ export function useDaeMeshManager({
     (daeText, fileName = 'vehicle.dae') => {
       setVisualMeshDaeText(daeText);
       setVisualMeshName(fileName);
+      setHoveredSubmesh(null);
       if (layoutMode === 'code') {
         setLayoutMode('hybrid');
       }
@@ -72,6 +76,7 @@ export function useDaeMeshManager({
     setVisualMeshDaeText(null);
     setVisualMeshName(null);
     setHighlightedSubmesh(null);
+    setHoveredSubmesh(null);
     setVisualMeshSubnames([]);
     setVisualMeshSubmeshDetails({});
     setSpawnedMeshNames(new Set());
@@ -157,6 +162,8 @@ export function useDaeMeshManager({
 
   const handleSelectAllDiscoveredDae = useCallback(async () => {
     if (!discoveredDaeFiles || discoveredDaeFiles.length === 0) return;
+    setIsLoadingMesh(true);
+    setLoadingMeshName(`${discoveredDaeFiles.length} project models`);
     try {
       if (window.jbeamAPI?.readFile) {
         const results = await Promise.all(
@@ -183,6 +190,9 @@ export function useDaeMeshManager({
       }
     } catch (err) {
       console.error('Error loading all discovered DAE files:', err);
+    } finally {
+      setIsLoadingMesh(false);
+      setLoadingMeshName('');
     }
   }, [discoveredDaeFiles, layoutMode, setLayoutMode]);
 
@@ -198,8 +208,10 @@ export function useDaeMeshManager({
         await handleSelectAllDiscoveredDae();
         return;
       }
+      const fileName = daePath.split(/[\\/]/).pop();
+      setIsLoadingMesh(true);
+      setLoadingMeshName(fileName || '3D mesh');
       try {
-        const fileName = daePath.split(/[\\/]/).pop();
         const matched = (discoveredDaeFiles || []).find(
           (d) => d.path === daePath || d.name === daePath || d.name === fileName
         );
@@ -216,6 +228,9 @@ export function useDaeMeshManager({
         }
       } catch (err) {
         console.error('Error loading discovered DAE file:', err);
+      } finally {
+        setIsLoadingMesh(false);
+        setLoadingMeshName('');
       }
     },
     [discoveredDaeFiles, handleLoadDaeContent, handleUnloadDae, handleSelectAllDiscoveredDae]
@@ -253,6 +268,8 @@ export function useDaeMeshManager({
     setVisualMeshName,
     highlightedSubmesh,
     setHighlightedSubmesh,
+    hoveredSubmesh,
+    setHoveredSubmesh,
     visualMeshSubnames,
     visualMeshSubmeshDetails,
     setVisualMeshSubmeshDetails,
@@ -264,6 +281,8 @@ export function useDaeMeshManager({
     setMeshOpacity,
     meshWireframe,
     setMeshWireframe,
+    isLoadingMesh,
+    loadingMeshName,
     discoveredDaeFiles,
     handleToggleSpawnMesh,
     handleSpawnAllMeshes,

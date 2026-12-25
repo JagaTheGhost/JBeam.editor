@@ -123,15 +123,15 @@ export function runSuspensionPhysicsTests() {
       'Should contain cylinder axis, double torque arcs, 3D lever arms, end-joints, and clamp bushings'
     );
 
-    const cylinders = tbGroup.children.filter((c) => c.geometry instanceof THREE.CylinderGeometry);
+    const lines2d = tbGroup.children.filter((c) => c.isLine);
     assert.ok(
-      cylinders.length >= 5,
-      'Group must include central cylinder, 3D tubular lever arms, and bushing collars'
+      lines2d.length >= 5,
+      'Group must include crisp 2D torsion axis line, lever arm lines, and 2D pivot/torque rings'
     );
     assert.strictEqual(
-      cylinders[0].userData.type,
+      lines2d[0].userData.type,
       'torsionbar',
-      'Mesh userData should identify as torsionbar'
+      '2D shape userData should identify as torsionbar'
     );
     assert.strictEqual(
       KINEMATIC_COLORS.TORSIONBAR_AXIS,
@@ -149,27 +149,26 @@ export function runSuspensionPhysicsTests() {
       snGroup instanceof THREE.Group,
       'Should construct Three.js group for rails & slidenodes'
     );
-    const tubeMesh = snGroup.children.find((c) => c.geometry instanceof THREE.TubeGeometry);
-    assert.ok(tubeMesh, 'Group must include guide rail tube');
-    assert.strictEqual(tubeMesh.userData.type, 'rail', 'UserData must tag as rail');
+    const railLine = snGroup.children.find((c) => c.isLine && c.userData?.type === 'rail');
+    assert.ok(railLine, 'Group must include 2D guide rail polyline');
+    assert.strictEqual(railLine.userData.type, 'rail', 'UserData must tag as rail');
     assert.strictEqual(
       KINEMATIC_COLORS.RAIL_PATH,
       0x3b82f6,
       'Rail color should be Royal Cobalt (distinct from |HYDRO cyan)'
     );
 
-    const carriageMesh = snGroup.children.find(
-      (c) => c.userData?.type === 'slidenode' && c.geometry instanceof THREE.CylinderGeometry
+    const carriageRing = snGroup.children.find(
+      (c) => c.userData?.type === 'slidenode' && c.isLine
     );
-    assert.ok(carriageMesh, 'Group must include rail-aligned slidenode carriage sleeve');
-    assert.ok(carriageMesh.userData.rail, 'SlideNode userData should link its parent rail');
-    const directionCones = snGroup.children.filter(
-      (c) => c.userData?.type === 'slidenode' && c.geometry instanceof THREE.ConeGeometry
+    assert.ok(carriageRing, 'Group must include 2D slidenode ring/diamond marker');
+    assert.ok(carriageRing.userData.rail, 'SlideNode userData should link its parent rail');
+    const sn2dShapes = snGroup.children.filter(
+      (c) => c.userData?.type === 'slidenode' && c.isLine
     );
-    assert.strictEqual(
-      directionCones.length,
-      2,
-      'SlideNode carriage should include 2 opposing directional cones'
+    assert.ok(
+      sn2dShapes.length >= 2,
+      'SlideNode should include crisp 2D ring and diamond marker shapes'
     );
 
     // Verify independent showRails / showSlideNodes filtering

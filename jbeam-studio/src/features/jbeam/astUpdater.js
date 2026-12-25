@@ -256,7 +256,8 @@ export function insertRowsIntoSectionLossless(
   partName,
   sectionName,
   rowStrings,
-  defaultHeader = null
+  defaultHeader = null,
+  options = {}
 ) {
   if (!sourceText || !rowStrings || rowStrings.length === 0) {
     return { updatedText: sourceText, error: null };
@@ -282,21 +283,29 @@ export function insertRowsIntoSectionLossless(
 
   if (part[sectionName] && part[sectionName].__meta?.range) {
     const sectionRange = part[sectionName].__meta.range;
+    const startLine = sectionRange[0];
     const endLine = sectionRange[2];
     const closingLine = lines[endLine];
     const indentMatch = closingLine.match(/^(\s*)/);
     const baseIndent = indentMatch ? indentMatch[1] : '    ';
     const rowIndent = baseIndent + '  ';
 
+    const requestedAfter = options?.insertAfterLine;
+    const useCursorInsert =
+      typeof requestedAfter === 'number' &&
+      requestedAfter >= startLine &&
+      requestedAfter < endLine;
+    const insertIdx = useCursorInsert ? requestedAfter + 1 : endLine;
+
     // Ensure previous non-empty, non-comment line has trailing comma BEFORE any inline comment
-    let prevLineIdx = endLine - 1;
+    let prevLineIdx = insertIdx - 1;
     while (
-      prevLineIdx >= 0 &&
+      prevLineIdx >= startLine &&
       (lines[prevLineIdx].trim() === '' || lines[prevLineIdx].trim().startsWith('//'))
     ) {
       prevLineIdx--;
     }
-    if (prevLineIdx >= 0) {
+    if (prevLineIdx >= startLine) {
       const rawLine = lines[prevLineIdx];
       const commentIdx = rawLine.indexOf('//');
       const codePart = (commentIdx >= 0 ? rawLine.slice(0, commentIdx) : rawLine).trimEnd();
@@ -306,10 +315,20 @@ export function insertRowsIntoSectionLossless(
       }
     }
 
-    const formattedRows = rowStrings.map((r) => `${rowIndent}${r.trim()},`);
-    lines.splice(endLine, 0, ...formattedRows);
+    const formattedRows = rowStrings.map((r) => {
+      const trimmed = r.trim();
+      if (trimmed.startsWith('//')) {
+        return `${rowIndent}${trimmed}`;
+      }
+      return `${rowIndent}${trimmed},`;
+    });
+    lines.splice(insertIdx, 0, ...formattedRows);
 
-    return { updatedText: lines.join('\n'), error: null };
+    return {
+      updatedText: lines.join('\n'),
+      error: null,
+      insertedEndLine: insertIdx + formattedRows.length - 1
+    };
   } else if (part.__meta?.range) {
     // Section doesn't exist yet: insert before closing brace of the part
     const partRange = part.__meta.range;
@@ -423,13 +442,66 @@ const formatNum = (num) => {
 export function addNodeLossless(
   sourceText,
   partName,
-  { id, pos, properties = {} },
+  { id, pos, properties = {}, comment = '', group = '', insertAfterLine = null },
   symmetry = false
 ) {
   if (!id || !Array.isArray(pos))
     return { updatedText: sourceText, error: 'Invalid node parameters' };
 
   const rowStrings = [];
+  const cleanComment = typeof comment === 'string' ? comment.trim() : '';
+  const cleanGroup = typeof group === 'string' ? group.trim() : '';
+  const normalizedCommentLine = cleanComment
+    ? cleanComment.startsWith('//')
+      ? cleanComment
+      : `// ${cleanComment}`
+    : '';
+
+  // Inspect active group and active comment at the insertion point so neither is duplicated
+  let activeGroupAtPoint = '';
+  let activeCommentAtPoint = '';
+  if (normalizedCommentLine || cleanGroup) {
+    try {
+      const dataBundle = decodeWithMeta(sourceText, 'document.jbeam', false);
+      const parts = dataBundle?.data || {};
+      const targetPart = parts[partName] || parts[Object.keys(parts).find((k) => k !== '__meta')];
+      const nodesRange = targetPart?.nodes?.__meta?.range;
+      if (Array.isArray(nodesRange)) {
+        const lines = sourceText.split('\n');
+        const scanEnd =
+          typeof insertAfterLine === 'number' &&
+          insertAfterLine >= nodesRange[0] &&
+          insertAfterLine < nodesRange[2]
+            ? insertAfterLine
+            : nodesRange[2] - 1;
+        const groupRegex = /\{\s*"group"\s*:\s*(?:"([^"]*)"|\[\s*"([^"]*)"|null)/;
+        for (let i = nodesRange[0]; i <= scanEnd; i++) {
+          const trimmed = (lines[i] || '').trim();
+          if (!trimmed) continue;
+          if (trimmed.startsWith('//')) {
+            activeCommentAtPoint = trimmed;
+            continue;
+          }
+          const gm = trimmed.match(groupRegex);
+          if (gm) {
+            activeGroupAtPoint = gm[1] !== undefined ? gm[1] : gm[2] !== undefined ? gm[2] : '';
+          }
+        }
+      }
+    } catch {
+      // Fallback: emit modifier/comment
+    }
+  }
+
+  const groupChanged = Boolean(cleanGroup && activeGroupAtPoint !== cleanGroup);
+  if (normalizedCommentLine && activeCommentAtPoint !== normalizedCommentLine) {
+    rowStrings.push(normalizedCommentLine);
+  }
+
+  if (groupChanged) {
+    rowStrings.push(JSON.stringify({ group: cleanGroup }));
+  }
+
   const x = Number(pos[0]) || 0;
   const y = Number(pos[1]) || 0;
   const z = Number(pos[2]) || 0;
@@ -443,7 +515,7 @@ export function addNodeLossless(
   if (symmetry && Math.abs(x) > 0.005) {
     let symId = getSymmetricNodeId(id);
     if (!symId && !id.endsWith('r') && !id.endsWith('R')) {
-      symId = `${id}_l`;
+      symId = `${id}l`;
     }
     if (symId && symId !== id) {
       const symCoords = getSymmetricCoordinates([x, y, z]);
@@ -458,7 +530,8 @@ export function addNodeLossless(
     partName,
     'nodes',
     rowStrings,
-    '["id", "posX", "posY", "posZ"]'
+    '["id", "posX", "posY", "posZ"]',
+    { insertAfterLine }
   );
 }
 

@@ -7,9 +7,115 @@ import {
   QuadIcon,
   ChevronRightIcon,
   ChevronDownIcon,
-  FocusIcon,
+  SearchIcon,
   CloseIcon
 } from '../../components/Icons.jsx';
+import { EmptyState } from '../../components/ui/index.js';
+import { extractNodeBaseName } from '../jbeam/nodePlacementUtils.js';
+import './structureTree.css';
+
+const GROUP_DISPLAY_LIMIT = 120;
+
+function normalizeTypeLabel(rawType, fallback) {
+  if (!rawType || typeof rawType !== 'string') return fallback;
+  const cleaned = rawType.trim().replace(/^\|/, '');
+  return cleaned || fallback;
+}
+
+const BEAM_TYPE_COLORS = {
+  NORMAL: '#22c55e',
+  SUPPORT: '#fbbf24',
+  HYDRO: '#00e5ff',
+  BOUNDED: '#d946ef',
+  ANISOTROPIC: '#ff6b00',
+  PRESSURED: '#818cf8'
+};
+
+const SURFACE_TYPE_COLORS = {
+  NORMALTYPE: '#3b82f6',
+  NONCOLLIDABLE: '#10b981',
+  PRESSURE: '#f43f5e'
+};
+
+function getNodeTypeMeta(nodeId, node) {
+  if (node?.fixed === true) {
+    return { label: 'Fixed', color: '#ff0033' };
+  }
+  const idLower = String(nodeId || '').toLowerCase();
+  const grpRaw = Array.isArray(node?.group) ? node.group.join(' ') : String(node?.group || '');
+  const grpLower = grpRaw.toLowerCase();
+  if (
+    node?.isWheelHub === true ||
+    node?.nodeType === 'wheelHub' ||
+    grpLower.includes('wheel_hub') ||
+    grpLower.includes('wheelhub') ||
+    (idLower.startsWith('fh') || idLower.startsWith('rh')) && grpLower.includes('hub')
+  ) {
+    return { label: 'Wheel Hub', color: '#eab308' };
+  }
+  if (
+    node?.isMount === true ||
+    node?.nodeType === 'mount' ||
+    node?.engineGroup ||
+    grpLower.includes('mount') ||
+    grpLower.includes('engine')
+  ) {
+    return { label: 'Mount', color: '#ef4444' };
+  }
+  if (node?.collision === false) {
+    return { label: 'Non-Coll', color: '#64748b' };
+  }
+  if (node?.selfCollision === true) {
+    return { label: 'Self-Coll', color: '#38bdf8' };
+  }
+  return { label: 'Collision', color: '#f8fafc' };
+}
+
+function getBeamTypeColor(beamType) {
+  return BEAM_TYPE_COLORS[String(beamType || 'NORMAL').toUpperCase()] || '#22c55e';
+}
+
+function getSurfaceTypeColor(surfaceType) {
+  return SURFACE_TYPE_COLORS[String(surfaceType || 'NORMALTYPE').toUpperCase()] || '#3b82f6';
+}
+
+function getDominantNodeTypeMeta(entries) {
+  const counts = new Map();
+  for (const e of entries) {
+    const meta = e.typeMeta;
+    const prev = counts.get(meta.label);
+    if (prev) {
+      prev.count += 1;
+    } else {
+      counts.set(meta.label, { label: meta.label, color: meta.color, count: 1 });
+    }
+  }
+  const sorted = Array.from(counts.values()).sort((a, b) => b.count - a.count);
+  const dominant = sorted[0] || { label: 'Collision', color: '#f8fafc', count: 0 };
+  const summary = sorted.map((s) => `${s.count} ${s.label}`).join(', ');
+  return { color: dominant.color, title: summary };
+}
+
+function buildGroups(items, getGroupKey) {
+  const map = new Map();
+  for (const item of items) {
+    const key = getGroupKey(item) || 'other';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(item);
+  }
+  const groups = [];
+  const singles = [];
+  for (const [key, entries] of map.entries()) {
+    if (entries.length > 1) {
+      groups.push({ key, entries });
+    } else {
+      singles.push(entries[0]);
+    }
+  }
+  groups.sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+  singles.sort((a, b) => a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true }));
+  return { groups, singles };
+}
 
 export function StructureTree({
   jbeamParts,
@@ -19,617 +125,652 @@ export function StructureTree({
   onSelectNode,
   onSelectBeam,
   onSelectSurface = null,
-  onHoverElement = null,
-  onSelectCodeElements = null,
-  hoverFocusDimming = true,
-  onToggleHoverFocusDimming = null
+  onHoverElement = null
 }) {
-  const [expandedSections, setExpandedSections] = useState({});
-  const [globalFilter, setGlobalFilter] = useState('');
-  const [nodeFilter, setNodeFilter] = useState('');
-  const [beamFilter, setBeamFilter] = useState('');
-  const [beamTypeFilter, setBeamTypeFilter] = useState('ALL');
-  const [surfaceFilter, setSurfaceFilter] = useState('');
-  const [multiSelectedMap, setMultiSelectedMap] = useState(() => new Map());
+  const [expanded, setExpanded] = useState({});
+  const [groupLimits, setGroupLimits] = useState({});
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const q = searchQuery.trim().toLowerCase();
 
   const partKeys = useMemo(() => {
     if (!jbeamParts || typeof jbeamParts !== 'object') return [];
     return Object.keys(jbeamParts).filter((k) => k !== '__meta');
   }, [jbeamParts]);
 
+  const isOpen = (key, defaultOpen = false) => {
+    if (q) return true;
+    return key in expanded ? expanded[key] : defaultOpen;
+  };
+
+  const toggle = (key, currentOpen) => {
+    setExpanded((prev) => ({ ...prev, [key]: !currentOpen }));
+  };
+
+  const emitHover = (payload) => {
+    if (onHoverElement) onHoverElement(payload);
+  };
+
+  const handleKeyActivate = (e, fn) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fn();
+    }
+  };
+
+  const getLimit = (key) => groupLimits[key] || GROUP_DISPLAY_LIMIT;
+
+  const renderMoreControls = (key, total) => {
+    if (total <= GROUP_DISPLAY_LIMIT) return null;
+    const limit = getLimit(key);
+    const remaining = Math.max(0, total - limit);
+    return (
+      <div className="st-more-row">
+        {remaining > 0 && (
+          <>
+            <button
+              type="button"
+              className="st-more-btn"
+              onClick={() =>
+                setGroupLimits((prev) => ({ ...prev, [key]: limit + GROUP_DISPLAY_LIMIT }))
+              }
+            >
+              Show {Math.min(GROUP_DISPLAY_LIMIT, remaining)} more
+            </button>
+            <button
+              type="button"
+              className="st-more-btn"
+              onClick={() => setGroupLimits((prev) => ({ ...prev, [key]: total }))}
+            >
+              All ({total})
+            </button>
+          </>
+        )}
+        {limit > GROUP_DISPLAY_LIMIT && (
+          <button
+            type="button"
+            className="st-more-btn"
+            onClick={() =>
+              setGroupLimits((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+              })
+            }
+          >
+            Less
+          </button>
+        )}
+      </div>
+    );
+  };
+
   if (!jbeamParts || typeof jbeamParts !== 'object') {
-    return <div className="tree-empty">No parsed vehicle structure</div>;
+    return <EmptyState title="No parsed vehicle structure" />;
   }
 
   if (partKeys.length === 0) {
-    return <div className="tree-empty">No parts found</div>;
+    return <EmptyState title="No parts found" />;
   }
 
-  const isSectionOpen = (key, defaultOpen = false) => {
-    if (key in expandedSections) return expandedSections[key];
-    return defaultOpen;
-  };
-
-  const toggleSection = (key, currentOpen) => {
-    setExpandedSections((prev) => ({ ...prev, [key]: !currentOpen }));
-  };
-
-  const handleCollapseAll = () => {
-    const next = {};
-    for (const pk of partKeys) {
-      next[`${pk}_part`] = true;
-      next[`${pk}_nodes`] = false;
-      next[`${pk}_beams`] = false;
-      next[`${pk}_triangles`] = false;
-      next[`${pk}_quads`] = false;
-    }
-    setExpandedSections(next);
-  };
-
-  const handleExpandAll = () => {
-    const next = {};
-    for (const pk of partKeys) {
-      next[`${pk}_part`] = true;
-      next[`${pk}_nodes`] = true;
-      next[`${pk}_beams`] = true;
-      next[`${pk}_triangles`] = true;
-      next[`${pk}_quads`] = true;
-    }
-    setExpandedSections(next);
-  };
-
-  const emitHover = (element) => {
-    if (onHoverElement) onHoverElement(element);
-  };
-
-  const toggleMultiItem = (itemKey, elementPayload) => {
-    setMultiSelectedMap((prev) => {
-      const next = new Map(prev);
-      if (next.has(itemKey)) {
-        next.delete(itemKey);
-      } else {
-        next.set(itemKey, elementPayload);
-      }
-
-      if (onSelectCodeElements) {
-        if (next.size === 0) {
-          onSelectCodeElements(null);
-        } else {
-          const grouped = { nodes: [], beams: [], triangles: [], quads: [] };
-          for (const el of next.values()) {
-            if (el.type === 'node') grouped.nodes.push(el);
-            else if (el.type === 'beam') grouped.beams.push(el);
-            else if (el.type === 'triangle') grouped.triangles.push(el);
-            else if (el.type === 'quad') grouped.quads.push(el);
-          }
-          onSelectCodeElements(grouped);
-        }
-      }
-      return next;
-    });
-  };
-
-  const clearMultiSelection = () => {
-    setMultiSelectedMap(new Map());
-    if (onSelectCodeElements) onSelectCodeElements(null);
-  };
-
-  const qGlobal = globalFilter.trim().toLowerCase();
+  const renderGroupRow = ({
+    groupKey,
+    label,
+    count,
+    open,
+    onToggle,
+    children,
+    dotColor = null,
+    dotTitle = ''
+  }) => (
+    <div key={groupKey} className="st-group">
+      <div
+        role="treeitem"
+        aria-expanded={open}
+        tabIndex={0}
+        className="st-group-header"
+        onClick={onToggle}
+        onKeyDown={(e) => handleKeyActivate(e, onToggle)}
+        title={dotTitle || label}
+      >
+        <span className="st-chevron">
+          {open ? <ChevronDownIcon size={11} /> : <ChevronRightIcon size={11} />}
+        </span>
+        {dotColor && (
+          <span
+            className="st-bullet"
+            style={{ backgroundColor: dotColor }}
+            title={dotTitle || label}
+          />
+        )}
+        <span className="st-group-name">{label}</span>
+        <span className="st-count-pill">{count}</span>
+      </div>
+      {open && <div className="st-group-children">{children}</div>}
+    </div>
+  );
 
   return (
-    <div className="structure-tree" onMouseLeave={() => emitHover(null)}>
-      {/* Top Structure Toolbar: Search + Focus Dim Toggle + Expand/Collapse */}
-      <div className="structure-toolbar">
-        <div className="structure-search-row">
-          <input
-            type="text"
-            placeholder="Search nodes, beams, tris across parts..."
-            value={globalFilter}
-            onChange={(e) => setGlobalFilter(e.target.value)}
-            className="tree-filter-input structure-global-search"
-          />
-          {globalFilter && (
-            <button
-              type="button"
-              className="structure-clear-btn"
-              onClick={() => setGlobalFilter('')}
-              title="Clear search"
-            >
-              <CloseIcon size={10} />
-            </button>
-          )}
-        </div>
-
-        <div className="structure-controls-row">
-          {onToggleHoverFocusDimming && (
-            <button
-              type="button"
-              onClick={onToggleHoverFocusDimming}
-              className={`structure-action-pill ${hoverFocusDimming ? 'active' : ''}`}
-              title="Hover Focus Dimming: Slightly dim non-hovered elements in 3D so hovered/selected items stand out clearly"
-            >
-              <FocusIcon size={11} active={hoverFocusDimming} />
-              <span>Hover Focus</span>
-            </button>
-          )}
-
-          <div className="structure-expand-group">
-            <button
-              type="button"
-              className="structure-mini-btn"
-              onClick={handleExpandAll}
-              title="Expand all sections"
-            >
-              Expand
-            </button>
-            <button
-              type="button"
-              className="structure-mini-btn"
-              onClick={handleCollapseAll}
-              title="Collapse all sections"
-            >
-              Collapse
-            </button>
-          </div>
-        </div>
-
-        {multiSelectedMap.size > 0 && (
-          <div className="structure-multi-bar">
-            <span>{multiSelectedMap.size} pinned in 3D (Ctrl+Click to add/remove)</span>
-            <button type="button" className="structure-mini-btn" onClick={clearMultiSelection}>
-              Clear
-            </button>
-          </div>
+    <div className="st-panel">
+      {/* Single universal search bar */}
+      <div className="st-search-wrap">
+        <SearchIcon size={12} className="st-search-icon" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setGroupLimits({});
+          }}
+          placeholder="Search nodes, beams, tris..."
+          aria-label="Search structure"
+          className="st-search-input"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="st-search-clear"
+            onClick={() => {
+              setSearchQuery('');
+              setGroupLimits({});
+            }}
+            aria-label="Clear search"
+          >
+            <CloseIcon size={10} />
+          </button>
         )}
       </div>
 
-      {partKeys.map((partKey) => {
-        const part = jbeamParts[partKey];
-        if (!part || typeof part !== 'object') return null;
+      <div className="st-tree" role="tree" aria-label="Vehicle Structure">
+        {partKeys.map((partKey) => {
+          const part = jbeamParts[partKey];
+          if (!part || typeof part !== 'object') return null;
 
-        const nodes = part.nodes ? Object.keys(part.nodes).filter((k) => k !== '__meta') : [];
-        const beams = part.beams ? Object.keys(part.beams).filter((k) => k !== '__meta') : [];
-        const triangles = part.triangles
-          ? Object.keys(part.triangles).filter((k) => k !== '__meta')
-          : [];
-        const quads = part.quads ? Object.keys(part.quads).filter((k) => k !== '__meta') : [];
+          // Build node items
+          const rawNodes = Object.keys(part.nodes || {})
+            .filter((k) => k !== '__meta')
+            .map((nodeId) => {
+              const data = part.nodes[nodeId];
+              return {
+                id: nodeId,
+                sortKey: nodeId,
+                data,
+                baseName: extractNodeBaseName(nodeId) || nodeId,
+                typeMeta: getNodeTypeMeta(nodeId, data)
+              };
+            });
+          const filteredNodes = q
+            ? rawNodes.filter((n) => {
+                const grp = String(n.data?.group || '').toLowerCase();
+                return (
+                  n.id.toLowerCase().includes(q) ||
+                  n.baseName.toLowerCase().includes(q) ||
+                  grp.includes(q)
+                );
+              })
+            : rawNodes;
+          const nodeGrouped = buildGroups(filteredNodes, (n) => n.baseName);
 
-        const qNode = (nodeFilter || qGlobal).trim().toLowerCase();
-        const filteredNodes = qNode ? nodes.filter((n) => n.toLowerCase().includes(qNode)) : nodes;
+          // Build beam items
+          const rawBeams = Object.keys(part.beams || {})
+            .filter((k) => k !== '__meta')
+            .map((bKey) => {
+              const beam = part.beams[bKey] || {};
+              const id1 = beam['id1:'] || '?';
+              const id2 = beam['id2:'] || '?';
+              return {
+                key: bKey,
+                sortKey: `${id1} ${id2}`,
+                id1,
+                id2,
+                type: normalizeTypeLabel(beam.beamType, 'NORMAL'),
+                data: beam
+              };
+            });
+          const filteredBeams = q
+            ? rawBeams.filter(
+                (b) =>
+                  b.id1.toLowerCase().includes(q) ||
+                  b.id2.toLowerCase().includes(q) ||
+                  b.type.toLowerCase().includes(q)
+              )
+            : rawBeams;
+          const beamGrouped = buildGroups(filteredBeams, (b) => b.type);
 
-        const qBeam = (beamFilter || qGlobal).trim().toLowerCase();
-        const filteredBeams = beams.filter((bKey) => {
-          const b = part.beams[bKey];
-          if (!b || typeof b !== 'object') return false;
-          if (beamTypeFilter !== 'ALL') {
-            const bt = String(b.beamType || '|NORMAL').toUpperCase();
-            if (!bt.includes(beamTypeFilter)) return false;
-          }
-          if (!qBeam) return true;
-          return (
-            (b['id1:'] && String(b['id1:']).toLowerCase().includes(qBeam)) ||
-            (b['id2:'] && String(b['id2:']).toLowerCase().includes(qBeam)) ||
-            (b.beamType && String(b.beamType).toLowerCase().includes(qBeam))
-          );
-        });
+          // Build triangle items
+          const rawTris = Object.keys(part.triangles || {})
+            .filter((k) => k !== '__meta')
+            .map((tKey) => {
+              const tri = part.triangles[tKey] || {};
+              const nodes = [tri['id1:'] || '?', tri['id2:'] || '?', tri['id3:'] || '?'];
+              return {
+                key: tKey,
+                sortKey: nodes.join(' '),
+                nodes,
+                type: normalizeTypeLabel(tri.triangleType, 'NORMALTYPE'),
+                data: tri
+              };
+            });
+          const filteredTris = q
+            ? rawTris.filter(
+                (t) =>
+                  t.nodes.some((n) => n.toLowerCase().includes(q)) ||
+                  t.type.toLowerCase().includes(q)
+              )
+            : rawTris;
+          const triGrouped = buildGroups(filteredTris, (t) => t.type);
 
-        const qSurf = (surfaceFilter || qGlobal).trim().toLowerCase();
-        const filteredTriangles = qSurf
-          ? triangles.filter((tKey) => {
-              const t = part.triangles[tKey];
-              if (!t || typeof t !== 'object') return false;
-              const s =
-                `${t['id1:'] || ''} ${t['id2:'] || ''} ${t['id3:'] || ''} ${t.triangleType || ''}`.toLowerCase();
-              return s.includes(qSurf);
-            })
-          : triangles;
+          // Build quad items
+          const rawQuads = Object.keys(part.quads || {})
+            .filter((k) => k !== '__meta')
+            .map((qKey) => {
+              const quad = part.quads[qKey] || {};
+              const nodes = [
+                quad['id1:'] || '?',
+                quad['id2:'] || '?',
+                quad['id3:'] || '?',
+                quad['id4:'] || '?'
+              ];
+              return {
+                key: qKey,
+                sortKey: nodes.join(' '),
+                nodes,
+                type: normalizeTypeLabel(quad.quadType, 'NORMALTYPE'),
+                data: quad
+              };
+            });
+          const filteredQuads = q
+            ? rawQuads.filter(
+                (qd) =>
+                  qd.nodes.some((n) => n.toLowerCase().includes(q)) ||
+                  qd.type.toLowerCase().includes(q)
+              )
+            : rawQuads;
+          const quadGrouped = buildGroups(filteredQuads, (qd) => qd.type);
 
-        const filteredQuads = qSurf
-          ? quads.filter((qKey) => {
-              const q = part.quads[qKey];
-              if (!q || typeof q !== 'object') return false;
-              const s =
-                `${q['id1:'] || ''} ${q['id2:'] || ''} ${q['id3:'] || ''} ${q['id4:'] || ''} ${q.quadType || ''}`.toLowerCase();
-              return s.includes(qSurf);
-            })
-          : quads;
+          const hasAnyMatch =
+            filteredNodes.length > 0 ||
+            filteredBeams.length > 0 ||
+            filteredTris.length > 0 ||
+            filteredQuads.length > 0;
+          if (q && !hasAnyMatch) return null;
 
-        const partOpen = qGlobal ? true : isSectionOpen(`${partKey}_part`, true);
-        const nodesOpen = qGlobal
-          ? filteredNodes.length > 0
-          : isSectionOpen(`${partKey}_nodes`, true);
-        const beamsOpen = qGlobal
-          ? filteredBeams.length > 0
-          : isSectionOpen(`${partKey}_beams`, true);
-        const trianglesOpen = qGlobal
-          ? filteredTriangles.length > 0
-          : isSectionOpen(`${partKey}_triangles`, false);
-        const quadsOpen = qGlobal
-          ? filteredQuads.length > 0
-          : isSectionOpen(`${partKey}_quads`, false);
+          const partKeyState = `${partKey}_part`;
+          const partOpen = isOpen(partKeyState, partKeys.length === 1);
+          const nodesOpen = isOpen(`${partKey}_nodes`, partKeys.length === 1);
+          const beamsOpen = isOpen(`${partKey}_beams`, false);
+          const trisOpen = isOpen(`${partKey}_tris`, false);
+          const quadsOpen = isOpen(`${partKey}_quads`, false);
 
-        return (
-          <div key={partKey} className="tree-part">
-            <div
-              className="tree-part-header clickable"
-              onClick={() => toggleSection(`${partKey}_part`, partOpen)}
-              title={`${partKey}: ${nodes.length} nodes, ${beams.length} beams, ${triangles.length} tris`}
-            >
-              <span className="arrow">
-                {partOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
-              </span>
-              <CubeIcon size={13} className="part-icon" />
-              <span className="part-title">{partKey}</span>
-              <span className="part-summary-counts">
-                {nodes.length}n · {beams.length}b
-                {triangles.length + quads.length > 0
-                  ? ` · ${triangles.length + quads.length}s`
-                  : ''}
-              </span>
-            </div>
-
-            {partOpen && (
-              <div className="tree-part-body">
-                {/* Nodes Section */}
-                <div className="tree-section">
-                  <div
-                    className="tree-section-header"
-                    onClick={() => toggleSection(`${partKey}_nodes`, nodesOpen)}
-                  >
-                    <span className="arrow">
-                      {nodesOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
-                    </span>
-                    <NodeIcon size={13} className="sec-icon" />
-                    <span className="section-name">Nodes</span>
-                    <span className="section-count">
-                      ({qNode ? `${filteredNodes.length}/${nodes.length}` : nodes.length})
-                    </span>
-                  </div>
-
-                  {nodesOpen && (
-                    <div className="tree-section-body">
-                      {nodes.length > 8 && !qGlobal && (
-                        <input
-                          type="text"
-                          placeholder="Filter nodes..."
-                          value={nodeFilter}
-                          onChange={(e) => setNodeFilter(e.target.value)}
-                          className="tree-filter-input"
-                        />
-                      )}
-                      <div className="tree-item-list">
-                        {filteredNodes.slice(0, 150).map((nodeId) => {
-                          const node = part.nodes[nodeId];
-                          const isSelected = selectedNodeId === nodeId;
-                          const multiKey = `node:${partKey}:${nodeId}`;
-                          const isMulti = multiSelectedMap.has(multiKey);
-                          const nodePayload = {
-                            type: 'node',
-                            id: nodeId,
-                            partName: partKey,
-                            range: node?.__meta?.range
-                          };
-
-                          return (
-                            <div
-                              key={nodeId}
-                              onMouseEnter={() => emitHover(nodePayload)}
-                              onMouseLeave={() => emitHover(null)}
-                              onClick={(e) => {
-                                if (e.ctrlKey || e.metaKey) {
-                                  toggleMultiItem(multiKey, nodePayload);
-                                } else {
-                                  onSelectNode && onSelectNode(nodeId);
-                                }
-                              }}
-                              title={`Node ${nodeId} (Click to inspect & jump to code, Ctrl+Click to multi-pin in 3D)`}
-                              className={`tree-item ${isSelected ? 'selected' : ''} ${isMulti ? 'multi-selected' : ''}`}
-                            >
-                              <span className="item-bullet" />
-                              <span className="item-name">{nodeId}</span>
-                              {node?.nodeWeight !== undefined && (
-                                <span className="tree-item-meta">
-                                  {Number(node.nodeWeight).toFixed(1)}kg
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                        {filteredNodes.length > 150 && (
-                          <div className="tree-more">... and {filteredNodes.length - 150} more</div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Beams Section */}
-                <div className="tree-section">
-                  <div
-                    className="tree-section-header"
-                    onClick={() => toggleSection(`${partKey}_beams`, beamsOpen)}
-                  >
-                    <span className="arrow">
-                      {beamsOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
-                    </span>
-                    <BeamIcon size={13} className="sec-icon" />
-                    <span className="section-name">Beams</span>
-                    <span className="section-count">
-                      (
-                      {qBeam || beamTypeFilter !== 'ALL'
-                        ? `${filteredBeams.length}/${beams.length}`
-                        : beams.length}
-                      )
-                    </span>
-                  </div>
-
-                  {beamsOpen && (
-                    <div className="tree-section-body">
-                      {beams.length > 10 && !qGlobal && (
-                        <>
-                          <input
-                            type="text"
-                            placeholder="Filter beams by node/type..."
-                            value={beamFilter}
-                            onChange={(e) => setBeamFilter(e.target.value)}
-                            className="tree-filter-input"
-                          />
-                          <div className="structure-beam-chips">
-                            {[
-                              { id: 'ALL', label: 'All' },
-                              { id: 'NORMAL', label: 'Normal' },
-                              { id: 'SUPPORT', label: 'Support' },
-                              { id: 'HYDRO', label: 'Hydro' },
-                              { id: 'BOUNDED', label: 'Bounded' }
-                            ].map((chip) => (
-                              <button
-                                key={chip.id}
-                                type="button"
-                                className={`structure-chip-btn ${beamTypeFilter === chip.id ? 'active' : ''}`}
-                                onClick={() => setBeamTypeFilter(chip.id)}
-                              >
-                                {chip.label}
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                      <div className="tree-item-list">
-                        {filteredBeams.slice(0, 150).map((bKey) => {
-                          const beam = part.beams[bKey];
-                          const isSelected =
-                            selectedBeamKey === `${partKey}_${bKey}` || selectedBeamKey === bKey;
-                          const id1 = beam['id1:'];
-                          const id2 = beam['id2:'];
-                          const label = `${id1 || '?'} ↔ ${id2 || '?'}`;
-                          const multiKey = `beam:${partKey}:${bKey}`;
-                          const isMulti = multiSelectedMap.has(multiKey);
-                          const beamPayload = {
-                            type: 'beam',
-                            id1,
-                            id2,
-                            beamKey: bKey,
-                            partName: partKey,
-                            range: beam?.__meta?.range
-                          };
-
-                          return (
-                            <div
-                              key={bKey}
-                              onMouseEnter={() => emitHover(beamPayload)}
-                              onMouseLeave={() => emitHover(null)}
-                              onClick={(e) => {
-                                if (e.ctrlKey || e.metaKey) {
-                                  toggleMultiItem(multiKey, beamPayload);
-                                } else {
-                                  onSelectBeam && onSelectBeam(partKey, bKey, beam);
-                                }
-                              }}
-                              title={`Beam ${label} (Click to inspect & jump to code, Ctrl+Click to multi-pin in 3D)`}
-                              className={`tree-item ${isSelected ? 'selected' : ''} ${isMulti ? 'multi-selected' : ''}`}
-                            >
-                              <span className="item-bullet beam-bullet" />
-                              <span className="item-name">{label}</span>
-                              {beam.beamType && (
-                                <span className="beam-type-badge">{beam.beamType}</span>
-                              )}
-                            </div>
-                          );
-                        })}
-                        {filteredBeams.length > 150 && (
-                          <div className="tree-more">... and {filteredBeams.length - 150} more</div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Triangles Section */}
-                {triangles.length > 0 && (
-                  <div className="tree-section">
-                    <div
-                      className="tree-section-header"
-                      onClick={() => toggleSection(`${partKey}_triangles`, trianglesOpen)}
-                    >
-                      <span className="arrow">
-                        {trianglesOpen ? (
-                          <ChevronDownIcon size={12} />
-                        ) : (
-                          <ChevronRightIcon size={12} />
-                        )}
-                      </span>
-                      <TriangleIcon size={13} className="sec-icon" />
-                      <span className="section-name">Triangles</span>
-                      <span className="section-count">
-                        (
-                        {qSurf
-                          ? `${filteredTriangles.length}/${triangles.length}`
-                          : triangles.length}
-                        )
-                      </span>
-                    </div>
-
-                    {trianglesOpen && (
-                      <div className="tree-section-body">
-                        {triangles.length > 8 && !qGlobal && (
-                          <input
-                            type="text"
-                            placeholder="Filter triangles by node..."
-                            value={surfaceFilter}
-                            onChange={(e) => setSurfaceFilter(e.target.value)}
-                            className="tree-filter-input"
-                          />
-                        )}
-                        <div className="tree-item-list">
-                          {filteredTriangles.slice(0, 150).map((tKey) => {
-                            const tri = part.triangles[tKey];
-                            const n1 = tri['id1:'];
-                            const n2 = tri['id2:'];
-                            const n3 = tri['id3:'];
-                            const label = `${n1 || '?'} - ${n2 || '?'} - ${n3 || '?'}`;
-                            const isSelected =
-                              selectedSurfaceInfo?.partName === partKey &&
-                              selectedSurfaceInfo?.surfaceKey === tKey;
-                            const multiKey = `tri:${partKey}:${tKey}`;
-                            const isMulti = multiSelectedMap.has(multiKey);
-                            const triPayload = {
-                              type: 'triangle',
-                              nodes: [n1, n2, n3],
-                              key: tKey,
-                              partName: partKey,
-                              range: tri?.__meta?.range
-                            };
-
-                            return (
-                              <div
-                                key={tKey}
-                                onMouseEnter={() => emitHover(triPayload)}
-                                onMouseLeave={() => emitHover(null)}
-                                onClick={(e) => {
-                                  if (e.ctrlKey || e.metaKey) {
-                                    toggleMultiItem(multiKey, triPayload);
-                                  } else if (onSelectSurface) {
-                                    onSelectSurface({
-                                      type: 'triangle',
-                                      partName: partKey,
-                                      surfaceKey: tKey,
-                                      nodes: [n1, n2, n3],
-                                      dragCoef: tri.dragCoef,
-                                      triangleType: tri.triangleType,
-                                      range: tri.__meta?.range,
-                                      rawData: tri
-                                    });
-                                  }
-                                }}
-                                title={`Triangle ${label} (Hover to highlight in 3D, Ctrl+Click to multi-pin)`}
-                                className={`tree-item ${isSelected ? 'selected' : ''} ${isMulti ? 'multi-selected' : ''}`}
-                              >
-                                <span className="item-bullet tri-bullet" />
-                                <span className="item-name">{label}</span>
-                                {tri.triangleType && (
-                                  <span className="beam-type-badge">{tri.triangleType}</span>
-                                )}
-                              </div>
-                            );
-                          })}
-                          {filteredTriangles.length > 150 && (
-                            <div className="tree-more">
-                              ... and {filteredTriangles.length - 150} more
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Quads Section */}
-                {quads.length > 0 && (
-                  <div className="tree-section">
-                    <div
-                      className="tree-section-header"
-                      onClick={() => toggleSection(`${partKey}_quads`, quadsOpen)}
-                    >
-                      <span className="arrow">
-                        {quadsOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
-                      </span>
-                      <QuadIcon size={13} className="sec-icon" />
-                      <span className="section-name">Quads</span>
-                      <span className="section-count">
-                        ({qSurf ? `${filteredQuads.length}/${quads.length}` : quads.length})
-                      </span>
-                    </div>
-
-                    {quadsOpen && (
-                      <div className="tree-section-body">
-                        <div className="tree-item-list">
-                          {filteredQuads.slice(0, 150).map((qKey) => {
-                            const quad = part.quads[qKey];
-                            const n1 = quad['id1:'];
-                            const n2 = quad['id2:'];
-                            const n3 = quad['id3:'];
-                            const n4 = quad['id4:'];
-                            const label = `${n1 || '?'} - ${n2 || '?'} - ${n3 || '?'} - ${n4 || '?'}`;
-                            const isSelected =
-                              selectedSurfaceInfo?.partName === partKey &&
-                              selectedSurfaceInfo?.surfaceKey === qKey;
-                            const multiKey = `quad:${partKey}:${qKey}`;
-                            const isMulti = multiSelectedMap.has(multiKey);
-                            const quadPayload = {
-                              type: 'quad',
-                              nodes: [n1, n2, n3, n4],
-                              key: qKey,
-                              partName: partKey,
-                              range: quad?.__meta?.range
-                            };
-
-                            return (
-                              <div
-                                key={qKey}
-                                onMouseEnter={() => emitHover(quadPayload)}
-                                onMouseLeave={() => emitHover(null)}
-                                onClick={(e) => {
-                                  if (e.ctrlKey || e.metaKey) {
-                                    toggleMultiItem(multiKey, quadPayload);
-                                  } else if (onSelectSurface) {
-                                    onSelectSurface({
-                                      type: 'quad',
-                                      partName: partKey,
-                                      surfaceKey: qKey,
-                                      nodes: [n1, n2, n3, n4],
-                                      dragCoef: quad.dragCoef,
-                                      quadType: quad.quadType,
-                                      range: quad.__meta?.range,
-                                      rawData: quad
-                                    });
-                                  }
-                                }}
-                                title={`Quad ${label} (Hover to highlight in 3D, Ctrl+Click to multi-pin)`}
-                                className={`tree-item ${isSelected ? 'selected' : ''} ${isMulti ? 'multi-selected' : ''}`}
-                              >
-                                <span className="item-bullet tri-bullet" />
-                                <span className="item-name">{label}</span>
-                                {quad.quadType && (
-                                  <span className="beam-type-badge">{quad.quadType}</span>
-                                )}
-                              </div>
-                            );
-                          })}
-                          {filteredQuads.length > 150 && (
-                            <div className="tree-more">
-                              ... and {filteredQuads.length - 150} more
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+          const renderNodeLeaf = (n) => {
+            const isSelected = selectedNodeId === n.id;
+            const payload = {
+              type: 'node',
+              id: n.id,
+              partName: partKey,
+              range: n.data?.__meta?.range
+            };
+            const activate = () => onSelectNode && onSelectNode(n.id, partKey, n.data);
+            return (
+              <div
+                key={n.id}
+                role="treeitem"
+                aria-selected={isSelected}
+                tabIndex={0}
+                className={`st-item ${isSelected ? 'is-selected' : ''}`}
+                onClick={activate}
+                onKeyDown={(e) => handleKeyActivate(e, activate)}
+                onMouseEnter={() => emitHover(payload)}
+                onMouseLeave={() => emitHover(null)}
+                title={`${n.id} (${n.typeMeta.label})`}
+              >
+                <span
+                  className="st-bullet"
+                  style={{ backgroundColor: n.typeMeta.color }}
+                  title={n.typeMeta.label}
+                />
+                <span className="st-item-name">{n.id}</span>
+                {n.data?.nodeWeight !== undefined && (
+                  <span className="st-item-meta">{Number(n.data.nodeWeight).toFixed(1)}kg</span>
                 )}
               </div>
-            )}
-          </div>
-        );
-      })}
+            );
+          };
+
+          const renderBeamLeaf = (b) => {
+            const isSelected =
+              selectedBeamKey === `${partKey}_${b.key}` || selectedBeamKey === b.key;
+            const label = `${b.id1} ↔ ${b.id2}`;
+            const payload = {
+              type: 'beam',
+              id1: b.id1,
+              id2: b.id2,
+              beamKey: b.key,
+              partName: partKey,
+              range: b.data?.__meta?.range
+            };
+            const activate = () => onSelectBeam && onSelectBeam(partKey, b.key, b.data);
+            return (
+              <div
+                key={b.key}
+                role="treeitem"
+                aria-selected={isSelected}
+                tabIndex={0}
+                className={`st-item ${isSelected ? 'is-selected' : ''}`}
+                onClick={activate}
+                onKeyDown={(e) => handleKeyActivate(e, activate)}
+                onMouseEnter={() => emitHover(payload)}
+                onMouseLeave={() => emitHover(null)}
+                title={`${label} (${b.type})`}
+              >
+                <span
+                  className="st-bullet"
+                  style={{ backgroundColor: getBeamTypeColor(b.type) }}
+                  title={b.type}
+                />
+                <span className="st-item-name">{label}</span>
+              </div>
+            );
+          };
+
+          const renderSurfaceLeaf = (surfaceType, s) => {
+            const label = s.nodes.join(' - ');
+            const isSelected =
+              selectedSurfaceInfo?.partName === partKey &&
+              selectedSurfaceInfo?.surfaceKey === s.key;
+            const payload = {
+              type: surfaceType,
+              nodes: s.nodes,
+              key: s.key,
+              partName: partKey,
+              range: s.data?.__meta?.range
+            };
+            const activate = () => {
+              if (!onSelectSurface) return;
+              onSelectSurface({
+                type: surfaceType,
+                partName: partKey,
+                surfaceKey: s.key,
+                nodes: s.nodes,
+                dragCoef: s.data.dragCoef,
+                ...(surfaceType === 'triangle'
+                  ? { triangleType: s.data.triangleType }
+                  : { quadType: s.data.quadType }),
+                range: s.data.__meta?.range,
+                rawData: s.data
+              });
+            };
+            return (
+              <div
+                key={s.key}
+                role="treeitem"
+                aria-selected={isSelected}
+                tabIndex={0}
+                className={`st-item ${isSelected ? 'is-selected' : ''}`}
+                onClick={activate}
+                onKeyDown={(e) => handleKeyActivate(e, activate)}
+                onMouseEnter={() => emitHover(payload)}
+                onMouseLeave={() => emitHover(null)}
+                title={`${label} (${s.type})`}
+              >
+                <span
+                  className="st-bullet"
+                  style={{ backgroundColor: getSurfaceTypeColor(s.type) }}
+                  title={s.type}
+                />
+                <span className="st-item-name">{label}</span>
+              </div>
+            );
+          };
+
+          return (
+            <div key={partKey} className="st-part-card">
+              <div
+                role="treeitem"
+                aria-expanded={partOpen}
+                tabIndex={0}
+                className="st-part-header"
+                onClick={() => toggle(partKeyState, partOpen)}
+                onKeyDown={(e) => handleKeyActivate(e, () => toggle(partKeyState, partOpen))}
+              >
+                <span className="st-chevron">
+                  {partOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+                </span>
+                <CubeIcon size={13} className="st-part-icon" />
+                <span className="st-part-name">{partKey}</span>
+                <span className="st-part-stats">
+                  {rawNodes.length}n · {rawBeams.length}b · {rawTris.length}t
+                </span>
+              </div>
+
+              {partOpen && (
+                <div className="st-part-body">
+                  {/* Nodes Section */}
+                  {(!q || filteredNodes.length > 0) && (
+                    <div className="st-section">
+                      <div
+                        role="treeitem"
+                        aria-expanded={nodesOpen}
+                        tabIndex={0}
+                        className="st-section-header"
+                        onClick={() => toggle(`${partKey}_nodes`, nodesOpen)}
+                        onKeyDown={(e) =>
+                          handleKeyActivate(e, () => toggle(`${partKey}_nodes`, nodesOpen))
+                        }
+                      >
+                        <span className="st-chevron">
+                          {nodesOpen ? (
+                            <ChevronDownIcon size={11} />
+                          ) : (
+                            <ChevronRightIcon size={11} />
+                          )}
+                        </span>
+                        <NodeIcon size={12} className="st-sec-icon" />
+                        <span className="st-section-name">Nodes</span>
+                        <span className="st-count-pill">
+                          {q ? `${filteredNodes.length}/${rawNodes.length}` : rawNodes.length}
+                        </span>
+                      </div>
+                      {nodesOpen && (
+                        <div className="st-section-body">
+                          {nodeGrouped.groups.map((grp) => {
+                            const gKey = `${partKey}_ng_${grp.key}`;
+                            const gOpen = isOpen(gKey, false);
+                            const limit = getLimit(gKey);
+                            const domMeta = getDominantNodeTypeMeta(grp.entries);
+                            return renderGroupRow({
+                              groupKey: gKey,
+                              label: grp.key,
+                              count: grp.entries.length,
+                              open: gOpen,
+                              onToggle: () => toggle(gKey, gOpen),
+                              dotColor: domMeta.color,
+                              dotTitle: `${grp.key}: ${domMeta.title}`,
+                              children: (
+                                <>
+                                  {grp.entries.slice(0, limit).map(renderNodeLeaf)}
+                                  {renderMoreControls(gKey, grp.entries.length)}
+                                </>
+                              )
+                            });
+                          })}
+                          {nodeGrouped.singles.map(renderNodeLeaf)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Beams Section */}
+                  {(!q || filteredBeams.length > 0) && (
+                    <div className="st-section">
+                      <div
+                        role="treeitem"
+                        aria-expanded={beamsOpen}
+                        tabIndex={0}
+                        className="st-section-header"
+                        onClick={() => toggle(`${partKey}_beams`, beamsOpen)}
+                        onKeyDown={(e) =>
+                          handleKeyActivate(e, () => toggle(`${partKey}_beams`, beamsOpen))
+                        }
+                      >
+                        <span className="st-chevron">
+                          {beamsOpen ? (
+                            <ChevronDownIcon size={11} />
+                          ) : (
+                            <ChevronRightIcon size={11} />
+                          )}
+                        </span>
+                        <BeamIcon size={12} className="st-sec-icon" />
+                        <span className="st-section-name">Beams</span>
+                        <span className="st-count-pill">
+                          {q ? `${filteredBeams.length}/${rawBeams.length}` : rawBeams.length}
+                        </span>
+                      </div>
+                      {beamsOpen && (
+                        <div className="st-section-body">
+                          {beamGrouped.groups.map((grp) => {
+                            const gKey = `${partKey}_bg_${grp.key}`;
+                            const gOpen = isOpen(gKey, false);
+                            const limit = getLimit(gKey);
+                            return renderGroupRow({
+                              groupKey: gKey,
+                              label: grp.key,
+                              count: grp.entries.length,
+                              open: gOpen,
+                              onToggle: () => toggle(gKey, gOpen),
+                              dotColor: getBeamTypeColor(grp.key),
+                              dotTitle: `${grp.key} (${grp.entries.length} beams)`,
+                              children: (
+                                <>
+                                  {grp.entries.slice(0, limit).map(renderBeamLeaf)}
+                                  {renderMoreControls(gKey, grp.entries.length)}
+                                </>
+                              )
+                            });
+                          })}
+                          {beamGrouped.singles.map(renderBeamLeaf)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Triangles Section */}
+                  {rawTris.length > 0 && (!q || filteredTris.length > 0) && (
+                    <div className="st-section">
+                      <div
+                        role="treeitem"
+                        aria-expanded={trisOpen}
+                        tabIndex={0}
+                        className="st-section-header"
+                        onClick={() => toggle(`${partKey}_tris`, trisOpen)}
+                        onKeyDown={(e) =>
+                          handleKeyActivate(e, () => toggle(`${partKey}_tris`, trisOpen))
+                        }
+                      >
+                        <span className="st-chevron">
+                          {trisOpen ? (
+                            <ChevronDownIcon size={11} />
+                          ) : (
+                            <ChevronRightIcon size={11} />
+                          )}
+                        </span>
+                        <TriangleIcon size={12} className="st-sec-icon" />
+                        <span className="st-section-name">Triangles</span>
+                        <span className="st-count-pill">
+                          {q ? `${filteredTris.length}/${rawTris.length}` : rawTris.length}
+                        </span>
+                      </div>
+                      {trisOpen && (
+                        <div className="st-section-body">
+                          {triGrouped.groups.map((grp) => {
+                            const gKey = `${partKey}_tg_${grp.key}`;
+                            const gOpen = isOpen(gKey, false);
+                            const limit = getLimit(gKey);
+                            return renderGroupRow({
+                              groupKey: gKey,
+                              label: grp.key,
+                              count: grp.entries.length,
+                              open: gOpen,
+                              onToggle: () => toggle(gKey, gOpen),
+                              dotColor: getSurfaceTypeColor(grp.key),
+                              dotTitle: `${grp.key} (${grp.entries.length} triangles)`,
+                              children: (
+                                <>
+                                  {grp.entries
+                                    .slice(0, limit)
+                                    .map((s) => renderSurfaceLeaf('triangle', s))}
+                                  {renderMoreControls(gKey, grp.entries.length)}
+                                </>
+                              )
+                            });
+                          })}
+                          {triGrouped.singles.map((s) => renderSurfaceLeaf('triangle', s))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Quads Section */}
+                  {rawQuads.length > 0 && (!q || filteredQuads.length > 0) && (
+                    <div className="st-section">
+                      <div
+                        role="treeitem"
+                        aria-expanded={quadsOpen}
+                        tabIndex={0}
+                        className="st-section-header"
+                        onClick={() => toggle(`${partKey}_quads`, quadsOpen)}
+                        onKeyDown={(e) =>
+                          handleKeyActivate(e, () => toggle(`${partKey}_quads`, quadsOpen))
+                        }
+                      >
+                        <span className="st-chevron">
+                          {quadsOpen ? (
+                            <ChevronDownIcon size={11} />
+                          ) : (
+                            <ChevronRightIcon size={11} />
+                          )}
+                        </span>
+                        <QuadIcon size={12} className="st-sec-icon" />
+                        <span className="st-section-name">Quads</span>
+                        <span className="st-count-pill">
+                          {q ? `${filteredQuads.length}/${rawQuads.length}` : rawQuads.length}
+                        </span>
+                      </div>
+                      {quadsOpen && (
+                        <div className="st-section-body">
+                          {quadGrouped.groups.map((grp) => {
+                            const gKey = `${partKey}_qg_${grp.key}`;
+                            const gOpen = isOpen(gKey, false);
+                            const limit = getLimit(gKey);
+                            return renderGroupRow({
+                              groupKey: gKey,
+                              label: grp.key,
+                              count: grp.entries.length,
+                              open: gOpen,
+                              onToggle: () => toggle(gKey, gOpen),
+                              dotColor: getSurfaceTypeColor(grp.key),
+                              dotTitle: `${grp.key} (${grp.entries.length} triangles)`,
+                              children: (
+                                <>
+                                  {grp.entries
+                                    .slice(0, limit)
+                                    .map((s) => renderSurfaceLeaf('quad', s))}
+                                  {renderMoreControls(gKey, grp.entries.length)}
+                                </>
+                              )
+                            });
+                          })}
+                          {quadGrouped.singles.map((s) => renderSurfaceLeaf('quad', s))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

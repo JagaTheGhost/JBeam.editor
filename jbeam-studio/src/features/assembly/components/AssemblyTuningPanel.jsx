@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { SlidersIcon, ReloadIcon, EditIcon } from '../../../components/Icons.jsx';
+import { Button, IconButton, RangeSlider, EmptyState } from '../../../components/ui/index.js';
 import { safeFormatStr, cleanLocalizationString } from '../assemblyTreeUtils.js';
 import {
   resolveMechanicalEngineBundle,
@@ -64,6 +65,30 @@ export function AssemblyTuningPanel({
 }) {
   const [varFilter, setVarFilter] = useState('');
   const [showCopyMenu, setShowCopyMenu] = useState(false);
+  const copyMenuWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!showCopyMenu) return;
+    const handlePointerDown = (e) => {
+      if (copyMenuWrapRef.current && !copyMenuWrapRef.current.contains(e.target)) {
+        setShowCopyMenu(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowCopyMenu(false);
+        copyMenuWrapRef.current?.querySelector('button')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [showCopyMenu]);
 
   const groupedVars = useMemo(() => {
     const map = {};
@@ -139,15 +164,17 @@ export function AssemblyTuningPanel({
           className="assembly-filter-input"
         />
         {otherTabs.length > 0 && hasAnyOverride && (
-          <div style={{ position: 'relative' }}>
-            <button
-              type="button"
-              className="action-pill-btn"
+          <div ref={copyMenuWrapRef} style={{ position: 'relative' }}>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-haspopup="menu"
+              aria-expanded={showCopyMenu}
               onClick={() => setShowCopyMenu((prev) => !prev)}
               title="Copy tuning $vars to another open config tab"
             >
               Copy To...
-            </button>
+            </Button>
             {showCopyMenu && (
               <div className="assembly-add-dropdown" style={{ minWidth: 160 }}>
                 <div className="assembly-add-section-label">Copy Tuning To Tab</div>
@@ -169,24 +196,22 @@ export function AssemblyTuningPanel({
           </div>
         )}
         {hasAnyOverride && (
-          <button
-            type="button"
-            className="action-pill-btn"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onResetVars?.(null)}
             title="Reset all tuning variables to part defaults"
           >
             Reset All
-          </button>
+          </Button>
         )}
       </div>
 
       {categories.length === 0 ? (
-        <div className="assembly-empty">
-          <p>No tuning variables found.</p>
-          <p className="subtext">
-            Active parts in this configuration do not declare any JBeam `variables`.
-          </p>
-        </div>
+        <EmptyState
+          title="No tuning variables found"
+          description="Active parts in this configuration do not declare any JBeam variables."
+        />
       ) : (
         <div className="assembly-tuning-groups">
           {categories.map((cat) => (
@@ -236,25 +261,26 @@ export function AssemblyTuningPanel({
                         />
                         {def.unit && <span className="tuning-var-unit">{def.unit}</span>}
                         {isModified && (
-                          <button
-                            type="button"
-                            className="tuning-reset-btn"
+                          <IconButton
+                            size="sm"
+                            variant="ghost"
+                            ariaLabel={`Reset ${def.title || def.name} to default`}
+                            tooltip={`Reset to default (${def.default})`}
+                            icon={<ReloadIcon size={10} />}
                             onClick={() => onResetVars?.([def.name, def.name.slice(1)])}
-                            title={`Reset to default (${def.default})`}
-                          >
-                            <ReloadIcon size={10} />
-                          </button>
+                            style={{ width: 20, height: 20 }}
+                          />
                         )}
                       </div>
                     </div>
-                    <input
-                      type="range"
-                      className="tuning-var-slider"
+                    <RangeSlider
                       min={min}
                       max={max}
                       step={step}
+                      showValue={false}
+                      ariaLabel={def.title || def.name}
                       value={Math.min(max, Math.max(min, currentVal))}
-                      onChange={(e) => onUpdateVar?.(def.name, parseFloat(e.target.value))}
+                      onChange={(val) => onUpdateVar?.(def.name, val)}
                     />
                   </div>
                 );

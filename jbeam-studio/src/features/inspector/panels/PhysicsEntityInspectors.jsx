@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from '../../../components/ui/index.js';
 
 export function WheelInspector({ selectedWheelInfo, onJumpToCode, onSelectNode, jbeamParts }) {
   const wheel = selectedWheelInfo.wheelDef || selectedWheelInfo;
@@ -12,7 +13,7 @@ export function WheelInspector({ selectedWheelInfo, onJumpToCode, onSelectNode, 
       <div className="inspector-header">
         <span
           className="badge"
-          style={{ backgroundColor: 'var(--bng-orange, #0099FF)', color: '#fff' }}
+          style={{ backgroundColor: 'var(--color-accent-fill)', color: 'var(--color-text-inverse)' }}
         >
           PRESSURE WHEEL
         </span>
@@ -27,7 +28,7 @@ export function WheelInspector({ selectedWheelInfo, onJumpToCode, onSelectNode, 
           <span className="prop-label">Wheel Name</span>
           <span
             className="prop-value"
-            style={{ fontWeight: 600, color: 'var(--bng-orange-hover, #33ADFF)' }}
+            style={{ fontWeight: 600, color: 'var(--color-accent-primary)' }}
           >
             {wheel.name} ({wheel.side === 'left' ? 'Left Side' : 'Right Side'})
           </span>
@@ -137,7 +138,10 @@ export function WheelInspector({ selectedWheelInfo, onJumpToCode, onSelectNode, 
       </div>
 
       {wheel.range && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(wheel.range[0] + 1, {
@@ -146,11 +150,9 @@ export function WheelInspector({ selectedWheelInfo, onJumpToCode, onSelectNode, 
               type: 'wheel'
             })
           }
-          className="btn-primary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to Wheel in Source (Ln {wheel.range[0] + 1})
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -262,7 +264,10 @@ export function TorsionBarInspector({
       </div>
 
       {tb.lineRange && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(tb.lineRange[0] + 1, {
@@ -271,11 +276,9 @@ export function TorsionBarInspector({
               type: 'torsionbar'
             })
           }
-          className="btn-primary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to Torsion Bar in Source (Ln {tb.lineRange[0] + 1})
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -381,7 +384,10 @@ export function SlideNodeInspector({
       </div>
 
       {sn.lineRange && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(sn.lineRange[0] + 1, {
@@ -390,11 +396,9 @@ export function SlideNodeInspector({
               type: 'slidenode'
             })
           }
-          className="btn-primary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to SlideNode in Source (Ln {sn.lineRange[0] + 1})
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -501,7 +505,10 @@ export function MechanismInspector({
       </div>
 
       {payload.lineRange && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(payload.lineRange[0] + 1, {
@@ -510,11 +517,9 @@ export function MechanismInspector({
               type: mType
             })
           }
-          className="btn-primary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to {badge.label} in Source (Ln {payload.lineRange[0] + 1})
-        </button>
+        </Button>
       )}
     </div>
   );

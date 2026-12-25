@@ -227,6 +227,8 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
             continue;
           }
 
+          const isOptional = beam.optional === true || beam.optional === 'true';
+
           const checkNodeRef = (nid, elemType) => {
             if (declaredNodeIds.has(nid)) return;
             const externalPart = findExternalNodePart(nid, true);
@@ -237,11 +239,18 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
                 `${elemType} connects to external node "${nid}" (provided by component "${externalPart}")`,
                 range
               );
+            } else if (isOptional) {
+              pushRangeProblem(
+                'Reference',
+                'info',
+                `Optional ${elemType.toLowerCase()} references unattached node "${nid}" in part "${partName}"`,
+                range
+              );
             } else {
               pushRangeProblem(
                 'Reference',
                 options.strictReferences ? 'error' : 'warning',
-                `${elemType} references non-existent node "${nid}" in part "${partName}" (may be provided by an attached part/chassis)`,
+                `${elemType} references non-existent node "${nid}" in part "${partName}" (BeamNG discards non-optional rows if not provided by an attached part)`,
                 range
               );
             }
@@ -253,14 +262,30 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
           if (id1 === id2) {
             problems.push({
               source: 'Beams',
-              severity: 'warning',
-              message: `Zero-length beam connecting node "${id1}" to itself`,
+              severity: 'error',
+              message: `Beam has same node "${id1}" at both ends (marked BEAM_BROKEN in BeamNG)`,
               line: range[0] + 1,
               column: range[1] + 1,
               endLine: range[2] + 1,
               endColumn: range[3] + 1,
               range
             });
+          } else if (
+            !isOptional &&
+            part.nodes?.[id1] &&
+            part.nodes?.[id2] &&
+            typeof part.nodes[id1].posX === 'number' &&
+            typeof part.nodes[id2].posX === 'number' &&
+            part.nodes[id1].posX === part.nodes[id2].posX &&
+            part.nodes[id1].posY === part.nodes[id2].posY &&
+            part.nodes[id1].posZ === part.nodes[id2].posZ
+          ) {
+            pushRangeProblem(
+              'Beams',
+              'warning',
+              `Zero-length beam between "${id1}" and "${id2}" at identical coordinates`,
+              range
+            );
           }
         }
       }
@@ -314,6 +339,29 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
           checkTriNodeRef(id1);
           checkTriNodeRef(id2);
           checkTriNodeRef(id3);
+        }
+      }
+
+      // Check props for BeamNG meshs.lua materialOverride structure
+      if (part.props && typeof part.props === 'object') {
+        for (const pKey of Object.keys(part.props)) {
+          if (pKey === '__meta') continue;
+          const prop = part.props[pKey];
+          if (!prop || typeof prop !== 'object') continue;
+          const mo = prop.materialOverride;
+          if (
+            Array.isArray(mo) &&
+            mo.length === 2 &&
+            typeof mo[0] === 'string' &&
+            typeof mo[1] === 'string'
+          ) {
+            pushRangeProblem(
+              'Props',
+              'error',
+              `Prop "${prop.mesh || pKey}" materialOverride must be an array of [oldMat, newMat] pairs, not a flat 2-string array`,
+              prop.__meta?.range || [0, 0, 0, 0]
+            );
+          }
         }
       }
 
@@ -711,6 +759,102 @@ export function validateJBeamDocument(text, filePath = 'document.jbeam', options
                   range
                 });
               }
+            }
+          }
+        }
+      }
+
+      // --- 3j-bis. Systems Validation (Triggers, Links, ActionsEnabled, GlowMap) ---
+      {
+        const declaredActions = new Set();
+        const rawActionsEnabled = part.actionsEnabled;
+        if (rawActionsEnabled && typeof rawActionsEnabled === 'object') {
+          const actRows = Array.isArray(rawActionsEnabled)
+            ? rawActionsEnabled
+            : Object.values(rawActionsEnabled);
+          for (const r of actRows) {
+            if (!r || typeof r !== 'object') continue;
+            const actId = Array.isArray(r) ? r[0] : r.id;
+            if (typeof actId === 'string' && actId && actId !== 'id') {
+              declaredActions.add(actId);
+            }
+          }
+        }
+
+        const linkedTriggerIds = new Set();
+        for (const linkSec of ['triggerEventLinks2', 'triggerEventLinks']) {
+          const rawLinks = part[linkSec];
+          if (!rawLinks || typeof rawLinks !== 'object') continue;
+          const lRows = Array.isArray(rawLinks) ? rawLinks : Object.values(rawLinks);
+          for (const r of lRows) {
+            if (!r || typeof r !== 'object') continue;
+            const tid = Array.isArray(r)
+              ? r[0]
+              : (r['triggerId:triggers2'] ?? r['triggerId:triggers'] ?? r.triggerId);
+            if (!tid || String(tid).startsWith('triggerId')) continue;
+            linkedTriggerIds.add(String(tid));
+            const act = Array.isArray(r) ? r[2] : (r.inputAction ?? r.targetEventId);
+            if (
+              typeof act === 'string' &&
+              act &&
+              !act.startsWith('common:') &&
+              !declaredActions.has(act) &&
+              rawActionsEnabled !== undefined
+            ) {
+              const range = r.__meta?.range || [0, 0, 0, 0];
+              problems.push({
+                source: 'Systems',
+                severity: 'warning',
+                message: `Trigger action "${act}" is not listed in "actionsEnabled" in part "${partName}"`,
+                line: range[0] + 1,
+                column: range[1] + 1,
+                endLine: range[2] + 1,
+                endColumn: range[3] + 1,
+                range
+              });
+            }
+          }
+        }
+
+        for (const trigSec of ['triggers2', 'triggers']) {
+          const rawTrigs = part[trigSec];
+          if (!rawTrigs || typeof rawTrigs !== 'object') continue;
+          const tRows = Array.isArray(rawTrigs) ? rawTrigs : Object.values(rawTrigs);
+          for (const r of tRows) {
+            if (!r || typeof r !== 'object') continue;
+            const tid = Array.isArray(r) ? r[0] : r.id;
+            if (!tid || tid === 'id' || tid === 'name') continue;
+            const range = r.__meta?.range || [0, 0, 0, 0];
+            if (!linkedTriggerIds.has(String(tid))) {
+              problems.push({
+                source: 'Systems',
+                severity: 'info',
+                message: `Trigger "${tid}" has no event link in "${trigSec === 'triggers2' ? 'triggerEventLinks2' : 'triggerEventLinks'}"`,
+                line: range[0] + 1,
+                column: range[1] + 1,
+                endLine: range[2] + 1,
+                endColumn: range[3] + 1,
+                range
+              });
+            }
+          }
+        }
+
+        if (part.glowMap && typeof part.glowMap === 'object') {
+          for (const [matKey, gm] of Object.entries(part.glowMap)) {
+            if (matKey === '__meta' || !gm || typeof gm !== 'object') continue;
+            if (!gm.simpleFunction && !gm.advancedFunction) {
+              const range = gm.__meta?.range || [0, 0, 0, 0];
+              problems.push({
+                source: 'Systems',
+                severity: 'warning',
+                message: `GlowMap "${matKey}" is missing "simpleFunction" or "advancedFunction" in part "${partName}"`,
+                line: range[0] + 1,
+                column: range[1] + 1,
+                endLine: range[2] + 1,
+                endColumn: range[3] + 1,
+                range
+              });
             }
           }
         }

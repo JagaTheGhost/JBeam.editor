@@ -1,0 +1,2137 @@
+/**
+ * ViewportHeaderBar Scoped Overrides (Phase 5B Stage 1)
+ * Scoped inside @layer workspaces to style shared Checkbox and RangeSlider
+ * primitives inside compact viewport HUD popovers using tokens.css.
+ */
+
+@layer workspaces {
+  .viewport-dropdown-menu .ui-check-label {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-xs);
+    gap: var(--space-1-5, 6px);
+  }
+
+  .viewport-dropdown-menu .ui-check-label .dropdown-item-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .viewport-dropdown-menu .ui-slider-wrap,
+  .view-slider-row .ui-slider-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .vhb-feedback-pill {
+    color: var(--color-accent-primary);
+  }
+
+  .vhb-var-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .vhb-var-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--text-xs);
+    color: var(--color-text-primary);
+  }
+
+  .vhb-var-value {
+    font-family: var(--font-mono);
+    color: var(--color-accent-primary);
+  }
+}
+
+/* ==================== VIEWPORT HEADER: TRUE CENTER & DROPDOWN TRIGGERS ==================== */
+.blender-viewport-header {
+  display: grid !important;
+  grid-template-columns: 1fr auto 1fr !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 34px !important;
+  padding: 0 10px !important;
+  background: var(--color-bg-toolbar, #141619) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+}
+
+.blender-viewport-header .header-left {
+  grid-column: 1;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.blender-viewport-header .header-center {
+  grid-column: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.blender-viewport-header .header-right {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.blender-viewport-header .header-divider {
+  background: rgba(255, 255, 255, 0.08) !important;
+  width: 1px !important;
+  height: 16px !important;
+  margin: 0 4px !important;
+}
+
+/* Top-left Part / Multi-Part Toggle Button */
+.blender-viewport-header .view-mode-trigger-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+}
+
+.blender-viewport-header .view-mode-trigger-btn:hover:not(.is-static) {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.blender-viewport-header .view-mode-trigger-btn.active {
+  background: rgba(91, 155, 223, 0.18) !important;
+  border-color: rgba(91, 155, 223, 0.5) !important;
+  color: #dbeafe !important;
+  font-weight: 600 !important;
+}
+
+/* Ghosted Dropdown Triggers (Physics v, View v, bastion.dae v) */
+.blender-viewport-header .overlays-dropdown-trigger,
+.blender-viewport-header .dae-dropdown-trigger,
+.blender-viewport-header .dae-pill-group {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  height: 26px !important;
+  color: var(--color-text-secondary, #b5bcc7) !important;
+  box-shadow: none !important;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+}
+
+.blender-viewport-header .overlays-dropdown-trigger:hover,
+.blender-viewport-header .dae-dropdown-trigger:hover,
+.blender-viewport-header .dae-pill-group:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f1f5f9 !important;
+}
+
+.blender-viewport-header .overlays-dropdown-trigger.active,
+.blender-viewport-header .overlays-dropdown-trigger.open,
+.blender-viewport-header .dae-dropdown-trigger.open {
+  background: rgba(91, 155, 223, 0.16) !important;
+  border-color: rgba(91, 155, 223, 0.42) !important;
+  color: #dbeafe !important;
+}
+
+/* Refined Dropdown Menus (Physics, View, DAE) */
+.viewport-dropdown-menu {
+  background: rgba(20, 22, 26, 0.98) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.58) !important;
+  padding: 8px !important;
+}
+
+.viewport-dropdown-menu .dropdown-section-title {
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: #7f8794 !important;
+  padding: 2px 6px 6px !important;
+  margin: 0 !important;
+}
+
+.viewport-dropdown-menu .dropdown-menu-item {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  min-height: 28px !important;
+  padding: 3px 8px !important;
+  border-radius: 6px !important;
+  transition: background 110ms ease !important;
+}
+
+.viewport-dropdown-menu .dropdown-menu-item:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.viewport-dropdown-menu .dropdown-item-badge {
+  font-family: var(--font-mono, monospace) !important;
+  font-size: 10px !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+  background: rgba(91, 155, 223, 0.14) !important;
+  border: 1px solid rgba(91, 155, 223, 0.3) !important;
+  color: #93c5fd !important;
+}
+
+/* DAE Dropdown Shading Pills & File Selector */
+.dae-mesh-menu .dae-menu-shading-section {
+  padding: 4px 2px 8px !important;
+  margin-bottom: 6px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.dae-mesh-menu .dae-shading-pills {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.dae-mesh-menu .dae-pill-action {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 28px !important;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+  background: #24282f !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease !important;
+}
+
+.dae-mesh-menu .dae-pill-action:hover {
+  background: #2b3038 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+}
+
+.dae-mesh-menu .dae-pill-action.active {
+  background: rgba(91, 155, 223, 0.22) !important;
+  border-color: rgba(91, 155, 223, 0.55) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+.dae-mesh-menu .dae-slider-row {
+  margin-top: 8px !important;
+  padding: 6px 8px !important;
+  border-radius: 7px !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.dae-mesh-menu .dae-ghost-inline-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: transparent !important;
+  border: none !important;
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+
+.dae-mesh-menu .dae-slider-value {
+  font-family: var(--font-mono, monospace) !important;
+  font-size: 10.5px !important;
+  color: #93c5fd !important;
+}
+
+/* View Modes Inspector-Hub Trigger (clean, no border highlight when open) */
+.blender-viewport-header .vm-trigger-btn,
+.blender-viewport-header .vm-trigger-btn.has-active-modes,
+.blender-viewport-header .vm-trigger-btn.open {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  color: #cbd5e1 !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.blender-viewport-header .vm-trigger-btn:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+.blender-viewport-header .vm-trigger-btn.open {
+  color: #ffffff !important;
+}
+
+/* ==================== 3D | SPLIT | CODE VIEW SWITCHER ==================== */
+.tab-view-mode-switcher {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  height: 26px !important;
+  padding: 2px !important;
+  border-radius: 7px !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  box-shadow: none !important;
+}
+
+.tab-view-mode-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  height: 20px !important;
+  padding: 0 8px !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #8f98a6 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background 120ms ease, color 120ms ease !important;
+}
+
+.tab-view-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #e2e8f0 !important;
+}
+
+.tab-view-mode-btn.active {
+  background: rgba(91, 155, 223, 0.22) !important;
+  border-color: rgba(91, 155, 223, 0.45) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+/* ==================== WORKSPACE SWITCHER (SOFT RECESSED PILL GROUP) ==================== */
+.app-top-header.window-titlebar {
+  background: #141619 !important;
+  border-bottom: none !important;
+}
+
+.titlebar-workspaces {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding: 2px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+}
+
+.titlebar-workspace-tab {
+  position: relative !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  height: 22px !important;
+  align-self: center !important;
+  padding: 0 10px !important;
+  color: #8b94a3 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: color 140ms ease, background 160ms ease, border-color 160ms ease !important;
+}
+
+.titlebar-workspace-tab:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e2e8f0 !important;
+}
+
+.titlebar-workspace-tab.active {
+  background: rgba(91, 155, 223, 0.2) !important;
+  border: 1px solid rgba(91, 155, 223, 0.45) !important;
+  color: #f8fafc !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) !important;
+}
+
+.titlebar-workspace-tab.active::before,
+.titlebar-workspace-tab.active::after {
+  display: none !important;
+}
+
+.titlebar-workspace-add-btn {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 5px !important;
+  color: #8f98a6 !important;
+  box-shadow: none !important;
+}
+
+.titlebar-workspace-add-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+/* ==================== UNIFIED #141619 SHELL & ROUNDED CANVAS ==================== */
+.custom-titlebar {
+  border-bottom: none !important;
+  background: #141619 !important;
+}
+
+/* Sleek pill-style collapsed sidebar rail buttons matching the unified theme */
+.collapsed-strip-items {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding-top: 26px !important;
+}
+
+/* Interactive edge micro-grip pill trigger (replaces bottom chevron arrows) */
+.collapsed-strip-expand-btn.collapsed-strip-grip-btn {
+  position: absolute !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 14px !important;
+  height: 68px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 999px !important;
+  cursor: pointer !important;
+  z-index: 5 !important;
+}
+
+.left-collapsed-strip .collapsed-strip-expand-btn.collapsed-strip-grip-btn {
+  right: 0 !important;
+  left: auto !important;
+}
+
+.right-collapsed-strip .collapsed-strip-expand-btn.collapsed-strip-grip-btn {
+  left: 0 !important;
+  right: auto !important;
+}
+
+.collapsed-grip-pill {
+  display: block;
+  width: 2.5px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 160ms ease, height 160ms ease, box-shadow 160ms ease;
+}
+
+.collapsed-sidebar-strip:hover .collapsed-grip-pill,
+.collapsed-strip-grip-btn:hover .collapsed-grip-pill,
+.collapsed-strip-grip-btn:focus-visible .collapsed-grip-pill {
+  height: 44px;
+  background: rgba(91, 155, 223, 0.72);
+  box-shadow: 0 0 8px rgba(91, 155, 223, 0.35);
+}
+
+.collapsed-tab-btn {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 30px !important;
+  margin: 0 auto !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #8b94a3 !important;
+  box-shadow: none !important;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+}
+
+.collapsed-tab-btn::before,
+.collapsed-tab-btn::after {
+  display: none !important;
+}
+
+.collapsed-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+.collapsed-tab-btn.active {
+  background: rgba(91, 155, 223, 0.2) !important;
+  border-color: rgba(91, 155, 223, 0.45) !important;
+  color: #dbeafe !important;
+}
+
+.collapsed-strip-expand-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 6px !important;
+  color: #7f8794 !important;
+}
+
+.collapsed-strip-expand-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+.status-bar {
+  background: #141619 !important;
+  border-top: none !important;
+}
+
+.tab-bar-container {
+  border-bottom: none !important;
+  background: #141619 !important;
+  box-shadow: none !important;
+  padding-top: 3px;
+}
+
+/* Remove hard vertical borders from left/right sidebars, headers, bottom panel & resizers */
+.left-sidebar,
+.right-sidebar,
+.left-sidebar-content,
+.right-sidebar-content,
+.collapsed-sidebar-strip,
+.left-collapsed-strip,
+.right-collapsed-strip,
+.sidebar-pane-expanded,
+.sidebar-tabs-bar,
+.sidebar-content,
+.sidebar-tabs,
+.sidebar-tab-bar,
+.sidebar-header,
+.explorer-header,
+.explorer-container,
+.explorer-tree,
+.inspector-header,
+.inspector-container,
+.inspector-panel,
+.bottom-panel,
+.bottom-panel-header,
+.bottom-panel-tabs,
+.diagnostics-panel,
+.diagnostics-toolbar,
+.diagnostics-list,
+.activity-rail,
+.panel-activity-rail {
+  border-left: none !important;
+  border-right: none !important;
+  background: #141619 !important;
+  box-shadow: none !important;
+}
+
+.explorer-header,
+.sidebar-tabs-bar,
+.bottom-panel,
+.bottom-panel-header,
+.inspector-header,
+.sidebar-tabs,
+.sidebar-tab-bar {
+  border-top: none !important;
+  border-bottom: none !important;
+}
+
+.bottom-panel {
+  border-radius: 10px 10px 0 0 !important;
+  margin-top: 2px !important;
+}
+
+.resizer-col,
+.resizer-row,
+.left-resizer,
+.right-resizer {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.resizer-col:hover,
+.resizer-col:active,
+.resizer-row:hover,
+.resizer-row:active {
+  background: rgba(91, 155, 223, 0.28) !important;
+}
+
+/* Softly rounded center viewport/editor frame inset inside unified #141619 shell */
+.document-workspace-body {
+  background: #141619 !important;
+  padding: 0 6px 4px 6px !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+}
+
+.document-viewport-pane,
+.blender-viewport-container,
+.viewport-container,
+.jbeam-viewport-wrapper,
+.monaco-editor-container {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+}
+
+.blender-viewport-canvas,
+.blender-viewport-canvas canvas {
+  border-radius: 12px !important;
+  clip-path: inset(0 round 12px) !important;
+}
+
+.workspace-body,
+.main-workspace,
+.center-area,
+.editor-workspace-container,
+.app-container {
+  background: #141619 !important;
+}
+
+.tab-bar-actions {
+  border-left: none !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding-right: 8px !important;
+}
+
+.tb-portal-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tb-portal-slot:empty {
+  display: none;
+}
+
+.tb-portal-left {
+  padding: 0 6px 0 8px;
+  margin-right: 2px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  align-self: center;
+  height: 22px;
+}
+
+.tb-portal-left .vm-trigger-btn,
+.tb-portal-left .vm-trigger-btn.open,
+.tb-portal-left .vm-trigger-btn.has-active-modes {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  height: 24px !important;
+  padding: 0 7px !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.tb-portal-left .vm-trigger-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #ffffff !important;
+}
+
+/* Anchor Open Editors dropdown flush to the header bar */
+.tab-overflow-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tab-overflow-anchor .tab-bar-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: auto;
+  z-index: 99999;
+}
+
+/* ==========================================================================
+   Header-Merged Dropdowns (Physics, View, DAE, Open Editors)
+   Emerge flush from the #141619 top bar with concave fillets + smooth reveal
+   ========================================================================== */
+@keyframes headerDropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-bar-actions .viewport-dropdown-menu,
+.tab-overflow-anchor .tab-bar-dropdown-menu {
+  top: 100% !important;
+  background: #141619 !important;
+  border: none !important;
+  border-radius: 0 0 12px 12px !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.56) !important;
+  overflow: visible !important;
+  padding: 10px 12px 12px !important;
+  animation: headerDropdownIn 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transform-origin: top center !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu::before,
+.tab-bar-actions .viewport-dropdown-menu::after,
+.tab-overflow-anchor .tab-bar-dropdown-menu::before,
+.tab-overflow-anchor .tab-bar-dropdown-menu::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.tab-bar-actions .viewport-dropdown-menu::before,
+.tab-overflow-anchor .tab-bar-dropdown-menu::before {
+  left: -12px;
+  background: radial-gradient(circle at 0 100%, transparent 12px, #141619 12.5px);
+}
+
+.tab-bar-actions .viewport-dropdown-menu::after,
+.tab-overflow-anchor .tab-bar-dropdown-menu::after {
+  right: -12px;
+  background: radial-gradient(circle at 100% 100%, transparent 12px, #141619 12.5px);
+}
+
+/* Harmonized internals for Physics, View, and DAE dropdowns */
+.tab-bar-actions .viewport-dropdown-menu .menu-section-header,
+.tab-bar-actions .viewport-dropdown-menu .dropdown-section-label {
+  font-size: 9.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+  color: #7e8795 !important;
+  padding-bottom: 4px !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu input[type='checkbox'] {
+  accent-color: #5b9bdf !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu input[type='range'] {
+  accent-color: #5b9bdf !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu .segmented-btn-group,
+.tab-bar-actions .viewport-dropdown-menu .label-mode-segmented {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.075) !important;
+  border-radius: 7px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu .segmented-btn-group button,
+.tab-bar-actions .viewport-dropdown-menu .label-mode-segmented button {
+  border-radius: 5px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: #8f98a6 !important;
+  font-size: 11px !important;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu .segmented-btn-group button.active,
+.tab-bar-actions .viewport-dropdown-menu .label-mode-segmented button.active {
+  background: rgba(91, 155, 223, 0.2) !important;
+  border-color: rgba(91, 155, 223, 0.42) !important;
+  color: #eef4fc !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu .dropdown-divider {
+  background: rgba(255, 255, 255, 0.06) !important;
+  margin: 8px 0 !important;
+}
+
+/* Open Editors dropdown list polish */
+.tab-overflow-anchor .tab-bar-dropdown-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  padding: 2px 4px 8px !important;
+  font-size: 10px !important;
+  letter-spacing: 0.06em !important;
+  color: #838d9c !important;
+}
+
+.tab-overflow-anchor .tab-dropdown-item {
+  border-radius: 7px !important;
+  padding: 6px 8px !important;
+  margin: 2px 0 !important;
+  border: 1px solid transparent !important;
+  transition: background 110ms ease, border-color 110ms ease !important;
+}
+
+.tab-overflow-anchor .tab-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+.tab-overflow-anchor .tab-dropdown-item.active {
+  background: rgba(91, 155, 223, 0.16) !important;
+  border-color: rgba(91, 155, 223, 0.34) !important;
+  color: #eef4fc !important;
+}
+
+/* Reimagined Part / Multi-Part Sliding Scope Switch */
+.vm-scope-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  height: 24px;
+  padding: 2px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  user-select: none;
+}
+
+.vm-scope-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  height: calc(100% - 4px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(91, 155, 223, 0.34), rgba(91, 155, 223, 0.2));
+  border: 1px solid rgba(91, 155, 223, 0.52);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.vm-scope-switch.is-multi .vm-scope-thumb {
+  transform: translateX(100%);
+}
+
+.vm-scope-option {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: #8f98a6;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+.vm-scope-option:hover {
+  color: #e2e8f0;
+}
+
+.vm-scope-option.active {
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.vm-scope-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.tb-viewport-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 4px;
+  margin-left: 2px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Style portaled triggers inside the unified top bar */
+.tab-bar-actions .overlays-dropdown-trigger,
+.tab-bar-actions .dae-dropdown-trigger,
+.tab-bar-actions .dae-pill-group {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 6px !important;
+  height: 26px !important;
+  color: var(--color-text-secondary, #b5bcc7) !important;
+  box-shadow: none !important;
+  transition: background 120ms ease, color 120ms ease !important;
+}
+
+.tab-bar-actions .overlays-dropdown-trigger:hover,
+.tab-bar-actions .dae-dropdown-trigger:hover,
+.tab-bar-actions .dae-pill-group:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: none !important;
+  color: #f1f5f9 !important;
+}
+
+.tab-bar-actions .overlays-dropdown-trigger.active,
+.tab-bar-actions .dae-dropdown-trigger.active,
+.tab-bar-actions .dae-pill-group.active {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #60a5fa !important;
+}
+
+.tab-bar-actions .vm-trigger-btn,
+.tab-bar-actions .vm-trigger-btn.has-active-modes,
+.tab-bar-actions .vm-trigger-btn.open {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.tab-bar-actions .vm-trigger-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #ffffff !important;
+}
+
+.tab-bar-actions .view-mode-trigger-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 25px !important;
+  padding: 0 9px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  margin-left: 4px !important;
+}
+
+.tab-bar-actions .view-mode-trigger-btn:hover:not(.is-static) {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+
+.tab-bar-actions .view-mode-trigger-btn.active {
+  background: rgba(91, 155, 223, 0.2) !important;
+  border-color: rgba(91, 155, 223, 0.5) !important;
+  color: #dbeafe !important;
+  font-weight: 600 !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu {
+  z-index: 99999 !important;
+}
+
+.tab-bar-actions .viewport-dropdown-menu.dae-mesh-menu {
+  right: -14px !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+.tab-bar-action-btn {
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: 5px !important;
+  color: #8f98a6 !important;
+}
+
+.tab-bar-action-btn:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+/* Sliding active file tab indicator synced to all 4 viewport backgrounds */
+.tab-sliding-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--active-viewport-bg, #1e2127);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.tab-sliding-indicator::before,
+.tab-sliding-indicator::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+}
+
+.tab-sliding-indicator::before {
+  left: -8px;
+  background: radial-gradient(circle at 0 0, transparent 8px, var(--active-viewport-bg, #1e2127) 8px);
+}
+
+.tab-sliding-indicator::after {
+  right: -8px;
+  background: radial-gradient(circle at 100% 0, transparent 8px, var(--active-viewport-bg, #1e2127) 8px);
+}
+
+/* Seamless file tabs merging directly into the 3D viewport / editor canvas */
+.tab-item {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #8b94a3 !important;
+  border-radius: 8px 8px 0 0 !important;
+  margin-left: 4px !important;
+  padding: 0 10px 0 12px !important;
+  position: relative !important;
+  z-index: 2 !important;
+  transition: color 140ms ease !important;
+}
+
+.tab-item:first-child {
+  margin-left: 8px !important;
+}
+
+.tab-item:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: #e2e8f0 !important;
+}
+
+.tab-item.active {
+  background: transparent !important;
+  color: #ffffff !important;
+  border: none !important;
+  box-shadow: none !important;
+  z-index: 3 !important;
+}
+
+.tab-item.active::before,
+.tab-item.active::after {
+  display: none !important;
+}
+
+.assembly-ws-subbar .assembly-pc-tab.tab-item.active::before,
+.assembly-ws-subbar .assembly-pc-tab.tab-item.active::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  bottom: 0 !important;
+  width: 8px !important;
+  height: 8px !important;
+  pointer-events: none !important;
+}
+
+.assembly-ws-subbar .assembly-pc-tab.tab-item.active::before {
+  left: -8px !important;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 8px,
+    var(--active-viewport-bg, #1e2127) 8px
+  ) !important;
+}
+
+.assembly-ws-subbar .assembly-pc-tab.tab-item.active::after {
+  right: -8px !important;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 8px,
+    var(--active-viewport-bg, #1e2127) 8px
+  ) !important;
+}
+
+/* ==========================================================================
+   Responsive Center Top Bar — Collapse control labels to icons when narrow
+   so open file tabs remain legible while both sidebars are expanded.
+   ========================================================================== */
+.tab-bar-container.is-compact .tb-portal-left .vm-trigger-btn > span,
+.tab-bar-container.is-compact .tab-bar-actions .overlays-dropdown-trigger > span,
+.tab-bar-container.is-compact .tab-bar-actions .dae-dropdown-trigger > span,
+.tab-bar-container.is-compact .tab-bar-actions .dae-pill-group > span {
+  display: none !important;
+}
+
+.tab-bar-container.is-compact .tb-portal-left .vm-trigger-btn,
+.tab-bar-container.is-compact .tab-bar-actions .overlays-dropdown-trigger,
+.tab-bar-container.is-compact .tab-bar-actions .dae-dropdown-trigger {
+  padding: 0 6px !important;
+  gap: 2px !important;
+}
+
+.tab-bar-container.is-compact .tb-portal-left .vm-trigger-chevron,
+.tab-bar-container.is-compact .tab-bar-actions .dropdown-chevron {
+  width: 9px !important;
+  height: 9px !important;
+  opacity: 0.7;
+}
+
+.tab-bar-container.is-compact .tab-bar-actions .dae-pill-group {
+  gap: 0 !important;
+}
+
+.tab-bar-container.is-tight .tab-view-mode-btn > span,
+.tab-bar-container.is-tight .vm-scope-option > span,
+.tab-bar-container.is-tight .vm-scope-static > span {
+  display: none !important;
+}
+
+.tab-bar-container.is-tight .tab-view-mode-btn {
+  padding: 0 6px !important;
+}
+
+.tab-bar-container.is-tight .vm-scope-option {
+  padding: 0 7px !important;
+}
+
+.tab-bar-container.is-tight .tb-portal-left {
+  padding: 0 4px 0 6px !important;
+}
+
+/* ==========================================================================
+   Unified Neutral-Charcoal Sidebar Theme (Files, Meshes, Inspector, Structure)
+   Harmonizes both sidebars with the #141619 shell and #5b9bdf accent.
+   ========================================================================== */
+
+/* Shared Sidebar Tab Header Bars (Files | Meshes, Inspector | Structure) */
+.sidebar-tabs,
+.sidebar-tabs-bar {
+  height: 36px !important;
+  padding: 4px 8px !important;
+  gap: 4px !important;
+  align-items: center !important;
+  background: #141619 !important;
+  border-bottom: none !important;
+}
+
+.sidebar-tab-btn {
+  flex: 1 1 0 !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  border-radius: 7px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: #8b94a3 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em !important;
+  gap: 6px !important;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease !important;
+}
+
+.sidebar-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e2e8f0 !important;
+}
+
+.sidebar-tab-btn.active {
+  background: rgba(91, 155, 223, 0.16) !important;
+  border-color: rgba(91, 155, 223, 0.36) !important;
+  color: #eef4fc !important;
+  font-weight: 600 !important;
+}
+
+.sidebar-tab-btn.active svg,
+.sidebar-tab-btn.active .sidebar-tab-icon-mask {
+  color: #7ab3ec !important;
+}
+
+/* Collapse chevron buttons inside expanded sidebar headers */
+.sidebar-collapse-btn,
+.sidebar-tabs button[title*='Collapse'],
+.sidebar-tabs-bar button[title*='Collapse'] {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  padding: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #7e8795 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  transition: background 120ms ease, color 120ms ease !important;
+}
+
+.sidebar-collapse-btn:hover,
+.sidebar-tabs button[title*='Collapse']:hover,
+.sidebar-tabs-bar button[title*='Collapse']:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+/* Left Sidebar — Explorer (Files) */
+.project-explorer {
+  background: #141619 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.explorer-header {
+  height: 30px !important;
+  padding: 2px 10px 0 12px !important;
+  border-bottom: none !important;
+  background: #141619 !important;
+}
+
+.explorer-title {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  color: #7f8998 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase !important;
+}
+
+.explorer-actions button,
+.explorer-tree-btns button {
+  border-radius: 6px !important;
+  color: #8b94a3 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  transition: background 110ms ease, color 110ms ease !important;
+}
+
+.explorer-actions button:hover,
+.explorer-tree-btns button:hover {
+  background: rgba(255, 255, 255, 0.07) !important;
+  color: #f1f5f9 !important;
+}
+
+.explorer-filter-bar {
+  padding: 6px 10px 8px !important;
+  border-bottom: none !important;
+  background: #141619 !important;
+}
+
+.explorer-tree-container {
+  background: #141619 !important;
+}
+
+.explorer-sticky-stack {
+  background: rgba(20, 22, 25, 0.96) !important;
+  backdrop-filter: blur(8px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.55) !important;
+  padding: 0 6px !important;
+}
+
+.explorer-sticky-row {
+  background: transparent !important;
+  height: 24px !important;
+  border-radius: 6px !important;
+}
+
+.explorer-sticky-row:hover {
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+.explorer-sticky-guide {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+.explorer-tree {
+  padding: 2px 6px 12px !important;
+  background: #141619 !important;
+}
+
+.explorer-search-wrap {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+  padding: 2px 8px !important;
+  transition: border-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+.explorer-search-wrap:focus-within {
+  border-color: rgba(91, 155, 223, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(91, 155, 223, 0.14) !important;
+}
+
+.explorer-search-input {
+  color: #e2e8f0 !important;
+  font-size: 11.5px !important;
+}
+
+.explorer-search-input::placeholder {
+  color: #6b7482 !important;
+}
+
+.explorer-content {
+  padding: 2px 6px 12px !important;
+}
+
+.explorer-row {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  padding-right: 8px !important;
+  padding-left: 8px;
+  margin: 1px 0 !important;
+  border-radius: 6px !important;
+  border-left: 2px solid transparent !important;
+  color: #cbd5e1 !important;
+  font-size: 11.5px !important;
+  transition: background 100ms ease, color 100ms ease !important;
+}
+
+.explorer-sticky-row {
+  margin: 0 !important;
+}
+
+.explorer-row:hover {
+  background: rgba(255, 255, 255, 0.055) !important;
+  color: #f8fafc !important;
+}
+
+.explorer-row.active {
+  background: rgba(91, 155, 223, 0.15) !important;
+  border-left: 2px solid #5b9bdf !important;
+  color: #f8fafc !important;
+  font-weight: 500 !important;
+}
+
+.explorer-subfolder {
+  margin-left: 15px !important;
+  padding-left: 4px !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+.explorer-folder:hover > .explorer-subfolder {
+  border-left-color: rgba(91, 155, 223, 0.3) !important;
+}
+
+.explorer-folder-count {
+  font-size: 9.5px !important;
+  font-family: var(--font-mono, monospace) !important;
+  color: #8b94a3 !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+}
+
+/* Right Sidebar — Inspector & Structure */
+.inspector-panel {
+  padding: 2px 2px 14px !important;
+  color: #d6dde7 !important;
+}
+
+.inspector-header {
+  padding: 6px 4px 8px !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.inspector-title {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #eef2f7 !important;
+  letter-spacing: 0.01em !important;
+}
+
+.inspector-section {
+  padding: 10px 10px !important;
+  margin-bottom: 8px !important;
+  border-radius: 9px !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.inspector-section-title {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.07em !important;
+  color: #838d9c !important;
+  margin-bottom: 8px !important;
+}
+
+.inspector-panel .prop-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 4px 0 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+}
+
+.inspector-panel .prop-row:last-child {
+  border-bottom: none !important;
+}
+
+.inspector-panel .prop-label {
+  font-size: 11.5px !important;
+  color: #96a0af !important;
+}
+
+.inspector-panel .prop-value {
+  font-size: 11.5px !important;
+  font-family: var(--font-mono, monospace) !important;
+  font-variant-numeric: tabular-nums !important;
+  color: #edf2f8 !important;
+  font-weight: 600 !important;
+}
+
+/* Visual Mesh Overlay (.DAE) controls inside Inspector */
+.inspector-panel .mesh-active-badge {
+  font-size: 9.5px !important;
+  font-family: var(--font-mono, monospace) !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  color: #93c5fd !important;
+  background: rgba(91, 155, 223, 0.14) !important;
+  border: 1px solid rgba(91, 155, 223, 0.3) !important;
+  border-radius: 999px !important;
+  padding: 1px 7px !important;
+}
+
+.inspector-panel .mesh-select-row {
+  margin-bottom: 8px !important;
+}
+
+.inspector-panel .custom-select-trigger,
+.inspector-panel .inspector-custom-select .custom-select-trigger {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 7px !important;
+  color: #e2e8f0 !important;
+  font-size: 11.5px !important;
+  transition: border-color 130ms ease, background 130ms ease !important;
+}
+
+.inspector-panel .custom-select-trigger:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+.inspector-panel .mesh-actions-row {
+  display: flex !important;
+  gap: 6px !important;
+}
+
+.inspector-panel .ui-btn,
+.inspector-panel button.ui-btn-secondary {
+  border-radius: 7px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+}
+
+.inspector-panel .ui-btn-secondary {
+  background: #20242b !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #dce3ee !important;
+}
+
+.inspector-panel .ui-btn-secondary:hover:not(:disabled) {
+  background: #282e37 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.inspector-panel .ui-btn-secondary[aria-pressed='true'],
+.inspector-panel .ui-btn-secondary.active {
+  background: rgba(91, 155, 223, 0.15) !important;
+  border-color: rgba(91, 155, 223, 0.42) !important;
+  color: #dbeafe !important;
+}
+
+/* Muted charcoal-harmonized destructive button (replaces harsh neon red Unload) */
+.inspector-panel .ui-btn-destructive,
+.inspector-panel .ui-btn-danger {
+  background: rgba(239, 68, 68, 0.13) !important;
+  border: 1px solid rgba(239, 68, 68, 0.34) !important;
+  color: #fca5a5 !important;
+}
+
+.inspector-panel .ui-btn-destructive:hover:not(:disabled),
+.inspector-panel .ui-btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.24) !important;
+  border-color: rgba(239, 68, 68, 0.55) !important;
+  color: #fee2e2 !important;
+}
+
+/* Flexbody Bindings Cards */
+.inspector-panel .flexbody-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+.inspector-panel .flexbody-item {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.065) !important;
+  border-left: 2px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 7px !important;
+  padding: 7px 9px !important;
+  transition: background 120ms ease, border-color 120ms ease !important;
+}
+
+.inspector-panel .flexbody-item:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  border-left-color: #5b9bdf !important;
+}
+
+.inspector-panel .flexbody-item.active {
+  background: rgba(91, 155, 223, 0.12) !important;
+  border-color: rgba(91, 155, 223, 0.35) !important;
+  border-left-color: #5b9bdf !important;
+}
+
+.inspector-panel .fb-mesh-name {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: #e6ecf4 !important;
+}
+
+.inspector-panel .fb-groups-text {
+  font-size: 10.5px !important;
+  color: #848e9d !important;
+  font-family: var(--font-mono, monospace) !important;
+}
+
+.inspector-panel .fb-status-pill {
+  font-size: 9px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  padding: 1px 6px !important;
+  border-radius: 999px !important;
+}
+
+.inspector-panel .fb-status-pill.status-unmatched {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #9ba5b4 !important;
+}
+
+.inspector-panel .fb-status-pill.status-matched {
+  background: rgba(94, 194, 143, 0.14) !important;
+  border: 1px solid rgba(94, 194, 143, 0.32) !important;
+  color: #8be0b3 !important;
+}
+
+.inspector-panel .fb-node-count-badge {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #cbd5e1 !important;
+  border-radius: 5px !important;
+  font-size: 9.5px !important;
+  font-family: var(--font-mono, monospace) !important;
+  padding: 1px 5px !important;
+}
+
+.inspector-panel .jump-link {
+  background: rgba(91, 155, 223, 0.14) !important;
+  border: 1px solid rgba(91, 155, 223, 0.3) !important;
+  color: #93c5fd !important;
+  border-radius: 5px !important;
+  font-size: 9.5px !important;
+  font-family: var(--font-mono, monospace) !important;
+  padding: 1px 6px !important;
+  transition: background 110ms ease, color 110ms ease !important;
+}
+
+.inspector-panel .jump-link:hover {
+  background: rgba(91, 155, 223, 0.28) !important;
+  color: #ffffff !important;
+}
+
+.inspector-panel .inspector-hint {
+  font-size: 11px !important;
+  color: #778190 !important;
+  line-height: 1.5 !important;
+  padding: 6px 4px !important;
+}
+
+/* Inspector Inputs */
+.inspector-panel .inspector-input,
+.inspector-panel .inspector-prop-input {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 6px !important;
+  color: #eef2f7 !important;
+}
+
+.inspector-panel .inspector-input:focus,
+.inspector-panel .inspector-prop-input:focus {
+  border-color: rgba(91, 155, 223, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(91, 155, 223, 0.14) !important;
+  outline: none !important;
+}
+
+/* Structure Tree Tab (Right Sidebar) */
+.tree-part-header {
+  color: #93c5fd !important;
+  border-radius: 6px !important;
+  padding: 4px 6px !important;
+}
+
+.tree-part-header:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Sleek thin scrollbars inside both sidebars */
+.left-sidebar ::-webkit-scrollbar,
+.right-sidebar ::-webkit-scrollbar,
+.explorer-content::-webkit-scrollbar,
+.sidebar-content::-webkit-scrollbar,
+.sidebar-tab-pane::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.left-sidebar ::-webkit-scrollbar-track,
+.right-sidebar ::-webkit-scrollbar-track,
+.explorer-content::-webkit-scrollbar-track,
+.sidebar-content::-webkit-scrollbar-track,
+.sidebar-tab-pane::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.left-sidebar ::-webkit-scrollbar-thumb,
+.right-sidebar ::-webkit-scrollbar-thumb,
+.explorer-content::-webkit-scrollbar-thumb,
+.sidebar-content::-webkit-scrollbar-thumb,
+.sidebar-tab-pane::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}
+
+.left-sidebar ::-webkit-scrollbar-thumb:hover,
+.right-sidebar ::-webkit-scrollbar-thumb:hover,
+.explorer-content::-webkit-scrollbar-thumb:hover,
+.sidebar-content::-webkit-scrollbar-thumb:hover,
+.sidebar-tab-pane::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ==========================================================================
+   Meshes Panel (.dae-mesh-panel) — Unified #141619 / #5b9bdf Charcoal Theme
+   ========================================================================== */
+.dae-mesh-panel {
+  background: #141619 !important;
+  color: #d6dde7 !important;
+}
+
+.dae-panel-header {
+  background: #141619 !important;
+  border-bottom: none !important;
+  padding: 6px 10px 8px !important;
+  gap: 8px !important;
+}
+
+.dae-panel-title-icon {
+  color: #7ab3ec !important;
+}
+
+.dae-panel-title {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #eef2f7 !important;
+}
+
+.dae-mesh-panel .ui-btn,
+.dae-mesh-panel button.ui-btn-secondary {
+  border-radius: 7px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  background: #20242b !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #dce3ee !important;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+}
+
+.dae-mesh-panel .ui-btn:hover:not(:disabled),
+.dae-mesh-panel button.ui-btn-secondary:hover:not(:disabled) {
+  background: #282e37 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.dae-mesh-panel .custom-select-trigger {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 7px !important;
+  color: #e6ecf4 !important;
+  font-size: 11.5px !important;
+}
+
+.dae-panel-scroll {
+  padding: 4px 10px 14px !important;
+  gap: 10px !important;
+}
+
+.dae-section-part1 {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  padding: 10px !important;
+  gap: 8px !important;
+}
+
+.dae-section-title {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #eef2f7 !important;
+}
+
+.dae-count-badge {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #9ba5b4 !important;
+  font-family: var(--font-mono, monospace) !important;
+  font-size: 9.5px !important;
+  padding: 1px 6px !important;
+}
+
+.dae-count-badge.is-active {
+  background: rgba(91, 155, 223, 0.14) !important;
+  border-color: rgba(91, 155, 223, 0.3) !important;
+  color: #93c5fd !important;
+}
+
+.dae-mesh-panel input[type='text'],
+.dae-mesh-panel .ui-input {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 7px !important;
+  color: #e6ecf4 !important;
+  font-size: 11.5px !important;
+}
+
+.dae-mesh-panel input[type='text']:focus,
+.dae-mesh-panel .ui-input:focus {
+  border-color: rgba(91, 155, 223, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(91, 155, 223, 0.14) !important;
+  outline: none !important;
+}
+
+/* Filter Tabs (All | Spawned | For JBeam) */
+.dae-filter-tabs {
+  background: rgba(0, 0, 0, 0.26) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+.dae-filter-tab-btn {
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
+  color: #8b94a3 !important;
+  font-size: 10.5px !important;
+  font-weight: 500 !important;
+  height: 24px !important;
+}
+
+.dae-filter-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  color: #e2e8f0 !important;
+}
+
+.dae-filter-tab-btn.is-active {
+  background: rgba(91, 155, 223, 0.18) !important;
+  border-color: rgba(91, 155, 223, 0.4) !important;
+  color: #eef4fc !important;
+}
+
+.dae-filter-tab-btn.is-active--spawned {
+  background: rgba(94, 194, 143, 0.16) !important;
+  border-color: rgba(94, 194, 143, 0.38) !important;
+  color: #9be4be !important;
+}
+
+.dae-filter-tab-btn.is-active--selected {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(245, 158, 11, 0.38) !important;
+  color: #fcd34d !important;
+}
+
+/* Segmented Tree | Flat Toggle (fixes crowded "TreeFlat") */
+.dae-view-toggle {
+  background: rgba(0, 0, 0, 0.28) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 7px !important;
+  padding: 2px !important;
+  gap: 2px !important;
+}
+
+.dae-view-toggle-btn {
+  border: 1px solid transparent !important;
+  border-radius: 5px !important;
+  padding: 2px 8px !important;
+  font-size: 10.5px !important;
+  color: #8b94a3 !important;
+}
+
+.dae-view-toggle-btn + .dae-view-toggle-btn {
+  border-left: none !important;
+}
+
+.dae-view-toggle-btn.is-active {
+  background: rgba(91, 155, 223, 0.2) !important;
+  border-color: rgba(91, 155, 223, 0.4) !important;
+  color: #eef4fc !important;
+}
+
+/* Submesh Tree Container & Rows */
+.submeshes-scroll-box {
+  background: rgba(0, 0, 0, 0.24) !important;
+  border: 1px solid rgba(255, 255, 255, 0.065) !important;
+  border-radius: 8px !important;
+  padding: 4px !important;
+}
+
+.dae-tree-row {
+  border-radius: 6px !important;
+  padding: 3.5px 6px !important;
+  margin-bottom: 2px !important;
+}
+
+.dae-tree-row--folder {
+  background: rgba(255, 255, 255, 0.03) !important;
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.dae-tree-row--folder:hover,
+.dae-tree-row:hover {
+  background: rgba(255, 255, 255, 0.065) !important;
+}
+
+.dae-tree-row.is-selected,
+.dae-tree-row--folder.is-selected,
+.dae-tree-row--folder.is-partial {
+  background: rgba(91, 155, 223, 0.14) !important;
+  border-color: rgba(91, 155, 223, 0.34) !important;
+}
+
+.dae-spawn-btn {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 5px !important;
+  color: #8b94a3 !important;
+}
+
+.dae-spawn-btn.is-spawned {
+  background: rgba(94, 194, 143, 0.15) !important;
+  border-color: rgba(94, 194, 143, 0.35) !important;
+  color: #8be0b3 !important;
+}
+
+.dae-tris-badge {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-radius: 5px !important;
+  color: #8b94a3 !important;
+  padding: 1px 5px !important;
+  font-size: 9.5px !important;
+}
+
+/* Opacity & Wireframe Bar */
+.dae-render-controls {
+  background: rgba(0, 0, 0, 0.22) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+}
+
+.dae-mesh-panel input[type='range'] {
+  accent-color: #5b9bdf !important;
+}
+
+/* Section 2 — Create JBeam for 3D Mesh(es) */
+.dae-section-part2 {
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 10px !important;
+  padding: 10px !important;
+  gap: 8px !important;
+}
+
+.dae-chip-cloud-box,
+.dae-flexbody-preview {
+  background: rgba(0, 0, 0, 0.24) !important;
+  border: 1px solid rgba(255, 255, 255, 0.065) !important;
+  border-radius: 8px !important;
+}
+
+.dae-mesh-chip {
+  background: rgba(91, 155, 223, 0.14) !important;
+  border: 1px solid rgba(91, 155, 223, 0.3) !important;
+  border-radius: 6px !important;
+  color: #dce9f9 !important;
+}
+
+.dae-bounds-card {
+  background: rgba(0, 0, 0, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+}
+
+.dae-bounds-title,
+.dae-flexbody-code {
+  color: #7ab3ec !important;
+}
+
+.dae-empty-card {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+}
+
+/* ==========================================================================
+   Empty Workspace Card ("No Folder Opened") — Unified #141619 / #5b9bdf Theme
+   ========================================================================== */
+.explorer-tree:has(> .empty-workspace-card) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px 12px !important;
+}
+
+.empty-workspace-card {
+  width: calc(100% - 8px) !important;
+  max-width: 280px !important;
+  margin: auto !important;
+  padding: 26px 18px 22px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+  border: 1px solid rgba(255, 255, 255, 0.065) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 0 !important;
+  box-shadow: none !important;
+}
+
+.empty-workspace-icon-wrap {
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 13px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(91, 155, 223, 0.12) !important;
+  border: 1px solid rgba(91, 155, 223, 0.28) !important;
+  color: #7ab3ec !important;
+  margin-bottom: 14px !important;
+  box-shadow: none !important;
+}
+
+.empty-workspace-icon-wrap svg {
+  width: 24px !important;
+  height: 24px !important;
+}
+
+.empty-workspace-heading {
+  margin: 0 0 6px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #eef2f7 !important;
+  letter-spacing: 0.01em !important;
+}
+
+.empty-workspace-sub {
+  margin: 0 0 18px !important;
+  font-size: 11.5px !important;
+  line-height: 1.55 !important;
+  color: #8b94a3 !important;
+  max-width: 220px !important;
+}
+
+.empty-workspace-actions {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+.empty-workspace-actions .ui-btn {
+  height: 34px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+}
+
+.empty-workspace-actions .ui-btn-primary {
+  background: rgba(91, 155, 223, 0.2) !important;
+  border: 1px solid rgba(91, 155, 223, 0.45) !important;
+  color: #eef5ff !important;
+}
+
+.empty-workspace-actions .ui-btn-primary:hover {
+  background: rgba(91, 155, 223, 0.32) !important;
+  border-color: rgba(91, 155, 223, 0.72) !important;
+  color: #ffffff !important;
+}
+
+.empty-workspace-actions .ui-btn-secondary {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #d6dde7 !important;
+}
+
+.empty-workspace-actions .ui-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+/* ==========================================================================
+   Global CustomSelect Portal Dropdowns — Unified #141619 / #5b9bdf Theme
+   Includes smooth pop-down and pop-up animations.
+   ========================================================================== */
+@keyframes bngSelectDropDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bngSelectDropUp {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 6px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-100%);
+  }
+}
+
+.bng-custom-select-dropdown.bng-custom-select-portal {
+  background: rgba(20, 22, 25, 0.97) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56) !important;
+  padding: 6px !important;
+  animation: bngSelectDropDown 160ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  z-index: 99999 !important;
+}
+
+.bng-custom-select-dropdown.bng-custom-select-portal.drop-up {
+  animation: bngSelectDropUp 160ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.bng-custom-select-search-box {
+  padding: 2px 2px 6px !important;
+  border-bottom: none !important;
+  background: transparent !important;
+}
+
+.bng-custom-select-search-input {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 7px !important;
+  color: #e6ecf4 !important;
+  font-size: 11.5px !important;
+  padding: 5px 9px !important;
+  outline: none !important;
+  transition: border-color 130ms ease, box-shadow 130ms ease !important;
+}
+
+.bng-custom-select-search-input:focus {
+  border-color: rgba(91, 155, 223, 0.55) !important;
+  box-shadow: 0 0 0 2px rgba(91, 155, 223, 0.14) !important;
+}
+
+.bng-custom-select-items-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.bng-custom-select-option,
+.bng-custom-select-item {
+  border-radius: 7px !important;
+  padding: 6px 9px !important;
+  font-size: 11.5px !important;
+  color: #cbd5e1 !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  transition: background 100ms ease, color 100ms ease, border-color 100ms ease !important;
+}
+
+.bng-custom-select-option:hover,
+.bng-custom-select-item:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #ffffff !important;
+}
+
+.bng-custom-select-option.selected,
+.bng-custom-select-item.selected,
+.bng-custom-select-option[aria-selected='true'],
+.bng-custom-select-item[aria-selected='true'] {
+  background: rgba(91, 155, 223, 0.18) !important;
+  border-color: rgba(91, 155, 223, 0.36) !important;
+  color: #eef5ff !important;
+}
+
+.bng-custom-select-dropdown ::-webkit-scrollbar {
+  width: 6px;
+}
+
+.bng-custom-select-dropdown ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.bng-custom-select-dropdown ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}

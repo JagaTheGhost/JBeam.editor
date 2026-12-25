@@ -11,8 +11,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Editor from '@monaco-editor/react';
 import { JBEAM_LANGUAGE_ID } from '../jbeam/monacoJBeam.js';
-import { SaveIcon, CodeIcon } from '../../components/Icons.jsx';
-import CustomSelect from '../../components/CustomSelect.jsx';
+import { SaveIcon, CodeIcon, ChevronDownIcon } from '../../components/Icons.jsx';
+import { Button, CustomSelect, EmptyState, Spinner } from '../../components/ui';
 
 export function MechanicalCodeViewer({
   overview = null,
@@ -24,7 +24,9 @@ export function MechanicalCodeViewer({
   readPartFileContent = null,
   onChangeFileText = null,
   onSaveFilePath = null,
-  onBeforeMount = null
+  onBeforeMount = null,
+  collapsed = false,
+  onToggleCollapse = null
 }) {
   const editorRef = useRef(null);
   const [diskTextCache, setDiskTextCache] = useState({});
@@ -251,29 +253,41 @@ export function MechanicalCodeViewer({
             </span>
           )}
           {effectiveFilePath && onSaveFilePath && (
-            <button
-              type="button"
-              className={`ws-action-btn ${matchingTab?.isDirty ? 'primary' : ''}`}
+            <Button
+              variant={matchingTab?.isDirty ? 'primary' : 'secondary'}
+              size="sm"
+              icon={<SaveIcon size={11} />}
               onClick={() => onSaveFilePath(effectiveFilePath, activeText)}
               title="Save active mechanical file (Ctrl+S)"
             >
-              <SaveIcon size={11} />
-              <span>Save</span>
+              Save
+            </Button>
+          )}
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className={`mech-code-collapse-btn ${collapsed ? 'is-collapsed' : ''}`}
+              onClick={onToggleCollapse}
+              title={collapsed ? 'Expand code editor' : 'Collapse code editor'}
+              aria-label={collapsed ? 'Expand code editor' : 'Collapse code editor'}
+            >
+              <ChevronDownIcon size={13} />
             </button>
           )}
         </div>
       </div>
 
       {/* Independent Monaco Editor */}
-      <div className="mech-code-editor-host">
+      {!collapsed && <div className="mech-code-editor-host">
         {!effectiveFilePath ? (
-          <div className="assembly-empty" style={{ padding: 20 }}>
-            <p>No mechanical .jbeam file selected.</p>
-            <p className="subtext">Click any device, source badge, or select a file above.</p>
-          </div>
+          <EmptyState
+            icon={<CodeIcon size={24} />}
+            title="No mechanical .jbeam file selected."
+            description="Click any device, source badge, or select a file above."
+          />
         ) : isLoadingFile && !activeText ? (
           <div className="assembly-loading">
-            <span>Loading {effectiveFilePath.split(/[\\/]/).pop()}...</span>
+            <Spinner size="sm" label={`Loading ${effectiveFilePath.split(/[\\/]/).pop()}...`} />
           </div>
         ) : (
           <Editor
@@ -295,7 +309,7 @@ export function MechanicalCodeViewer({
             options={editorOptions}
           />
         )}
-      </div>
+      </div>}
     </div>
   );
 }

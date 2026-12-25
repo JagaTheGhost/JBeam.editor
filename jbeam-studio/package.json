@@ -1,14 +1,16 @@
 {
   "name": "jbeam-studio",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "JBeam Studio - Hybrid 3D and Source Development Environment for BeamNG.drive",
-  "author": "JBeam Studio Team",
+  "author": "Jagadeeswaran A",
   "license": "MIT",
   "main": "electron/main.cjs",
   "scripts": {
     "start": "npm run electron:dev",
     "dev": "vite",
+    "sync:docs": "node scripts/sync-docs.mjs",
+    "prebuild": "npm run sync:docs",
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
@@ -44,7 +46,11 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "shared/**/*",
+      "package.json",
+      "!**/*.pem",
+      "!**/*.key",
+      "!**/*private-key*"
     ],
     "win": {
       "signAndEditExecutable": false,

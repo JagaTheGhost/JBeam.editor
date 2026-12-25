@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { getNodeSpriteMaterial } from '../visualizers/nodeVisualizer.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import {
   beamngToThree,
@@ -12,6 +13,8 @@ import { buildEnvironmentGroup, buildFrontIndicatorGroup } from '../visualizers.
 import ColladaMeshManager from '../ColladaMeshManager.js';
 import { disposeObject3D } from '../disposeUtils.js';
 import { VIEWPORT_BG_PRESETS } from '../viewportConstants.js';
+import { loadAppSettings } from '../../../utils/appSettings.js';
+import { isViewportEditableTarget, hasViewportModifier } from '../../../utils/shortcutMatchers.js';
 import { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS } from '../../../domain/jbeam/constants.js';
 
 /**
@@ -61,6 +64,7 @@ export function useViewportScene({
   isReadOnlyModeRef,
   beamPresetRef,
   nodePresetRef,
+  nodePlacementOptionsRef = null,
   surfacePresetRef,
   setPendingBeamStart,
   pendingBeamStartRef,
@@ -120,7 +124,9 @@ export function useViewportScene({
   selectedNodeId,
   onMultiSelectChange,
   jbeamParts,
-  fitToStructureRef
+  fitToStructureRef,
+  initialCameraStateRef = null,
+  onCameraStateChangeRef = null
 }) {
   // Initialize Three.js scene
   useEffect(() => {
@@ -140,24 +146,39 @@ export function useViewportScene({
     sceneRef.current = scene;
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(50, width / height, 0.05, 500);
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.05, 2000);
     camera.position.set(-2.5, 2.0, -3.5);
     cameraRef.current = camera;
 
     // Renderer (High-Performance Discrete GPU Priority: NVIDIA / AMD over Integrated)
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-      precision: 'highp',
-      failIfMajorPerformanceCaveat: false
-    });
+    const appCfg = loadAppSettings();
+    const dprCap = Number(appCfg.viewportPixelRatioCap) || 2;
+    const toneMode = appCfg.viewportToneMapping || 'aces';
+
+    let renderer = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: appCfg.viewportAntialias !== false,
+        alpha: false,
+        powerPreference: 'high-performance',
+        precision: 'highp',
+        failIfMajorPerformanceCaveat: false
+      });
+    } catch (err) {
+      console.warn('[JBeam Viewport] WebGLRenderer init failed:', err);
+      return undefined;
+    }
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NoToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMapping =
+      toneMode === 'none'
+        ? THREE.NoToneMapping
+        : toneMode === 'neutral'
+          ? THREE.ReinhardToneMapping
+          : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = toneMode === 'none' ? 1.0 : 1.05;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -228,28 +249,18 @@ export function useViewportScene({
     toolOverlayGroup.name = 'tool_overlay';
     scene.add(toolOverlayGroup);
 
-    // 1. Ghost placement sphere for +Node
-    const ghostGeom = new THREE.SphereGeometry(0.038, 16, 16);
-    const ghostMat = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      emissive: 0x0088cc,
-      emissiveIntensity: 0.6,
-      transparent: true,
-      opacity: 0.8
-    });
-    const ghostMesh = new THREE.Mesh(ghostGeom, ghostMat);
+    // 1. Ghost placement 2D sprite for +Node
+    const ghostMesh = new THREE.Sprite(getNodeSpriteMaterial(0x00f0ff, 0.85, false));
+    ghostMesh.scale.setScalar(0.072);
+    ghostMesh.renderOrder = 998;
     ghostMesh.visible = false;
     toolOverlayGroup.add(ghostMesh);
     ghostMeshRef.current = ghostMesh;
 
-    // 2. Mirror ghost placement sphere
-    const mirrorGhostMat = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.5
-    });
-    const mirrorGhostMesh = new THREE.Mesh(ghostGeom, mirrorGhostMat);
+    // 2. Mirror ghost placement 2D sprite
+    const mirrorGhostMesh = new THREE.Sprite(getNodeSpriteMaterial(0x00f0ff, 0.45, false));
+    mirrorGhostMesh.scale.setScalar(0.072);
+    mirrorGhostMesh.renderOrder = 998;
     mirrorGhostMesh.visible = false;
     toolOverlayGroup.add(mirrorGhostMesh);
     mirrorGhostMeshRef.current = mirrorGhostMesh;
@@ -315,7 +326,19 @@ export function useViewportScene({
     const orbitControls = new OrbitControls(camera, renderer.domElement);
     orbitControls.enableDamping = true;
     orbitControls.dampingFactor = 0.08;
-    orbitControls.target.set(0, 0.5, 0);
+    const initCam = initialCameraStateRef?.current;
+    if (
+      initCam &&
+      Array.isArray(initCam.position) &&
+      initCam.position.length === 3 &&
+      Array.isArray(initCam.target) &&
+      initCam.target.length === 3
+    ) {
+      camera.position.fromArray(initCam.position);
+      orbitControls.target.fromArray(initCam.target);
+    } else {
+      orbitControls.target.set(0, 0.5, 0);
+    }
     orbitControls.mouseButtons.LEFT = isPanModeRef.current ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
     orbitControlsRef.current = orbitControls;
 
@@ -373,8 +396,15 @@ export function useViewportScene({
         setViewPreset('iso');
       }
     };
+    const handleOrbitEnd = () => {
+      onCameraStateChangeRef?.current?.({
+        position: camera.position.toArray(),
+        target: orbitControls.target.toArray()
+      });
+    };
     orbitControls.addEventListener('change', handleOrbitChange);
     orbitControls.addEventListener('start', requestRender);
+    orbitControls.addEventListener('end', handleOrbitEnd);
 
     // TransformControls for node manipulation
     const transformControls = new TransformControls(camera, renderer.domElement);
@@ -588,16 +618,22 @@ export function useViewportScene({
             attachedMesh.position.y,
             attachedMesh.position.z
           );
+          // Optimistically lock new position on the mesh so it never snaps back before React re-renders
+          attachedMesh.userData.initialBeamngPos = newPos;
           if (onNodeMovedRef.current) {
-            onNodeMovedRef.current(attachedMesh.userData.id, newPos);
-            // Symmetrical Live Node Editing: commit counterpart node in JBeam
+            const batch = [{ id: attachedMesh.userData.id, pos: newPos }];
             if (symmetryEnabledRef.current) {
               const mirrorId = getSymmetricNodeId(attachedMesh.userData.id);
-              if (mirrorId) {
+              if (mirrorId && mirrorId !== attachedMesh.userData.id) {
                 const mirrorPos = [-newPos[0], newPos[1], newPos[2]];
-                onNodeMovedRef.current(mirrorId, mirrorPos);
+                const mirrorMesh = nodesGroupRef.current?.children.find(
+                  (c) => matchesNode(c, mirrorId) && !c.userData?.isNonActive
+                );
+                if (mirrorMesh) mirrorMesh.userData.initialBeamngPos = mirrorPos;
+                batch.push({ id: mirrorId, pos: mirrorPos });
               }
             }
+            onNodeMovedRef.current(batch);
           }
         }
       }
@@ -1380,7 +1416,11 @@ export function useViewportScene({
           const placement = resolveNodePlacementPoint(e.clientX, e.clientY);
           if (placement && onAddNodeRef.current) {
             const nodeProps = NODE_PRESETS[nodePresetRef.current]?.properties || {};
-            onAddNodeRef.current(placement.beamngPos, nodeProps);
+            onAddNodeRef.current(
+              placement.beamngPos,
+              nodeProps,
+              nodePlacementOptionsRef?.current || {}
+            );
           }
         }
         return;
@@ -1908,21 +1948,22 @@ export function useViewportScene({
 
     const handleContextMenu = (e) => {
       e.preventDefault();
+      if (activeToolRef.current === 'addNode') return;
       handleCancelTool();
     };
 
     const handleKeyDown = (e) => {
-      if (
-        e.target.tagName === 'INPUT' ||
-        e.target.tagName === 'TEXTAREA' ||
-        e.target.closest('.monaco-editor')
-      ) {
+      if (isViewportEditableTarget(e.target)) {
         return;
       }
 
-      if (e.altKey && (e.key === 'f' || e.key === 'F')) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();
         setFocusConnectedTopology((prev) => !prev);
+        return;
+      }
+
+      if (hasViewportModifier(e)) {
         return;
       }
 
@@ -2052,6 +2093,10 @@ export function useViewportScene({
 
     return () => {
       isDisposed = true;
+      onCameraStateChangeRef?.current?.({
+        position: camera.position.toArray(),
+        target: orbitControls.target.toArray()
+      });
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
       if (pointerMoveRafId) cancelAnimationFrame(pointerMoveRafId);
       if (resizeTimer) clearTimeout(resizeTimer);
@@ -2069,6 +2114,7 @@ export function useViewportScene({
       transformControls.dispose();
       orbitControls.removeEventListener('change', handleOrbitChange);
       orbitControls.removeEventListener('start', requestRender);
+      orbitControls.removeEventListener('end', handleOrbitEnd);
       orbitControls.dispose();
       disposeObject3D(scene);
       if (typeof renderer.forceContextLoss === 'function') {

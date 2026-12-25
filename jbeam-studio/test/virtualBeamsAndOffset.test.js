@@ -93,7 +93,7 @@ export function runVirtualBeamsAndOffsetTests() {
     console.log('✓ Test 2: Assembly totalOffset un-applying during coordinate save passed.');
   }
 
-  // Test 3: Cross-Part Virtual Beams (Connectors to External Chassis Nodes)
+  // Test 3: Cross-Part Beams (Connectors to External Chassis Nodes) render as standard beams
   {
     // Part has local nodes b1 and b2, but beam 'mount_1' connects local b1 to external chassis node 'frame_f1r'
     const localNodes = {
@@ -113,36 +113,30 @@ export function runVirtualBeamsAndOffsetTests() {
     const group = buildBeamsGroup(beams, localNodes, null, 'type', externalNodes);
     assert.ok(group, 'Group should be created');
 
-    // Should create virtual lines mesh for mount_chassis with distinct technical Dash-Dot chain line
-    const virtualLine = group.children.find((c) => c.name === 'virtual_beams_lines');
-    assert.ok(virtualLine, 'virtual_beams_lines should be generated for cross-part connection');
+    // Should render in standard beams_lines without special dash-dot virtual_beams_lines or torus anchors
+    const beamsLine = group.children.find((c) => c.name === 'beams_lines');
+    assert.ok(beamsLine, 'beams_lines should include cross-part connection beams');
     assert.strictEqual(
-      virtualLine.material.type,
-      'LineBasicMaterial',
-      'External connection must use Dash-Dot segments (LineBasicMaterial), distinct from LineDashedMaterial used by support beams'
+      group.children.some((c) => c.name === 'virtual_beams_lines'),
+      false,
+      'virtual_beams_lines should not be generated in normal/type mode'
+    );
+    assert.strictEqual(
+      group.children.some((c) => c.name === 'virtual_mount_anchors'),
+      false,
+      'virtual_mount_anchors should not be generated'
     );
 
-    // Should create external mount anchor rings for foreign attachment nodes
-    const anchorGroup = group.children.find((c) => c.name === 'virtual_mount_anchors');
-    assert.ok(
-      anchorGroup,
-      'virtual_mount_anchors should exist to visually mark foreign node attachment points'
+    // Segments metadata preserves actual beamType and both endpoints
+    const mountSeg = group.userData.beamSegments.find(
+      (s) => s.id1 === 'b1' && s.id2 === 'frame_f1r'
     );
-    assert.ok(
-      anchorGroup.children.length > 0,
-      'Anchor group should contain torus ring for foreign attachment node'
-    );
-
-    // Segments metadata
-    const virtualSeg = group.userData.beamSegments.find((s) => s.isVirtual);
-    assert.ok(virtualSeg, 'Virtual segment metadata present');
-    assert.strictEqual(virtualSeg.id1, 'b1');
-    assert.strictEqual(virtualSeg.id2, 'frame_f1r');
-    assert.strictEqual(virtualSeg.externalNodeId, 'frame_f1r');
-    assert.strictEqual(virtualSeg.beamType, '|VIRTUAL');
+    assert.ok(mountSeg, 'External connection segment metadata present');
+    assert.strictEqual(mountSeg.beamType, '|NORMAL');
+    assert.strictEqual(mountSeg.isVirtual, false);
 
     console.log(
-      '✓ Test 3: Cross-part virtual beams with Dash-Dot lines and external mount anchors passed.'
+      '✓ Test 3: Cross-part beams render as standard beams with actual beam type.'
     );
   }
 }

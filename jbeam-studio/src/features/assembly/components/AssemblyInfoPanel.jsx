@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { calculateMassProperties } from '../../viewport/cogCalculator.js';
 import { InfoIcon, EditIcon, CheckIcon, WarningIcon } from '../../../components/Icons.jsx';
+import { Input, RangeSlider, ValidationBanner } from '../../../components/ui/index.js';
 import {
   safeFormatStr,
   cleanLocalizationString,
@@ -162,52 +163,50 @@ export function AssemblyInfoPanel({
                 <div className="assembly-paint-sliders">
                   <div className="paint-mini-row">
                     <span>Metal</span>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
+                    <RangeSlider
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      decimals={2}
                       value={metallic}
-                      onChange={(e) =>
-                        handleUpdatePaintField(idx, 'metallic', parseFloat(e.target.value))
-                      }
+                      ariaLabel={`Paint ${idx + 1} Metallic`}
+                      onChange={(val) => handleUpdatePaintField(idx, 'metallic', val)}
                     />
-                    <span>{metallic.toFixed(2)}</span>
                   </div>
                   <div className="paint-mini-row">
                     <span>Rough</span>
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.05"
+                    <RangeSlider
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      decimals={2}
                       value={roughness}
-                      onChange={(e) =>
-                        handleUpdatePaintField(idx, 'roughness', parseFloat(e.target.value))
-                      }
+                      ariaLabel={`Paint ${idx + 1} Roughness`}
+                      onChange={(val) => handleUpdatePaintField(idx, 'roughness', val)}
                     />
-                    <span>{roughness.toFixed(2)}</span>
                   </div>
                 </div>
               </div>
             );
           })}
         </div>
-        <div className="assembly-field" style={{ marginTop: 8 }}>
-          <label>Config Display Title:</label>
-          <input
+        <div className="assembly-field assembly-info-field-spaced">
+          <label htmlFor="assembly-config-title">Config Display Title:</label>
+          <Input
+            id="assembly-config-title"
             type="text"
-            className="assembly-tab-name-input"
+            size="sm"
             value={activeAssemblyTab?.title || ''}
             onChange={(e) => onUpdateMeta?.({ title: e.target.value })}
             placeholder="Custom Config Name..."
           />
         </div>
-        <div className="assembly-field" style={{ marginTop: 6 }}>
-          <label>License Plate Text:</label>
-          <input
+        <div className="assembly-field assembly-info-field-spaced">
+          <label htmlFor="assembly-license-plate">License Plate Text:</label>
+          <Input
+            id="assembly-license-plate"
             type="text"
-            className="assembly-tab-name-input"
+            size="sm"
             value={activeAssemblyTab?.licenseName || ''}
             onChange={(e) => onUpdateMeta?.({ licenseName: e.target.value })}
             placeholder="Optional licenseName..."
@@ -245,9 +244,9 @@ export function AssemblyInfoPanel({
             : ''}
         </div>
         {missingParts.length === 0 && duplicateNodes.length === 0 ? (
-          <div className="assembly-diag-ok">
-            <CheckIcon size={12} /> All active slots resolved cleanly with no duplicate node IDs.
-          </div>
+          <ValidationBanner severity="success">
+            All active slots resolved cleanly with no duplicate node IDs.
+          </ValidationBanner>
         ) : (
           <div className="assembly-diag-list assembly-diag-list-scroll">
             {missingParts.map((m, i) => (

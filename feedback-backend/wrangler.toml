@@ -1,0 +1,29 @@
+name = "jbeam-editor-feedback-backend"
+main = "src/worker.mjs"
+compatibility_date = "2025-01-01"
+
+[vars]
+ENVIRONMENT = "production"
+REQUIRE_HTTPS = "true"
+GITHUB_REPO_OWNER = "JagaTheGhost"
+GITHUB_REPO_NAME = "JBeam.editor"
+RATE_LIMIT_MAX = "10"
+RATE_LIMIT_WINDOW_SEC = "900"
+PREFLIGHT_RATE_LIMIT_MAX = "20"
+PREFLIGHT_RATE_LIMIT_WINDOW_SEC = "900"
+STATUS_RATE_LIMIT_MAX = "60"
+STATUS_RATE_LIMIT_WINDOW_SEC = "900"
+
+# Configure D1 database after running: wrangler d1 create jbeam-feedback-db
+ [[d1_databases]]
+ binding = "DB"
+ database_name = "jbeam-feedback-db"
+ database_id = "cdafd88c-86d9-4cff-9d05-064373969098"
+
+[triggers]
+crons = ["0 3 * * *"]
+
+# Required secrets (set via `wrangler secret put <NAME>`, NEVER commit):
+# - GITHUB_APP_ID
+# - GITHUB_APP_PRIVATE_KEY
+# - GITHUB_INSTALLATION_ID

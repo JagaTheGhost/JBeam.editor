@@ -5,6 +5,7 @@
 */
 
 import { decodeWithMeta } from '../jbeam/sjsonParser.js';
+import { loadInteractionCatalog } from '../jbeam/interactionLoader.js';
 import { toJsArray as toJsArrayNullable } from '../../domain/jbeam/elementUtils.js';
 
 export function safeStringVal(val, fallback = '') {
@@ -365,13 +366,30 @@ export function parseVehicleConfiguration(text, filePath) {
  * @param {Array<{path: string, content: string}>} files - Array of path and text pairs
  * @returns {Object} Complete index of parts, slot types, configurations, and root parts
  */
-export function buildWorkspaceIndex(files) {
+export function buildWorkspaceIndex(files, workspacePath = '') {
   const partsMap = {};
   const slotTypeMap = {};
   const configurations = [];
   const rootParts = [];
   const nodeToPartMap = {}; // Maps nodeId -> defining partName
+  const interactionFiles = [];
   let defaultPc = '';
+
+  const inferVehicleName = () => {
+    const ws = String(workspacePath || '')
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop();
+    if (ws && ws.toLowerCase() !== 'vehicles' && ws.toLowerCase() !== 'common') {
+      return ws.toLowerCase();
+    }
+    for (const f of files || []) {
+      const m = String(f.path || '').match(/(?:^|[\\/])vehicles[\\/]([^\\/]+)[\\/]/i);
+      if (m && m[1] && m[1].toLowerCase() !== 'common') return m[1].toLowerCase();
+    }
+    return '';
+  };
+  const vehicleHint = inferVehicleName();
 
   for (const file of files) {
     const lowerPath = String(file.path || '').toLowerCase();
@@ -405,6 +423,8 @@ export function buildWorkspaceIndex(files) {
       if (config) {
         configurations.push(config);
       }
+    } else if (lowerPath.endsWith('.interaction.json')) {
+      interactionFiles.push({ path: file.path, content: file.content });
     } else if (
       lowerPath.endsWith('/info.json') ||
       lowerPath === 'info.json' ||
@@ -429,8 +449,34 @@ export function buildWorkspaceIndex(files) {
     }
   }
 
+  // Prioritize primary vehicle core root part over auxiliary/common main parts
+  rootParts.sort((a, b) => {
+    const aCommon = a.isCommonPart ? 1 : 0;
+    const bCommon = b.isCommonPart ? 1 : 0;
+    if (aCommon !== bCommon) return aCommon - bCommon;
+    if (vehicleHint) {
+      const aName = (a.partName || '').toLowerCase();
+      const bName = (b.partName || '').toLowerCase();
+      const aExact = aName === vehicleHint ? 0 : aName.startsWith(`${vehicleHint}_`) ? 1 : 2;
+      const bExact = bName === vehicleHint ? 0 : bName.startsWith(`${vehicleHint}_`) ? 1 : 2;
+      if (aExact !== bExact) return aExact - bExact;
+    }
+    const slotDiff = (b.slots?.length || 0) - (a.slots?.length || 0);
+    if (slotDiff !== 0) return slotDiff;
+    return (a.partName || '').localeCompare(b.partName || '');
+  });
+
   // Sort configurations alphabetically by name
   configurations.sort((a, b) => a.configurationName.localeCompare(b.configurationName));
+
+  // Common interaction files first so vehicle-specific overrides win (matches lua/common/jbeam/interaction.lua)
+  interactionFiles.sort((a, b) => {
+    const aCommon = /\/common\/|\\common\\/i.test(String(a.path || '')) ? 0 : 1;
+    const bCommon = /\/common\/|\\common\\/i.test(String(b.path || '')) ? 0 : 1;
+    return aCommon - bCommon;
+  });
+  const interactionCatalog =
+    interactionFiles.length > 0 ? loadInteractionCatalog(interactionFiles) : null;
 
   return {
     partsMap,
@@ -438,7 +484,8 @@ export function buildWorkspaceIndex(files) {
     configurations,
     rootParts,
     nodeToPartMap,
-    defaultPc
+    defaultPc,
+    interactionCatalog
   };
 }
 

@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { CloseIcon, LayersIcon } from '../../components/Icons.jsx';
+import { LayersIcon } from '../../components/Icons.jsx';
+import { Button, Checkbox, Input, Modal, RangeSlider, Tabs } from '../../components/ui/index.js';
 import { calibrateBlueprintScale } from './blueprintManager.js';
+import './blueprintOverlayModal.css';
 
 export function BlueprintOverlayModal({
   isOpen,
@@ -104,35 +106,35 @@ export function BlueprintOverlayModal({
   };
 
   return (
-    <div className="blueprint-modal-backdrop" onClick={onClose}>
-      <div className="blueprint-modal-window" onClick={(e) => e.stopPropagation()}>
-        <div className="blueprint-modal-header">
-          <div className="blueprint-modal-title">
-            <LayersIcon size={16} />
-            <span>Blueprint & Reference Tracing Studio</span>
-          </div>
-          <button className="blueprint-close-btn" onClick={onClose} title="Close">
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        {/* Plane Selector Tabs */}
-        <div className="blueprint-plane-tabs">
-          {['side', 'front', 'top'].map((plane) => (
-            <button
-              key={plane}
-              className={`blueprint-plane-tab ${selectedPlane === plane ? 'active' : ''}`}
-              onClick={() => {
-                setSelectedPlane(plane);
-                setCalibrating(false);
-                setCalibPoints([]);
-              }}
-            >
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Blueprint & Reference Tracing Studio"
+      icon={<LayersIcon size={16} />}
+      size="xl"
+      className="bp-overlay-modal"
+    >
+      {/* Plane Selector Tabs */}
+      <Tabs
+        variant="panel"
+        ariaLabel="Blueprint plane"
+        className="bp-plane-tabs"
+        activeTab={selectedPlane}
+        onChange={(plane) => {
+          setSelectedPlane(plane);
+          setCalibrating(false);
+          setCalibPoints([]);
+        }}
+        tabs={['side', 'front', 'top'].map((plane) => ({
+          id: plane,
+          label: (
+            <>
               <span>{plane.toUpperCase()} VIEW</span>
               {blueprintConfig[plane]?.enabled && <span className="tab-active-dot" />}
-            </button>
-          ))}
-        </div>
+            </>
+          )
+        }))}
+      />
 
         <div className="blueprint-modal-body">
           {/* Left Column: Image Preview & 2-Point Calibration Canvas */}
@@ -173,8 +175,8 @@ export function BlueprintOverlayModal({
               </div>
             ) : (
               <div className="blueprint-empty-placeholder">
-                <LayersIcon size={36} style={{ opacity: 0.35, color: 'var(--text-muted)' }} />
-                <p style={{ margin: '4px 0 8px 0', fontSize: 13, color: 'var(--text-muted)' }}>
+                <LayersIcon size={36} className="bp-empty-icon" />
+                <p className="bp-empty-text">
                   No reference image loaded for {selectedPlane.toUpperCase()} view.
                 </p>
                 <label className="blueprint-file-upload-btn">
@@ -192,15 +194,12 @@ export function BlueprintOverlayModal({
 
           {/* Right Column: Settings, Scale, Offset, and 2-Point Calibration */}
           <div className="blueprint-controls-pane">
-            <div className="blueprint-control-row toggle-row" style={{ padding: '0 2px' }}>
-              <label className="blueprint-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={Boolean(currentCfg.enabled)}
-                  onChange={(e) => handleUpdate({ enabled: e.target.checked })}
-                />
-                <span>Enable {selectedPlane.toUpperCase()} Blueprint</span>
-              </label>
+            <div className="blueprint-control-row toggle-row bp-control-row-padded">
+              <Checkbox
+                checked={Boolean(currentCfg.enabled)}
+                onChange={(checked) => handleUpdate({ enabled: checked })}
+                label={`Enable ${selectedPlane.toUpperCase()} Blueprint`}
+              />
 
               {currentCfg.imageUrl && (
                 <label className="blueprint-file-upload-btn small">
@@ -216,21 +215,21 @@ export function BlueprintOverlayModal({
             </div>
 
             {/* Opacity Slider */}
-            <div className="blueprint-control-group" style={{ padding: '0 2px' }}>
+            <div className="blueprint-control-group bp-control-row-padded">
               <div className="control-label-row">
                 <span>Opacity</span>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                <span className="bp-opacity-value">
                   {Math.round((currentCfg.opacity ?? 0.65) * 100)}%
                 </span>
               </div>
-              <input
-                type="range"
-                min="0.1"
-                max="1.0"
-                step="0.05"
+              <RangeSlider
+                min={0.1}
+                max={1.0}
+                step={0.05}
                 value={currentCfg.opacity ?? 0.65}
-                onChange={(e) => handleUpdate({ opacity: parseFloat(e.target.value) })}
-                className="blueprint-range-slider"
+                showValue={false}
+                ariaLabel="Blueprint Opacity"
+                onChange={(val) => handleUpdate({ opacity: val })}
               />
             </div>
 
@@ -240,31 +239,34 @@ export function BlueprintOverlayModal({
                 <b>2-Point Scale Calibration</b>
                 <span className="sub">Real-world Metric Tracing</span>
               </div>
-              <div className="control-label-row" style={{ marginTop: 10 }}>
+              <div className="control-label-row bp-label-row-spaced">
                 <span>Known Distance:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <input
+                <div className="bp-num-unit-wrap">
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     step="0.05"
                     value={calibDistance}
                     onChange={(e) => setCalibDistance(parseFloat(e.target.value) || 2.85)}
-                    className="blueprint-num-input"
-                    style={{ width: 80 }}
+                    wrapperClassName="bp-num-input-fixed"
+                    aria-label="Known Distance (m)"
                   />
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>m</span>
+                  <span className="bp-unit-label">m</span>
                 </div>
               </div>
-              <button
-                type="button"
-                className={`blueprint-action-btn ${calibrating ? 'active' : ''}`}
-                style={{ marginTop: 10 }}
+              <Button
+                variant={calibrating ? 'primary' : 'secondary'}
+                size="md"
+                active={calibrating}
+                className="bp-calib-btn"
                 onClick={() => {
                   setCalibrating(!calibrating);
                   setCalibPoints([]);
                 }}
               >
                 {calibrating ? 'Cancel Calibration' : 'Start 2-Point Calibration'}
-              </button>
+              </Button>
             </div>
 
             {/* Fine Tuning: Scale & Offsets */}
@@ -272,29 +274,33 @@ export function BlueprintOverlayModal({
               <div className="card-header">
                 <b>Dimensions & Alignment</b>
               </div>
-              <div className="control-label-row" style={{ marginTop: 10 }}>
+              <div className="control-label-row bp-label-row-spaced">
                 <span>Plane Width / Span:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <input
+                <div className="bp-num-unit-wrap">
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     step="0.1"
                     value={Number(currentCfg.scale || 5.0).toFixed(2)}
                     onChange={(e) =>
                       handleUpdate({ scale: Math.max(0.1, parseFloat(e.target.value) || 5.0) })
                     }
-                    className="blueprint-num-input"
-                    style={{ width: 80 }}
+                    wrapperClassName="bp-num-input-fixed"
+                    aria-label="Plane Width / Span (m)"
                   />
-                  <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>m</span>
+                  <span className="bp-unit-label">m</span>
                 </div>
               </div>
 
               {/* Offset Sliders */}
-              <div className="offset-inputs-grid" style={{ marginTop: 10 }}>
+              <div className="offset-inputs-grid bp-offset-grid-spaced">
                 <div className="offset-field">
                   <span>Offset X (m)</span>
-                  <input
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     step="0.05"
                     value={Number(currentCfg.offset?.x || 0).toFixed(2)}
                     onChange={(e) =>
@@ -302,13 +308,15 @@ export function BlueprintOverlayModal({
                         offset: { ...currentCfg.offset, x: parseFloat(e.target.value) || 0 }
                       })
                     }
-                    className="blueprint-num-input"
+                    aria-label="Offset X (m)"
                   />
                 </div>
                 <div className="offset-field">
                   <span>Offset Y (m)</span>
-                  <input
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     step="0.05"
                     value={Number(currentCfg.offset?.y || 0).toFixed(2)}
                     onChange={(e) =>
@@ -316,13 +324,15 @@ export function BlueprintOverlayModal({
                         offset: { ...currentCfg.offset, y: parseFloat(e.target.value) || 0 }
                       })
                     }
-                    className="blueprint-num-input"
+                    aria-label="Offset Y (m)"
                   />
                 </div>
                 <div className="offset-field">
                   <span>Offset Z (m)</span>
-                  <input
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     step="0.05"
                     value={Number(currentCfg.offset?.z || 0).toFixed(2)}
                     onChange={(e) =>
@@ -330,35 +340,28 @@ export function BlueprintOverlayModal({
                         offset: { ...currentCfg.offset, z: parseFloat(e.target.value) || 0 }
                       })
                     }
-                    className="blueprint-num-input"
+                    aria-label="Offset Z (m)"
                   />
                 </div>
               </div>
 
               {/* Flip Toggles */}
-              <div style={{ display: 'flex', gap: 16, marginTop: 12 }}>
-                <label className="blueprint-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(currentCfg.flipX)}
-                    onChange={(e) => handleUpdate({ flipX: e.target.checked })}
-                  />
-                  <span>Flip Horizontal</span>
-                </label>
-                <label className="blueprint-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(currentCfg.flipY)}
-                    onChange={(e) => handleUpdate({ flipY: e.target.checked })}
-                  />
-                  <span>Flip Vertical</span>
-                </label>
+              <div className="bp-flip-row">
+                <Checkbox
+                  checked={Boolean(currentCfg.flipX)}
+                  onChange={(checked) => handleUpdate({ flipX: checked })}
+                  label="Flip Horizontal"
+                />
+                <Checkbox
+                  checked={Boolean(currentCfg.flipY)}
+                  onChange={(checked) => handleUpdate({ flipY: checked })}
+                  label="Flip Vertical"
+                />
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

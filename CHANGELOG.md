@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v0.6.0] - 2026-12-25
+
+### 🌟 New Features & Major Additions
+- **Parts Library Workspace (`Ctrl+Alt+5`)**:
+  - Added `PartsLibraryWorkspace.jsx` and `electron/ipc/partsLibraryIndexer.cjs` for indexing and browsing BeamNG vehicle/part libraries with responsive grid and list views and 3D part previews.
+- **Feedback & Diagnostics Center**:
+  - Added `electron/diagnostics/` (`logger.cjs`, `feedbackStore.cjs`, `crashAndHangMonitor.cjs`, `distributionInfo.cjs`), `electron/ipc/diagnosticsHandlers.cjs`, and `src/infrastructure/diagnosticsLogger.js` with MSIX-safe logging under `userData/logs`, distribution channel detection (`microsoft-store` / `github-release` / `development`), and opt-in diagnostic bundle export.
+- **Versioned Legal Consent & Third-Party Notices**:
+  - Added `electron/legal/`, `electron/ipc/legalHandlers.cjs`, `src/features/legal/`, `NOTICE.md`, `THIRD_PARTY_NOTICES.md`, and `docs/legal/` for versioned terms/privacy acceptance.
+- **Unified Workspace Header & Accessible UI Primitives**:
+  - Added `UnifiedWorkspaceHeader.jsx`, `src/components/ui/`, `shortcutMatchers.js`, and `sidebarAccessibility.js` with responsive container layouts and keyboard/ARIA accessibility coverage.
+- **Systems, Compiler IR & BeamNG Bridge Enhancements**:
+  - Expanded `systemsExtractor.js` with `hydros`, `couplers`, `occupants`, `controllers`, `electricsCatalog`, `actionsEnabled`, and slot `nodeMove`/`nodeRotate` support.
+  - Added `useVehicleIr.js`, `src/domain/compiler/`, `nodePlacementUtils.js`, and `beamng-extension/lua/ge/extensions/jbeamStudioBridge.lua`.
+
+### 🛠️ Improvements & Fixes
+- **Microsoft Store (`appx`) Readiness & Build Verification**:
+  - Verified `JBeam.editor 0.6.0.appx` packaging (`npm run package:store`) with MSIX-safe `userData` paths and Store-managed update guards in `electron/updater.cjs`.
+  - Fixed `buildNodeFrame` in `systemsExtractor.js` to use a right-handed BeamNG node frame (`Z = X × ya`, `Y = Z × X`) and updated `workspaces.test.js` prop axis assertions accordingly.
+  - Fixed ESLint `scripts/**/*.mjs` Node globals in `eslint.config.js`, removed an orphaned CSS rule in `feedbackCenter.css`, and aligned `phase64Responsive.spec.js` with `partsLibrary.css` container breakpoints.
+  - Updated `wiki/` and `docs/` (`scripts/sync-docs.mjs`) for all workspaces and `v0.6.0`.
+
+---
+
 ## [v0.5.0] - 2026-12-11
 
 ### 🌟 New Features & Major Additions

@@ -27,7 +27,7 @@ function createTextSprite(text, color = '#ffffff', bgColor = 'rgba(15, 23, 42, 0
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  ctx.font = 'bold 22px "JetBrains Mono", Consolas, monospace';
+  ctx.font = '500 22px "Rajdhani", "Saira", sans-serif';
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

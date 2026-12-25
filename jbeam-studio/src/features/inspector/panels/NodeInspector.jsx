@@ -9,6 +9,7 @@ import {
   FocusIcon,
   WarningIcon
 } from '../../../components/Icons.jsx';
+import { Button, IconButton } from '../../../components/ui/index.js';
 import { BatchRenamerSection } from './BatchRenamerSection.jsx';
 
 function getInputTypeForProp(val) {
@@ -50,7 +51,9 @@ export function NodeInspector({
   onUpdateBatchRenamePattern,
   onUpdateBatchRenameIndex,
   onResetBatchRenameIndex,
-  onToggleBatchRename
+  onToggleBatchRename,
+  onDeleteSelected = null,
+  readOnly = false
 }) {
   const mirrorId = symmetryEnabled ? getSymmetricNodeId(effectiveNodeId) : null;
   const otherProps = Object.keys(foundNode).filter(
@@ -58,18 +61,20 @@ export function NodeInspector({
   );
 
   const commitNodeProp = (propKey, rawVal) => {
-    if (!onUpdateNodeProperties || !foundNode) return;
+    if (readOnly || !onUpdateNodeProperties || !foundNode) return;
     const num = Number(rawVal);
     const parsed = isNaN(num) ? rawVal : num;
     onUpdateNodeProperties(foundPartName, effectiveNodeId, { [propKey]: parsed });
   };
 
   const handleStartRename = () => {
+    if (readOnly) return;
     setNameInput(effectiveNodeId);
     setIsEditingName(true);
   };
 
   const handleConfirmRename = () => {
+    if (readOnly) return;
     const trimmed = nameInput.trim();
     if (trimmed && trimmed !== effectiveNodeId && onRenameNode) {
       onRenameNode(foundPartName, effectiveNodeId, trimmed, { symmetry: symmetryEnabled });
@@ -91,8 +96,10 @@ export function NodeInspector({
             <input
               type="text"
               value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
+              disabled={readOnly}
+              onChange={(e) => !readOnly && setNameInput(e.target.value)}
               onKeyDown={(e) => {
+                if (readOnly) return;
                 if (e.key === 'Enter') handleConfirmRename();
                 if (e.key === 'Escape') handleCancelRename();
               }}
@@ -100,48 +107,55 @@ export function NodeInspector({
               autoFocus
               placeholder="New node ID..."
             />
-            <button
+            <IconButton
+              size="sm"
+              variant="secondary"
+              ariaLabel="Confirm rename"
+              tooltip="Confirm Rename across document (Enter)"
+              icon={<CheckIcon size={12} />}
+              disabled={readOnly}
               onClick={handleConfirmRename}
-              className="rename-action-btn confirm"
-              title="Confirm Rename across document (Enter)"
-            >
-              <CheckIcon size={12} />
-            </button>
-            <button
+            />
+            <IconButton
+              size="sm"
+              variant="ghost"
+              ariaLabel="Cancel rename"
+              tooltip="Cancel (Esc)"
+              icon={<CloseIcon size={12} />}
+              disabled={readOnly}
               onClick={handleCancelRename}
-              className="rename-action-btn cancel"
-              title="Cancel (Esc)"
-            >
-              <CloseIcon size={12} />
-            </button>
+            />
           </div>
         ) : (
           <div className="inspector-title-row">
             <span className="inspector-title">{effectiveNodeId}</span>
-            <button
+            <IconButton
+              size="sm"
+              variant="ghost"
+              ariaLabel="Rename node"
+              tooltip="Rename node across entire part & attached beams/surfaces"
+              icon={<EditIcon size={13} />}
+              disabled={readOnly}
               onClick={handleStartRename}
-              className="rename-trigger-btn"
-              title="Rename node across entire part & attached beams/surfaces"
-            >
-              <EditIcon size={13} />
-            </button>
+            />
           </div>
         )}
       </div>
 
       <div className="inspector-section">
-        <div
-          className="inspector-section-title"
-          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-        >
+        <div className="inspector-section-title inspector-section-title--row">
           <span>Part Assignment</span>
-          <button
+          <Button
+            size="sm"
+            variant="secondary"
+            active={symmetryEnabled}
+            aria-pressed={symmetryEnabled}
+            disabled={readOnly}
             onClick={onToggleSymmetry}
-            className={`symmetry-toggle-btn ${symmetryEnabled ? 'active' : ''}`}
             title="Toggle automatic left/right node symmetry"
           >
             Symmetry: {symmetryEnabled ? 'ON' : 'OFF'}
-          </button>
+          </Button>
         </div>
         <div className="prop-row">
           <span className="prop-label">Part</span>
@@ -150,7 +164,7 @@ export function NodeInspector({
         {mirrorId && (
           <div className="prop-row">
             <span className="prop-label">Mirrored Node</span>
-            <span className="prop-value" style={{ color: 'var(--bng-orange-hover, #33ADFF)' }}>
+            <span className="prop-value inspector-val-accent">
               {mirrorId} {symmetryEnabled ? '(Synced)' : '(Inactive)'}
             </span>
           </div>
@@ -161,31 +175,43 @@ export function NodeInspector({
         <div className="inspector-section-title">Physics Coordinates (meters)</div>
         <div className="coord-grid">
           <div className="coord-field">
-            <label style={{ color: '#ff5252' }}>X (Lateral)</label>
+            <label htmlFor="node-coord-x" className="inspector-coord-x">
+              X (Lateral)
+            </label>
             <input
+              id="node-coord-x"
               type="number"
               step="0.005"
               value={localCoords.x}
+              disabled={readOnly}
               onChange={(e) => handleCoordInput('x', e.target.value)}
               className="inspector-input"
             />
           </div>
           <div className="coord-field">
-            <label style={{ color: '#69f0ae' }}>Y (Longitudinal)</label>
+            <label htmlFor="node-coord-y" className="inspector-coord-y">
+              Y (Longitudinal)
+            </label>
             <input
+              id="node-coord-y"
               type="number"
               step="0.005"
               value={localCoords.y}
+              disabled={readOnly}
               onChange={(e) => handleCoordInput('y', e.target.value)}
               className="inspector-input"
             />
           </div>
           <div className="coord-field">
-            <label style={{ color: '#448aff' }}>Z (Vertical)</label>
+            <label htmlFor="node-coord-z" className="inspector-coord-z">
+              Z (Vertical)
+            </label>
             <input
+              id="node-coord-z"
               type="number"
               step="0.005"
               value={localCoords.z}
+              disabled={readOnly}
               onChange={(e) => handleCoordInput('z', e.target.value)}
               className="inspector-input"
             />
@@ -291,6 +317,7 @@ export function NodeInspector({
               className="inspector-prop-input"
               value={nodePropsInput.nodeWeight}
               placeholder="4.5"
+              disabled={readOnly}
               onChange={(e) =>
                 setNodePropsInput((prev) => ({ ...prev, nodeWeight: e.target.value }))
               }
@@ -318,9 +345,11 @@ export function NodeInspector({
               { value: '|NM_ALUMINUM', label: '|NM_ALUMINUM (Alloy/Lightweight)' }
             ]}
             onChange={(mat) =>
+              !readOnly &&
               onUpdateNodeProperties &&
               onUpdateNodeProperties(foundPartName, effectiveNodeId, { nodeMaterial: mat })
             }
+            disabled={readOnly}
             compact={true}
             searchable={false}
             className="inspector-custom-select"
@@ -344,6 +373,7 @@ export function NodeInspector({
               className="inspector-prop-input"
               value={nodePropsInput.frictionCoef}
               placeholder="0.5"
+              disabled={readOnly}
               onChange={(e) =>
                 setNodePropsInput((prev) => ({ ...prev, frictionCoef: e.target.value }))
               }
@@ -360,20 +390,8 @@ export function NodeInspector({
         {/* Other Attributes */}
         {otherProps.filter((k) => !['nodeWeight', 'nodeMaterial', 'frictionCoef'].includes(k))
           .length > 0 && (
-          <div
-            style={{ marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 6 }}
-          >
-            <div
-              style={{
-                fontSize: 9.5,
-                color: 'var(--text-muted)',
-                marginBottom: 4,
-                textTransform: 'uppercase',
-                letterSpacing: 0.5
-              }}
-            >
-              Other Attributes
-            </div>
+          <div className="inspector-sub-divider">
+            <div className="inspector-sub-label">Other Attributes</div>
             {otherProps
               .filter((k) => !['nodeWeight', 'nodeMaterial', 'frictionCoef'].includes(k))
               .map((k) => (
@@ -390,12 +408,7 @@ export function NodeInspector({
       <div className="inspector-section">
         <div className="inspector-section-title">Connected Beams ({connectedBeams.length})</div>
         {connectedBeams.length === 0 ? (
-          <div
-            className="text-muted"
-            style={{ fontSize: 11, fontStyle: 'italic', padding: '4px 0' }}
-          >
-            No connected beams found
-          </div>
+          <div className="inspector-empty-inline">No connected beams found</div>
         ) : (
           <div className="connected-beams-container">
             {connectedBeams.map((cb, idx) => (
@@ -423,7 +436,10 @@ export function NodeInspector({
       </div>
 
       {foundNode.__meta?.range && (
-        <button
+        <Button
+          variant="secondary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(foundNode.__meta.range[0] + 1, {
@@ -436,14 +452,12 @@ export function NodeInspector({
               type: 'node'
             })
           }
-          className="btn-secondary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to Node in Source (Ln {foundNode.__meta.range[0] + 1})
-        </button>
+        </Button>
       )}
 
-      {batchRenameActive && (
+      {!readOnly && batchRenameActive && (
         <BatchRenamerSection
           batchRenamePattern={batchRenamePattern}
           batchRenameIndex={batchRenameIndex}
@@ -451,7 +465,21 @@ export function NodeInspector({
           onUpdateBatchRenameIndex={onUpdateBatchRenameIndex}
           onResetBatchRenameIndex={onResetBatchRenameIndex}
           onToggleBatchRename={onToggleBatchRename}
+          readOnly={readOnly}
         />
+      )}
+
+      {!readOnly && onDeleteSelected && foundNode && effectiveNodeId && (
+        <Button
+          variant="danger"
+          size="md"
+          className="inspector-full-btn"
+          aria-label={`Delete node ${effectiveNodeId}`}
+          onClick={() => onDeleteSelected()}
+        >
+          <CloseIcon size={12} />
+          <span>Delete Node</span>
+        </Button>
       )}
     </div>
   );

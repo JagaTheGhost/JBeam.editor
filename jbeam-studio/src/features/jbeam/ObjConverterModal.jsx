@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
-import { CloseIcon, FileIcon } from '../../components/Icons.jsx';
-import CustomSelect from '../../components/CustomSelect.jsx';
+import { FileIcon } from '../../components/Icons.jsx';
+import {
+  Button,
+  CustomSelect,
+  Input,
+  Modal,
+  Tabs,
+  ValidationBanner
+} from '../../components/ui/index.js';
 import { convertObjToJBeam, convertJBeamToObj, AXIS_PRESETS } from './objConverter.js';
 import { BEAM_PRESETS } from '../../domain/jbeam/constants.js';
+import './objConverterModal.css';
 
 export function ObjConverterModal({ isOpen, onClose, activePartData, onImportJBeamText }) {
   const [activeTab, setActiveTab] = useState('import'); // 'import' | 'export'
@@ -106,277 +114,166 @@ export function ObjConverterModal({ isOpen, onClose, activePartData, onImportJBe
   };
 
   return (
-    <div className="blueprint-modal-backdrop" onClick={onClose}>
-      <div
-        className="blueprint-modal-window"
-        style={{ maxWidth: 640 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="blueprint-modal-header">
-          <div className="blueprint-modal-title">
-            <FileIcon size={16} />
-            <span>Wavefront OBJ ⇄ JBeam Skeleton Converter</span>
-          </div>
-          <button className="blueprint-close-btn" onClick={onClose} title="Close">
-            <CloseIcon size={14} />
-          </button>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Wavefront OBJ ⇄ JBeam Skeleton Converter"
+      icon={<FileIcon size={16} />}
+      size="lg"
+      className="obj-converter-modal"
+    >
+      {/* Tabs: Import vs Export */}
+      <Tabs
+        variant="panel"
+        ariaLabel="OBJ converter mode"
+        className="obj-tabs"
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'import', label: 'Import (.obj → JBeam)' },
+          { id: 'export', label: 'Export (JBeam → .obj)' }
+        ]}
+      />
 
-        {/* Tabs: Import vs Export */}
-        <div className="blueprint-plane-tabs">
-          <button
-            className={`blueprint-plane-tab ${activeTab === 'import' ? 'active' : ''}`}
-            onClick={() => setActiveTab('import')}
-          >
-            <span>Import (.obj → JBeam)</span>
-          </button>
-          <button
-            className={`blueprint-plane-tab ${activeTab === 'export' ? 'active' : ''}`}
-            onClick={() => setActiveTab('export')}
-          >
-            <span>Export (JBeam → .obj)</span>
-          </button>
-        </div>
+      <div className="obj-modal-body">
+        {activeTab === 'import' ? (
+          <>
+            <div className="obj-upload-card">
+              <p className="obj-upload-hint">
+                {objFileName
+                  ? `Loaded: ${objFileName}`
+                  : 'Select a Wavefront .OBJ file to convert into nodes & beams'}
+              </p>
+              <label className="blueprint-file-upload-btn">
+                Choose .OBJ File...
+                <input
+                  type="file"
+                  accept=".obj"
+                  style={{ display: 'none' }}
+                  onChange={handleFileLoad}
+                />
+              </label>
+              {importStatus && (
+                <ValidationBanner
+                  severity={importStatus.startsWith('Error:') ? 'error' : 'info'}
+                >
+                  {importStatus}
+                </ValidationBanner>
+              )}
+            </div>
 
-        <div
-          className="obj-modal-body"
-          style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}
-        >
-          {activeTab === 'import' ? (
-            <>
-              <div
-                className="obj-upload-card"
-                style={{
-                  border: '1px dashed var(--border-color)',
-                  borderRadius: 8,
-                  padding: 18,
-                  textAlign: 'center',
-                  backgroundColor: 'var(--bg-panel-alt)'
-                }}
+            {/* Import Options Form */}
+            <div className="obj-options-grid">
+              <div>
+                <label className="obj-label">Part Identifier</label>
+                <Input
+                  type="text"
+                  size="sm"
+                  mono
+                  value={partName}
+                  onChange={(e) => setPartName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="obj-label">Node Prefix</label>
+                <Input
+                  type="text"
+                  size="sm"
+                  mono
+                  value={nodePrefix}
+                  onChange={(e) => setNodePrefix(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="obj-label">Coordinate Mapping</label>
+                <CustomSelect
+                  value={axisPreset}
+                  onChange={(val) => setAxisPreset(val)}
+                  style={{ width: '100%' }}
+                >
+                  {Object.values(AXIS_PRESETS).map((ax) => (
+                    <option key={ax.id} value={ax.id}>
+                      {ax.label}
+                    </option>
+                  ))}
+                </CustomSelect>
+              </div>
+              <div>
+                <label className="obj-label">Beam Preset</label>
+                <CustomSelect
+                  value={beamPreset}
+                  onChange={(val) => setBeamPreset(val)}
+                  style={{ width: '100%' }}
+                >
+                  {Object.entries(BEAM_PRESETS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </CustomSelect>
+              </div>
+              <div>
+                <label className="obj-label">Default Node Weight (kg)</label>
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.5"
+                  value={nodeWeight}
+                  onChange={(e) => setNodeWeight(parseFloat(e.target.value) || 5.0)}
+                />
+              </div>
+              <div>
+                <label className="obj-label">Vertex Weld Tolerance (m)</label>
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.001"
+                  value={weldDistance}
+                  onChange={(e) => setWeldDistance(parseFloat(e.target.value) || 0.002)}
+                />
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="obj-actions-row">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={!objFileText}
+                onClick={() => handlePerformImport(true)}
               >
-                <p style={{ margin: '0 0 10px 0', fontSize: 13, color: 'var(--text-muted)' }}>
-                  {objFileName
-                    ? `Loaded: ${objFileName}`
-                    : 'Select a Wavefront .OBJ file to convert into nodes & beams'}
-                </p>
-                <label className="blueprint-file-upload-btn">
-                  Choose .OBJ File...
-                  <input
-                    type="file"
-                    accept=".obj"
-                    style={{ display: 'none' }}
-                    onChange={handleFileLoad}
-                  />
-                </label>
-                {importStatus && (
-                  <p
-                    style={{
-                      margin: '10px 0 0 0',
-                      fontSize: 12,
-                      color: 'var(--accent-blue)',
-                      fontWeight: 500
-                    }}
-                  >
-                    {importStatus}
-                  </p>
-                )}
-              </div>
+                Import as New JBeam Tab
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Export Tab */}
+            <div className="obj-export-card">
+              <p className="obj-export-title">
+                Export active JBeam skeleton as a 3D Wavefront .OBJ wireframe.
+              </p>
+              <p className="obj-export-desc">
+                Vertices are exported as <code>v</code> coordinates, beams as <code>l</code> edge
+                elements, and triangles/quads as <code>f</code> polygon faces. You can open and
+                model around this exact physics geometry in Blender.
+              </p>
+            </div>
 
-              {/* Import Options Form */}
-              <div
-                className="obj-options-grid"
-                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
-              >
-                <div>
-                  <label
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      display: 'block',
-                      marginBottom: 5
-                    }}
-                  >
-                    Part Identifier
-                  </label>
-                  <input
-                    type="text"
-                    value={partName}
-                    onChange={(e) => setPartName(e.target.value)}
-                    className="blueprint-num-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div>
-                  <label
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      display: 'block',
-                      marginBottom: 5
-                    }}
-                  >
-                    Node Prefix
-                  </label>
-                  <input
-                    type="text"
-                    value={nodePrefix}
-                    onChange={(e) => setNodePrefix(e.target.value)}
-                    className="blueprint-num-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div>
-                  <label
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      display: 'block',
-                      marginBottom: 5
-                    }}
-                  >
-                    Coordinate Mapping
-                  </label>
-                  <CustomSelect
-                    value={axisPreset}
-                    onChange={(val) => setAxisPreset(val)}
-                    style={{ width: '100%' }}
-                  >
-                    {Object.values(AXIS_PRESETS).map((ax) => (
-                      <option key={ax.id} value={ax.id}>
-                        {ax.label}
-                      </option>
-                    ))}
-                  </CustomSelect>
-                </div>
-                <div>
-                  <label
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      display: 'block',
-                      marginBottom: 5
-                    }}
-                  >
-                    Beam Preset
-                  </label>
-                  <CustomSelect
-                    value={beamPreset}
-                    onChange={(val) => setBeamPreset(val)}
-                    style={{ width: '100%' }}
-                  >
-                    {Object.entries(BEAM_PRESETS).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </CustomSelect>
-                </div>
-                <div>
-                  <label
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      display: 'block',
-                      marginBottom: 5
-                    }}
-                  >
-                    Default Node Weight (kg)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={nodeWeight}
-                    onChange={(e) => setNodeWeight(parseFloat(e.target.value) || 5.0)}
-                    className="blueprint-num-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-                <div>
-                  <label
-                    style={{
-                      fontSize: 12,
-                      color: 'var(--text-muted)',
-                      display: 'block',
-                      marginBottom: 5
-                    }}
-                  >
-                    Vertex Weld Tolerance (m)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.001"
-                    value={weldDistance}
-                    onChange={(e) => setWeldDistance(parseFloat(e.target.value) || 0.002)}
-                    className="blueprint-num-input"
-                    style={{ width: '100%' }}
-                  />
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-                <button
-                  type="button"
-                  className="blueprint-action-btn"
-                  disabled={!objFileText}
-                  onClick={() => handlePerformImport(true)}
-                  style={{ width: 'auto', padding: '9px 20px' }}
-                >
-                  Import as New JBeam Tab
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Export Tab */}
-              <div
-                style={{
-                  backgroundColor: 'var(--bg-panel-alt)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 8,
-                  padding: 16
-                }}
-              >
-                <p
-                  style={{
-                    margin: '0 0 8px 0',
-                    fontSize: 13,
-                    color: 'var(--text-main)',
-                    fontWeight: 500
-                  }}
-                >
-                  Export active JBeam skeleton as a 3D Wavefront .OBJ wireframe.
-                </p>
-                <p style={{ margin: 0, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
-                  Vertices are exported as <code>v</code> coordinates, beams as <code>l</code> edge
-                  elements, and triangles/quads as <code>f</code> polygon faces. You can open and
-                  model around this exact physics geometry in Blender.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
-                <button
-                  type="button"
-                  className="blueprint-file-upload-btn small"
-                  onClick={handleCopyObj}
-                  style={{ padding: '8px 16px', fontSize: 12 }}
-                >
-                  {copiedObj ? 'Copied!' : 'Copy OBJ to Clipboard'}
-                </button>
-                <button
-                  type="button"
-                  className="blueprint-action-btn"
-                  onClick={handleDownloadObj}
-                  style={{ width: 'auto', padding: '8px 18px' }}
-                >
-                  Download .OBJ File
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+            <div className="obj-actions-row">
+              <Button variant="secondary" size="md" onClick={handleCopyObj}>
+                {copiedObj ? 'Copied!' : 'Copy OBJ to Clipboard'}
+              </Button>
+              <Button variant="primary" size="md" onClick={handleDownloadObj}>
+                Download .OBJ File
+              </Button>
+            </div>
+          </>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }
 

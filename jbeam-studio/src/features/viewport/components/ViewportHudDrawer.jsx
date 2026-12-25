@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   MeshIcon,
   FilterIcon,
@@ -8,9 +8,15 @@ import {
   ChevronDownIcon,
   CloseIcon,
   EyeIcon,
-  FileIcon
+  EyeOffIcon,
+  FileIcon,
+  PinIcon,
+  ExpandAllIcon,
+  CollapseAllIcon,
+  PaletteIcon
 } from '../../../components/Icons.jsx';
 import { getCrashGroupColor } from '../../jbeam/crashZonesParser.js';
+import './viewModesPopover.css';
 
 export function ViewportHudDrawer({
   isMeshesTabActive,
@@ -82,248 +88,291 @@ export function ViewportHudDrawer({
   toggleExpandPart,
   highlightedSubmesh,
   onHighlightSubmesh,
-  visualMeshManagerRef
+  visualMeshManagerRef,
+  visibility = null,
+  setVisibility = null
 }) {
+  const [isPinned, setIsPinned] = useState(() => {
+    try {
+      return localStorage.getItem('jbeam_vm_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [shouldRenderPopover, setShouldRenderPopover] = useState(Boolean(isHudOpen));
+  const [isClosingPopover, setIsClosingPopover] = useState(false);
+  const popoverRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('jbeam_vm_pinned', String(isPinned));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isPinned]);
+
+  const hasParts =
+    !isMeshesTabActive &&
+    jbeamParts &&
+    Object.keys(jbeamParts).filter((k) => k !== '__meta').length > 0;
+
+  const isPopoverOpen = Boolean(hasParts && isHudOpen);
+
+  useEffect(() => {
+    if (isPopoverOpen) {
+      setShouldRenderPopover(true);
+      setIsClosingPopover(false);
+    } else if (shouldRenderPopover) {
+      setIsClosingPopover(true);
+      const timer = setTimeout(() => {
+        setShouldRenderPopover(false);
+        setIsClosingPopover(false);
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [isPopoverOpen, shouldRenderPopover]);
+
+  // Close on outside click or Escape unless pinned
+  useEffect(() => {
+    if (!isPopoverOpen || isPinned) return;
+    const handleOutsideMouseDown = (e) => {
+      if (popoverRef.current && popoverRef.current.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('.vm-trigger-btn')) return;
+      setIsHudOpen(false);
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsHudOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isPopoverOpen, isPinned, setIsHudOpen]);
+
+  if (!hasParts) return null;
+
+  const activeModeChips = [];
+  if (hasActiveIsolation || colorMode === 'part') {
+    activeModeChips.push({ tab: 'parts', label: hasActiveIsolation ? 'Isolated' : 'Parts' });
+  }
+  if (hasActiveTypeFilter || colorMode === 'type') activeModeChips.push({ tab: 'type', label: 'Type' });
+  if (activeCrashGroup || colorMode === 'crashZones') activeModeChips.push({ tab: 'crash', label: 'Crash' });
+  if (activeHeatmap) {
+    activeModeChips.push({
+      tab: 'heatmap',
+      label: activeHeatmap[0].toUpperCase() + activeHeatmap.slice(1)
+    });
+  }
+
+  if (!shouldRenderPopover) {
+    if (activeModeChips.length === 0) return null;
+    return (
+      <div
+        className="vm-active-strip"
+        role="status"
+        aria-label="Active View Modes"
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {activeModeChips.map((chip) => (
+          <button
+            key={chip.tab}
+            type="button"
+            className="vm-active-chip"
+            onClick={() => {
+              setHudActiveTab(chip.tab);
+              setIsHudOpen(true);
+            }}
+            title={`Open ${chip.label} view mode`}
+          >
+            <span>{chip.label}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="vm-active-reset-btn"
+          onClick={handleResetToNormal}
+          title="Reset all active view modes to Normal"
+          aria-label="Reset all active view modes"
+        >
+          <ReloadIcon size={10} />
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <>
-      {!isMeshesTabActive &&
-        isHudOpen &&
-        jbeamParts &&
-        Object.keys(jbeamParts).filter((k) => k !== '__meta').length > 0 &&
-        (isColorHudCollapsed ? (
-          <div
-            className="heatmap-legend-hud collapsed"
-            onClick={() => setIsColorHudCollapsed(false)}
-            title="Click bar or Expand to open full HUD"
+    <div
+      ref={popoverRef}
+      className={`vm-popover ${isClosingPopover ? 'is-closing' : ''}`}
+      role="dialog"
+      aria-label="View Modes"
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {/* Top Row: Centered Nodes / Beams / Tris Display Toggles + Pin & Close */}
+      <div className="vm-popover-header">
+        <div className="vm-geometry-pills" role="group" aria-label="Geometry visibility">
+          {visibility &&
+            setVisibility &&
+            [
+              { key: 'nodes', label: 'Nodes' },
+              { key: 'beams', label: 'Beams' },
+              { key: 'triangles', label: 'Tris' }
+            ].map((item) => {
+              const isOn = Boolean(visibility[item.key]);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`vm-geom-btn ${isOn ? 'active' : ''}`}
+                  onClick={() =>
+                    setVisibility((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                  }
+                  title={`Toggle ${item.label} visibility`}
+                >
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+        </div>
+
+        <div className="vm-header-actions">
+          <button
+            type="button"
+            className="vm-icon-btn"
+            onClick={handleResetToNormal}
+            disabled={isNormalClean}
+            title="Reset all filters, isolations, and heatmaps to Normal view"
+            aria-label="Reset all view modes"
           >
-            <div className="hud-collapsed-bar">
-              <div className="hud-collapsed-tabs">
-                {[
-                  {
-                    id: 'parts',
-                    label: 'Parts',
-                    icon: <MeshIcon size={11} />,
-                    dot: hasActiveIsolation
-                  },
-                  {
-                    id: 'type',
-                    label: 'Type',
-                    icon: <FilterIcon size={11} />,
-                    dot: hasActiveTypeFilter || colorMode === 'type'
-                  },
-                  {
-                    id: 'crash',
-                    label: 'Crash',
-                    icon: <WarningIcon size={11} />,
-                    dot: Boolean(activeCrashGroup) || colorMode === 'crashZones'
-                  },
-                  {
-                    id: 'heatmap',
-                    label: activeHeatmap
-                      ? activeHeatmap[0].toUpperCase() + activeHeatmap.slice(1)
-                      : 'Heat',
-                    icon: <SlidersIcon size={11} />,
-                    dot: Boolean(activeHeatmap)
-                  }
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`hud-collapsed-mini-tab ${hudActiveTab === t.id ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setHudActiveTab(t.id);
-                      if (t.id === 'parts' && colorMode === 'default') setColorMode('part');
-                      if (t.id === 'type' && colorMode === 'default') setColorMode('type');
-                      if (t.id === 'crash') setColorMode('crashZones');
-                      if (t.id === 'heatmap' && !activeHeatmap) setActiveHeatmap('mass');
-                      setIsColorHudCollapsed(false);
-                    }}
-                    title={`Switch to ${t.label} and expand HUD`}
-                  >
-                    <span className="mini-tab-icon">{t.icon}</span>
-                    <span>{t.label}</span>
-                    {t.dot && <span className="tab-indicator-dot">•</span>}
-                  </button>
-                ))}
-              </div>
-              <div className="hud-collapsed-divider" />
-              <div className="hud-collapsed-quick-actions" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  className={`hud-collapsed-action-btn ${hasActiveIsolation ? 'unhide-all' : 'hide-all'}`}
-                  onClick={toggleHideUnhideAll}
-                  title={
-                    hasActiveIsolation
-                      ? 'Unhide all parts & flexbodies'
-                      : 'Hide all parts to isolate components'
-                  }
-                >
-                  {hasActiveIsolation ? 'Unhide' : 'Hide All'}
-                </button>
-                {!isNormalClean && (
-                  <button
-                    type="button"
-                    className="hud-collapsed-action-btn reset-btn"
-                    onClick={handleResetToNormal}
-                    title="Reset all filters, heatmaps, and isolations to Normal"
-                  >
-                    <ReloadIcon size={11} />
-                    <span>Normal</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="hud-header-btn"
-                  onClick={() => setIsColorHudCollapsed(false)}
-                  title="Expand HUD"
-                >
-                  <ChevronDownIcon size={11} />
-                </button>
-                <button
-                  type="button"
-                  className="hud-header-btn close"
-                  onClick={() => setIsHudOpen(false)}
-                  title="Close HUD"
-                >
-                  <CloseIcon size={10} />
-                </button>
-              </div>
-            </div>
+            <ReloadIcon size={12} />
+          </button>
+          <button
+            type="button"
+            className={`vm-icon-btn ${isPinned ? 'is-pinned' : ''}`}
+            onClick={() => setIsPinned((prev) => !prev)}
+            title={isPinned ? 'Unpin (auto-close on outside click)' : 'Pin open while editing in 3D'}
+            aria-label={isPinned ? 'Unpin View Modes' : 'Pin View Modes'}
+          >
+            <PinIcon size={12} pinned={isPinned} />
+          </button>
+          <button
+            type="button"
+            className="vm-icon-btn"
+            onClick={() => setIsHudOpen(false)}
+            title="Close View Modes (Esc)"
+            aria-label="Close View Modes"
+          >
+            <CloseIcon size={11} />
+          </button>
+        </div>
+      </div>
+
+      {/* Mode Switcher Underline Tabs (Parts | Type | Crash | Heat) */}
+      <div className="vm-underline-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={hudActiveTab === 'parts'}
+          className={`vm-underline-tab ${hudActiveTab === 'parts' ? 'active' : ''}`}
+          onClick={() => {
+            setHudActiveTab('parts');
+          }}
+          title="Parts & Flexbodies Explorer"
+        >
+          <MeshIcon size={12} />
+          <span>Parts</span>
+          {hasActiveIsolation && <span className="vm-tab-dot" />}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={hudActiveTab === 'type'}
+          className={`vm-underline-tab ${hudActiveTab === 'type' ? 'active' : ''}`}
+          onClick={() => {
+            setHudActiveTab('type');
+            if (colorMode === 'default') setColorMode('type');
+          }}
+          title="Physics Classification & Filters"
+        >
+          <FilterIcon size={12} />
+          <span>Type</span>
+          {(hasActiveTypeFilter || colorMode === 'type') && <span className="vm-tab-dot" />}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={hudActiveTab === 'crash'}
+          className={`vm-underline-tab ${hudActiveTab === 'crash' ? 'active' : ''}`}
+          onClick={() => {
+            setHudActiveTab('crash');
+            setColorMode('crashZones');
+          }}
+          title="Crash & Detachment Zones"
+        >
+          <WarningIcon size={12} />
+          <span>Crash</span>
+          {(activeCrashGroup || colorMode === 'crashZones') && <span className="vm-tab-dot" />}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={hudActiveTab === 'heatmap'}
+          className={`vm-underline-tab ${hudActiveTab === 'heatmap' ? 'active' : ''}`}
+          onClick={() => {
+            setHudActiveTab('heatmap');
+            if (!activeHeatmap) setActiveHeatmap('mass');
+          }}
+          title="Physical Property Heatmaps"
+        >
+          <SlidersIcon size={12} />
+          <span>Heat</span>
+          {activeHeatmap && <span className="vm-tab-dot" />}
+        </button>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="vm-popover-body">
+        {hasActiveIsolation && hudActiveTab !== 'parts' && (
+          <div className="hud-isolation-active-strip">
+            <span
+              className="isolation-strip-text"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <EyeIcon size={11} />
+              <span>Scoped to Isolated Component(s)</span>
+            </span>
+            <button
+              type="button"
+              className="isolation-strip-btn"
+              onClick={clearAllIsolation}
+              title="Clear isolation and view full vehicle"
+            >
+              Unhide All
+            </button>
           </div>
-        ) : (
-          <div
-            className={`heatmap-legend-hud ${hudActiveTab === 'parts' ? 'explorer-hud' : ''}`}
-            title="Viewport Controls HUD"
-          >
-            {/* Unique Toggle Tab Bar across all modes inside HUD */}
-            <div className="unified-hud-tab-bar">
-              <div className="unified-hud-tabs-group">
-                <button
-                  type="button"
-                  className={`unified-hud-tab-btn ${hudActiveTab === 'parts' ? 'active' : ''}`}
-                  onClick={() => {
-                    setHudActiveTab('parts');
-                    if (colorMode === 'default') setColorMode('part');
-                  }}
-                  title="Parts & Flexbodies Explorer"
-                >
-                  <MeshIcon size={11} />
-                  <span>Parts</span>
-                  {hasActiveIsolation && <span className="tab-indicator-dot">•</span>}
-                </button>
-                <button
-                  type="button"
-                  className={`unified-hud-tab-btn ${hudActiveTab === 'type' ? 'active' : ''}`}
-                  onClick={() => {
-                    setHudActiveTab('type');
-                    if (colorMode === 'default') setColorMode('type');
-                  }}
-                  title="Physics Classification & Filters"
-                >
-                  <FilterIcon size={11} />
-                  <span>Type</span>
-                  {hasActiveTypeFilter && <span className="tab-indicator-dot">•</span>}
-                </button>
-                <button
-                  type="button"
-                  className={`unified-hud-tab-btn ${hudActiveTab === 'crash' ? 'active' : ''}`}
-                  onClick={() => {
-                    setHudActiveTab('crash');
-                    setColorMode('crashZones');
-                  }}
-                  title="Crash & Detachment Zones"
-                >
-                  <WarningIcon size={11} />
-                  <span>Crash</span>
-                  {activeCrashGroup && <span className="tab-indicator-dot">•</span>}
-                </button>
-                <button
-                  type="button"
-                  className={`unified-hud-tab-btn ${hudActiveTab === 'heatmap' ? 'active' : ''}`}
-                  onClick={() => {
-                    setHudActiveTab('heatmap');
-                    if (!activeHeatmap) setActiveHeatmap('mass');
-                  }}
-                  title="Physical Property Heatmaps"
-                >
-                  <SlidersIcon size={11} />
-                  <span>Heat</span>
-                  {activeHeatmap && <span className="tab-indicator-dot">•</span>}
-                </button>
-              </div>
-
-              <div className="unified-hud-header-actions">
-                <button
-                  type="button"
-                  className={`hud-reset-normal-btn ${isNormalClean ? 'is-normal' : ''}`}
-                  onClick={handleResetToNormal}
-                  title="Reset all filters, isolations, and heatmaps to Normal CAD creation view"
-                >
-                  <ReloadIcon size={11} />
-                  <span>Normal</span>
-                </button>
-                <button
-                  type="button"
-                  className="hud-header-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsColorHudCollapsed(true);
-                  }}
-                  title="Collapse HUD to compact quick-action bar"
-                >
-                  —
-                </button>
-                <button
-                  type="button"
-                  className="hud-header-btn close"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsHudOpen(false);
-                  }}
-                  title="Close View Modes (keeps active filters/modes)"
-                >
-                  <CloseIcon size={10} />
-                </button>
-              </div>
-            </div>
-
-            {/* Active Isolation Filter Strip (shown across non-parts modes if isolation is active) */}
-            {hasActiveIsolation && hudActiveTab !== 'parts' && (
-              <div className="hud-isolation-active-strip">
-                <span
-                  className="isolation-strip-text"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                >
-                  <EyeIcon size={11} />
-                  <span>Scoped to Isolated Component(s)</span>
-                </span>
-                <button
-                  type="button"
-                  className="isolation-strip-btn"
-                  onClick={clearAllIsolation}
-                  title="Clear isolation and view full vehicle"
-                >
-                  Unhide All
-                </button>
-              </div>
-            )}
+        )}
 
             {/* Type Classification & Interactive Filter Legend */}
             {hudActiveTab === 'type' && (
               <div className="type-legend-container">
-                {/* Quick Reset All Action */}
-                <div className="type-filter-global-bar">
-                  <span className="text-muted" style={{ fontSize: 9 }}>
-                    Click chip to toggle, click [S] to solo:
-                  </span>
+                <div className="vm-mode-bar">
+                  <span className="vm-mode-hint">Click chip to toggle, [S] to solo</span>
                   <button
                     type="button"
-                    className="type-btn-all"
-                    onClick={showAllTypes}
-                    title="Restore all beam, node, and surface types"
+                    className="vm-section-reset-btn"
+                    onClick={() => {
+                      showAllTypes();
+                      if (colorMode === 'type') setColorMode('default');
+                    }}
+                    disabled={!hasActiveTypeFilter && colorMode !== 'type'}
+                    title="Reset all type filters & type coloring"
+                    aria-label="Reset Types"
                   >
-                    Show All Types
+                    <ReloadIcon size={11} />
                   </button>
                 </div>
 
@@ -375,9 +424,9 @@ export function ViewportHudDrawer({
                       { id: '|PRESSURED', label: 'Pressure', color: '#818cf8' },
                       {
                         id: '|VIRTUAL',
-                        label: 'External (-·-)',
-                        color: '#c084fc',
-                        hint: 'External dash-dot (-·-·-) beams colored by actual beam type'
+                        label: 'External',
+                        color: '#22c55e',
+                        hint: 'External cross-part beams (rendered by actual beam type)'
                       }
                     ].map((b) => {
                       const isActive = typeFilters.beams?.[b.id] !== false;
@@ -460,9 +509,9 @@ export function ViewportHudDrawer({
                       { id: 'fixed', label: 'Fixed', color: '#ff0033' },
                       {
                         id: 'external',
-                        label: 'External (◇)',
-                        color: '#c084fc',
-                        hint: 'External nodes (violet diamond cage ◇) colored by actual node type'
+                        label: 'External',
+                        color: '#f8fafc',
+                        hint: 'External reference nodes (rendered by actual node type)'
                       }
                     ].map((n) => {
                       const isActive = typeFilters.nodes?.[n.id] !== false;
@@ -706,6 +755,20 @@ export function ViewportHudDrawer({
             {/* Physical Property Heatmaps Content */}
             {hudActiveTab === 'heatmap' && (
               <div className="heatmap-hud-container">
+                <div className="vm-mode-bar">
+                  <span className="vm-mode-hint">Physical Property Gradient</span>
+                  <button
+                    type="button"
+                    className="vm-section-reset-btn"
+                    onClick={() => setActiveHeatmap(null)}
+                    disabled={!activeHeatmap}
+                    title="Turn off heatmap overlay"
+                    aria-label="Reset Heat"
+                  >
+                    <ReloadIcon size={11} />
+                  </button>
+                </div>
+
                 {/* Heatmap Type Sub-Selector Chips */}
                 <div className="heatmap-selector-chips">
                   {[
@@ -724,20 +787,10 @@ export function ViewportHudDrawer({
                       <span>{hm.label}</span>
                     </button>
                   ))}
-                  {activeHeatmap && (
-                    <button
-                      type="button"
-                      className="heatmap-chip-btn off-btn"
-                      onClick={() => setActiveHeatmap(null)}
-                      title="Turn off heatmap"
-                    >
-                      Off
-                    </button>
-                  )}
                 </div>
 
                 {activeHeatmap ? (
-                  <>
+                  <div className="heatmap-gradient-card">
                     <div className={`heatmap-hud-bar ${activeHeatmap}`} />
                     <div className="heatmap-hud-labels">
                       {activeHeatmap === 'mass' && (
@@ -777,7 +830,7 @@ export function ViewportHudDrawer({
                         </>
                       )}
                     </div>
-                  </>
+                  </div>
                 ) : (
                   <div className="heatmap-empty-prompt">
                     Select a physical property above to visualize weight or structural gradients on
@@ -788,42 +841,30 @@ export function ViewportHudDrawer({
             )}
 
             {hudActiveTab === 'crash' && (
-              <div
-                className="crash-zones-hud-container"
-                style={{ maxHeight: 340, overflowY: 'auto' }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 6
-                  }}
-                >
-                  <span className="text-muted" style={{ fontSize: 9 }}>
-                    {crashZones.allBreakGroupNames.length} Break /{' '}
+              <div className="crash-zones-hud-container">
+                <div className="vm-mode-bar">
+                  <span className="vm-mode-hint">
+                    {crashZones.allBreakGroupNames.length} Break ·{' '}
                     {crashZones.allDeformGroupNames.length} Deform Groups
                   </span>
-                  {activeCrashGroup && (
-                    <button
-                      type="button"
-                      className="type-btn-all"
-                      onClick={() => setActiveCrashGroup(null)}
-                      title="Clear solo filter"
-                      style={{
-                        fontSize: 9,
-                        padding: '2px 6px',
-                        background: 'rgba(255,255,255,0.08)',
-                        borderRadius: 3
-                      }}
-                    >
-                      Show All
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="vm-section-reset-btn"
+                    onClick={() => {
+                      setActiveCrashGroup(null);
+                      setCrashGroupType('all');
+                      if (colorMode === 'crashZones') setColorMode('default');
+                    }}
+                    disabled={!activeCrashGroup && crashGroupType === 'all' && colorMode !== 'crashZones'}
+                    title="Reset crash zone filter & coloring"
+                    aria-label="Reset Crash"
+                  >
+                    <ReloadIcon size={11} />
+                  </button>
                 </div>
 
                 {/* Sub-filter tabs: All, Break Only, Deform Only */}
-                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                <div className="crash-subfilter-row">
                   {[
                     { id: 'all', label: 'All Zones' },
                     { id: 'breakGroup', label: `Break (${crashZones.allBreakGroupNames.length})` },
@@ -835,8 +876,7 @@ export function ViewportHudDrawer({
                     <button
                       key={tab.id}
                       type="button"
-                      className={`color-chip-btn ${crashGroupType === tab.id ? 'active' : ''}`}
-                      style={{ fontSize: 9, padding: '2px 6px' }}
+                      className={`crash-subfilter-btn ${crashGroupType === tab.id ? 'active' : ''}`}
                       onClick={() => {
                         setCrashGroupType(tab.id);
                         if (activeCrashGroup) {
@@ -854,7 +894,7 @@ export function ViewportHudDrawer({
                 </div>
 
                 {/* Group list */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div className="crash-zone-list">
                   {(() => {
                     const items = [];
                     if (crashGroupType === 'all' || crashGroupType === 'breakGroup') {
@@ -1007,19 +1047,33 @@ export function ViewportHudDrawer({
                   <div className="explorer-action-buttons">
                     <button
                       type="button"
-                      className={`explorer-action-btn ${hasActiveIsolation ? 'unhide-all' : 'hide-all'}`}
+                      className={`vm-icon-action-btn ${colorMode === 'part' ? 'is-active' : ''}`}
+                      onClick={() => setColorMode(colorMode === 'part' ? 'default' : 'part')}
+                      title={
+                        colorMode === 'part'
+                          ? 'Part color coding: ON (click to turn off)'
+                          : 'Part color coding: OFF (click to colorize parts)'
+                      }
+                      aria-label="Toggle part color mode"
+                    >
+                      <PaletteIcon size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`vm-icon-action-btn ${hasActiveIsolation ? 'is-active' : ''}`}
                       onClick={toggleHideUnhideAll}
                       title={
                         hasActiveIsolation
                           ? 'Unhide all parts and flexbodies'
                           : 'Hide all parts to isolate specific components'
                       }
+                      aria-label={hasActiveIsolation ? 'Unhide All' : 'Hide All'}
                     >
-                      {hasActiveIsolation ? 'Unhide All' : 'Hide All'}
+                      {hasActiveIsolation ? <EyeIcon size={12} /> : <EyeOffIcon size={12} />}
                     </button>
                     <button
                       type="button"
-                      className="explorer-action-btn"
+                      className="vm-icon-action-btn"
                       onClick={() => {
                         const allExp =
                           expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0);
@@ -1044,10 +1098,31 @@ export function ViewportHudDrawer({
                           ? 'Collapse all groups'
                           : 'Expand all groups'
                       }
+                      aria-label={
+                        expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0)
+                          ? 'Collapse all'
+                          : 'Expand all'
+                      }
                     >
-                      {expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0)
-                        ? 'Collapse'
-                        : 'Expand'}
+                      {expandedFamilyKeys.size >= (partsAndFlexbodiesData.families?.length || 0) ? (
+                        <CollapseAllIcon size={12} />
+                      ) : (
+                        <ExpandAllIcon size={12} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="vm-section-reset-btn"
+                      onClick={() => {
+                        clearAllIsolation();
+                        setExplorerSearchQuery('');
+                        if (colorMode === 'part') setColorMode('default');
+                      }}
+                      disabled={!hasActiveIsolation && !explorerSearchQuery && colorMode !== 'part'}
+                      title="Reset parts isolation & search"
+                      aria-label="Reset Parts"
+                    >
+                      <ReloadIcon size={11} />
                     </button>
                   </div>
                 </div>
@@ -1386,8 +1461,7 @@ export function ViewportHudDrawer({
                 </div>
               </div>
             )}
-          </div>
-        ))}
-    </>
+      </div>
+    </div>
   );
 }

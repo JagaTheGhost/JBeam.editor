@@ -1,4 +1,4 @@
-﻿/* JBeam Studio UI Theme Stylesheet â€” Tokens defined in ./tokens.css */
+/* JBeam Studio UI Theme Stylesheet â€” Tokens defined in ./tokens.css */
 
 * {
   box-sizing: border-box;
@@ -75,6 +75,72 @@
   height: 0 !important;
 }
 
+/* Monaco Hover Documentation Popup */
+.monaco-editor .monaco-hover {
+  background-color: #16191f !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6) !important;
+  color: var(--color-text-primary, #dce3ec) !important;
+  font-family: var(--font-sans) !important;
+  overflow: hidden !important;
+}
+
+.monaco-editor .monaco-hover .hover-row:not(:first-child) {
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover .hover-contents {
+  padding: 10px 14px !important;
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  color: #cbd5e1 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover p {
+  margin: 0 0 6px 0 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover p:last-child {
+  margin-bottom: 0 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover code {
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+  background: rgba(91, 155, 223, 0.12) !important;
+  border: 1px solid rgba(91, 155, 223, 0.22) !important;
+  border-radius: 4px !important;
+  padding: 1px 6px !important;
+  color: #e2e8f0 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover ul {
+  margin: 6px 0 !important;
+  padding-left: 16px !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover li {
+  margin: 2px 0 !important;
+  color: #94a3b8 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover li strong {
+  color: #dce3ec !important;
+  font-weight: 600 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover a {
+  color: #5b9bdf !important;
+  text-decoration: none !important;
+  font-weight: 500 !important;
+}
+
+.monaco-editor .monaco-hover .markdown-hover a:hover {
+  color: #74afe8 !important;
+  text-decoration: underline !important;
+}
+
 body,
 html,
 #root {
@@ -86,6 +152,29 @@ html,
   background-color: var(--bg-main);
   color: var(--text-primary);
   user-select: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+.section-title,
+.panel-header-title,
+.inspector-title,
+.sidebar-header-title,
+.settings-section-title,
+.modal-title {
+  font-family: var(--font-heading, 'Rajdhani', sans-serif);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+code,
+pre,
+.mono,
+.prop-value,
+.status-metric-val {
+  font-family: var(--font-mono);
 }
 
 button {
@@ -111,6 +200,11 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--accent-primary);
+}
+
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -234,7 +328,7 @@ textarea:focus {
 }
 
 .menu-dropdown-item:hover {
-  background: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
   color: #ffffff;
 }
 
@@ -345,7 +439,7 @@ textarea:focus {
 .layout-icon-btn {
   background: transparent;
   border: 1px solid transparent;
-  color: var(--bng-silver, #b3b3b3);
+  color: var(--color-text-secondary, #b3b3b3);
   width: 28px;
   height: 26px;
   padding: 0;
@@ -579,6 +673,47 @@ textarea:focus {
   position: relative;
 }
 
+.workspace-scoped-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  background: rgba(13, 15, 19, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.workspace-scoped-loading-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: rgba(24, 27, 32, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  max-width: 420px;
+}
+
+.workspace-scoped-loading-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.workspace-scoped-loading-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.workspace-scoped-loading-detail {
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
 /* Left Panel: Code & Project Explorer with Smooth Ease-Out Transition */
 .left-sidebar {
   position: relative;
@@ -596,13 +731,13 @@ textarea:focus {
 
 .left-sidebar.is-expanded {
   min-width: 180px;
-  max-width: 900px;
+  max-width: min(900px, 46vw);
 }
 
 .left-sidebar.is-collapsed {
-  min-width: 46px !important;
-  max-width: 46px !important;
-  width: 46px !important;
+  min-width: var(--size-rail-collapsed);
+  max-width: var(--size-rail-collapsed);
+  width: var(--size-rail-collapsed);
 }
 
 .sidebar-code-container {
@@ -661,44 +796,6 @@ textarea:focus {
   gap: 3px;
 }
 
-.explorer-actions .action-btn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e2e2 !important;
-  cursor: pointer;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.explorer-actions .action-btn svg {
-  stroke: currentColor !important;
-  color: inherit !important;
-  opacity: 0.9;
-}
-
-.explorer-actions .action-btn:hover {
-  background: rgba(0, 153, 255, 0.16);
-  border-color: var(--bng-orange, #0099ff);
-  color: #ffffff !important;
-}
-
-.explorer-actions .action-btn:hover svg {
-  opacity: 1;
-  stroke: #ffffff !important;
-}
-
-.explorer-actions .action-btn.close-folder-btn:hover {
-  color: #f44336;
-  border-color: rgba(244, 67, 54, 0.6);
-  background: rgba(244, 67, 54, 0.15);
-}
-
 .explorer-content {
   flex: 1;
   overflow-y: auto;
@@ -734,7 +831,7 @@ textarea:focus {
 
 .explorer-row.active {
   background: rgba(0, 153, 255, 0.18);
-  border-left: 2px solid var(--bng-orange, #0099ff);
+  border-left: 2px solid var(--color-accent-primary, #0099ff);
   color: #ffffff;
   font-weight: 600;
 }
@@ -753,7 +850,7 @@ textarea:focus {
 .explorer-folder-count {
   margin-left: auto;
   font-size: 9.5px;
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
   background: rgba(255, 255, 255, 0.04);
   padding: 0 5px;
   border-radius: 8px;
@@ -998,19 +1095,6 @@ textarea:focus {
   color: #fff;
 }
 
-.stay-files-btn {
-  width: auto !important;
-  padding: 0 6px !important;
-  font-size: 10px !important;
-  font-weight: 600 !important;
-}
-
-.stay-files-btn.active {
-  background: rgba(0, 153, 255, 0.24) !important;
-  border-color: #38bdf8 !important;
-  color: #7dd3fc !important;
-}
-
 .explorer-empty {
   padding: 20px 14px;
   text-align: center;
@@ -1032,6 +1116,7 @@ textarea:focus {
 /* Center Editor & Viewport Workspace */
 .center-workspace {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;

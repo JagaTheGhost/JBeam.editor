@@ -10,6 +10,7 @@ import {
 } from '../../domain/jbeam/elementUtils.js';
 import { computeTriggerPlacement } from '../jbeam/triggersMath.js';
 import { bulbDirection } from '../jbeam/systemPlacers.js';
+import { getNodeXform, applyNodeXform } from '../jbeam/nodeTransform.js';
 
 const DEG = Math.PI / 180;
 
@@ -73,7 +74,9 @@ function extractSlotRowInfo(row) {
       allowTypes,
       defaultPart: typeof arr[3] === 'string' ? arr[3] : typeof arr[2] === 'string' ? arr[2] : '',
       description: typeof arr[4] === 'string' ? arr[4] : arr[0],
-      variables: opts?.variables || null
+      variables: opts?.variables || null,
+      nodeMove: opts?.nodeMove || null,
+      nodeRotate: opts?.nodeRotate || opts?.nodeRotate1 || null
     };
   }
   const slotName =
@@ -90,7 +93,9 @@ function extractSlotRowInfo(row) {
     allowTypes,
     defaultPart: typeof row.default === 'string' ? row.default : '',
     description: typeof row.description === 'string' ? row.description : slotName,
-    variables: row.variables || row.options?.variables || null
+    variables: row.variables || row.options?.variables || null,
+    nodeMove: row.nodeMove || row.options?.nodeMove || null,
+    nodeRotate: row.nodeRotate || row.nodeRotate1 || row.options?.nodeRotate || null
   };
 }
 
@@ -236,17 +241,17 @@ function buildNodeFrame(ref, px, py) {
   const ya = new THREE.Vector3(py[0] - ref[0], py[1] - ref[1], py[2] - ref[2]);
   if (xa.lengthSq() < 1e-10 || ya.lengthSq() < 1e-10) return null;
   const X = xa.normalize();
-  const Y = new THREE.Vector3().crossVectors(ya, X);
-  if (Y.lengthSq() < 1e-10) return null;
-  Y.normalize();
-  const Z = new THREE.Vector3().crossVectors(X, Y).normalize();
+  const Z = new THREE.Vector3().crossVectors(X, ya);
+  if (Z.lengthSq() < 1e-10) return null;
+  Z.normalize();
+  const Y = new THREE.Vector3().crossVectors(Z, X).normalize();
   return { X, Y, Z };
 }
 
 /**
  * Computes light/prop placement & oriented local axes in BeamNG world coords (nodeFrame + propRotation).
  */
-function resolvePropPlacement(rowObj, nodesDict) {
+function resolvePropPlacement(rowObj, nodesDict, slotOptions = null) {
   const idRef = rowObj['idRef:'] ?? rowObj.idRef;
   const idX = rowObj['idX:'] ?? rowObj.idX;
   const idY = rowObj['idY:'] ?? rowObj.idY;
@@ -257,7 +262,13 @@ function resolvePropPlacement(rowObj, nodesDict) {
   const hasGlobalPos =
     rowObj.baseTranslationGlobal && typeof rowObj.baseTranslationGlobal === 'object';
   const hasGlobalRot = rowObj.baseRotationGlobal && typeof rowObj.baseRotationGlobal === 'object';
-  let origin = hasGlobalPos ? readXYZ(rowObj.baseTranslationGlobal, 0) : null;
+  let origin = null;
+  if (hasGlobalPos) {
+    const g = readXYZ(rowObj.baseTranslationGlobal, 0);
+    const xfSource = slotOptions ? { ...slotOptions, ...rowObj } : rowObj;
+    const p = applyNodeXform(getNodeXform(xfSource), g[0], g[1], g[2]);
+    origin = [p.x, p.y, p.z];
+  }
   let axes = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] };
   let dir = [0, -1, 0];
 
@@ -324,11 +335,12 @@ function resolvePropPlacement(rowObj, nodesDict) {
     }
   }
 
-  if (!origin) origin = [0, 0, 0.7];
+  const unresolved = !origin;
   const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
   dir = [dir[0] / len, dir[1] / len, dir[2] / len];
   return {
     origin,
+    unresolved,
     dir,
     axes,
     usesGlobal: Boolean(hasGlobalPos),
@@ -347,6 +359,21 @@ export function isLightChannelOn(channel = '', lightSwitches = {}, defaultWhenEm
     .replace(/(?:_filament(?:_alt|_dim)?|_alt|_dim|^generic_)/g, '')
     .trim();
   if (!k || k === 'always') return k === 'always' ? true : defaultWhenEmpty;
+  // Direct match for any dynamically discovered electrics channel key
+  if (Object.prototype.hasOwnProperty.call(lightSwitches, channel)) {
+    const val = lightSwitches[channel];
+    if (k.includes('signal') || k.includes('hazard')) {
+      return Boolean(val && lightSwitches.blinkOn !== false);
+    }
+    return Boolean(val);
+  }
+  if (Object.prototype.hasOwnProperty.call(lightSwitches, k)) {
+    const val = lightSwitches[k];
+    if (k.includes('signal') || k.includes('hazard')) {
+      return Boolean(val && lightSwitches.blinkOn !== false);
+    }
+    return Boolean(val);
+  }
   if (k.includes('lowhighbeam') || k.includes('runninglight'))
     return Boolean(lightSwitches.lowbeam || lightSwitches.highbeam);
   if (k === 'lowbeam' || k.startsWith('lowbeam')) return Boolean(lightSwitches.lowbeam);
@@ -439,6 +466,31 @@ export function extractSystemsOverview(jbeamParts) {
   if (!jbeamParts || typeof jbeamParts !== 'object') return empty;
 
   const mergedNodesMap = {};
+  const hasIrNodes = Boolean(jbeamParts.__ir && Array.isArray(jbeamParts.__ir.nodes));
+  // Seed from canonical VehicleIR nodes first when present (exact slot-transformed world coordinates)
+  if (hasIrNodes) {
+    for (const n of jbeamParts.__ir.nodes) {
+      if (!n || !n.id || !Array.isArray(n.pos)) continue;
+      mergedNodesMap[String(n.id)] = {
+        id: String(n.id),
+        posX: n.pos[0],
+        posY: n.pos[1],
+        posZ: n.pos[2],
+        nodeWeight: n.nodeWeight,
+        __partName: n.partOrigin || ''
+      };
+    }
+  }
+
+  const hasIrTriggers = Boolean(jbeamParts.__ir && Array.isArray(jbeamParts.__ir.triggers));
+  const irTriggersByKey = new Map();
+  if (hasIrTriggers) {
+    for (const tr of jbeamParts.__ir.triggers) {
+      if (!tr || !tr.id) continue;
+      const k = `${tr.partOrigin || ''}::${tr.id}`;
+      if (!irTriggersByKey.has(k)) irTriggersByKey.set(k, tr);
+    }
+  }
   const partEntries = Object.entries(jbeamParts).filter(
     ([k, p]) => k !== '__meta' && k !== '__mergedDicts' && p && typeof p === 'object'
   );
@@ -508,7 +560,9 @@ export function extractSystemsOverview(jbeamParts) {
       const norm = normalizeNodeEntry(nid, nObj);
       if (!norm) continue;
       const key = String(norm.id || nid);
-      if (!mergedNodesMap[key]) mergedNodesMap[key] = { ...norm, __partName: pKey };
+      if (!hasIrNodes || !mergedNodesMap[key]) {
+        mergedNodesMap[key] = { ...norm, __partName: pKey };
+      }
     }
   }
 
@@ -518,6 +572,11 @@ export function extractSystemsOverview(jbeamParts) {
   const cameras = [];
   const mirrors = [];
   const glowMaps = [];
+  const hydros = [];
+  const couplers = [];
+  const occupants = [];
+  const controllers = [];
+  const actionsEnabledSet = new Set();
   const openablesMap = new Map();
 
   const registerOpenable = (
@@ -591,8 +650,9 @@ export function extractSystemsOverview(jbeamParts) {
         partNodeCoords.push(extractNodeCoords(norm));
       }
     }
-    const partNodesDict =
-      Object.keys(localNodesMap).length > 0
+    const partNodesDict = hasIrNodes
+      ? { ...localNodesMap, ...mergedNodesMap }
+      : Object.keys(localNodesMap).length > 0
         ? { ...mergedNodesMap, ...localNodesMap }
         : mergedNodesMap;
     const partFlexMeshes = collectFlexbodyNamesFromPart(part);
@@ -619,6 +679,16 @@ export function extractSystemsOverview(jbeamParts) {
           if (Number.isFinite(nw) && nw > 0) partMass += nw;
         }
         if (partMass > 0) openablesMap.get(opId).massKg += partMass;
+      }
+    }
+
+    // Collect actionsEnabled declarations for trigger validation
+    for (const row of getRowsList(part.actionsEnabled)) {
+      if (!row || typeof row !== 'object') continue;
+      const arr = toRowArray(row);
+      const actId = arr ? arr[0] : row.id;
+      if (typeof actId === 'string' && actId && actId !== 'id') {
+        actionsEnabledSet.add(actId);
       }
     }
 
@@ -683,8 +753,14 @@ export function extractSystemsOverview(jbeamParts) {
         if (!row || typeof row !== 'object') continue;
         const arr = toRowArray(row);
         if (arr && (arr[0] === 'id' || arr[0] === 'name')) continue;
-        const obj = normalizeRowWithHeader(row, header);
-        if (!obj || !obj.id) continue;
+        const rawObj = normalizeRowWithHeader(row, header);
+        if (!rawObj || !rawObj.id) continue;
+        if (rawObj.disable === true || rawObj.disable === 1) continue;
+        const irMatch = hasIrTriggers
+          ? irTriggersByKey.get(`${part.__partName || partKey}::${rawObj.id}`)
+          : null;
+        if (hasIrTriggers && !irMatch) continue;
+        const obj = irMatch ? { ...rawObj, ...irMatch } : rawObj;
 
         const placed = computeTriggerPlacement(
           obj,
@@ -715,8 +791,9 @@ export function extractSystemsOverview(jbeamParts) {
               ? [obj.size, obj.size, obj.size]
               : readXYZ(obj.size, 0.12)),
           radius: placed?.radius || 0.06,
-          origin: placed?.origin || [0, 0, 0.8],
-          center: placed?.center || placed?.origin || [0, 0, 0.8],
+          origin: placed?.origin || null,
+          center: placed?.center || placed?.origin || null,
+          unresolved: !placed,
           frame: placed?.frame || null,
           usesGlobal: placed?.usesGlobal ?? Boolean(obj.baseTranslationGlobal),
           baseTranslation: readXYZ(obj.baseTranslation, 0),
@@ -728,6 +805,11 @@ export function extractSystemsOverview(jbeamParts) {
           idX: String(obj['idX:'] ?? obj.idX ?? ''),
           idY: String(obj['idY:'] ?? obj.idY ?? ''),
           color: placed?.color || [1, 0.5, 0, 1],
+          highlightMeshes: Array.isArray(obj.mesh)
+            ? obj.mesh.map(String)
+            : typeof obj.mesh === 'string' && obj.mesh
+              ? [obj.mesh]
+              : [],
           actions: linkedActions,
           openableId: openableId || slotChildToOpenable.get(partKey) || null,
           partName: partKey,
@@ -769,7 +851,11 @@ export function extractSystemsOverview(jbeamParts) {
         const meshStr = String(obj.mesh);
         const isSpot = meshStr === 'SPOTLIGHT';
         const isPoint = meshStr === 'POINTLIGHT';
-        const placed = resolvePropPlacement(obj, partNodesDict);
+        const placed = resolvePropPlacement(
+          obj,
+          partNodesDict,
+          part.__slotOptions || part.options || null
+        );
 
         if (isSpot || isPoint) {
           const rgb = parseColorRgb(obj.lightColor, [255, 240, 180]);
@@ -782,6 +868,7 @@ export function extractSystemsOverview(jbeamParts) {
             mesh: meshStr,
             sectionName: 'props',
             origin: placed.origin,
+            unresolved: placed.unresolved,
             dir: placed.dir,
             axes: placed.axes,
             usesGlobal: placed.usesGlobal,
@@ -795,12 +882,20 @@ export function extractSystemsOverview(jbeamParts) {
             idX: placed.idX || '',
             idY: placed.idY || '',
             rgb,
-            range: Number(obj.lightRange) || 60,
-            outerAngle: Number(obj.lightOuterAngle) || (isSpot ? 55 : 180),
-            innerAngle: Number(obj.lightInnerAngle) || 25,
-            brightness: Number(obj.lightBrightness) || 0.75,
+            range: Number(obj.lightRange) || 10,
+            outerAngle: Number(obj.lightOuterAngle) || (isSpot ? 45 : 180),
+            innerAngle: Number(obj.lightInnerAngle) || 40,
+            brightness:
+              isSpot && Number(obj.lightIntensityCd) > 0
+                ? Number(obj.lightIntensityCd) / 5000
+                : isPoint && Number(obj.lightIntensityLm) > 0
+                  ? Number(obj.lightIntensityLm) / 5000 / (4 * Math.PI)
+                  : Number(obj.lightBrightness) || 1,
             flareName: obj.flareName || '',
             flareScale: Number(obj.flareScale) || 0.08,
+            cookieName: obj.cookieName || '',
+            deformGroup: obj.deformGroup || '',
+            lightCastShadows: Boolean(obj.lightCastShadows),
             func: String(obj.func || ''),
             electric,
             openableId: slotChildToOpenable.get(partKey) || null,
@@ -818,6 +913,7 @@ export function extractSystemsOverview(jbeamParts) {
             sectionName: 'props',
             func: String(obj.func || ''),
             origin: placed.origin,
+            unresolved: placed.unresolved,
             axes: placed.axes,
             usesGlobal: placed.usesGlobal,
             baseTranslation: readXYZ(obj.baseTranslation, 0),
@@ -846,7 +942,7 @@ export function extractSystemsOverview(jbeamParts) {
       }
     }
 
-    // 4. 0.40 Modular slots2 light bulbs ($posX/$posY/$posZ/$rotX/$rotZ) — handles both raw arrays and tableSchema keyed objects
+    // 4. 0.40 Modular slots2 light bulbs & seat_occupant slots
     for (const slotSecName of ['slots2', 'slots']) {
       const rawSlots = part[slotSecName];
       if (!rawSlots || typeof rawSlots !== 'object') continue;
@@ -854,6 +950,34 @@ export function extractSystemsOverview(jbeamParts) {
         const info = extractSlotRowInfo(row);
         if (!info || !info.variables) continue;
         const vars = info.variables;
+
+        // 4A. Seat Occupants (seat_occupant / occupant_generic)
+        const isOccupantSlot =
+          info.allowTypes.includes('seat_occupant') ||
+          info.defaultPart === 'occupant_generic' ||
+          typeof vars.$seatID === 'string';
+        if (isOccupantSlot) {
+          const nm = info.nodeMove ? readXYZ(info.nodeMove, 0) : [0, 0, 0];
+          occupants.push({
+            uid: `occupant:${partKey}:${info.slotName}:${occupants.length}`,
+            kind: 'occupant',
+            name: String(info.description || info.slotName),
+            slotName: info.slotName,
+            seatID: String(vars.$seatID || 'driver'),
+            sectionName: slotSecName,
+            pos: nm,
+            origin: nm,
+            recline: -(Number(vars.$occupant_camPitch) || 0),
+            dragCoef: Number(vars.$occupantDragCoef) || 1.0,
+            highlightMesh: String(vars.$TriggerHighlightMesh || ''),
+            partName: partKey,
+            filePath,
+            __meta: row.__meta || null
+          });
+          continue;
+        }
+
+        // 4B. 0.40 Modular light bulbs ($posX/$posY/$posZ/$rotX/$rotZ)
         const px = Number(vars.$posX);
         const py = Number(vars.$posY);
         const pz = Number(vars.$posZ);
@@ -861,6 +985,12 @@ export function extractSystemsOverview(jbeamParts) {
         const hintStr = `${info.slotName} ${info.defaultPart} ${info.description} ${info.allowTypes.join(' ')}`;
         if (!/bulb|light|lamp|signal|marker|drl|fog|beacon|strobe/i.test(hintStr)) continue;
 
+        const xfBulb = getNodeXform({
+          ...(part.__slotOptions || {}),
+          ...(info.nodeMove ? { nodeMove: info.nodeMove } : {}),
+          ...(info.nodeRotate ? { nodeRotate: info.nodeRotate } : {})
+        });
+        const transformedOrigin = applyNodeXform(xfBulb, px, py, pz);
         const rx = Number(vars.$rotX) || 0;
         const ry = Number(vars.$rotY) || 0;
         const rz = Number(vars.$rotZ) || 0;
@@ -884,7 +1014,7 @@ export function extractSystemsOverview(jbeamParts) {
           slotName: info.slotName,
           bulbPart: bulbName,
           sectionName: slotSecName,
-          origin: [px, py, pz],
+          origin: [transformedOrigin.x, transformedOrigin.y, transformedOrigin.z],
           dir: [d.x, d.y, d.z],
           rot: [rx, ry, rz],
           rgb,
@@ -893,6 +1023,7 @@ export function extractSystemsOverview(jbeamParts) {
           innerAngle: 20,
           brightness: 0.85,
           electric,
+          deformGroup: String(vars.$deformGroup || ''),
           func: String(vars.$electric || electric),
           idRef: String(vars.$nodeRef || ''),
           idX: String(vars.$nodeX || ''),
@@ -1005,12 +1136,126 @@ export function extractSystemsOverview(jbeamParts) {
         });
       }
     }
+
+    // 8. Hydros (Hydraulic actuators: steering racks, dump beds, spoilers, pop-up headlights)
+    if (part.hydros && typeof part.hydros === 'object') {
+      const rows = getRowsList(part.hydros);
+      const headerArr = toRowArray(rows[0]);
+      const header =
+        headerArr && (headerArr.includes('id1:') || headerArr.includes('id1'))
+          ? headerArr
+          : ['id1:', 'id2:'];
+      for (const row of rows) {
+        if (!row || typeof row !== 'object') continue;
+        const arr = toRowArray(row);
+        if (arr && (arr[0] === 'id1:' || arr[0] === 'id1')) continue;
+        const obj = normalizeRowWithHeader(row, header);
+        if (!obj) continue;
+        const id1 = String(obj['id1:'] ?? obj.id1 ?? '');
+        const id2 = String(obj['id2:'] ?? obj.id2 ?? '');
+        if (!id1 || !id2) continue;
+        const n1 = partNodesDict[id1];
+        const n2 = partNodesDict[id2];
+        const p1 = n1 ? extractNodeCoords(n1) : [0, 0, 0.5];
+        const p2 = n2 ? extractNodeCoords(n2) : [0, 0, 0.6];
+        hydros.push({
+          uid: `hydro:${partKey}:${id1}:${id2}:${hydros.length}`,
+          kind: 'hydro',
+          name: `${obj.inputSource || 'hydro'} (${id1}↔${id2})`,
+          sectionName: 'hydros',
+          id1,
+          id2,
+          p1,
+          p2,
+          origin: [(p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5, (p1[2] + p2[2]) * 0.5],
+          inputSource: String(obj.inputSource || 'steering_input'),
+          inLimit: Number(obj.inLimit ?? 1),
+          outLimit: Number(obj.outLimit ?? 1),
+          inRate: Number(obj.inRate ?? 1),
+          outRate: Number(obj.outRate ?? 1),
+          autoCenter: Boolean(obj.autoCenter),
+          partName: partKey,
+          filePath,
+          __meta: row.__meta || obj.__meta || null
+        });
+      }
+    }
+
+    // 9. Couplers (Latches, fifth wheels, trailer hitches, door/hood catches)
+    if (part.couplers && typeof part.couplers === 'object') {
+      const rows = getRowsList(part.couplers);
+      const headerArr = toRowArray(rows[0]);
+      const header =
+        headerArr && (headerArr.includes('id1:') || headerArr.includes('id1'))
+          ? headerArr
+          : ['id1:', 'id2:'];
+      for (const row of rows) {
+        if (!row || typeof row !== 'object') continue;
+        const arr = toRowArray(row);
+        if (arr && (arr[0] === 'id1:' || arr[0] === 'id1')) continue;
+        const obj = normalizeRowWithHeader(row, header);
+        if (!obj) continue;
+        const id1 = String(obj['id1:'] ?? obj.id1 ?? '');
+        const id2 = String(obj['id2:'] ?? obj.id2 ?? '');
+        if (!id1 && !id2) continue;
+        const n1 = id1 ? partNodesDict[id1] : null;
+        const n2 = id2 ? partNodesDict[id2] : null;
+        const p1 = n1 ? extractNodeCoords(n1) : [0, 0, 0.5];
+        const p2 = n2 ? extractNodeCoords(n2) : p1;
+        couplers.push({
+          uid: `coupler:${partKey}:${id1}:${id2}:${couplers.length}`,
+          kind: 'coupler',
+          name: String(obj.couplerTag || `${id1}${id2 ? `↔${id2}` : ''}`),
+          sectionName: 'couplers',
+          id1,
+          id2,
+          p1,
+          p2,
+          origin: [(p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5, (p1[2] + p2[2]) * 0.5],
+          couplerTag: String(obj.couplerTag || ''),
+          couplerStrength: obj.couplerStrength ?? 'FLT_MAX',
+          couplerRadius: Number(obj.couplerRadius ?? 0.2),
+          couplerLock: Boolean(obj.couplerLock),
+          partName: partKey,
+          filePath,
+          __meta: row.__meta || obj.__meta || null
+        });
+      }
+    }
+
+    // 10. Controllers (advancedCouplerControl, lightbar, rangeboxControl, tirePressureControl, etc.)
+    if (part.controller && typeof part.controller === 'object') {
+      for (const row of getRowsList(part.controller)) {
+        if (!row || typeof row !== 'object') continue;
+        const arr = toRowArray(row);
+        const fileName = arr ? arr[0] : row.fileName;
+        if (!fileName || fileName === 'fileName') continue;
+        const opts = arr ? arr.find((c) => c && typeof c === 'object' && !toRowArray(c)) : row;
+        const ctrlName = String(opts?.name || fileName);
+        const cfg = ctrlName && part[ctrlName] && typeof part[ctrlName] === 'object' ? part[ctrlName] : null;
+        controllers.push({
+          uid: `ctrl:${partKey}:${ctrlName}:${controllers.length}`,
+          kind: 'controller',
+          fileName: String(fileName),
+          name: ctrlName,
+          groupType: cfg?.groupType ? String(cfg.groupType) : null,
+          couplerNodesCount: Array.isArray(cfg?.couplerNodes) ? Math.max(0, cfg.couplerNodes.length - 1) : 0,
+          openForceConditions: Array.isArray(cfg?.openForceConditions) ? cfg.openForceConditions.slice(1) : [],
+          partName: partKey,
+          filePath,
+          __meta: row.__meta || null
+        });
+      }
+    }
   }
 
   const openables = Array.from(openablesMap.values()).map((o) => {
     const massKg =
       Math.round((o.massKg > 0 ? o.massKg : DEFAULT_OPENABLE_MASS[o.id] || 20) * 10) / 10;
     const animDurationMs = Math.round(Math.min(1350, Math.max(520, 480 + massKg * 14)));
+    // Only enable 3D hinge animation when a physical 2-node hinge axis or explicit primary nodes exist;
+    // for tailgate/barndoors without physical hinge beams, disable synthetic bounding-box rotation to prevent detaching
+    const isSyntheticTailgate = o.id === 'tailgate' && o._nodeCoords.length < 2;
     return {
       id: o.id,
       label: o.label,
@@ -1021,7 +1266,8 @@ export function extractSystemsOverview(jbeamParts) {
       axis: o.axis,
       maxAngleDeg: o.maxAngleDeg,
       massKg,
-      animDurationMs
+      animDurationMs,
+      hasPhysicalHinge: o._hasPrimaryNodes && o._nodeCoords.length >= 2 && !isSyntheticTailgate
     };
   });
 
@@ -1037,7 +1283,10 @@ export function extractSystemsOverview(jbeamParts) {
         triggers: 0,
         lights: 0,
         props: 0,
-        cameras: 0
+        cameras: 0,
+        hydros: 0,
+        couplers: 0,
+        occupants: 0
       });
     }
     return summaryMap.get(pk);
@@ -1047,11 +1296,16 @@ export function extractSystemsOverview(jbeamParts) {
   for (const l of lights) if (l.partName) ensureSummary(l.partName).lights += 1;
   for (const p of props) if (p.partName) ensureSummary(p.partName).props += 1;
   for (const c of cameras) if (c.partName) ensureSummary(c.partName).cameras += 1;
+  for (const m of mirrors) if (m.partName) ensureSummary(m.partName).cameras += 1;
+  for (const h of hydros) if (h.partName) ensureSummary(h.partName).hydros += 1;
+  for (const cp of couplers) if (cp.partName) ensureSummary(cp.partName).couplers += 1;
+  for (const oc of occupants) if (oc.partName) ensureSummary(oc.partName).occupants += 1;
 
   const partSummaries = Array.from(summaryMap.values())
     .map((s) => ({
       ...s,
-      systemCount: s.triggers + s.lights + s.props + s.cameras
+      systemCount:
+        s.triggers + s.lights + s.props + s.cameras + s.hydros + s.couplers + s.occupants
     }))
     .filter((s) => s.systemCount > 0 || s.flexCount > 0)
     .sort(
@@ -1061,6 +1315,59 @@ export function extractSystemsOverview(jbeamParts) {
         a.partName.localeCompare(b.partName)
     );
 
+  // Build dynamic electricsCatalog from actual vehicle lights, glowMaps, props, and hydros
+  const lightChannelMap = new Map();
+  const addLightChannel = (rawCh, sourceType) => {
+    const ch = String(rawCh || '').trim();
+    if (!ch || ch === 'always') return;
+    if (!lightChannelMap.has(ch)) {
+      lightChannelMap.set(ch, { id: ch, lights: 0, glowMaps: 0 });
+    }
+    const entry = lightChannelMap.get(ch);
+    if (sourceType === 'glow') entry.glowMaps += 1;
+    else entry.lights += 1;
+  };
+  for (const lt of lights) {
+    addLightChannel(lt.func || lt.electric, 'light');
+  }
+  for (const gm of glowMaps) {
+    const fns = typeof gm.simpleFunction === 'string' ? [gm.simpleFunction] : Object.keys(gm.simpleFunction || {});
+    for (const fn of fns) addLightChannel(fn, 'glow');
+  }
+
+  const propChannelMap = new Map();
+  for (const pr of props) {
+    const fn = String(pr.func || '').trim();
+    if (!fn) continue;
+    if (!propChannelMap.has(fn)) {
+      propChannelMap.set(fn, {
+        id: fn,
+        count: 0,
+        min: Number.isFinite(pr.min) ? pr.min : 0,
+        max: Number.isFinite(pr.max) ? pr.max : 1,
+        props: []
+      });
+    }
+    const entry = propChannelMap.get(fn);
+    entry.count += 1;
+    entry.props.push(pr.name);
+    if (Number.isFinite(pr.min)) entry.min = Math.min(entry.min, pr.min);
+    if (Number.isFinite(pr.max)) entry.max = Math.max(entry.max, pr.max);
+  }
+  for (const hyd of hydros) {
+    const fn = String(hyd.inputSource || '').trim();
+    if (!fn) continue;
+    if (!propChannelMap.has(fn)) {
+      propChannelMap.set(fn, { id: fn, count: 0, min: -1, max: 1, props: [] });
+    }
+    propChannelMap.get(fn).count += 1;
+  }
+
+  const electricsCatalog = {
+    lightChannels: Array.from(lightChannelMap.values()).sort((a, b) => a.id.localeCompare(b.id)),
+    propChannels: Array.from(propChannelMap.values()).sort((a, b) => a.id.localeCompare(b.id))
+  };
+
   return {
     triggers,
     lights,
@@ -1068,9 +1375,16 @@ export function extractSystemsOverview(jbeamParts) {
     cameras,
     mirrors,
     glowMaps,
+    hydros,
+    couplers,
+    occupants,
+    controllers,
+    electricsCatalog,
+    actionsEnabled: Array.from(actionsEnabledSet),
     openables,
     mergedNodesMap,
     partNames: partEntries.map(([k]) => k),
-    partSummaries
+    partSummaries,
+    interactionCatalog: jbeamParts?.__ir?.interactionCatalog || null
   };
 }

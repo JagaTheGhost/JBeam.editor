@@ -10,50 +10,6 @@ import { getCrashGroupColor, normalizeGroupList } from '../../jbeam/crashZonesPa
 import { BEAM_TYPE_COLORS, SELECTION_COLOR } from '../../../domain/jbeam/constants.js';
 import { extractNodeCoords, normalizeBeamType } from '../../../domain/jbeam/elementUtils.js';
 
-export function generateDashDotPositions(
-  pos1,
-  pos2,
-  dashLen = 0.045,
-  gapLen = 0.016,
-  dotLen = 0.01
-) {
-  const dir = new THREE.Vector3().subVectors(pos2, pos1);
-  const totalLen = dir.length();
-  if (totalLen <= 0.001) {
-    return [pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z];
-  }
-  dir.normalize();
-
-  const coords = [];
-  if (totalLen < 0.04) {
-    const mid = pos1.clone().lerp(pos2, 0.65);
-    coords.push(pos1.x, pos1.y, pos1.z, mid.x, mid.y, mid.z);
-    coords.push(mid.x, mid.y, mid.z, pos2.x, pos2.y, pos2.z);
-    return coords;
-  }
-
-  let current = 0;
-  while (current < totalLen) {
-    // 1. Dash
-    const dashEnd = Math.min(current + dashLen, totalLen);
-    const p1 = pos1.clone().addScaledVector(dir, current);
-    const p2 = pos1.clone().addScaledVector(dir, dashEnd);
-    coords.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-
-    current += dashLen + gapLen;
-    if (current >= totalLen) break;
-
-    // 2. Dot
-    const dotEnd = Math.min(current + dotLen, totalLen);
-    const p3 = pos1.clone().addScaledVector(dir, current);
-    const p4 = pos1.clone().addScaledVector(dir, dotEnd);
-    coords.push(p3.x, p3.y, p3.z, p4.x, p4.y, p4.z);
-
-    current += dotLen + gapLen;
-  }
-  return coords;
-}
-
 /**
  * Creates line segments for beams, color-coded by type or assembly part.
  * Supports specialized BeamNG physics beam types:
@@ -62,7 +18,6 @@ export function generateDashDotPositions(
  *  - |BOUNDED: Vivid Purple limit beams
  *  - |ANISOTROPIC / |TIRESIDE: Coral Red directional stiffness
  *  - |NORMAL: Standard chassis & structural members (Emerald Green)
- *  - |VIRTUAL: External inter-part mount linkages rendered as technical Dash-Dot chain lines
  */
 export function buildBeamsGroup(
   beamsDict,
@@ -98,15 +53,17 @@ export function buildBeamsGroup(
   const supportColors = [];
   let supportVertexIndex = 0;
 
-  // Technical CAD Dash-Dot chain line segments (External Chassis Mount Linkages)
+  // Highlighted cross-part beams for explicit multi-part inspection modes (crossBeams / mountPoints)
   const virtualPositions = [];
   const virtualColors = [];
   let virtualVertexIndex = 0;
-  const externalAnchorPositions = [];
   const crossEndpointKeys = new Set();
 
   // Non-active opened files ghost lines
   const nonActivePositions = [];
+
+  // Classic muted slate reference lines for unfocused beams in Focus Mode (matches Mechanical Workspace chassisRef)
+  const focusRefPositions = [];
 
   const isStiffnessMode = colorMode === 'stiffness' || colorMode === 'stiffnessHeatmap';
   const isDeformMode = colorMode === 'deform' || colorMode === 'deformHeatmap';
@@ -349,11 +306,11 @@ export function buildBeamsGroup(
         focusConnected.selectedNodeIds.has(id2));
 
     const actualBeamType = normalizeBeamType(beam.beamType);
-    const normType = isCrossPart ? '|VIRTUAL' : actualBeamType;
+    const normType = actualBeamType;
     if (
       typeFilters?.beams &&
       (typeFilters.beams[normType] === false ||
-        (isCrossPart && typeFilters.beams[actualBeamType] === false))
+        (isCrossPart && typeFilters.beams['|VIRTUAL'] === false))
     ) {
       continue;
     }
@@ -362,53 +319,61 @@ export function buildBeamsGroup(
     const isHydro = normType === '|HYDRO';
     const isNonActive = beam.__isNonActive === true;
 
-    // Cross-part beams connecting to external parts ALWAYS render with technical Dash-Dot chain lines (— · — · —)!
     if (isCrossPart) {
-      const dashDotCoords =
-        nonActiveStyle === 'crossBeams'
-          ? [pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z]
-          : generateDashDotPositions(pos1, pos2);
-      let crossColor;
-      if (isSelected) {
-        crossColor = new THREE.Color(SELECTION_COLOR);
-      } else if (nonActiveStyle === 'crossBeams') {
-        crossColor = new THREE.Color(0xffd600); // Vivid Gold for Cross-Beams emphasis
-      } else if (nonActiveStyle === 'mountPoints') {
-        crossColor = new THREE.Color(0x00e676); // Neon Green for active links in Mount Points mode
-      } else if (colorMode === 'type') {
-        // Keep dash-dot (-·-·-) pattern to denote external linkage, while coloring by actual BeamNG physics type!
-        crossColor = new THREE.Color(
-          BEAM_TYPE_COLORS[actualBeamType] || BEAM_TYPE_COLORS['|NORMAL']
-        );
-      } else if (colorMode === 'default') {
-        // Distinct Electric Orchid Purple in Normal View so external linkages NEVER clash with Cyan normal or Amber support beams
-        crossColor = new THREE.Color(0xc084fc);
-      } else {
-        crossColor = isNonActive ? new THREE.Color(0xd97706) : new THREE.Color(0xc084fc);
-      }
-
-      if (isFocusActive && !isConnectedBeam && !isSelected) {
-        crossColor.multiplyScalar(0.14);
-      }
-
-      const numPoints = dashDotCoords.length / 3;
-      for (let ci = 0; ci < dashDotCoords.length; ci += 3) {
-        virtualPositions.push(dashDotCoords[ci], dashDotCoords[ci + 1], dashDotCoords[ci + 2]);
-        virtualColors.push(crossColor.r, crossColor.g, crossColor.b);
-      }
-
-      const extPos = !res1.isLocal ? pos1 : pos2;
-      externalAnchorPositions.push({ pos: extPos, color: crossColor });
-      if (nonActiveStyle === 'crossBeams') {
-        const actPos = !res1.isLocal ? pos2 : pos1;
-        externalAnchorPositions.push({ pos: actPos, color: crossColor });
-      }
       crossEndpointKeys.add(id1);
       crossEndpointKeys.add(id2);
       if (beam.__partName) {
         crossEndpointKeys.add(`${beam.__partName}_${id1}`);
         crossEndpointKeys.add(`${beam.__partName}_${id2}`);
       }
+    }
+
+    // In Focus Mode, render all unconnected beams as faint muted-slate reference lines (classic ref view)
+    if (isFocusActive && !isConnectedBeam && !isSelected) {
+      focusRefPositions.push(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z);
+      beamSegments.push({
+        key,
+        id1,
+        id2,
+        partName: beam.__partName,
+        beamKey: beam.__beamKey || key,
+        beamType: normType,
+        isSupport,
+        isVirtual: false,
+        isNonActive,
+        isConnectedByFocus: false,
+        isFocusRef: true,
+        beamData: beam,
+        pos1,
+        pos2
+      });
+      continue;
+    }
+
+    // Explicit multi-part linkage inspection modes (Cross-Beams / Mount Points)
+    if (isCrossPart && isMultiPartSubduedMode) {
+      let crossColor;
+      if (isSelected) {
+        crossColor = new THREE.Color(SELECTION_COLOR);
+      } else if (nonActiveStyle === 'crossBeams') {
+        crossColor = new THREE.Color(0xffd600); // Vivid Gold for Cross-Beams emphasis
+      } else {
+        crossColor = new THREE.Color(0x00e676); // Neon Green for active links in Mount Points mode
+      }
+
+      if (isFocusActive && !isConnectedBeam && !isSelected) {
+        crossColor.multiplyScalar(0.14);
+      }
+
+      virtualPositions.push(pos1.x, pos1.y, pos1.z, pos2.x, pos2.y, pos2.z);
+      virtualColors.push(
+        crossColor.r,
+        crossColor.g,
+        crossColor.b,
+        crossColor.r,
+        crossColor.g,
+        crossColor.b
+      );
 
       beamSegments.push({
         key,
@@ -416,7 +381,7 @@ export function buildBeamsGroup(
         id2,
         partName: beam.__partName,
         beamKey: beam.__beamKey || key,
-        beamType: '|VIRTUAL',
+        beamType: normType,
         isSupport: false,
         isVirtual: true,
         isNonActive,
@@ -426,9 +391,9 @@ export function buildBeamsGroup(
         pos1,
         pos2,
         vertexIdx1: virtualVertexIndex,
-        vertexIdx2: virtualVertexIndex + numPoints
+        vertexIdx2: virtualVertexIndex + 1
       });
-      virtualVertexIndex += numPoints;
+      virtualVertexIndex += 2;
       continue;
     }
 
@@ -555,30 +520,7 @@ export function buildBeamsGroup(
       colorHelper.multiplyScalar(0.2);
     }
 
-    if (isCrossPart) {
-      virtualPositions.push(pos1.x, pos1.y, pos1.z);
-      virtualPositions.push(pos2.x, pos2.y, pos2.z);
-      virtualColors.push(colorHelper.r, colorHelper.g, colorHelper.b);
-      virtualColors.push(colorHelper.r, colorHelper.g, colorHelper.b);
-
-      beamSegments.push({
-        key,
-        id1,
-        id2,
-        partName: beam.__partName,
-        beamKey: beam.__beamKey || key,
-        beamType: '|VIRTUAL',
-        isSupport: false,
-        isVirtual: true,
-        externalNodeId: !res1.isLocal ? id1 : id2,
-        beamData: beam,
-        pos1,
-        pos2,
-        vertexIdx1: virtualVertexIndex,
-        vertexIdx2: virtualVertexIndex + 1
-      });
-      virtualVertexIndex += 2;
-    } else if (isSupport) {
+    if (isSupport) {
       supportPositions.push(pos1.x, pos1.y, pos1.z);
       supportPositions.push(pos2.x, pos2.y, pos2.z);
       supportColors.push(colorHelper.r, colorHelper.g, colorHelper.b);
@@ -713,6 +655,7 @@ export function buildBeamsGroup(
         linewidth: 1.5 * beamThickness,
         worldUnits: false,
         transparent: true,
+        depthWrite: false,
         opacity: isMultiPartSubduedMode
           ? 0.22
           : nonActiveStyle === 'cadWire'
@@ -732,6 +675,7 @@ export function buildBeamsGroup(
         vertexColors: true,
         linewidth: 1.5,
         transparent: true,
+        depthWrite: false,
         opacity: isMultiPartSubduedMode
           ? 0.18
           : nonActiveStyle === 'cadWire'
@@ -814,6 +758,7 @@ export function buildBeamsGroup(
         linewidth: 1.5 * beamThickness,
         worldUnits: false,
         transparent: true,
+        depthWrite: false,
         opacity: isMultiPartSubduedMode ? 0.22 : isTypeMode ? 0.94 : 0.58,
         resolution: resVec
       });
@@ -830,6 +775,7 @@ export function buildBeamsGroup(
         gapSize: 0.025,
         linewidth: 1.5,
         transparent: true,
+        depthWrite: false,
         opacity: isMultiPartSubduedMode ? 0.18 : isTypeMode ? 0.92 : 0.5
       });
 
@@ -857,6 +803,7 @@ export function buildBeamsGroup(
         linewidth: (isMultiPartSubduedMode ? 2.5 : 2) * beamThickness,
         worldUnits: false,
         transparent: true,
+        depthWrite: false,
         opacity: isMultiPartSubduedMode || isTypeMode ? 1.0 : 0.82,
         resolution: resVec
       });
@@ -870,6 +817,7 @@ export function buildBeamsGroup(
         vertexColors: true,
         linewidth: isMultiPartSubduedMode ? 2.5 : 2,
         transparent: true,
+        depthWrite: false,
         opacity: isMultiPartSubduedMode || isTypeMode ? 1.0 : 0.78
       });
 
@@ -883,37 +831,19 @@ export function buildBeamsGroup(
   }
   group.userData.crossEndpointKeys = crossEndpointKeys;
 
-  // 4. External Mount Anchor Rings (Distinct Visual Indicators on Foreign Nodes)
-  if (externalAnchorPositions.length > 0) {
-    const anchorGroup = new THREE.Group();
-    anchorGroup.name = 'virtual_mount_anchors';
-
-    const uniqueAnchors = new Map();
-    for (const item of externalAnchorPositions) {
-      const aKey = `${item.pos.x.toFixed(3)}_${item.pos.y.toFixed(3)}_${item.pos.z.toFixed(3)}`;
-      if (!uniqueAnchors.has(aKey)) {
-        uniqueAnchors.set(aKey, item);
-      }
-    }
-
-    const torusGeom = new THREE.TorusGeometry(
-      nonActiveStyle === 'crossBeams' ? 0.026 : 0.018,
-      nonActiveStyle === 'crossBeams' ? 0.0045 : 0.003,
-      8,
-      16
-    );
-    for (const [, item] of uniqueAnchors) {
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: item.color.getHex(),
-        transparent: true,
-        opacity: isTypeMode ? 0.95 : 0.8
-      });
-      const ringMesh = new THREE.Mesh(torusGeom, ringMat);
-      ringMesh.position.copy(item.pos);
-      ringMesh.rotation.x = Math.PI / 2; // Flat horizontal ring around external node
-      anchorGroup.add(ringMesh);
-    }
-    group.add(anchorGroup);
+  // 4. Classic Reference Lines for Unfocused Beams in Focus Mode (muted slate, 0.14 opacity)
+  if (focusRefPositions.length > 0) {
+    const refGeom = new THREE.BufferGeometry();
+    refGeom.setAttribute('position', new THREE.Float32BufferAttribute(focusRefPositions, 3));
+    const refMat = new THREE.LineBasicMaterial({
+      color: 0x475569,
+      transparent: true,
+      opacity: 0.14,
+      depthWrite: false
+    });
+    const refLines = new THREE.LineSegments(refGeom, refMat);
+    refLines.name = 'focus_ref_beams';
+    group.add(refLines);
   }
 
   // 4. Non-Active Opened Files Ghost / Wireframe Beams
@@ -1106,54 +1036,51 @@ export function buildBeamsGroup(
 
   group.userData.beamSegments = beamSegments;
 
-  // 4. High-visibility glowing beam cylinder and endpoint spheres for selected beam
+  // 4. Sleek CAD-style highlight for selected beam (non-obscuring)
   if (selectedEndpoints) {
     const { pos1, pos2 } = selectedEndpoints;
     const distance = pos1.distanceTo(pos2);
     const cylGroup = new THREE.Group();
     cylGroup.name = 'selected_beam_highlight';
 
-    // 4a. Outer Vibrant Gold Cylinder (DepthTest false to always stay visible on top)
-    const cylGeom = new THREE.CylinderGeometry(0.024, 0.024, distance, 12);
-    const cylMat = new THREE.MeshBasicMaterial({
-      color: SELECTION_COLOR,
-      depthTest: false,
-      transparent: true,
-      opacity: 0.95
-    });
-    const cylMesh = new THREE.Mesh(cylGeom, cylMat);
-    cylMesh.renderOrder = 998;
-
-    // 4b. Inner Crisp White Core Line for intense contrast
-    const coreGeom = new THREE.CylinderGeometry(0.009, 0.009, distance, 8);
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      depthTest: false,
-      transparent: true,
-      opacity: 0.95
-    });
-    const coreMesh = new THREE.Mesh(coreGeom, coreMat);
-    coreMesh.renderOrder = 999;
-
     const midpoint = new THREE.Vector3().addVectors(pos1, pos2).multiplyScalar(0.5);
     const dir = new THREE.Vector3().subVectors(pos2, pos1).normalize();
     const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
 
-    cylMesh.position.copy(midpoint);
-    cylMesh.quaternion.copy(quat);
-    coreMesh.position.copy(midpoint);
-    coreMesh.quaternion.copy(quat);
+    // 4a. Slender depth-tested highlight rod so it never blocks surrounding geometry
+    if (distance > 0.0005) {
+      const cylGeom = new THREE.CylinderGeometry(0.0055, 0.0055, distance, 8);
+      const cylMat = new THREE.MeshBasicMaterial({
+        color: SELECTION_COLOR,
+        transparent: true,
+        opacity: 0.92
+      });
+      const cylMesh = new THREE.Mesh(cylGeom, cylMat);
+      cylMesh.position.copy(midpoint);
+      cylMesh.quaternion.copy(quat);
+      cylMesh.renderOrder = 998;
+      cylGroup.add(cylMesh);
+    }
 
-    cylGroup.add(cylMesh);
-    cylGroup.add(coreMesh);
-
-    // 4c. Highlight spheres at both endpoint nodes so the connected nodes are immediately recognizable
-    const endGeom = new THREE.SphereGeometry(0.034, 12, 12);
-    const endMat = new THREE.MeshBasicMaterial({
+    // 4b. Subtle X-ray axial guide line so occluded beams remain traceable without visual clutter
+    const guideGeom = new THREE.BufferGeometry().setFromPoints([pos1, pos2]);
+    const guideMat = new THREE.LineBasicMaterial({
       color: SELECTION_COLOR,
       depthTest: false,
       transparent: true,
-      opacity: 0.95
+      opacity: 0.35
+    });
+    const guideLine = new THREE.Line(guideGeom, guideMat);
+    guideLine.renderOrder = 999;
+    cylGroup.add(guideLine);
+
+    // 4c. Subtle translucent endpoint halos so the actual nodes underneath remain clearly visible
+    const endGeom = new THREE.SphereGeometry(0.018, 12, 12);
+    const endMat = new THREE.MeshBasicMaterial({
+      color: SELECTION_COLOR,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false
     });
     const end1 = new THREE.Mesh(endGeom, endMat);
     end1.position.copy(pos1);
@@ -1168,6 +1095,10 @@ export function buildBeamsGroup(
     group.add(cylGroup);
   }
 
+  group.renderOrder = 2;
+  group.traverse((obj) => {
+    if (!obj.renderOrder) obj.renderOrder = 2;
+  });
   if (xray) {
     group.renderOrder = 500;
     group.traverse((obj) => {

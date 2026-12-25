@@ -1,182 +1,125 @@
 # JBeam.editor (`jbeam-studio`) — Architecture
 
-This document describes the implemented software architecture of **JBeam.editor** (`jbeam-studio`), an Electron + Vite + React + Three.js + Monaco Studio for editing BeamNG.drive `.jbeam` files.
+This document describes the implemented software architecture of **JBeam.editor** (`jbeam-studio`), an Electron + Vite + React + Three.js + Monaco desktop IDE for editing BeamNG.drive `.jbeam` files and vehicle assemblies (`v0.6`).
 
 ---
 
 ## 1. High-Level Architecture Overview
 
-The codebase is organized into five clear layers with unidirectional dependencies:
+The application is structured in five unidirectional layers:
 
 ```mermaid
 flowchart TD
   Electron["Electron Main & Preload (electron/)"] -->|window.jbeamAPI IPC| Infra["Infrastructure (src/infrastructure/)"]
-  App["App Composition & Hooks (src/App.jsx, src/hooks/)"] --> Infra
-  App --> Features["UI Features & Viewport (src/features/, src/components/)"]
-  Features --> Domain["Pure JBeam Domain (src/domain/jbeam/, features/jbeam/*)"]
+  App["App Shell, Workspaces & Hooks (src/App.jsx, src/hooks/)"] --> Infra
+  App --> Features["UI Workspaces & 3D Viewport (src/features/, src/components/)"]
+  Features --> Domain["Pure JBeam & Compiler Domain (src/domain/jbeam/, src/domain/compiler/, features/jbeam/*)"]
   Features --> Infra
 ```
 
-- **Electron (`electron/`):** Native window lifecycle, application menu, filesystem/BeamNG IPC handlers, live BeamNG simulation socket bridge, and in-app updater.
-- **Infrastructure (`src/infrastructure/`):** Platform abstractions for Electron IPC vs. browser File System Access fallbacks (`fileSystem.js`), `localStorage` session persistence (`sessionStorage.js`), and cross-window viewport synchronization (`viewportSync.js`).
-- **Domain (`src/domain/jbeam/` + pure parsers in `src/features/jbeam/`):** Pure JavaScript JBeam constants, SJSON parsing, lossless AST updating, validation, element classification, physics statistics, and topology analysis — with **zero** dependencies on React, Three.js, Monaco, or Electron.
-- **Application Hooks (`src/hooks/`):** Stateful React orchestration extracted from `App.jsx` for validation, selection, tab management, lossless JBeam editing, detached viewport sync, and native Electron menu bindings.
-- **Features & Components (`src/features/`, `src/components/`):** Focused UI panels, Monaco editor providers, and Three.js 3D viewport rendering & interaction modules.
+- **Electron (`electron/`):** Manages the single-instance app lifecycle, frameless `BrowserWindow`s (main window, detached 3D viewport, Parts Library window, in-app docs window), native menu, filesystem/BeamNG VFS IPC, Parts Library disk indexing, live simulation TCP bridge, auto-updater, local diagnostics/crash monitoring, and versioned legal consent.
+- **Infrastructure (`src/infrastructure/`):** Abstracts platform bridges—Electron IPC vs. browser File System Access fallbacks (`fileSystem.js`), `localStorage` session persistence (`sessionStorage.js`), cross-window viewport synchronization (`viewportSync.js`), and renderer error/diagnostics forwarding (`diagnosticsLogger.js`).
+- **Domain (`src/domain/jbeam/`, `src/domain/compiler/`, and pure parsers in `src/features/jbeam/`):** Pure JavaScript with **zero** dependencies on React, Three.js, Monaco, or Electron. Handles SJSON parsing, lossless AST range patching, validation, topology/physics math, and off-thread `VehicleIR` compilation (`compileVehicle.worker.js`).
+- **Application Hooks (`src/hooks/`):** Stateful React orchestration for debounced validation (`useJBeamValidation.js`), element selection (`useSelectionState.js`), tab lifecycle (`useTabManagement.js`), lossless AST + undo/redo editing (`useJBeamEditing.js`), off-thread VehicleIR (`useVehicleIr.js`), Systems workspace state (`useSystemsWorkspace.js`), detached viewport sync (`useViewportSync.js`), and Electron menu bindings (`useElectronMenu.js`).
+- **Features & Components (`src/features/`, `src/components/`):** Workspace views, Monaco providers, Three.js viewport visualizers, inspectors, and modals.
 
 ---
 
-## 2. Folder Structure
+## 2. Startup, Window Routing & Workspace System
 
-```text
-jbeam-studio/
-├── electron/
-│   ├── main.cjs                     # App lifecycle, single-instance lock, BrowserWindow creation, registerAllIpc()
-│   ├── menu.cjs                     # Native application menu (buildApplicationMenu)
-│   ├── preload.cjs                  # Context-isolated IPC bridge (window.jbeamAPI)
-│   ├── simConnectionMain.cjs        # BeamNG live simulation socket IPC handlers
-│   ├── updater.cjs                  # In-app auto-update IPC handlers
-│   └── ipc/
-│       ├── fileHandlers.cjs         # File/folder dialogs, read/save/rename/delete/copy/move, workspace tree, docs
-│       └── beamngHandlers.cjs       # Vehicle scan, BeamNG common/ scan & read, vehicle project scaffolding
-│
-└── src/
-    ├── main.jsx                     # ReactDOM entry point (console/ResizeObserver guards)
-    ├── App.jsx                      # Main layout composition, workspace/assembly coordination, panel rendering
-    ├── domain/
-    │   └── jbeam/
-    │       ├── constants.js         # JBEAM_LANGUAGE_ID, BEAM_TYPE_COLORS, BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS
-    │       ├── elementUtils.js      # extractNodeCoords, resolveNodeType, normalizeBeamType, countVehicleElementTypes
-    │       └── statsAndTopology.js  # Mass/stiffness/deform/strength stats, computeConnectedTopology
-    ├── infrastructure/
-    │   ├── fileSystem.js            # Electron IPC vs. Browser File System Access / Blob download fallback
-    │   ├── sessionStorage.js        # localStorage persistence for tabs, active tab, workspace path, beta caution, bg
-    │   └── viewportSync.js          # BroadcastChannel ('jbeam-studio-viewport-sync') + window.opener.postMessage bridge
-    ├── hooks/
-    │   ├── useJBeamValidation.js    # Debounced validation, background-tab node resolution, Monaco markers
-    │   ├── useSelectionState.js     # Node/beam/surface/wheel/torsion/slide/mechanism/multi selection + reveal
-    │   ├── useTabManagement.js      # Tab CRUD, special tabs (settings/assembly/meshes), unsaved modal, beforeunload
-    │   ├── useJBeamEditing.js       # Lossless AST edits + symmetry mirroring + Monaco undo/redo
-    │   ├── useViewportSync.js       # Main <-> Detached viewport state broadcasting & remote command dispatch
-    │   └── useElectronMenu.js       # Native Electron menu IPC listener bindings
-    ├── utils/
-    │   └── appSettings.js           # Persistent user preferences (DEFAULT_APP_SETTINGS) & layout prefs
-    ├── components/
-    │   ├── SettingsModal.jsx        # Settings modal/tab shell
-    │   ├── settings/                # SettingsControls.jsx, SettingsCategoryPanels.jsx
-    │   └── ...                      # Toolbar, EditorTabs, StatusBar, Icons, UpdateBanner, CustomSelect, etc.
-    └── features/
-        ├── jbeam/                   # SJSON parser, astUpdater, jbeamValidator, Monaco providers, physics parsers
-        ├── assembly/                # vehicleIndexer, assemblyResolver, AssemblyManager, assemblyTreeUtils, components/*
-        ├── inspector/               # ElementInspector, inspectorUtils, panels/* (Node, Beam, MultiNode, Surface, Physics)
-        ├── meshes/                  # DaeMeshPanel, submeshTreeUtils, meshJBeamGenerator, components/*
-        ├── explorer/                # ProjectExplorer, StructureTree
-        ├── mechanical/              # MechanicalWorkspace, MechanicalTree, MechanicalInspector, MechanicalBottomDock
-        ├── powertrain/              # powertrainParser
-        ├── problems/                # ProblemsPanel
-        ├── logparser/               # logProcessor
-        ├── sim/                     # simConnection
-        ├── templates/               # NewVehicleModal, vehicleTemplateGenerator, daeScaffoldingGenerator
-        └── viewport/
-            ├── JBeamViewport.jsx    # 3D viewport orchestrator (geometry sync, overlays, camera fit/focus)
-            ├── DetachedViewportApp.jsx # Secondary detached viewport window layout
-            ├── viewportConstants.js # VIEWPORT_BG_PRESETS, GRID_SNAP_STEPS
-            ├── visualizers.js       # Compatibility facade re-exporting domain/jbeam/* + visualizers/*
-            ├── visualizers/         # nodeVisualizer, beamVisualizer, surfaceVisualizer, overlayVisualizer
-            ├── hooks/               # useViewportScene, usePartIsolation, useViewportFilters, useDetachedViewportSync
-            ├── components/          # ViewportHeaderBar, ViewportToolShelf, ViewportHudDrawer
-            └── ...                  # ColladaMeshManager, coordinateUtils, blueprintManager, cogCalculator, aeroCalculator, etc.
-```
+1. `electron/main.cjs` acquires the single-instance lock, initializes `sharedLogger`, `sharedFeedbackStore`, `sharedCrashMonitor`, and `sharedLegalConsentStore`, registers all IPC handlers once via `registerAllIpc()`, creates the main `BrowserWindow` with `electron/preload.cjs` (`contextIsolation: true`, `nodeIntegration: false`), and loads either the Vite dev server (`http://localhost:5173`) or `dist/index.html`.
+2. `src/main.jsx` installs renderer error handlers (`installRendererErrorHandlers()`) and checks `?view=` query parameters:
+   - `?view=parts_library` mounts `<PartsLibraryWindow />` (dedicated donor browser window).
+   - Otherwise mounts `<App />`, which checks `?view=viewport-detached` to mount `<DetachedViewportApp />` inside `<ErrorBoundary>` or the full Studio shell.
+3. **Workspace Registry (`src/features/workspaces/workspaceRegistry.js`):**
+   - `WORKSPACES` defines the four top-bar workspaces: **`jbeam`** (`Ctrl+Alt+1`), **`assembly`** (`Ctrl+Alt+2`), **`mechanical`** (`Ctrl+Alt+3`), and **`systems`** (`Ctrl+Alt+4`), plus **`parts_library`** (`Ctrl+Alt+5` inline or dedicated window via `Tools → Parts Library...`).
+   - `FUTURE_WORKSPACE_TEMPLATES` (`gauges`, `shading`) are planned placeholder slots shown with a `Soon` badge in the UI and are not implemented.
+   - `App.jsx` keeps active workspace views mounted (`visitedWorkspaces`) where appropriate so the Three.js WebGL context and Monaco editor persist cleanly across workspace switches, while unmounting `parts_library` when inactive to conserve WebGL contexts.
 
 ---
 
-## 3. Application Startup & Rendering Flow
+## 3. Core Data Flows
 
-1. `electron/main.cjs` acquires the single-instance lock, registers IPC handlers once via `registerAllIpc()`, creates the frameless `BrowserWindow` with `preload.cjs` (`contextIsolation: true`, `nodeIntegration: false`), and loads either the Vite dev server (`http://localhost:5173`) or `dist/index.html`.
-2. `src/main.jsx` mounts `<App />`.
-3. `src/App.jsx` checks `window.location.search` for `view=viewport-detached`:
-   - If present, renders `<DetachedViewportApp />` inside `<ErrorBoundary>`.
-   - Otherwise, initializes `useTabManagement`, `useJBeamValidation`, `useSelectionState`, `useJBeamEditing`, `useViewportSync`, `useElectronMenu`, workspace/assembly state, and renders the docked layout (Toolbar, ProjectExplorer/Assembly/Mechanical/DaeMesh left sidebar, Monaco Editor, `JBeamViewport`, `ElementInspector`/`StructureTree` right sidebar, Problems/Mechanical bottom dock, StatusBar).
-
----
-
-## 4. JBeam Editing & Lossless AST Update Flow
+### A. Lossless JBeam Editing & Validation Flow
 
 ```mermaid
 flowchart LR
-  UI["3D Viewport / ElementInspector"] -->|Edit Action| EditHook["useJBeamEditing"]
-  EditHook -->|Resolve Target Tab| TabRes["resolveTabForPartOrNode (Active or Background Tab)"]
-  TabRes -->|Patch SJSON Text| AST["astUpdater.js (Preserves Comments & Formatting)"]
-  AST -->|Active Tab| Monaco["editor.executeEdits() + pushUndoStop()"]
-  AST -->|Background Tab| TabsState["setTabs()"]
+  UI["3D Viewport / ElementInspector / Mechanical / Systems"] -->|Edit Action| EditHook["useJBeamEditing"]
+  EditHook -->|Resolve Target Tab| TabRes["Active or Background Tab"]
+  TabRes -->|Patch SJSON Token Ranges| AST["astUpdater.js (Comments & Headers Preserved)"]
+  AST -->|Active Tab| Monaco["editor.executeEdits() + HistoryManager"]
+  AST -->|Background Tab| TabsState["setTabs() + HistoryManager"]
   Monaco -->|onChange| ValHook["useJBeamValidation (200ms Debounce)"]
   ValHook --> Validator["jbeamValidator.js"]
-  Validator --> Markers["Monaco Markers + ProblemsPanel + 3D activeViewportParts"]
+  Validator --> Outputs["Monaco Markers + ProblemsPanel + 3D activeViewportParts"]
 ```
 
-- **Lossless Editing:** `astUpdater.js` patches node coordinates, beams, triangles, quads, properties, renames, subdivisions, and extrusions directly in the SJSON text while preserving comments, whitespace, and inline table options.
-- **Undo/Redo Parity:** Active-tab edits go through `editor.executeEdits(source, ...)` + `pushUndoStop()` so `Ctrl+Z` / `Ctrl+Y` seamlessly undoes both 3D viewport edits and text edits.
+- `astUpdater.js` patches coordinates, `"$=..."` expressions, beams, triangles, quads, properties, renames, subdivisions, extrusions, and dyno torque tables directly in SJSON text without reformatting untouched lines.
+- `HistoryManager` (`src/features/jbeam/historyManager.js`) coordinates multi-file undo/redo (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`) across code, 3D modeling, Mechanical, and Systems edits.
+
+### B. Off-Thread VehicleIR & Compiler Domain (`src/domain/compiler/`)
+
+- `useVehicleIr.js` invokes `compileVehicleAsync()` (`compileVehicleClient.js` → `compileVehicle.worker.js` → `compileVehicle.js` / `compileVehicleComposite.js`) to assemble active `.pc` configurations, resolve `slots`/`slots2` hierarchies, `$variables`, `$components`, and `.dae` mesh requirements (`daeResolver.js`, `meshIndex.js`) off the main thread.
+- `irAdapters.js` and `liveBridgeAdapter.js` map compiled VehicleIR data into workspace-consumable structures.
+
+### C. 3D Viewport, DAE/PBR & Detached Sync
+
+- **`useViewportScene.js` + `JBeamViewport.jsx`:** Drives the Three.js `WebGLRenderer`, `PerspectiveCamera`/`OrthographicCamera`, `OrbitControls`, `TransformControls`, raycasting, marquee selection, DAE vertex snapping, and geometry sync via `visualizers/*` (`nodeVisualizer.js`, `beamVisualizer.js`, `surfaceVisualizer.js`, `overlayVisualizer.js`), `pressureWheelVisualizer.js`, `suspensionVisualizer.js`, `mechanismVisualizer.js`, `cogCalculator.js`, `aeroCalculator.js`, and `vehicleFrameVisualizer.js`.
+- **Collada & PBR Pipeline:** `ColladaMeshManager.js`, `daeParser.js`, `dae.worker.js`, `materialsParser.js`, `ddsParser.js`, and `shadingManager.js` parse `.dae` (`Y_UP`/`Z_UP`), `materials.json` (PBR), and `.dds` textures.
+- **Multi-Monitor Sync:** `createViewportSyncBridge` (`src/infrastructure/viewportSync.js`) uses `BroadcastChannel('jbeam-studio-viewport-sync')` with `window.opener.postMessage` fallback between `useViewportSync.js` (main window) and `useDetachedViewportSync.js` (detached window).
 
 ---
 
-## 5. Viewport Rendering & Interaction Flow
+## 4. Major Feature Subsystems
 
-- **`useViewportScene`:** Initializes the Three.js `WebGLRenderer`, `PerspectiveCamera`/`OrthographicCamera`, `OrbitControls`, `TransformControls`, raycaster, pointer/marquee/creation listeners, DAE magnetic vertex snapping, and the `requestAnimationFrame` loop with `ResizeObserver` and disposal cleanup.
-- **`JBeamViewport` Geometry Sync:** React `useEffect`s rebuild Three.js groups via `visualizers/*` (`nodeVisualizer`, `beamVisualizer`, `surfaceVisualizer`, `overlayVisualizer`), `pressureWheelVisualizer`, `suspensionVisualizer`, `mechanismVisualizer`, `cogCalculator`, `aeroCalculator`, `vehicleFrameVisualizer`, and `blueprintManager` whenever `jbeamParts`, selection, `usePartIsolation`, or `useViewportFilters` change.
-- **UI Overlays:** `ViewportHeaderBar`, `ViewportToolShelf`, `ViewportHudDrawer`, and `BlenderOrientationGizmo` provide tool switching, 3-level Part/Family/Flexbody isolation, element-type filtering, heatmaps, crash-zone soloing, and DAE mesh controls.
+- **Assembly (`src/features/assembly/`):** `AssemblyWorkspaceView.jsx`, `useAssemblyManager.js`, `vehicleIndexer.js`, and `assemblyResolver.js` manage `.pc` config tabs, `slots`/`slots2` trees, `$variables` tuning, paints, config diffing (`computeConfigDiff`), and on-demand BeamNG `common` parts loading.
+- **Mechanical & Suspension (`src/features/mechanical/`, `src/features/powertrain/`, `src/features/suspension/`):** `MechanicalWorkspaceView.jsx`, `PowertrainDynoInteractive.jsx`, `SuspensionKinematicsPanel.jsx`, `powertrainParser.js`, and `powertrainCurves.js` provide powertrain graph authoring, interactive torque/HP dyno editing, sawtooth gearing analysis, and suspension kinematics/2-node hydro & mount placement.
+- **Systems (`src/features/systems/`):** `SystemsWorkspaceView.jsx`, `SystemsViewport3D.jsx`, `systemsExtractor.js`, and `systemsAstUpdater.js` handle `triggers`/`triggers2`, `spotLights`/`pointLights`, `glowMap` switchboard testing, animated `props`, `camerasInternal`, `refNodes`, and `openables`.
+- **Parts Library (`src/features/partsLibrary/`, `electron/ipc/partsLibraryIndexer.cjs`):** Scans `BeamNG.drive/content/vehicles/*.zip`, `common.zip`, and unpacked vehicle folders into a disk-cached catalog, provides category/subtype filtering (`partsFilterUtils.js`), live 3D inspection (`PartsLibraryInspector3D.jsx`), and tailoring/importing (`partImporter.js`) for single parts or slot subtrees with materials, textures, consolidated `.dae` submeshes, and Blender sync scripts.
+- **BeamNG Integration & Companion GE Lua Extension:**
+  - `electron/ipc/beamngHandlers.cjs` and `electron/ipc/beamngVfs.cjs` handle BeamNG install detection, `common` archive scanning/reading, `beamng.log` reading, material/asset resolution, and New Vehicle scaffolding.
+  - `electron/simConnectionMain.cjs` provides the local TCP simulation bridge (`Ctrl+R` reload, node selection sync).
+  - [`jbeam-studio/beamng-extension/README.md`](beamng-extension/README.md) documents the optional `jbeamStudioBridge.lua` Game Engine extension.
+- **Feedback, Diagnostics & Legal Consent:**
+  - Local structured JSONL logging, Crashpad monitoring, hang heartbeats, and privacy-preserving GitHub issue submission (`src/features/feedback/`, `electron/diagnostics/`, `electron/ipc/diagnosticsHandlers.cjs`) are documented in [`../docs/FEEDBACK_AND_DIAGNOSTICS.md`](../docs/FEEDBACK_AND_DIAGNOSTICS.md) and [`../feedback-backend/README.md`](../feedback-backend/README.md).
+  - Versioned Privacy Policy and Terms of Use acceptance (`src/features/legal/`, `electron/legal/legalConsentStore.cjs`, `electron/ipc/legalHandlers.cjs`) gates network-connected feedback features without storing user vehicle files remotely.
 
 ---
 
-## 6. Main & Detached Viewport Synchronization
+## 5. Electron IPC Organization & Security Boundaries
 
-```mermaid
-sequenceDiagram
-  participant Main as App.jsx (useViewportSync)
-  participant Bridge as viewportSync.js (BroadcastChannel + postMessage)
-  participant Detached as DetachedViewportApp (useDetachedViewportSync)
+`electron/preload.cjs` exposes `window.jbeamAPI` via `contextBridge.exposeInMainWorld` (`contextIsolation: true`, `nodeIntegration: false`). Rather than exposing arbitrary Node.js or filesystem primitives, IPC handlers are grouped by domain:
 
-  Detached->>Bridge: REQUEST_SYNC (mount + 150ms retry)
-  Bridge->>Main: REQUEST_SYNC
-  Main->>Bridge: SYNC_ALL (parts, selection, assembly, DAE, settings)
-  Bridge->>Detached: SYNC_ALL
-  Main->>Bridge: SYNC_SELECTION (on cursor/selection change)
-  Detached->>Bridge: SELECT_NODE / COMMIT_NODE_MOVE / ADD_BEAM / ...
-  Bridge->>Main: Dispatch via actionHandlersRef
-  Main->>Bridge: REATTACH (on dock/close)
+| IPC Group                         | Main-Process Implementation                                              | Responsibilities                                                                                                                              |
+| :-------------------------------- | :----------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Window & App**                  | `electron/main.cjs`, `electron/menu.cjs`                                 | Frameless window controls, GPU info, relaunch, native menu push events, detached/Parts Library/docs windows                                   |
+| **Files & Workspace**             | `electron/ipc/fileHandlers.cjs`                                          | Native open/save dialogs, workspace tree reading, direct file/folder CRUD, in-app `app-open-docs` window                                      |
+| **BeamNG VFS & Scaffolding**      | `electron/ipc/beamngHandlers.cjs`, `electron/ipc/beamngVfs.cjs`          | Vehicle scanning, BeamNG install detection, `common` archive indexing/reads, material/asset resolution, `beamng.log`, New Vehicle creation    |
+| **Parts Library**                 | `electron/ipc/partsLibraryIndexer.cjs`                                   | Catalog scanning, lazy per-vehicle part indexing, preview image & payload loading, thumbnail/texture caching                                  |
+| **SimConnection**                 | `electron/simConnectionMain.cjs`                                         | TCP connect/disconnect, vehicle reload, node selection, status events                                                                         |
+| **Auto-Updater & External Links** | `electron/updater.cjs`                                                   | GitHub Releases polling, streaming download, detached swap install (disabled on `process.windowsStore`), allowlisted `https://` external URLs |
+| **Diagnostics & Feedback**        | `electron/ipc/diagnosticsHandlers.cjs`, `electron/diagnostics/*`         | Redacted JSONL logs, crash/hang recovery, hardware opt-in, preflight/submit/status HTTPS proxy to `feedback-backend`                          |
+| **Legal Consent**                 | `electron/ipc/legalHandlers.cjs`, `electron/legal/legalConsentStore.cjs` | Versioned acceptance status, accept/decline/quit                                                                                              |
+
+---
+
+## 6. Testing, Linting & Build Commands
+
+Run from `jbeam-studio/` (or with `--prefix jbeam-studio` from repo root):
+
+```bash
+# Run all Vitest unit and integration tests
+npm test
+
+# Run tests in watch mode
+npm run test:watch
+
+# Lint with ESLint and check Prettier formatting
+npm run lint
+npm run format:check
+
+# Build production Vite bundle
+npm run build
 ```
 
-- Both windows communicate via `createViewportSyncBridge` (`BroadcastChannel('jbeam-studio-viewport-sync')` with `window.opener.postMessage` fallback).
-- `useViewportSync` keeps `syncStateRef` and `actionHandlersRef` fresh on every render so the channel subscription mounts once without stale closures.
-
----
-
-## 7. Electron Main / Preload / Renderer IPC
-
-`electron/preload.cjs` exposes `window.jbeamAPI` via `contextBridge.exposeInMainWorld` with **33** IPC channels:
-
-| Domain               | Module                            | Channels                                                                                                                                                                                                                                 |
-| -------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Window Controls      | `electron/main.cjs`               | `window-minimize`, `window-maximize`, `window-close`, `window-is-maximized`                                                                                                                                                              |
-| File & Dialogs       | `electron/ipc/fileHandlers.cjs`   | `dialog-open-file`, `dialog-open-dae`, `dialog-open-folder`, `dialog-save-file`, `workspace-read-tree`, `file-read`, `file-save-direct`, `folder-create-direct`, `file-rename`, `file-delete`, `file-copy`, `file-move`, `app-open-docs` |
-| BeamNG & Scaffolding | `electron/ipc/beamngHandlers.cjs` | `workspace-scan-vehicle`, `beamng-pick-folder`, `beamng-scan-common`, `beamng-read-common-files`, `beamng-read-common-daes-exact`, `workspace-create-vehicle`                                                                            |
-| Live Sim Socket      | `electron/simConnectionMain.cjs`  | `sim-connect`, `sim-disconnect`, `sim-reload-vehicle`, `sim-select-nodes`, `sim-get-status`, `sim-sync`                                                                                                                                  |
-| Auto-Updater         | `electron/updater.cjs`            | `app-check-for-updates`, `app-download-update`, `app-install-update`, `app-open-external`                                                                                                                                                |
-
-Main-to-renderer push events (`menu-*`, `detached-viewport-closed`, `sim-status-change`, `app-update-available`, `app-update-progress`) are subscribed through `preload.cjs` and cleaned up via returned unsubscribe functions (`useElectronMenu.js`).
-
----
-
-## 8. Persistence & Workspace Restoration
-
-- **`src/utils/appSettings.js`:** Manages user preferences (`DEFAULT_APP_SETTINGS`, clamped numeric bounds, layout prefs `leftTab`, sidebar widths/open states).
-- **`src/infrastructure/sessionStorage.js`:** Persists open tabs (`jbeam_studio_open_tabs`), active tab (`jbeam_studio_active_tab_id`), workspace path (`jbeam_studio_workspace_path`), beta caution suppression (`jbeam_beta_caution_suppressed_version`), and viewport background preset (`jbeam_viewport_bg`).
-- On startup, `App.jsx` restores the saved workspace folder and re-reads open tab contents from disk via Electron IPC when available.
-
----
-
-## 9. Where to Add New Features
-
-- **New JBeam table parser, validator rule, or AST edit:** `src/features/jbeam/` (pure JS) and `src/domain/jbeam/` for shared constants/element helpers; add tests in `test/`.
-- **New 3D overlay or visualizer:** `src/features/viewport/` (Three.js builder) wired into `JBeamViewport.jsx` geometry sync.
-- **New Inspector section:** `src/features/inspector/panels/` and dispatch in `ElementInspector.jsx`.
-- **New App setting:** `DEFAULT_APP_SETTINGS` in `src/utils/appSettings.js`, `CATEGORY_KEYS` in `src/components/settings/SettingsControls.jsx`, and UI row in `src/components/settings/SettingsCategoryPanels.jsx`.
-- **New Electron native capability:** Add handler in `electron/ipc/*.cjs`, expose explicitly in `electron/preload.cjs`, and wrap in `src/infrastructure/fileSystem.js` (or a dedicated infrastructure module).
+For `feedback-backend` tests (Node >= 20), run `npm run check` and `npm test` inside `feedback-backend/`.

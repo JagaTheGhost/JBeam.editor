@@ -1,0 +1,14 @@
+{
+  "name": "jbeam-editor-feedback-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Secure Cloudflare Worker + GitHub App backend for JBeam.editor Feedback & Diagnostics Center",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check src/worker.mjs src/validation.mjs src/githubAuth.mjs src/githubClient.mjs src/issueTemplate.mjs src/fingerprint.mjs src/duplicateDetector.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

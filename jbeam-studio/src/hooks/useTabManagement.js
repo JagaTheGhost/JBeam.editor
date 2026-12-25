@@ -39,6 +39,7 @@ export function useTabManagement({
 
   const [activeTabId, setActiveTabId] = useState(() => loadActiveTabId());
   const [unsavedModalTab, setUnsavedModalTab] = useState(null);
+  const [pendingAppCloseDirtyTabs, setPendingAppCloseDirtyTabs] = useState(null);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const activeTabRef = useRef(activeTab);
@@ -75,8 +76,19 @@ export function useTabManagement({
     }
   }, [tabs, activeTabId]);
 
-  // Warn user before closing window/tab if any open file has unsaved changes
+  // Handle Electron window close requests: prompt if any open tab has unsaved changes
   useEffect(() => {
+    if (isViewportDetached) return undefined;
+    if (typeof window.jbeamAPI?.onCloseRequested === 'function') {
+      return window.jbeamAPI.onCloseRequested(() => {
+        const dirty = (tabsRef.current || []).filter((t) => t.isDirty);
+        if (dirty.length === 0) {
+          window.jbeamAPI?.confirmClose?.();
+          return;
+        }
+        setPendingAppCloseDirtyTabs(dirty);
+      });
+    }
     const handleWindowBeforeUnload = (e) => {
       const hasDirty = tabs.some((t) => t.isDirty);
       if (hasDirty) {
@@ -86,7 +98,7 @@ export function useTabManagement({
     };
     window.addEventListener('beforeunload', handleWindowBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleWindowBeforeUnload);
-  }, [tabs]);
+  }, [isViewportDetached, tabs]);
 
   const openSpecialTab = useCallback(
     (tabType) => {
@@ -225,6 +237,34 @@ export function useTabManagement({
     setUnsavedModalTab(null);
   }, []);
 
+  const handleCancelAppClose = useCallback(() => {
+    setPendingAppCloseDirtyTabs(null);
+  }, []);
+
+  const handleDiscardAppClose = useCallback(() => {
+    setPendingAppCloseDirtyTabs(null);
+    window.jbeamAPI?.confirmClose?.();
+  }, []);
+
+  const handleConfirmSaveAppClose = useCallback(async () => {
+    const dirtyTabs = pendingAppCloseDirtyTabs || [];
+    try {
+      for (const tab of dirtyTabs) {
+        if (tab.filePath && window.jbeamAPI?.saveDirectFile) {
+          await saveFileDirect(tab.filePath, tab.content);
+        } else {
+          const res = await saveFileWithDialog(tab.content, tab.filePath || tab.title);
+          if (res?.canceled) return;
+        }
+      }
+      setTabs((prev) => prev.map((t) => (t.isDirty ? { ...t, isDirty: false } : t)));
+      setPendingAppCloseDirtyTabs(null);
+      window.jbeamAPI?.confirmClose?.();
+    } catch (e) {
+      console.error('Failed to save unsaved files before closing:', e);
+    }
+  }, [pendingAppCloseDirtyTabs]);
+
   const handleSelectDocumentTab = useCallback((tabId) => {
     setActiveTabId(tabId);
   }, []);
@@ -255,6 +295,10 @@ export function useTabManagement({
     activeTabIdRef,
     unsavedModalTab,
     setUnsavedModalTab,
+    pendingAppCloseDirtyTabs,
+    handleCancelAppClose,
+    handleDiscardAppClose,
+    handleConfirmSaveAppClose,
     openSpecialTab,
     openContentAsTab,
     doCloseTab,

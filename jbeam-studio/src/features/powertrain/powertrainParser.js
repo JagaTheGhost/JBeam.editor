@@ -6,7 +6,9 @@
 
 export const POWERTRAIN_CATEGORIES = {
   combustionEngine: 'engine',
+  combustionEngineMF: 'engine',
   electricMotor: 'engine',
+  genericTorqueProvider: 'engine',
   engine: 'engine',
 
   frictionClutch: 'coupling',
@@ -18,6 +20,7 @@ export const POWERTRAIN_CATEGORIES = {
   manualGearbox: 'gearbox',
   automaticGearbox: 'gearbox',
   sequentialGearbox: 'gearbox',
+  dctGearbox: 'gearbox',
   dualClutchGearbox: 'gearbox',
   cvtGearbox: 'gearbox',
   rangeBox: 'gearbox',
@@ -27,6 +30,7 @@ export const POWERTRAIN_CATEGORIES = {
   splitShaft: 'transfercase',
 
   differential: 'differential',
+  multiShaft: 'differential',
   torsionReactor: 'differential',
 
   shaft: 'shaft',
@@ -37,6 +41,12 @@ export const POWERTRAIN_CATEGORIES = {
   hydrodynamicRetarder: 'accessory',
   retarder: 'accessory',
   hydraulicPump: 'accessory',
+  hydraulicAccumulator: 'accessory',
+  hydraulicWinch: 'accessory',
+  electricServo: 'accessory',
+  electricWinch: 'accessory',
+  compressor: 'accessory',
+  linearActuator: 'accessory',
   supercharger: 'accessory',
   turbocharger: 'accessory'
 };

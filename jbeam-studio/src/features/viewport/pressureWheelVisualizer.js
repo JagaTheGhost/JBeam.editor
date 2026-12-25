@@ -73,7 +73,7 @@ export function createWheelLabelSprite(text, position, isSelected = false) {
 
   // Text label
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 22px "JetBrains Mono", Consolas, monospace';
+  ctx.font = '500 22px "Rajdhani", "Saira", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 128, 32);

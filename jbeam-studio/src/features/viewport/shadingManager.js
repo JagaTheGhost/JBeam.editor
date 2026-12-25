@@ -111,14 +111,17 @@ export class ShadingManager {
     return this.envTex;
   }
 
-  getPaint() {
-    const p = this.paints?.[0];
+  getPaint(slotIndex = 0) {
+    const p = this.paints?.[slotIndex] ?? this.paints?.[0];
     const c = p?.baseColor;
     if (Array.isArray(c) && c.length >= 3) {
       return {
         color: new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace),
         metallic: typeof p.metallic === 'number' ? p.metallic : undefined,
-        roughness: typeof p.roughness === 'number' ? p.roughness : undefined
+        roughness: typeof p.roughness === 'number' ? p.roughness : undefined,
+        clearcoat: typeof p.clearcoat === 'number' ? p.clearcoat : undefined,
+        clearcoatRoughness:
+          typeof p.clearcoatRoughness === 'number' ? p.clearcoatRoughness : undefined
       };
     }
     return {
@@ -222,15 +225,32 @@ export class ShadingManager {
     m.name = sp.name;
     m._isSharedShadingMat = true;
 
-    const pt = sp.paint ? this.getPaint() : null;
+    const hasPalette = Boolean(sp.colorPaletteMap);
+    const pt = sp.paint ? this.getPaint(0) : null;
+    const pt1 = sp.paint ? this.getPaint(1) : null;
+    const pt2 = sp.paint ? this.getPaint(2) : null;
     const layered = Boolean(pt && sp.paintMask);
     const paintU = {
       paintColor: { value: pt ? pt.color.clone() : new THREE.Color(1, 1, 1) },
       paintMetal: { value: pt?.metallic ?? 0.55 },
       paintRough: { value: pt?.roughness ?? 0.32 }
     };
+    const paletteU = hasPalette
+      ? {
+          paletteMap: { value: ShadingManager.pixel(0) },
+          p0Color: { value: pt ? pt.color.clone() : new THREE.Color(1, 1, 1) },
+          p1Color: { value: pt1 ? pt1.color.clone() : new THREE.Color(1, 1, 1) },
+          p2Color: { value: pt2 ? pt2.color.clone() : new THREE.Color(1, 1, 1) },
+          p0Metal: { value: pt?.metallic ?? sp.metallic },
+          p1Metal: { value: pt1?.metallic ?? sp.metallic },
+          p2Metal: { value: pt2?.metallic ?? sp.metallic },
+          p0Rough: { value: pt?.roughness ?? sp.roughness },
+          p1Rough: { value: pt1?.roughness ?? sp.roughness },
+          p2Rough: { value: pt2?.roughness ?? sp.roughness }
+        }
+      : null;
     if (layered && m.clearcoat === 0) m.clearcoat = 1e-4;
-    if (pt && !layered) {
+    if (pt && !layered && !hasPalette) {
       m.color.multiply(pt.color);
       if (pt.metallic !== undefined && !sp.metallicMap) m.metalness = pt.metallic;
       if (pt.roughness !== undefined && !sp.roughnessMap) m.roughness = pt.roughness;
@@ -269,11 +289,32 @@ export class ShadingManager {
         `$1 ${v}.z = sqrt( max( 0.0, 1.0 - dot( ${v}.xy, ${v}.xy ) ) );`
       );
 
+    const needsLayerUv = Boolean(layerU || paletteU);
+    const palFrag = paletteU
+      ? `
+  vec4 pal = texture2D( paletteMap, ${uvv(sp.colorPaletteUv)} );
+  float palSum = clamp( pal.r + pal.g + pal.b, 0.0, 1.0 );
+  vec3 palCol = pal.r * p0Color + pal.g * p1Color + pal.b * p2Color;
+  float palMet = (pal.r * p0Metal + pal.g * p1Metal + pal.b * p2Metal) / max(palSum, 0.0001);
+  float palRgh = (pal.r * p0Rough + pal.g * p1Rough + pal.b * p2Rough) / max(palSum, 0.0001);
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * palCol, palSum );
+  metalnessFactor = mix( metalnessFactor, palMet, palSum );
+  roughnessFactor = mix( roughnessFactor, palRgh, palSum );`
+      : '';
+
     m.onBeforeCompile = (sh) => {
       const C = THREE.ShaderChunk;
       Object.assign(sh.uniforms, paintU);
+      if (paletteU) {
+        Object.assign(sh.uniforms, paletteU);
+        sh.fragmentShader =
+          'uniform sampler2D paletteMap;\nuniform vec3 p0Color;\nuniform vec3 p1Color;\nuniform vec3 p2Color;\nuniform float p0Metal;\nuniform float p1Metal;\nuniform float p2Metal;\nuniform float p0Rough;\nuniform float p1Rough;\nuniform float p2Rough;\n' +
+          sh.fragmentShader;
+      }
       if (layerU) {
         Object.assign(sh.uniforms, layerU);
+      }
+      if (needsLayerUv) {
         sh.vertexShader =
           'attribute vec2 luv0;\nattribute vec2 luv1;\nattribute float lhas1;\nattribute vec3 lcol;\nvarying vec2 vLayerUv0;\nvarying vec2 vLayerUv1;\nvarying float vLayerHas1;\nvarying vec3 vLayerCol;\n' +
           sh.vertexShader.replace(
@@ -281,7 +322,12 @@ export class ShadingManager {
             '#include <uv_vertex>\n  vLayerUv0 = luv0;\n  vLayerUv1 = luv1;\n  vLayerHas1 = lhas1;\n  vLayerCol = lcol;'
           );
         sh.fragmentShader =
-          'uniform sampler2D layerColor;\nuniform sampler2D layerMask;\nuniform sampler2D layerMetal;\nuniform vec3 layerTint;\nuniform float layerMetalF;\nuniform float layerRoughF;\nvarying vec2 vLayerUv0;\nvarying vec2 vLayerUv1;\nvarying float vLayerHas1;\nvarying vec3 vLayerCol;\n' +
+          'varying vec2 vLayerUv0;\nvarying vec2 vLayerUv1;\nvarying float vLayerHas1;\nvarying vec3 vLayerCol;\n' +
+          sh.fragmentShader;
+      }
+      if (layerU) {
+        sh.fragmentShader =
+          'uniform sampler2D layerColor;\nuniform sampler2D layerMask;\nuniform sampler2D layerMetal;\nuniform vec3 layerTint;\nuniform float layerMetalF;\nuniform float layerRoughF;\n' +
           sh.fragmentShader;
         if (L?.clearcoatOnLayer) {
           sh.fragmentShader = sh.fragmentShader.replace(
@@ -307,6 +353,7 @@ export class ShadingManager {
   roughnessFactor = mix( roughnessFactor, paintRough, paintMask );
 #endif`
               : '') +
+            palFrag +
             layerFrag
         )
         .replace(
@@ -325,7 +372,15 @@ export class ShadingManager {
       }
     };
     m.customProgramCacheKey = () =>
-      `beamng-pbr${layered ? '-layered' : ''}${L ? `-layer${L.colorUv}${L.maskUv}${L.metallicUv}${L.clearcoatOnLayer ? 'c' : ''}${L.vertexColors ? 'v' : ''}` : ''}`;
+      `beamng-pbr${layered ? '-layered' : ''}${hasPalette ? `-pal${sp.colorPaletteUv || 0}` : ''}${L ? `-layer${L.colorUv}${L.maskUv}${L.metallicUv}${L.clearcoatOnLayer ? 'c' : ''}${L.vertexColors ? 'v' : ''}` : ''}`;
+
+    if (paletteU && sp.colorPaletteMap) {
+      this.loadTexture(sp.colorPaletteMap, false).then((t) => {
+        if (!t || m._disposed) return;
+        paletteU.paletteMap.value = t;
+        this.onChange?.();
+      });
+    }
 
     if (L && layerU) {
       const bindLayerTex = (u, texPath, srgb) => {

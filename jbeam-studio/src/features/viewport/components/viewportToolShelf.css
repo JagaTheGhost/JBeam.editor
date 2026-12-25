@@ -1,0 +1,159 @@
+/* Right-Docked Tool Rail (ViewportToolShelf) — Seamless merged shelf emerging from right panel */
+
+.vts-rail {
+  position: absolute;
+  top: 128px;
+  right: 0;
+  left: auto;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  width: 42px;
+  max-height: calc(100% - 148px);
+  min-height: 0;
+  background: #141619;
+  border: none;
+  border-radius: 12px 0 0 12px;
+  box-shadow: none;
+  padding: 5px 5px 5px 6px;
+  user-select: none;
+  overflow: visible;
+}
+
+/* Smooth concave fillets merging the tool rail into the right panel edge */
+.vts-rail::before,
+.vts-rail::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+
+.vts-rail::before {
+  top: -12px;
+  background: radial-gradient(circle at 0 0, transparent 12px, #141619 12.5px);
+}
+
+.vts-rail::after {
+  bottom: -12px;
+  background: radial-gradient(circle at 0 100%, transparent 12px, #141619 12.5px);
+}
+
+.vts-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: visible;
+  scrollbar-width: none;
+}
+
+.vts-body::-webkit-scrollbar {
+  display: none;
+}
+
+.vts-divider {
+  height: 1px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 3px 5px;
+}
+
+.vts-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #9ba3b0;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.vts-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f3f5f8;
+}
+
+.vts-btn.active {
+  background: rgba(91, 155, 223, 0.2);
+  border-color: rgba(91, 155, 223, 0.45);
+  color: #dbeafe;
+}
+
+.vts-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  background: transparent;
+  border-color: transparent;
+}
+
+.vts-btn.is-danger.can-delete {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.24);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.vts-btn.is-danger.can-delete:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #ffffff;
+}
+
+.vts-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Hover tooltip (opens to the left of right-docked rail) */
+.vts-tooltip {
+  position: absolute;
+  right: calc(100% + 9px);
+  left: auto;
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #141619;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 110ms ease, transform 110ms ease;
+  z-index: 60;
+}
+
+.vts-tooltip kbd {
+  font-family: var(--font-mono, monospace);
+  font-size: 9.5px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #24282f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #9ba3b0;
+}
+
+.vts-btn:hover .vts-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}

@@ -10,6 +10,7 @@ import { BeamInspector } from './panels/BeamInspector.jsx';
 import { MultiNodeInspector } from './panels/MultiNodeInspector.jsx';
 import { NodeInspector } from './panels/NodeInspector.jsx';
 import { SurfaceInspector, SubmeshOrEmptyInspector } from './panels/SurfaceAndEmptyInspector.jsx';
+import './inspectorOverrides.css';
 
 export function ElementInspector({
   selectedNodeId,
@@ -54,7 +55,8 @@ export function ElementInspector({
   batchRenameActive = false,
   onToggleBatchRename = null,
   readOnly = false,
-  onChangeBeamType = null
+  onChangeBeamType = null,
+  onDeleteSelected = null
 }) {
   const [localCoords, setLocalCoords] = useState({ x: 0, y: 0, z: 0 });
   const [isEditingName, setIsEditingName] = useState(false);
@@ -133,11 +135,17 @@ export function ElementInspector({
     return list;
   }, [effectiveNodeId, jbeamParts]);
 
-  // Reset rename state when selected node changes
+  // Reset rename state when selected node changes or readOnly becomes active
   useEffect(() => {
     setIsEditingName(false);
     setNameInput(effectiveNodeId || '');
   }, [effectiveNodeId]);
+
+  useEffect(() => {
+    if (readOnly) {
+      setIsEditingName(false);
+    }
+  }, [readOnly]);
 
   // Locate selected node in active parts (robust against prefixing and cross-component namespaces)
   let foundNode = null;
@@ -249,6 +257,7 @@ export function ElementInspector({
   ]);
 
   const handleCoordInput = (axis, value) => {
+    if (readOnly) return;
     const num = parseFloat(value);
     const updated = { ...localCoords, [axis]: isNaN(num) ? 0 : num };
     setLocalCoords(updated);
@@ -335,7 +344,11 @@ export function ElementInspector({
       const bd = inspectedBeam.beamDamp !== undefined ? String(inspectedBeam.beamDamp) : '';
       const bdef = inspectedBeam.beamDeform !== undefined ? String(inspectedBeam.beamDeform) : '';
       const bstr =
-        inspectedBeam.beamStrength !== undefined ? String(inspectedBeam.beamStrength) : '';
+        inspectedBeam.beamStrength === Infinity || inspectedBeam.beamStrength === 'Infinity'
+          ? 'FLT_MAX'
+          : inspectedBeam.beamStrength !== undefined
+            ? String(inspectedBeam.beamStrength)
+            : '';
       const bpre =
         inspectedBeam.beamPrecompression !== undefined
           ? String(inspectedBeam.beamPrecompression)
@@ -389,6 +402,12 @@ export function ElementInspector({
     onFlipSurfaceNormal = null;
     onUpdateBeamProperties = null;
     onUpdateNodeProperties = null;
+    onChangeBeamType = null;
+    onToggleSymmetry = null;
+    onUpdateBatchRenamePattern = null;
+    onUpdateBatchRenameIndex = null;
+    onResetBatchRenameIndex = null;
+    onToggleBatchRename = null;
   }
 
   if (selectedWheelInfo) {
@@ -455,6 +474,8 @@ export function ElementInspector({
         setCustomSubdivideNodeName={setCustomSubdivideNodeName}
         symmetryEnabled={symmetryEnabled}
         onToggleSymmetry={onToggleSymmetry}
+        onDeleteSelected={onDeleteSelected}
+        readOnly={readOnly}
       />
     );
   }
@@ -467,6 +488,8 @@ export function ElementInspector({
         onBatchUpdateNodes={onBatchUpdateNodes}
         onSelectNode={onSelectNode}
         onMultiSelectChange={onMultiSelectChange}
+        onDeleteSelected={onDeleteSelected}
+        readOnly={readOnly}
       />
     );
   }
@@ -506,6 +529,8 @@ export function ElementInspector({
         onUpdateBatchRenameIndex={onUpdateBatchRenameIndex}
         onResetBatchRenameIndex={onResetBatchRenameIndex}
         onToggleBatchRename={onToggleBatchRename}
+        onDeleteSelected={onDeleteSelected}
+        readOnly={readOnly}
       />
     );
   }
@@ -519,6 +544,8 @@ export function ElementInspector({
         onFlipSurfaceNormal={onFlipSurfaceNormal}
         onSelectNode={onSelectNode}
         onJumpToCode={onJumpToCode}
+        onDeleteSelected={onDeleteSelected}
+        readOnly={readOnly}
       />
     );
   }
@@ -547,6 +574,7 @@ export function ElementInspector({
       onUpdateBatchRenameIndex={onUpdateBatchRenameIndex}
       onResetBatchRenameIndex={onResetBatchRenameIndex}
       onToggleBatchRename={onToggleBatchRename}
+      readOnly={readOnly}
     />
   );
 }

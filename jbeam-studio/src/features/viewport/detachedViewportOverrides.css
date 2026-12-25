@@ -1,0 +1,96 @@
+/**
+ * Detached Viewport Window Overrides (Phase 4H)
+ * Scoped inside @layer workspaces to align DetachedViewportApp chrome with
+ * canonical tokens.css variables while preserving Electron drag regions
+ * and full-bleed WebGL viewport sizing.
+ */
+
+@layer workspaces {
+  .detached-window-root {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+  }
+
+  .detached-window-header {
+    height: var(--size-titlebar, 34px);
+    min-height: var(--size-titlebar, 34px);
+    background: var(--color-bg-toolbar);
+    border-bottom: 1px solid var(--color-border-default);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 var(--space-3, 12px);
+    user-select: none;
+    -webkit-app-region: drag;
+    z-index: 10;
+  }
+
+  .detached-window-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+    font-weight: 500;
+    min-width: 0;
+  }
+
+  .detached-window-heading {
+    color: var(--color-text-primary);
+    white-space: nowrap;
+  }
+
+  .detached-window-doc-badge {
+    background: var(--color-surface-secondary);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-xs);
+    padding: 1px 7px;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 260px;
+  }
+
+  .detached-window-drag-region {
+    flex: 1;
+    height: 100%;
+    min-width: 20px;
+    -webkit-app-region: drag;
+  }
+
+  .detached-window-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    -webkit-app-region: no-drag;
+  }
+
+  .detached-window-header .window-control-btn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .detached-workspace-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    min-height: 0;
+    position: relative;
+  }
+
+  .detached-center-main {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+  }
+}

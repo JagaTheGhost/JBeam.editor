@@ -152,6 +152,11 @@ export function pbrOf(d) {
       (x) =>
         x.instanceDiffuse === true || x.instanceBaseColor === true || Boolean(x.colorPaletteMap)
     );
+    const paletteStage = st.find((x) => Boolean(x.colorPaletteMap));
+    if (paletteStage) {
+      spec.colorPaletteMap = cleanPath(paletteStage.colorPaletteMap);
+      spec.colorPaletteUv = num(paletteStage.colorPaletteMapUseUV, 0) >= 1 ? 1 : 0;
+    }
     const layers = num(raw.activeLayers, st.filter((x) => Object.keys(x).length > 0).length);
     const paintTex =
       pi > 0 &&

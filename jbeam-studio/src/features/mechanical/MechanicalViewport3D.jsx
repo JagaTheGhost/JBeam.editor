@@ -18,6 +18,7 @@ import { buildEnvironmentGroup, extractNodeCoords } from '../viewport/visualizer
 import VisualMeshManager from '../viewport/ColladaMeshManager.js';
 import { ShadingManager, extractShadingContext } from '../viewport/shadingManager.js';
 import { clearAndDisposeGroup, disposeObject3D } from '../viewport/disposeUtils.js';
+import { getNodeSpriteMaterial } from '../viewport/visualizers/nodeVisualizer.js';
 import { buildPressureWheelsGroup } from '../viewport/pressureWheelVisualizer.js';
 import { buildTorsionBarsGroup, buildSlideNodesGroup } from '../viewport/suspensionVisualizer.js';
 import { extractTorsionBars, extractRailsAndSlideNodes } from '../jbeam/suspensionPhysicsParser.js';
@@ -37,7 +38,7 @@ const MECH_SUBMESH_REGEX = {
   powertrain:
     /(?:^|_)(?:engine|eng|trans|transmission|gearbox|diff|differential|halfshaft|driveshaft|propshaft|axle|exhaust|muffler|downpipe|turbo|supercharger|blower|intake|intercooler|radiator|oilpan|flywheel|clutch)(?:_|$|\d)/i,
   suspension:
-    /(?:^|_)(?:suspension|susp|steering|steer|rack|tie_?rod|strut|spring|shock|coilover|swaybar|stabilizer|subframe|control_?arm|upper_?arm|lower_?arm|trailing_?arm|wishbone|knuckle|spindle)(?:_|$|\d)/i,
+    /(?:^|_)(?:suspension|susp|steering|steer|rack|tie_?rod|strut|spring|shock|coilover|swaybar|stabilizer|subframe|control_?arm|upper_?arm|lower_?arm|trailing_?arm|trailing_?link|lowerlink|upperlink|radius_?arm|panhard|track_?bar|wishbone|axle|torsion|leaf|link|knuckle|spindle|hub)(?:_|$|\d)/i,
   brakes: /(?:^|_)(?:brake|caliper|rotor|disc|wheel|tire|tyre|rim|hub)(?:_|$|\d)/i
 };
 
@@ -169,7 +170,7 @@ export function MechanicalViewport3D({
 
     const width = Math.max(container.clientWidth || 400, 100);
     const height = Math.max(container.clientHeight || 320, 100);
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.05, 300);
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.05, 2000);
     camera.position.set(2.8, 1.9, -3.2);
     cameraRef.current = camera;
 
@@ -716,8 +717,7 @@ export function MechanicalViewport3D({
       }
     }
 
-    // Mechanical Anchor Nodes (clickable spheres)
-    const sphereGeo = new THREE.SphereGeometry(0.017, 10, 10);
+    // Mechanical Anchor Nodes (clickable 2D sprites)
     const selectedSet = new Set([
       ...(selectedItem?.boundNodes || []),
       ...(selectedItem?.id1 ? [selectedItem.id1] : []),
@@ -730,12 +730,14 @@ export function MechanicalViewport3D({
       if (!pos) continue;
       const isHi = selectedSet.has(nid);
       const isPicked = pickedNodeIds.includes(nid);
-      const mat = new THREE.MeshBasicMaterial({
-        color: isPicked ? 0x10b981 : isHi ? 0x22d3ee : 0xcbd5e1
-      });
-      const mesh = new THREE.Mesh(sphereGeo, mat);
+      const mat = getNodeSpriteMaterial(
+        isPicked ? 0x10b981 : isHi ? 0x22d3ee : 0xcbd5e1,
+        1.0,
+        true
+      );
+      const mesh = new THREE.Sprite(mat);
       mesh.position.copy(pos);
-      if (isHi || isPicked) mesh.scale.setScalar(1.45);
+      mesh.scale.setScalar(isHi || isPicked ? 0.052 : 0.036);
       mesh.userData = { nodeId: nid, partName: mergedNodesMap[nid]?.__partName || null };
       mechGroup.add(mesh);
       nodePickMeshesRef.current.push(mesh);
@@ -748,7 +750,7 @@ export function MechanicalViewport3D({
       /wheel|tire|brake|hub|axle|spindle/i.test(
         String(selectedItem?.partName || selectedItem?.name || '')
       );
-    if ((showBrakes || layerFilter === 'all') && soloShowsWheel && targetParts) {
+    if ((showBrakes || showSusp || layerFilter === 'all') && soloShowsWheel && targetParts) {
       try {
         const wheelParts =
           isSoloingItem && selectedItem?.partName && targetParts[selectedItem.partName]
@@ -1005,30 +1007,6 @@ export function MechanicalViewport3D({
           isPanMode={isPanMode}
           onTogglePan={() => setIsPanMode((prev) => !prev)}
         />
-      </div>
-
-      {/* Role Color Legend */}
-      <div className="mech-vp-legend">
-        <span>
-          <i style={{ background: '#f59e0b' }} />
-          Mounts
-        </span>
-        <span>
-          <i style={{ background: '#10b981' }} />
-          Hydros
-        </span>
-        <span>
-          <i style={{ background: '#a78bfa' }} />
-          Shocks
-        </span>
-        <span>
-          <i style={{ background: '#38bdf8' }} />
-          Bumpstops
-        </span>
-        <span>
-          <i style={{ background: '#60a5fa' }} />
-          Arms/Links
-        </span>
       </div>
     </div>
   );

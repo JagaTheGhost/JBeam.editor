@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Button, Input, ValidationBanner } from '../../components/ui';
 import { analyzeSuspensionKinematics, DEFAULT_SUSP_OPTIONS } from './suspensionSolver.js';
 
 const fmt = (v, d = 2, unit = '') =>
@@ -56,25 +57,10 @@ function MiniLineChart({ title, x, series, xUnit = '', yUnit = '' }) {
   const toY = (v) => padT + plotH - ((v - minY) / (maxY - minY)) * plotH;
 
   return (
-    <div
-      style={{
-        background: 'var(--bg-panel-secondary)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 6,
-        padding: '6px 8px'
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 10,
-          color: 'var(--text-primary)',
-          marginBottom: 4
-        }}
-      >
-        <span style={{ fontWeight: 600 }}>{title}</span>
-        <span style={{ display: 'flex', gap: 8 }}>
+    <div className="susp-mini-chart-card">
+      <div className="susp-mini-chart-header">
+        <span className="susp-mini-chart-title">{title}</span>
+        <span className="susp-mini-chart-legend">
           {series.map((s) => (
             <span key={s.name} style={{ color: s.color }}>
               {s.name}
@@ -186,31 +172,16 @@ export function SuspensionKinematicsPanel({ targetParts }) {
     : [];
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        padding: '8px 10px',
-        fontSize: 11,
-        color: 'var(--text-primary)'
-      }}
-    >
+    <div className="susp-kinematics-root">
       {/* Controls & Summary Row */}
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 8,
-          alignItems: 'center',
-          justifyContent: 'space-between'
-        }}
-      >
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Rigid ≥</span>
-            <input
+      <div className="susp-controls-row">
+        <div className="susp-inputs-group">
+          <label className="susp-field-label">
+            <span className="susp-field-label-text">Rigid ≥</span>
+            <Input
               type="number"
+              size="sm"
+              mono
               step={50000}
               value={rigidThreshold}
               onChange={(e) => setRigidThreshold(Number(e.target.value))}
@@ -218,10 +189,12 @@ export function SuspensionKinematicsPanel({ targetParts }) {
               style={{ width: 78, textAlign: 'left' }}
             />
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Travel ±mm</span>
-            <input
+          <label className="susp-field-label">
+            <span className="susp-field-label-text">Travel ±mm</span>
+            <Input
               type="number"
+              size="sm"
+              mono
               step={10}
               min={10}
               max={300}
@@ -231,10 +204,12 @@ export function SuspensionKinematicsPanel({ targetParts }) {
               style={{ width: 54 }}
             />
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Front Brake</span>
-            <input
+          <label className="susp-field-label">
+            <span className="susp-field-label-text">Front Brake</span>
+            <Input
               type="number"
+              size="sm"
+              mono
               step={0.05}
               min={0}
               max={1}
@@ -244,10 +219,12 @@ export function SuspensionKinematicsPanel({ targetParts }) {
               style={{ width: 50 }}
             />
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ color: 'var(--text-secondary)' }}>Parts</span>
-            <input
+          <label className="susp-field-label">
+            <span className="susp-field-label-text">Parts</span>
+            <Input
               type="text"
+              size="sm"
+              mono
               value={partPattern}
               onChange={(e) => setPartPattern(e.target.value)}
               title="Regex matching moving suspension parts"
@@ -257,7 +234,7 @@ export function SuspensionKinematicsPanel({ targetParts }) {
           </label>
         </div>
 
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div className="susp-stats-pills">
           <span className="stat-pill">
             Wheelbase: <strong>{fmt(result.wheelbase, 3, ' m')}</strong>
           </span>
@@ -282,44 +259,33 @@ export function SuspensionKinematicsPanel({ targetParts }) {
       </div>
 
       {result.warnings.length > 0 && (
-        <div
-          style={{
-            background: 'rgba(214, 164, 76, 0.12)',
-            border: '1px solid rgba(214, 164, 76, 0.35)',
-            borderRadius: 4,
-            padding: '4px 8px',
-            color: 'var(--status-warning)'
-          }}
-        >
-          {result.warnings.join(' · ')}
-        </div>
+        <ValidationBanner severity="warning">{result.warnings.join(' · ')}</ValidationBanner>
       )}
 
       {result.axles.length > 0 && (
         <>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 8
-            }}
-          >
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {result.axles.map((a) => (
-                <button
-                  key={a.axle}
-                  type="button"
-                  onClick={() => setAxleTab(a.axle)}
-                  className={`dock-tab-btn ${activeAxle?.axle === a.axle ? 'active' : ''}`}
-                  style={{ padding: '4px 10px', whiteSpace: 'nowrap', textTransform: 'capitalize' }}
-                >
-                  {a.axle} Axle ({fmt(a.track, 3, ' m')})
-                </button>
-              ))}
+          <div className="susp-axle-header">
+            <div className="susp-axle-tabs" role="tablist" aria-label="Suspension axles">
+              {result.axles.map((a) => {
+                const isActive = activeAxle?.axle === a.axle;
+                return (
+                  <Button
+                    key={a.axle}
+                    role="tab"
+                    aria-selected={isActive}
+                    variant="ghost"
+                    size="sm"
+                    active={isActive}
+                    onClick={() => setAxleTab(a.axle)}
+                    className={`dock-tab-btn ${isActive ? 'active' : ''}`}
+                    style={{ textTransform: 'capitalize' }}
+                  >
+                    {a.axle} Axle ({fmt(a.track, 3, ' m')})
+                  </Button>
+                );
+              })}
             </div>
-            <span style={{ color: 'var(--text-secondary)', fontSize: 10 }}>
+            <span className="susp-axle-meta">
               {result.freeNodes} moving nodes · {result.rigidBeams} rigid · {result.compliantBeams}{' '}
               compliant · residual {(result.residual * 1000).toFixed(2)} mm
             </span>
@@ -328,26 +294,18 @@ export function SuspensionKinematicsPanel({ targetParts }) {
           {activeAxle && (
             <>
               {/* Static Corner Table */}
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+              <div className="susp-table-wrap">
+                <table className="susp-table">
                   <thead>
-                    <tr
-                      style={{
-                        borderBottom: '1px solid var(--border-default)',
-                        color: 'var(--text-secondary)',
-                        textAlign: 'left'
-                      }}
-                    >
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>Corner</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>Camber</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>Toe</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>Caster</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>KPI</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>Scrub</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>Trail</th>
-                      <th style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                        Motion / Wheel Rate
-                      </th>
+                    <tr>
+                      <th>Corner</th>
+                      <th>Camber</th>
+                      <th>Toe</th>
+                      <th>Caster</th>
+                      <th>KPI</th>
+                      <th>Scrub</th>
+                      <th>Trail</th>
+                      <th>Motion / Wheel Rate</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -356,30 +314,16 @@ export function SuspensionKinematicsPanel({ targetParts }) {
                       return (
                         <tr
                           key={c.corner.name}
-                          style={{ borderBottom: '1px solid var(--border-subtle)' }}
+                          style={{ borderBottom: '1px solid var(--color-border-subtle)' }}
                         >
-                          <td style={{ padding: '4px 6px', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                            {c.corner.name}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                            {fmt(c.camber, 2, '°')}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                            {fmt(c.toe, 2, '°')}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                            {fmt(c.caster, 2, '°')}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                            {fmt(c.kpi, 2, '°')}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                            {c.scrub !== null ? fmt(c.scrub * 1000, 1, ' mm') : '—'}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
-                            {c.trail !== null ? fmt(c.trail * 1000, 1, ' mm') : '—'}
-                          </td>
-                          <td style={{ padding: '4px 6px', whiteSpace: 'nowrap' }}>
+                          <td style={{ fontWeight: 600 }}>{c.corner.name}</td>
+                          <td>{fmt(c.camber, 2, '°')}</td>
+                          <td>{fmt(c.toe, 2, '°')}</td>
+                          <td>{fmt(c.caster, 2, '°')}</td>
+                          <td>{fmt(c.kpi, 2, '°')}</td>
+                          <td>{c.scrub !== null ? fmt(c.scrub * 1000, 1, ' mm') : '—'}</td>
+                          <td>{c.trail !== null ? fmt(c.trail * 1000, 1, ' mm') : '—'}</td>
+                          <td>
                             {topSpring
                               ? `${topSpring.motionRatio.toFixed(2)} · ${(topSpring.wheelRate / 1000).toFixed(1)} kN/m`
                               : '—'}
@@ -392,13 +336,7 @@ export function SuspensionKinematicsPanel({ targetParts }) {
               </div>
 
               {/* Heave & Steering Sweep Charts */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
-                  gap: 8
-                }}
-              >
+              <div className="susp-charts-grid">
                 <MiniLineChart
                   title="Camber Gain (Heave)"
                   x={travelArr}

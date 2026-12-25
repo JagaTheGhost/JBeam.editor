@@ -16,6 +16,7 @@ import {
   CollapseAllIcon,
   ExpandAllIcon
 } from '../../components/Icons.jsx';
+import { Button, ContextMenu } from '../../components/ui/index.js';
 
 function getFileVisualMeta(fileName) {
   const lower = String(fileName || '').toLowerCase();
@@ -203,10 +204,12 @@ export function ProjectExplorer({
   const [clipboardItem, setClipboardItem] = useState(null); // { mode: 'copy'|'cut', path, name, isDirectory }
   const [contextMenu, setContextMenu] = useState(null); // { x, y, item }
   const [stickyFolders, setStickyFolders] = useState([]); // [{ path, depth }]
+  const [focusedPath, setFocusedPath] = useState(null);
   const inputRef = useRef(null);
   const renameInputRef = useRef(null);
   const renameStartedAtRef = useRef(0);
   const treeRef = useRef(null);
+  const rowRefs = useRef(new Map());
   const pendingStickyCollapseRef = useRef(null);
 
   const normCmp = (p) =>
@@ -222,20 +225,6 @@ export function ProjectExplorer({
     if (idx <= 0) return workspacePath || null;
     return p.slice(0, idx);
   };
-
-  useEffect(() => {
-    if (!contextMenu) return;
-    const closeMenu = () => setContextMenu(null);
-    const onKey = (e) => {
-      if (e.key === 'Escape') setContextMenu(null);
-    };
-    document.addEventListener('pointerdown', closeMenu);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', closeMenu);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [contextMenu]);
 
   const handleRowContextMenu = (e, item) => {
     e.preventDefault();
@@ -264,6 +253,52 @@ export function ProjectExplorer({
   const filteredFiles = useMemo(() => {
     return filterFileTree(files || [], searchQuery.trim());
   }, [files, searchQuery]);
+
+  const visibleEntries = useMemo(() => {
+    const out = [];
+    const walk = (items, parentPath = null, depth = 0) => {
+      for (const item of items || []) {
+        const isExpanded = item.isDirectory
+          ? searchQuery.trim()
+            ? true
+            : expandedFolders[item.path] !== false
+          : false;
+        out.push({ item, parentPath, depth, isExpanded });
+        if (item.isDirectory && isExpanded && item.children?.length) {
+          walk(item.children, item.path, depth + 1);
+        }
+      }
+    };
+    walk(filteredFiles);
+    return out;
+  }, [filteredFiles, expandedFolders, searchQuery]);
+
+  const visibleEntryMap = useMemo(() => {
+    const map = new Map();
+    visibleEntries.forEach((entry, index) => {
+      map.set(entry.item.path, { ...entry, index });
+    });
+    return map;
+  }, [visibleEntries]);
+
+  const effectiveFocusedPath = useMemo(() => {
+    if (focusedPath && visibleEntryMap.has(focusedPath)) return focusedPath;
+    if (activeFilePath) {
+      const normActive = normCmp(activeFilePath);
+      const activeEntry = visibleEntries.find((e) => normCmp(e.item.path) === normActive);
+      if (activeEntry) return activeEntry.item.path;
+    }
+    return visibleEntries[0]?.item.path || null;
+  }, [focusedPath, visibleEntryMap, activeFilePath, visibleEntries]);
+
+  const focusTreePath = useCallback((targetPath) => {
+    if (!targetPath) return;
+    setFocusedPath(targetPath);
+    const el = rowRefs.current.get(targetPath);
+    if (el && typeof el.focus === 'function') {
+      el.focus();
+    }
+  }, []);
 
   const allFolderPaths = useMemo(() => collectFolderPaths(files || []), [files]);
 
@@ -307,9 +342,104 @@ export function ProjectExplorer({
     const oldPath = renamingItem.path;
     const oldName = renamingItem.name;
     setRenamingItem(null);
+    if (!fromBlur) {
+      setTimeout(() => focusTreePath(oldPath), 0);
+    }
     if (!trimmed || trimmed === oldName) return;
     if (onRenameItem) {
       await onRenameItem(oldPath, trimmed);
+    }
+  };
+
+  const handleTreeItemKeyDown = async (e, item) => {
+    if (renamingItem || inlineCreateType || e.target.tagName === 'INPUT') return;
+    const entry = visibleEntryMap.get(item.path);
+    if (!entry) return;
+    const { index, parentPath, isExpanded } = entry;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = visibleEntries[Math.min(index + 1, visibleEntries.length - 1)];
+      if (next) focusTreePath(next.item.path);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = visibleEntries[Math.max(index - 1, 0)];
+      if (prev) focusTreePath(prev.item.path);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      if (visibleEntries[0]) focusTreePath(visibleEntries[0].item.path);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      const last = visibleEntries[visibleEntries.length - 1];
+      if (last) focusTreePath(last.item.path);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (item.isDirectory) {
+        if (!isExpanded) {
+          toggleFolder(item.path, false);
+        } else {
+          const next = visibleEntries[index + 1];
+          if (next && next.parentPath === item.path) {
+            focusTreePath(next.item.path);
+          }
+        }
+      }
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (item.isDirectory && isExpanded) {
+        toggleFolder(item.path, true);
+      } else if (parentPath) {
+        focusTreePath(parentPath);
+      }
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (item.isDirectory) {
+        toggleFolder(item.path, isExpanded);
+      } else {
+        setSelectedFolderPath(getParentDir(item.path));
+        onOpenFile?.(item.path);
+      }
+    } else if (e.key === 'F2' && workspacePath) {
+      e.preventDefault();
+      handleStartRename(item);
+    } else if (e.key === 'Delete' && workspacePath && onDeleteItem) {
+      e.preventDefault();
+      await onDeleteItem(item.path, item.name, item.isDirectory);
+    } else if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const lower = e.key.toLowerCase();
+      if (lower === 'x') {
+        e.preventDefault();
+        setClipboardItem({
+          mode: 'cut',
+          path: item.path,
+          name: item.name,
+          isDirectory: item.isDirectory
+        });
+      } else if (lower === 'c') {
+        e.preventDefault();
+        setClipboardItem({
+          mode: 'copy',
+          path: item.path,
+          name: item.name,
+          isDirectory: item.isDirectory
+        });
+      } else if (lower === 'v' && workspacePath && clipboardItem) {
+        e.preventDefault();
+        const target = item.isDirectory ? item.path : getParentDir(item.path);
+        const itemToPaste = clipboardItem;
+        const ok = await onPasteItem?.(itemToPaste, target);
+        if (ok && itemToPaste.mode === 'cut') {
+          setClipboardItem(null);
+        }
+      }
+    } else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      setContextMenu({
+        x: Math.min(rect.left + 24, window.innerWidth - 190),
+        y: Math.min(rect.bottom, window.innerHeight - 210),
+        item
+      });
     }
   };
 
@@ -373,6 +503,7 @@ export function ProjectExplorer({
   }, [filteredFiles]);
 
   const updateStickyFolders = useCallback(() => {
+    const STICKY_ROW_H = 24;
     const treeEl = treeRef.current;
     if (!treeEl || treeEl.scrollTop <= 0) {
       setStickyFolders((prev) => (prev.length === 0 ? prev : []));
@@ -384,12 +515,18 @@ export function ProjectExplorer({
     for (const el of folderEls) {
       const depth = Number(el.getAttribute('data-depth') || 0);
       if (depth >= 5) continue;
+      // Ensure contiguous parent chain (never orphan a deeper folder)
+      if (depth > next.length) continue;
       const rect = el.getBoundingClientRect();
       const relTop = rect.top - treeRect.top;
       const relBottom = rect.bottom - treeRect.top;
-      if (relTop < depth * 23 && relBottom > (depth + 1) * 23) {
+      if (relTop < depth * STICKY_ROW_H && relBottom > (depth + 1) * STICKY_ROW_H) {
         const path = el.getAttribute('data-folder-path');
-        if (path) next.push({ path, depth });
+        if (path) {
+          // Replace any previously recorded sibling at this same depth or deeper
+          if (depth < next.length) next.length = depth;
+          next.push({ path, depth });
+        }
       }
     }
     setStickyFolders((prev) => {
@@ -404,6 +541,7 @@ export function ProjectExplorer({
   }, []);
 
   useLayoutEffect(() => {
+    const STICKY_ROW_H = 24;
     const pending = pendingStickyCollapseRef.current;
     const treeEl = treeRef.current;
     if (pending && treeEl) {
@@ -414,7 +552,7 @@ export function ProjectExplorer({
           const treeRect = treeEl.getBoundingClientRect();
           const elRect = el.getBoundingClientRect();
           const folderTopInTree = elRect.top - treeRect.top + treeEl.scrollTop;
-          treeEl.scrollTop = Math.max(0, folderTopInTree - pending.depth * 23);
+          treeEl.scrollTop = Math.max(0, folderTopInTree - pending.depth * STICKY_ROW_H);
           break;
         }
       }
@@ -466,6 +604,7 @@ export function ProjectExplorer({
           ref={inputRef}
           type="text"
           className="explorer-inline-create-input"
+          aria-label={inlineCreateType === 'folder' ? 'New folder name' : 'New file name'}
           value={newItemName}
           placeholder={inlineCreateType === 'folder' ? 'folder_name' : 'new_part.jbeam'}
           onChange={(e) => setNewItemName(e.target.value)}
@@ -489,6 +628,7 @@ export function ProjectExplorer({
         const isExpanded = searchQuery.trim() ? true : expandedFolders[item.path] !== false;
         const folderColor = getFolderColor(item.name);
         const childCount = (item.children || []).length;
+        const isRowFocused = effectiveFocusedPath === item.path;
         return (
           <div
             key={item.path}
@@ -497,8 +637,21 @@ export function ProjectExplorer({
             data-depth={depth}
           >
             <div
+              ref={(el) => {
+                if (el) rowRefs.current.set(item.path, el);
+                else rowRefs.current.delete(item.path);
+              }}
+              role="treeitem"
+              aria-expanded={isExpanded}
+              aria-selected={selectedFolderPath === item.path || isRowFocused}
+              tabIndex={isRowFocused ? 0 : -1}
               className={`explorer-row explorer-folder-row ${selectedFolderPath === item.path ? 'selected-target' : ''}`}
-              onClick={() => toggleFolder(item.path, isExpanded)}
+              onClick={() => {
+                setFocusedPath(item.path);
+                toggleFolder(item.path, isExpanded);
+              }}
+              onFocus={() => setFocusedPath(item.path)}
+              onKeyDown={(e) => handleTreeItemKeyDown(e, item)}
               onContextMenu={(e) => handleRowContextMenu(e, item)}
               data-tooltip={`${item.name} (${childCount} items)`}
             >
@@ -511,6 +664,7 @@ export function ProjectExplorer({
                   ref={renameInputRef}
                   type="text"
                   className="explorer-inline-rename-input"
+                  aria-label={`Rename ${item.name}`}
                   value={renameValue}
                   onClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
@@ -518,17 +672,24 @@ export function ProjectExplorer({
                   onKeyDown={(e) => {
                     e.stopPropagation();
                     if (e.key === 'Enter') handleCommitRename(false);
-                    if (e.key === 'Escape') setRenamingItem(null);
+                    if (e.key === 'Escape') {
+                      setRenamingItem(null);
+                      setTimeout(() => focusTreePath(item.path), 0);
+                    }
                   }}
                   onBlur={() => handleCommitRename(true)}
                 />
               ) : (
-                <span className="item-name">{item.name}</span>
+                <span
+                  className={`item-name ${clipboardItem?.mode === 'cut' && clipboardItem?.path === item.path ? 'is-cut' : ''}`}
+                >
+                  {item.name}
+                </span>
               )}
               <span className="explorer-folder-count">{childCount}</span>
             </div>
             {isExpanded && (
-              <div className="explorer-subfolder">
+              <div className="explorer-subfolder" role="group">
                 {inlineCreateType &&
                   normCmp(createTargetDir) === normCmp(item.path) &&
                   renderInlineCreateBox()}
@@ -544,15 +705,26 @@ export function ProjectExplorer({
           .toLowerCase();
         const isActive =
           activeFilePath && String(activeFilePath).replace(/\\/g, '/').toLowerCase() === normPath;
+        const isRowFocused = effectiveFocusedPath === item.path;
 
         return (
           <div
             key={item.path}
+            ref={(el) => {
+              if (el) rowRefs.current.set(item.path, el);
+              else rowRefs.current.delete(item.path);
+            }}
+            role="treeitem"
+            aria-selected={isActive || isRowFocused}
+            tabIndex={isRowFocused ? 0 : -1}
             className={`explorer-row explorer-file-row ${isActive ? 'active' : ''}`}
             onClick={() => {
+              setFocusedPath(item.path);
               setSelectedFolderPath(getParentDir(item.path));
               onOpenFile(item.path);
             }}
+            onFocus={() => setFocusedPath(item.path)}
+            onKeyDown={(e) => handleTreeItemKeyDown(e, item)}
             onContextMenu={(e) => handleRowContextMenu(e, item)}
             data-tooltip={item.path || item.name}
           >
@@ -562,6 +734,7 @@ export function ProjectExplorer({
                 ref={renameInputRef}
                 type="text"
                 className="explorer-inline-rename-input"
+                aria-label={`Rename ${item.name}`}
                 value={renameValue}
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -569,7 +742,10 @@ export function ProjectExplorer({
                 onKeyDown={(e) => {
                   e.stopPropagation();
                   if (e.key === 'Enter') handleCommitRename(false);
-                  if (e.key === 'Escape') setRenamingItem(null);
+                  if (e.key === 'Escape') {
+                    setRenamingItem(null);
+                    setTimeout(() => focusTreePath(item.path), 0);
+                  }
                 }}
                 onBlur={() => handleCommitRename(true)}
               />
@@ -603,6 +779,7 @@ export function ProjectExplorer({
                 onClick={(e) => handleStartCreateFile(e)}
                 className="action-btn"
                 data-tooltip="New File..."
+                aria-label="New File"
               >
                 <FilePlusIcon size={15} />
               </button>
@@ -611,6 +788,7 @@ export function ProjectExplorer({
                 onClick={(e) => handleStartCreateFolder(e)}
                 className="action-btn"
                 data-tooltip="New Folder..."
+                aria-label="New Folder"
               >
                 <FolderPlusIcon size={15} />
               </button>
@@ -620,6 +798,7 @@ export function ProjectExplorer({
                   onClick={onRefreshWorkspace}
                   className="action-btn"
                   data-tooltip="Refresh Explorer"
+                  aria-label="Refresh Explorer"
                 >
                   <ReloadIcon size={14} />
                 </button>
@@ -631,6 +810,7 @@ export function ProjectExplorer({
                 data-tooltip={
                   areAllCollapsed ? 'Expand All Folders' : 'Collapse Folders in Explorer'
                 }
+                aria-label={areAllCollapsed ? 'Expand All Folders' : 'Collapse Folders in Explorer'}
               >
                 {areAllCollapsed ? <ExpandAllIcon size={15} /> : <CollapseAllIcon size={15} />}
               </button>
@@ -640,6 +820,7 @@ export function ProjectExplorer({
                   onClick={onCloseFolder}
                   className="action-btn close-folder-btn"
                   data-tooltip="Close Workspace Folder"
+                  aria-label="Close Workspace Folder"
                 >
                   <CloseIcon size={13} />
                 </button>
@@ -653,6 +834,7 @@ export function ProjectExplorer({
                   onClick={onNewVehicle}
                   className="action-btn"
                   data-tooltip="New Vehicle Mod Project"
+                  aria-label="New Vehicle Mod Project"
                 >
                   <NewVehicleIcon size={16} />
                 </button>
@@ -662,6 +844,7 @@ export function ProjectExplorer({
                 onClick={onOpenFolderDialog}
                 className="action-btn"
                 data-tooltip="Open Workspace Folder"
+                aria-label="Open Workspace Folder"
               >
                 <FolderIcon size={15} />
               </button>
@@ -670,6 +853,7 @@ export function ProjectExplorer({
                 onClick={onOpenFileDialog}
                 className="action-btn"
                 data-tooltip="Open Individual JBeam File"
+                aria-label="Open Individual JBeam File"
               >
                 <FileIcon size={15} />
               </button>
@@ -685,6 +869,7 @@ export function ProjectExplorer({
             <SearchIcon size={12} className="search-icon-muted" />
             <input
               type="text"
+              aria-label="Filter project files"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter files..."
@@ -716,6 +901,7 @@ export function ProjectExplorer({
               return (
                 <div
                   key={`sticky-${folderPath}`}
+                  aria-hidden="true"
                   className={`explorer-row explorer-folder-row explorer-sticky-row ${selectedFolderPath === item.path ? 'selected-target' : ''}`}
                   style={{ paddingLeft: `${8 + depth * 20}px` }}
                   onClick={() => handleStickyFolderClick(item.path, depth)}
@@ -726,7 +912,7 @@ export function ProjectExplorer({
                     <span
                       key={idx}
                       className="explorer-sticky-guide"
-                      style={{ left: `${11 + idx * 20}px` }}
+                      style={{ left: `${13 + idx * 20}px` }}
                     />
                   ))}
                   <span className="arrow">
@@ -740,7 +926,13 @@ export function ProjectExplorer({
             })}
           </div>
         )}
-        <div className="explorer-tree" ref={treeRef} onScroll={updateStickyFolders}>
+        <div
+          className="explorer-tree"
+          ref={treeRef}
+          onScroll={updateStickyFolders}
+          role="tree"
+          aria-label="Project Files"
+        >
           {inlineCreateType &&
             (!createTargetDir || normCmp(createTargetDir) === normCmp(workspacePath)) &&
             renderInlineCreateBox()}
@@ -758,23 +950,25 @@ export function ProjectExplorer({
                 Open an existing BeamNG mod directory or scaffold a new vehicle project.
               </p>
               <div className="empty-workspace-actions">
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="lg"
+                  icon={<FolderIcon size={14} />}
                   onClick={onOpenFolderDialog}
-                  className="bng-explorer-btn primary"
+                  style={{ width: '100%' }}
                 >
-                  <FolderIcon size={14} />
-                  <span>Open Folder</span>
-                </button>
+                  Open Folder
+                </Button>
                 {onNewVehicle && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    icon={<NewVehicleIcon size={14} />}
                     onClick={onNewVehicle}
-                    className="bng-explorer-btn secondary"
+                    style={{ width: '100%' }}
                   >
-                    <NewVehicleIcon size={14} />
-                    <span>New Vehicle Mod</span>
-                  </button>
+                    New Vehicle Mod
+                  </Button>
                 )}
               </div>
             </div>
@@ -783,182 +977,150 @@ export function ProjectExplorer({
       </div>
 
       {/* Explorer Context Menu */}
-      {contextMenu && (
-        <div
-          className="tab-context-menu explorer-context-menu"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {contextMenu.item.isDirectory ? (
-            <div
-              className="tab-context-item"
-              onClick={() => {
-                const isExpanded = expandedFolders[contextMenu.item.path] !== false;
-                toggleFolder(contextMenu.item.path, isExpanded);
-                setContextMenu(null);
-              }}
-            >
-              <span>
-                {expandedFolders[contextMenu.item.path] !== false
-                  ? 'Collapse Folder'
-                  : 'Expand Folder'}
-              </span>
-            </div>
-          ) : (
-            <div
-              className="tab-context-item"
-              onClick={() => {
-                onOpenFile(contextMenu.item.path);
-                setContextMenu(null);
-              }}
-            >
-              <span>Open</span>
-            </div>
-          )}
-
-          {workspacePath && (
-            <>
-              <div className="tab-context-divider" />
-              <div
-                className="tab-context-item"
-                onClick={() => {
-                  const target = contextMenu.item.isDirectory
-                    ? contextMenu.item.path
-                    : getParentDir(contextMenu.item.path);
-                  setContextMenu(null);
-                  handleStartCreateFile(null, target);
-                }}
-              >
-                <span>New File...</span>
-              </div>
-              <div
-                className="tab-context-item"
-                onClick={() => {
-                  const target = contextMenu.item.isDirectory
-                    ? contextMenu.item.path
-                    : getParentDir(contextMenu.item.path);
-                  setContextMenu(null);
-                  handleStartCreateFolder(null, target);
-                }}
-              >
-                <span>New Folder...</span>
-              </div>
-              <div className="tab-context-divider" />
-              <div
-                className="tab-context-item"
-                onClick={() => {
-                  setClipboardItem({
-                    mode: 'cut',
-                    path: contextMenu.item.path,
-                    name: contextMenu.item.name,
-                    isDirectory: contextMenu.item.isDirectory
-                  });
-                  setContextMenu(null);
-                }}
-              >
-                <span>Cut</span>
-                <span className="tab-context-shortcut">Ctrl+X</span>
-              </div>
-              <div
-                className="tab-context-item"
-                onClick={() => {
-                  setClipboardItem({
-                    mode: 'copy',
-                    path: contextMenu.item.path,
-                    name: contextMenu.item.name,
-                    isDirectory: contextMenu.item.isDirectory
-                  });
-                  setContextMenu(null);
-                }}
-              >
-                <span>Copy</span>
-                <span className="tab-context-shortcut">Ctrl+C</span>
-              </div>
-              <div
-                className={`tab-context-item ${!clipboardItem ? 'disabled' : ''}`}
-                onClick={async () => {
-                  if (!clipboardItem) return;
-                  const target = contextMenu.item.isDirectory
-                    ? contextMenu.item.path
-                    : getParentDir(contextMenu.item.path);
-                  const itemToPaste = clipboardItem;
-                  setContextMenu(null);
-                  const ok = await onPasteItem?.(itemToPaste, target);
-                  if (ok && itemToPaste.mode === 'cut') {
-                    setClipboardItem(null);
-                  }
-                }}
-              >
-                <span>Paste</span>
-                <span className="tab-context-shortcut">Ctrl+V</span>
-              </div>
-            </>
-          )}
-
-          <div className="tab-context-divider" />
-          <div
-            className="tab-context-item"
-            onClick={() => {
-              copyText(contextMenu.item.path);
-              setContextMenu(null);
-            }}
-          >
-            <span>Copy Path</span>
-          </div>
-          {workspacePath && contextMenu.item.path && (
-            <div
-              className="tab-context-item"
-              onClick={() => {
-                const normWs = workspacePath.replace(/\\/g, '/').replace(/\/+$/, '');
-                const normItem = String(contextMenu.item.path).replace(/\\/g, '/');
-                const rel = normItem.toLowerCase().startsWith(normWs.toLowerCase() + '/')
-                  ? normItem.slice(normWs.length + 1)
-                  : contextMenu.item.name;
-                copyText(rel);
-                setContextMenu(null);
-              }}
-            >
-              <span>Copy Relative Path</span>
-            </div>
-          )}
-          <div
-            className="tab-context-item"
-            onClick={() => {
-              copyText(contextMenu.item.name);
-              setContextMenu(null);
-            }}
-          >
-            <span>Copy Name</span>
-          </div>
-          {workspacePath && (
-            <>
-              <div className="tab-context-divider" />
-              <div
-                className="tab-context-item"
-                onClick={() => {
-                  const target = contextMenu.item;
-                  setContextMenu(null);
-                  handleStartRename(target);
-                }}
-              >
-                <span>Rename...</span>
-                <span className="tab-context-shortcut">F2</span>
-              </div>
-              <div
-                className="tab-context-item danger"
-                onClick={async () => {
-                  const target = contextMenu.item;
-                  setContextMenu(null);
-                  await onDeleteItem?.(target.path, target.name, target.isDirectory);
-                }}
-              >
-                <span>Delete</span>
-                <span className="tab-context-shortcut">Del</span>
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      <ContextMenu
+        isOpen={Boolean(contextMenu)}
+        position={contextMenu ? { x: contextMenu.x, y: contextMenu.y } : null}
+        ariaLabel="File Explorer Actions"
+        onClose={() => setContextMenu(null)}
+        items={
+          contextMenu
+            ? [
+                contextMenu.item.isDirectory
+                  ? {
+                      id: 'toggle-folder',
+                      label:
+                        expandedFolders[contextMenu.item.path] !== false
+                          ? 'Collapse Folder'
+                          : 'Expand Folder',
+                      onClick: () => {
+                        const isExpanded = expandedFolders[contextMenu.item.path] !== false;
+                        toggleFolder(contextMenu.item.path, isExpanded);
+                      }
+                    }
+                  : {
+                      id: 'open-file',
+                      label: 'Open',
+                      onClick: () => onOpenFile?.(contextMenu.item.path)
+                    },
+                ...(workspacePath
+                  ? [
+                      { divider: true },
+                      {
+                        id: 'new-file',
+                        label: 'New File...',
+                        onClick: () => {
+                          const target = contextMenu.item.isDirectory
+                            ? contextMenu.item.path
+                            : getParentDir(contextMenu.item.path);
+                          handleStartCreateFile(null, target);
+                        }
+                      },
+                      {
+                        id: 'new-folder',
+                        label: 'New Folder...',
+                        onClick: () => {
+                          const target = contextMenu.item.isDirectory
+                            ? contextMenu.item.path
+                            : getParentDir(contextMenu.item.path);
+                          handleStartCreateFolder(null, target);
+                        }
+                      },
+                      { divider: true },
+                      {
+                        id: 'cut',
+                        label: 'Cut',
+                        shortcut: 'Ctrl+X',
+                        onClick: () =>
+                          setClipboardItem({
+                            mode: 'cut',
+                            path: contextMenu.item.path,
+                            name: contextMenu.item.name,
+                            isDirectory: contextMenu.item.isDirectory
+                          })
+                      },
+                      {
+                        id: 'copy',
+                        label: 'Copy',
+                        shortcut: 'Ctrl+C',
+                        onClick: () =>
+                          setClipboardItem({
+                            mode: 'copy',
+                            path: contextMenu.item.path,
+                            name: contextMenu.item.name,
+                            isDirectory: contextMenu.item.isDirectory
+                          })
+                      },
+                      {
+                        id: 'paste',
+                        label: 'Paste',
+                        shortcut: 'Ctrl+V',
+                        disabled: !clipboardItem,
+                        onClick: async () => {
+                          if (!clipboardItem) return;
+                          const target = contextMenu.item.isDirectory
+                            ? contextMenu.item.path
+                            : getParentDir(contextMenu.item.path);
+                          const itemToPaste = clipboardItem;
+                          const ok = await onPasteItem?.(itemToPaste, target);
+                          if (ok && itemToPaste.mode === 'cut') {
+                            setClipboardItem(null);
+                          }
+                        }
+                      }
+                    ]
+                  : []),
+                { divider: true },
+                {
+                  id: 'copy-path',
+                  label: 'Copy Path',
+                  onClick: () => copyText(contextMenu.item.path)
+                },
+                ...(workspacePath && contextMenu.item.path
+                  ? [
+                      {
+                        id: 'copy-rel-path',
+                        label: 'Copy Relative Path',
+                        onClick: () => {
+                          const normWs = workspacePath.replace(/\\/g, '/').replace(/\/+$/, '');
+                          const normItem = String(contextMenu.item.path).replace(/\\/g, '/');
+                          const rel = normItem.toLowerCase().startsWith(normWs.toLowerCase() + '/')
+                            ? normItem.slice(normWs.length + 1)
+                            : contextMenu.item.name;
+                          copyText(rel);
+                        }
+                      }
+                    ]
+                  : []),
+                {
+                  id: 'copy-name',
+                  label: 'Copy Name',
+                  onClick: () => copyText(contextMenu.item.name)
+                },
+                ...(workspacePath
+                  ? [
+                      { divider: true },
+                      {
+                        id: 'rename',
+                        label: 'Rename...',
+                        shortcut: 'F2',
+                        onClick: () => handleStartRename(contextMenu.item)
+                      },
+                      {
+                        id: 'delete',
+                        label: 'Delete',
+                        shortcut: 'Del',
+                        danger: true,
+                        onClick: async () => {
+                          const target = contextMenu.item;
+                          await onDeleteItem?.(target.path, target.name, target.isDirectory);
+                        }
+                      }
+                    ]
+                  : [])
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

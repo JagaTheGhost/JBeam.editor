@@ -29,6 +29,7 @@ export function SlotTreeNode({
   onHoverAssemblyPart,
   onSelectAssemblyPartIn3D,
   selectedPartIn3D = null,
+  inSelectedSubtree = false,
   includeCommonInDropdowns = false,
   commonPartsBySlotType = {},
   searchFilter = '',
@@ -58,6 +59,7 @@ export function SlotTreeNode({
   } = slotItem;
 
   const isSelectedIn3D = Boolean(selectedPartIn3D && child?.partName === selectedPartIn3D);
+  const subtreeActive = isSelectedIn3D || inSelectedSubtree;
 
   useEffect(() => {
     if (isSelectedIn3D && rowRef.current) {
@@ -133,14 +135,19 @@ export function SlotTreeNode({
 
   return (
     <div
+      role="treeitem"
+      aria-expanded={hasChildren ? isExpanded : undefined}
+      aria-selected={isSelectedIn3D}
       className={`assembly-slot-node ${hasChildren && isExpanded ? 'is-expanded' : ''}`}
       data-slot-key={sSlotName}
       data-depth={depth}
-      style={{ paddingLeft: `${Math.min(depth * 10, 50)}px` }}
     >
       <div
         ref={rowRef}
-        className={`assembly-slot-row ${child ? 'has-part' : 'empty-slot'} ${isDiffFromCompare ? 'is-diff' : ''} ${isSelectedIn3D ? 'is-selected-3d' : ''}`}
+        className={`assembly-slot-row ${child ? 'has-part' : 'empty-slot'} ${isDiffFromCompare ? 'is-diff' : ''} ${isSelectedIn3D ? 'is-selected-3d' : ''} ${!isSelectedIn3D && inSelectedSubtree ? 'is-in-subtree' : ''}`}
+        onClick={() => {
+          if (child?.partName) onSelectAssemblyPartIn3D?.(child.partName);
+        }}
         onMouseEnter={() => {
           if (child?.partName) onHoverAssemblyPart?.(child.partName);
         }}
@@ -154,150 +161,126 @@ export function SlotTreeNode({
           onSlotContextMenu?.(e, slotItem);
         }}
       >
-        {/* Expand/Collapse Arrow */}
-        <span className="slot-expand-arrow" onClick={() => setIsExpanded((prev) => !prev)}>
-          {hasChildren ? (
-            isExpanded ? (
-              <ChevronDownIcon size={12} />
-            ) : (
-              <ChevronRightIcon size={12} />
-            )
-          ) : (
-            <span className="dot">•</span>
-          )}
-        </span>
+        {/* Left Column: Indented Slot Label */}
+        <div
+          className="assembly-slot-col"
+          style={{ paddingLeft: `${Math.min(depth * 14, 84)}px` }}
+          title={`${cleanLocalizationString(sDesc) || sSlotName} [${sSlotName}]${coreSlot ? ' • CORE' : ''}${isMissingPart ? ' • External/Missing' : ''}`}
+        >
 
-        {/* Visibility Eye Toggle */}
-        {child ? (
           <button
-            onClick={() => onToggleVisibility(child.partName)}
-            className={`slot-vis-btn ${isVisible ? 'active' : 'hidden'}`}
-            title={isVisible ? `Hide ${child.partName} in 3D` : `Show ${child.partName} in 3D`}
+            type="button"
+            className="slot-expand-arrow"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (hasChildren) setIsExpanded((prev) => !prev);
+            }}
+            aria-label={hasChildren ? (isExpanded ? 'Collapse slot' : 'Expand slot') : undefined}
+            tabIndex={hasChildren ? 0 : -1}
           >
-            {isVisible ? <EyeIcon size={13} /> : <EyeOffIcon size={13} />}
+            {hasChildren ? (
+              isExpanded ? (
+                <ChevronDownIcon size={12} />
+              ) : (
+                <ChevronRightIcon size={12} />
+              )
+            ) : (
+              <span className="slot-leaf-dot" aria-hidden="true" />
+            )}
           </button>
-        ) : (
-          <span className="slot-vis-spacer" />
-        )}
 
-        {/* Part Color Badge */}
-        {child && (
-          <span
-            className="part-color-badge"
-            style={{ backgroundColor: child.color, cursor: 'pointer' }}
-            onClick={() => onSelectAssemblyPartIn3D?.(child.partName)}
-            title={`Click to select ${child.partName} in 3D`}
-          />
-        )}
-
-        {/* Slot Info & Dropdown */}
-        <div className="slot-details">
-          <div
-            className="slot-title-row"
-            title={`${sDesc} [${sSlotName}] (Click name to select in 3D; right-click for cross-tab copy)`}
-          >
+          {child && (
             <span
-              className="slot-name"
-              style={child ? { cursor: 'pointer' } : undefined}
-              onClick={() => {
-                if (child?.partName) onSelectAssemblyPartIn3D?.(child.partName);
-              }}
-            >
-              {cleanLocalizationString(sDesc) || sSlotName}
-            </span>
-            <span
-              className={`slot-id ${parentFilePath && sSlotName !== 'root' ? 'clickable-slot-id' : ''}`}
-              onClick={() => {
-                if (parentFilePath && sSlotName !== 'root') {
-                  onJumpToSlotDeclaration?.(parentFilePath, sSlotName);
-                }
-              }}
-              title={
-                parentFilePath && sSlotName !== 'root'
-                  ? `Jump to "${sSlotName}" declaration in parent JBeam`
-                  : sSlotName
-              }
-            >
-              [{sSlotName}]
-            </span>
-            {coreSlot && (
-              <span className="slot-tag-core" title="Core slot required by vehicle">
-                CORE
-              </span>
-            )}
-            {!isNone && sChosenPart && partsMap[sChosenPart]?.isCommonPart && (
-              <span
-                className="slot-tag-common"
-                title="Loaded on-demand from BeamNG vehicles/common"
-              >
-                COMMON
-              </span>
-            )}
-            {(slotItem.slotOptions?.nodeOffset || slotItem.slotOptions?.nodeMove) && (
-              <span
-                className="slot-tag-offset"
-                style={parentFilePath ? { cursor: 'pointer' } : undefined}
-                onClick={() => {
-                  if (parentFilePath && sSlotName !== 'root') {
-                    onJumpToSlotDeclaration?.(parentFilePath, sSlotName);
-                  }
-                }}
-                title={`Slot spatial transform: ${JSON.stringify(slotItem.slotOptions.nodeOffset || slotItem.slotOptions.nodeMove)} (Click to jump to declaration)`}
-              >
-                OFFSET
-              </span>
-            )}
-            {isMissingPart && (
-              <span
-                className="slot-tag-missing"
-                title={`Part "${sChosenPart}" not found in workspace (may be in vehicles/common)`}
-              >
-                <WarningIcon size={10} /> External
-              </span>
-            )}
-            {isDiffFromCompare && (
-              <span
-                className="slot-tag-diff"
-                title={`Differs from compared config (${compareSelections[sSlotName] || 'none'})`}
-              >
-                DIFF
-              </span>
-            )}
-          </div>
-
-          <div className="slot-selector-row">
-            <CustomSelect
-              value={isNone ? 'none' : sChosenPart || ''}
-              options={[
-                { value: 'none', label: '-- Empty / None --' },
-                ...uniqueAvailableParts.map((sPartId) => ({
-                  value: sPartId,
-                  label: commonPartSet.has(sPartId) ? `${sPartId} (Common)` : sPartId
-                }))
-              ]}
-              onChange={(val) => onSelectPartForSlot(slotName, val)}
-              className="slot-part-custom-select"
-              compact={true}
-              placeholder="-- Empty / None --"
-              title={isNone ? 'Empty / None' : sChosenPart}
+              className="part-color-badge"
+              style={{ backgroundColor: child.color }}
+              title={child.partName}
             />
+          )}
 
-            {child?.filePath && (
-              <button
-                onClick={() => onOpenPartInEditor(child.filePath, child.partName)}
-                className="slot-edit-btn"
-                title={`Open ${child.partName} in Code Editor`}
-              >
-                <EditIcon size={12} />
-              </button>
-            )}
-          </div>
+          <span
+            className="slot-name"
+            onDoubleClick={(e) => {
+              if (parentFilePath && sSlotName !== 'root') {
+                e.stopPropagation();
+                onJumpToSlotDeclaration?.(parentFilePath, sSlotName);
+              }
+            }}
+          >
+            {cleanLocalizationString(sDesc) || sSlotName}
+          </span>
+
+          {isMissingPart && (
+            <span
+              className="slot-tag-missing"
+              title={`Part "${sChosenPart}" not found in workspace (may be in vehicles/common)`}
+            >
+              <WarningIcon size={10} />
+            </span>
+          )}
+          {isDiffFromCompare && (
+            <span
+              className="slot-tag-diff"
+              title={`Differs from compared config (${compareSelections[sSlotName] || 'none'})`}
+            >
+              DIFF
+            </span>
+          )}
+        </div>
+
+        {/* Right Column: Fixed-Alignment Part Selector + Eye + Edit */}
+        <div className="assembly-part-col" onClick={(e) => e.stopPropagation()}>
+          <CustomSelect
+            value={isNone ? 'none' : sChosenPart || ''}
+            options={[
+              { value: 'none', label: '-- Empty --' },
+              ...uniqueAvailableParts.map((sPartId) => ({
+                value: sPartId,
+                label: commonPartSet.has(sPartId) ? `${sPartId} (Common)` : sPartId
+              }))
+            ]}
+            onChange={(val) => onSelectPartForSlot(slotName, val)}
+            className="slot-part-custom-select"
+            compact={true}
+            placeholder="-- Empty --"
+            title={isNone ? 'Empty / None' : sChosenPart}
+          />
+
+          {child ? (
+            <button
+              type="button"
+              onClick={() => onToggleVisibility(child.partName)}
+              className={`slot-vis-btn ${isVisible ? 'active' : 'hidden'}`}
+              title={isVisible ? `Hide ${child.partName} in 3D` : `Show ${child.partName} in 3D`}
+              aria-label={isVisible ? `Hide ${child.partName} in 3D` : `Show ${child.partName} in 3D`}
+              aria-pressed={isVisible}
+            >
+              {isVisible ? <EyeIcon size={13} /> : <EyeOffIcon size={13} />}
+            </button>
+          ) : (
+            <span className="slot-vis-spacer" />
+          )}
+
+          {child?.filePath ? (
+            <button
+              type="button"
+              onClick={() => onOpenPartInEditor(child.filePath, child.partName)}
+              className="slot-edit-btn"
+              title={`Open ${child.partName} in Code Editor`}
+            >
+              <EditIcon size={12} />
+            </button>
+          ) : (
+            <span className="slot-edit-spacer" />
+          )}
         </div>
       </div>
 
       {/* Render Nested Children if chosen part has its own slots */}
       {hasChildren && isExpanded && (
-        <div className="assembly-children">
+        <div
+          className={`assembly-children ${subtreeActive ? 'is-subtree-active' : ''}`}
+          style={{ '--tree-guide-x': `${Math.min(depth, 6) * 14 + 11}px` }}
+        >
           {child.slots.map((subSlot) => (
             <SlotTreeNode
               key={safeFormatStr(subSlot.slotName, Math.random().toString())}
@@ -314,6 +297,7 @@ export function SlotTreeNode({
               onHoverAssemblyPart={onHoverAssemblyPart}
               onSelectAssemblyPartIn3D={onSelectAssemblyPartIn3D}
               selectedPartIn3D={selectedPartIn3D}
+              inSelectedSubtree={subtreeActive}
               includeCommonInDropdowns={includeCommonInDropdowns}
               commonPartsBySlotType={commonPartsBySlotType}
               searchFilter={searchFilter}

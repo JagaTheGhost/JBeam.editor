@@ -2,7 +2,9 @@
 
 Thank you for your interest in contributing to **JBeam.editor**! Whether you are fixing a bug, improving documentation, adding BeamNG `.jbeam` diagnostics, or building new 3D viewport tools, your contributions are welcome.
 
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
+By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md) and [Contributor Guidelines](docs/legal/CONTRIBUTOR_GUIDELINES.md).
+
+> **Licensing Note:** Contributors retain copyright over their contributions and submit them under the repository's [MIT License](LICENSE). Do not submit private keys, credentials, or proprietary assets without permission. For contribution enquiries, contact [jbeameditor.contact@gmail.com](mailto:jbeameditor.contact@gmail.com).
 
 ---
 

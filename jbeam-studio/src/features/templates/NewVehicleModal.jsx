@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { CloseIcon, FolderIcon, CubeIcon } from '../../components/Icons.jsx';
+import { FolderIcon, CubeIcon } from '../../components/Icons.jsx';
+import { Button, Input, Modal, ValidationBanner } from '../../components/ui/index.js';
 import {
   VEHICLE_ARCHETYPES,
   sanitizeVehicleId,
   generateVehicleModFiles
 } from './vehicleTemplateGenerator.js';
+import './newVehicleModal.css';
 
 const DRIVETRAIN_OPTIONS = [
   { id: 'rwd', label: 'RWD', title: 'Rear-Wheel Drive' },
@@ -154,221 +156,237 @@ export function NewVehicleModal({ isOpen, onClose, currentWorkspacePath, onVehic
       : cleanIdPreview;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-container vehicle-wizard-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div className="modal-title-row">
-            <CubeIcon size={17} className="modal-icon" />
-            <h3 className="modal-title">New Vehicle Mod Project</h3>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="New Vehicle Mod Project"
+      icon={<CubeIcon size={17} className="modal-icon" />}
+      size="lg"
+      className="new-vehicle-modal"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="new-vehicle-form"
+            variant="primary"
+            size="lg"
+            loading={isSubmitting}
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? 'Creating Project...' : 'Create Vehicle Project'}
+          </Button>
+        </>
+      }
+    >
+      <form id="new-vehicle-form" onSubmit={handleSubmit} className="wizard-form">
+        {errorMsg && <ValidationBanner severity="error">{errorMsg}</ValidationBanner>}
+
+        {/* Section 1: Vehicle Identity */}
+        <div className="wizard-section">
+          <div className="wizard-section-label">IDENTITY</div>
+          <div className="wizard-specs-grid">
+            <div className="wizard-form-group">
+              <label htmlFor="nv-display-name">Display Name</label>
+              <Input
+                id="nv-display-name"
+                type="text"
+                size="sm"
+                required
+                value={vehicleName}
+                onChange={handleNameChange}
+                placeholder="e.g., Apex GT"
+              />
+            </div>
+
+            <div className="wizard-form-group">
+              <label htmlFor="nv-vehicle-id">Vehicle ID</label>
+              <Input
+                id="nv-vehicle-id"
+                type="text"
+                size="sm"
+                mono
+                required
+                value={vehicleId}
+                onChange={handleIdChange}
+                placeholder="e.g., apex_gt"
+              />
+            </div>
+
+            <div className="wizard-form-group">
+              <label htmlFor="nv-author">Author</label>
+              <Input
+                id="nv-author"
+                type="text"
+                size="sm"
+                value={author}
+                onChange={(e) => setAuthor(e.target.value)}
+                placeholder="BeamModder"
+              />
+            </div>
           </div>
-          <button type="button" className="modal-close-btn" onClick={onClose} title="Close">
-            <CloseIcon size={16} />
-          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="wizard-form">
-          <div className="modal-body">
-            {errorMsg && <div className="wizard-error-banner">{errorMsg}</div>}
-
-            {/* Section 1: Vehicle Identity */}
-            <div className="wizard-section">
-              <div className="wizard-section-label">IDENTITY</div>
-              <div className="wizard-specs-grid">
-                <div className="wizard-form-group">
-                  <label>Display Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={vehicleName}
-                    onChange={handleNameChange}
-                    placeholder="e.g., Apex GT"
-                    className="wizard-input"
-                  />
-                </div>
-
-                <div className="wizard-form-group">
-                  <label>Vehicle ID</label>
-                  <input
-                    type="text"
-                    required
-                    value={vehicleId}
-                    onChange={handleIdChange}
-                    placeholder="e.g., apex_gt"
-                    className="wizard-input wizard-mono"
-                  />
-                </div>
-
-                <div className="wizard-form-group">
-                  <label>Author</label>
-                  <input
-                    type="text"
-                    value={author}
-                    onChange={(e) => setAuthor(e.target.value)}
-                    placeholder="BeamModder"
-                    className="wizard-input"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Section 2: Archetype Preset */}
-            <div className="wizard-section">
-              <div className="wizard-section-label">ARCHETYPE PRESET</div>
-              <div className="archetype-selector archetype-grid">
-                {Object.values(VEHICLE_ARCHETYPES).map((preset) => {
-                  const selected = archetype === preset.id;
-                  const badgeText =
-                    preset.id === 'prop'
-                      ? 'Static / Rigid'
-                      : preset.id === 'none'
-                        ? 'Empty'
-                        : `${preset.wheelbase.toFixed(2)}m · ${preset.drivetrain.toUpperCase()}`;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => handleArchetypeChange(preset.id)}
-                      className={`wizard-preset-card ${selected ? 'selected' : ''}`}
-                    >
-                      <div className="wizard-preset-top">
-                        <span className="wizard-preset-title">
-                          <span className={`wizard-preset-dot ${selected ? 'active' : ''}`} />
-                          {preset.label}
-                        </span>
-                        <span className="wizard-preset-badge">{badgeText}</span>
-                      </div>
-                      <span className="wizard-preset-desc">{preset.description}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Section 3: Chassis Specs & Output Options */}
-            <div className="wizard-section">
-              <div className="wizard-section-label">
-                {isMinimal ? 'PROJECT OPTIONS' : 'CHASSIS SPECS & OPTIONS'}
-              </div>
-
-              {!isMinimal && (
-                <div className="wizard-specs-grid">
-                  <div className="wizard-form-group">
-                    <label>Drivetrain</label>
-                    <div className="wizard-segmented" role="group" aria-label="Drivetrain">
-                      {DRIVETRAIN_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          title={opt.title}
-                          onClick={() => setDrivetrain(opt.id)}
-                          className={`wizard-seg-btn ${drivetrain === opt.id ? 'active' : ''}`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="wizard-form-group">
-                    <label>Wheelbase (m)</label>
-                    <input
-                      type="number"
-                      step="0.05"
-                      min="1.2"
-                      max="5.5"
-                      value={wheelbase}
-                      onChange={(e) => setWheelbase(e.target.value)}
-                      className="wizard-input wizard-mono"
-                    />
-                  </div>
-
-                  <div className="wizard-form-group">
-                    <label>Track Width (m)</label>
-                    <input
-                      type="number"
-                      step="0.02"
-                      min="0.9"
-                      max="2.5"
-                      value={trackWidth}
-                      onChange={(e) => setTrackWidth(e.target.value)}
-                      className="wizard-input wizard-mono"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="wizard-toggles-grid">
+        {/* Section 2: Archetype Preset */}
+        <div className="wizard-section">
+          <div className="wizard-section-label">ARCHETYPE PRESET</div>
+          <div className="archetype-selector archetype-grid" role="group" aria-label="Vehicle archetype preset">
+            {Object.values(VEHICLE_ARCHETYPES).map((preset) => {
+              const selected = archetype === preset.id;
+              const badgeText =
+                preset.id === 'prop'
+                  ? 'Static / Rigid'
+                  : preset.id === 'none'
+                    ? 'Empty'
+                    : `${preset.wheelbase.toFixed(2)}m · ${preset.drivetrain.toUpperCase()}`;
+              return (
                 <button
+                  key={preset.id}
                   type="button"
-                  onClick={() => setUseModFolderLayout((v) => !v)}
-                  className={`wizard-toggle-chip ${useModFolderLayout ? 'active' : ''}`}
+                  aria-pressed={selected}
+                  onClick={() => handleArchetypeChange(preset.id)}
+                  className={`wizard-preset-card ${selected ? 'selected' : ''}`}
                 >
-                  <span className="wizard-toggle-switch" />
-                  <span>
-                    Mod Folder Layout (<code>vehicles/{cleanIdPreview}/</code>)
-                  </span>
+                  <div className="wizard-preset-top">
+                    <span className="wizard-preset-title">
+                      <span className={`wizard-preset-dot ${selected ? 'active' : ''}`} />
+                      {preset.label}
+                    </span>
+                    <span className="wizard-preset-badge">{badgeText}</span>
+                  </div>
+                  <span className="wizard-preset-desc">{preset.description}</span>
                 </button>
+              );
+            })}
+          </div>
+        </div>
 
-                <button
-                  type="button"
-                  onClick={() => setIncludeStarterDae((v) => !v)}
-                  className={`wizard-toggle-chip ${includeStarterDae ? 'active' : ''}`}
-                >
-                  <span className="wizard-toggle-switch" />
-                  <span>
-                    Starter 3D Mesh (<code>{cleanIdPreview}.dae</code>)
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* Section 4: Destination */}
-            <div className="wizard-section">
-              <div className="wizard-section-label">DESTINATION</div>
-              <div className="folder-picker-row">
-                <input
-                  type="text"
-                  readOnly
-                  value={destinationPreview}
-                  className="wizard-input folder-path-input"
-                />
-                <button
-                  type="button"
-                  onClick={handleSelectFolder}
-                  className="folder-picker-btn"
-                  title="Browse Destination Folder"
-                >
-                  <FolderIcon size={14} />
-                  <span>Browse...</span>
-                </button>
-              </div>
-
-              <div className="wizard-output-pills">
-                <span className="wizard-out-pill">{isMinimal ? '1× .jbeam' : '6× .jbeam'}</span>
-                {includeStarterDae && <span className="wizard-out-pill">1× .dae</span>}
-                <span className="wizard-out-pill">{isMinimal ? '1× .pc (v2)' : '2× .pc (v2)'}</span>
-                <span className="wizard-out-pill">info.json</span>
-                {!isMinimal && <span className="wizard-out-pill">slots2 + $vars</span>}
-              </div>
-            </div>
+        {/* Section 3: Chassis Specs & Output Options */}
+        <div className="wizard-section">
+          <div className="wizard-section-label">
+            {isMinimal ? 'PROJECT OPTIONS' : 'CHASSIS SPECS & OPTIONS'}
           </div>
 
-          <div className="modal-footer">
+          {!isMinimal && (
+            <div className="wizard-specs-grid">
+              <div className="wizard-form-group">
+                <label>Drivetrain</label>
+                <div className="wizard-segmented" role="group" aria-label="Drivetrain">
+                  {DRIVETRAIN_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={drivetrain === opt.id}
+                      title={opt.title}
+                      onClick={() => setDrivetrain(opt.id)}
+                      className={`wizard-seg-btn ${drivetrain === opt.id ? 'active' : ''}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="wizard-form-group">
+                <label htmlFor="nv-wheelbase">Wheelbase (m)</label>
+                <Input
+                  id="nv-wheelbase"
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.05"
+                  min="1.2"
+                  max="5.5"
+                  value={wheelbase}
+                  onChange={(e) => setWheelbase(e.target.value)}
+                />
+              </div>
+
+              <div className="wizard-form-group">
+                <label htmlFor="nv-track-width">Track Width (m)</label>
+                <Input
+                  id="nv-track-width"
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.02"
+                  min="0.9"
+                  max="2.5"
+                  value={trackWidth}
+                  onChange={(e) => setTrackWidth(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="wizard-toggles-grid">
             <button
               type="button"
-              className="modal-btn secondary"
-              onClick={onClose}
-              disabled={isSubmitting}
+              aria-pressed={useModFolderLayout}
+              onClick={() => setUseModFolderLayout((v) => !v)}
+              className={`wizard-toggle-chip ${useModFolderLayout ? 'active' : ''}`}
             >
-              Cancel
+              <span className="wizard-toggle-switch" />
+              <span>
+                Mod Folder Layout (<code>vehicles/{cleanIdPreview}/</code>)
+              </span>
             </button>
-            <button type="submit" className="modal-btn primary" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating Project...' : 'Create Vehicle Project'}
+
+            <button
+              type="button"
+              aria-pressed={includeStarterDae}
+              onClick={() => setIncludeStarterDae((v) => !v)}
+              className={`wizard-toggle-chip ${includeStarterDae ? 'active' : ''}`}
+            >
+              <span className="wizard-toggle-switch" />
+              <span>
+                Starter 3D Mesh (<code>{cleanIdPreview}.dae</code>)
+              </span>
             </button>
           </div>
-        </form>
-      </div>
-    </div>
+        </div>
+
+        {/* Section 4: Destination */}
+        <div className="wizard-section">
+          <div className="wizard-section-label">DESTINATION</div>
+          <div className="folder-picker-row">
+            <Input
+              type="text"
+              size="sm"
+              mono
+              readOnly
+              value={destinationPreview}
+              aria-label="Destination folder preview"
+            />
+            <button
+              type="button"
+              onClick={handleSelectFolder}
+              className="folder-picker-btn"
+              title="Browse Destination Folder"
+            >
+              <FolderIcon size={14} />
+              <span>Browse...</span>
+            </button>
+          </div>
+
+          <div className="wizard-output-pills">
+            <span className="wizard-out-pill">{isMinimal ? '1× .jbeam' : '6× .jbeam'}</span>
+            {includeStarterDae && <span className="wizard-out-pill">1× .dae</span>}
+            <span className="wizard-out-pill">{isMinimal ? '1× .pc (v2)' : '2× .pc (v2)'}</span>
+            <span className="wizard-out-pill">info.json</span>
+            {!isMinimal && <span className="wizard-out-pill">slots2 + $vars</span>}
+          </div>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

@@ -1,7 +1,8 @@
 import React from 'react';
 import CustomSelect from '../../../components/CustomSelect.jsx';
 import NumberStepper from '../../../components/NumberStepper.jsx';
-import { SubdivideIcon, WarningIcon, CheckIcon } from '../../../components/Icons.jsx';
+import { SubdivideIcon, WarningIcon, CheckIcon, CloseIcon } from '../../../components/Icons.jsx';
+import { Button } from '../../../components/ui/index.js';
 import { normalizeBeamType } from '../../../domain/jbeam/elementUtils.js';
 import { normalizeGroupList, getCrashGroupColor } from '../../jbeam/crashZonesParser.js';
 import { BEAM_PRESETS, formatNtoMetric } from '../inspectorUtils.js';
@@ -30,7 +31,9 @@ export function BeamInspector({
   customSubdivideNodeName,
   setCustomSubdivideNodeName,
   symmetryEnabled,
-  onToggleSymmetry
+  onToggleSymmetry,
+  onDeleteSelected = null,
+  readOnly = false
 }) {
   const beam = inspectedBeam;
   const partName = inspectedPartName || beam.__partName;
@@ -115,10 +118,14 @@ export function BeamInspector({
     isFinite(numStrength) &&
     numDeform > numStrength;
 
-  const isFLTMax = rawStrength === 'FLT_MAX' || rawStrength === '"FLT_MAX"';
+  const isFLTMax =
+    rawStrength === Infinity ||
+    rawStrength === 'Infinity' ||
+    rawStrength === 'FLT_MAX' ||
+    rawStrength === '"FLT_MAX"';
 
   const commitBeamProp = (propKey, rawVal) => {
-    if (!onUpdateBeamProperties || !inspectedBeam) return;
+    if (readOnly || !onUpdateBeamProperties || !inspectedBeam) return;
     let parsed = rawVal;
     if (propKey === 'beamStrength') {
       if (rawVal === 'FLT_MAX' || rawVal === '"FLT_MAX"') {
@@ -135,6 +142,7 @@ export function BeamInspector({
   };
 
   const handleToggleFLTMax = () => {
+    if (readOnly) return;
     if (isFLTMax) {
       const newStrength =
         !isNaN(numDeform) && numDeform > 0 ? Math.max(100000, numDeform * 3) : 250000;
@@ -202,10 +210,11 @@ export function BeamInspector({
               { value: '|LBEAM', label: '|LBEAM (Longitudinal)' }
             ]}
             onChange={(val) => {
-              if (onChangeBeamType) {
+              if (!readOnly && onChangeBeamType) {
                 onChangeBeamType(partName, beam['id1:'], beam['id2:'], val);
               }
             }}
+            disabled={readOnly}
             compact={true}
             searchable={false}
             className="inspector-custom-select"
@@ -345,7 +354,9 @@ export function BeamInspector({
               key={p.name}
               type="button"
               className="preset-chip-btn"
+              disabled={readOnly}
               onClick={() => {
+                if (readOnly) return;
                 if (onUpdateBeamProperties) {
                   onUpdateBeamProperties(partName, beam['id1:'], beam['id2:'], p.properties);
                 }
@@ -390,6 +401,7 @@ export function BeamInspector({
               className="inspector-prop-input"
               value={beamPropsInput.beamSpring}
               placeholder="1501000"
+              disabled={readOnly}
               onChange={(e) =>
                 setBeamPropsInput((prev) => ({ ...prev, beamSpring: e.target.value }))
               }
@@ -415,6 +427,7 @@ export function BeamInspector({
               className="inspector-prop-input"
               value={beamPropsInput.beamDamp}
               placeholder="120"
+              disabled={readOnly}
               onChange={(e) => setBeamPropsInput((prev) => ({ ...prev, beamDamp: e.target.value }))}
               onBlur={() => commitBeamProp('beamDamp', beamPropsInput.beamDamp)}
               onKeyDown={(e) =>
@@ -436,6 +449,7 @@ export function BeamInspector({
               className="inspector-prop-input"
               value={beamPropsInput.beamDeform}
               placeholder="35000"
+              disabled={readOnly}
               onChange={(e) =>
                 setBeamPropsInput((prev) => ({ ...prev, beamDeform: e.target.value }))
               }
@@ -460,6 +474,7 @@ export function BeamInspector({
               <button
                 type="button"
                 className="fltmax-toggle-btn active"
+                disabled={readOnly}
                 onClick={handleToggleFLTMax}
                 title="Beam is unbreakable (FLT_MAX). Click to make breakable."
               >
@@ -472,6 +487,7 @@ export function BeamInspector({
                   className="inspector-prop-input"
                   value={beamPropsInput.beamStrength}
                   placeholder="250000"
+                  disabled={readOnly}
                   onChange={(e) =>
                     setBeamPropsInput((prev) => ({ ...prev, beamStrength: e.target.value }))
                   }
@@ -484,6 +500,7 @@ export function BeamInspector({
                 <button
                   type="button"
                   className="fltmax-toggle-btn"
+                  disabled={readOnly}
                   onClick={handleToggleFLTMax}
                   title="Set beam to unbreakable (FLT_MAX)"
                 >
@@ -508,6 +525,7 @@ export function BeamInspector({
               className="inspector-prop-input"
               value={beamPropsInput.beamPrecompression}
               placeholder="1.0"
+              disabled={readOnly}
               onChange={(e) =>
                 setBeamPropsInput((prev) => ({ ...prev, beamPrecompression: e.target.value }))
               }
@@ -524,20 +542,8 @@ export function BeamInspector({
 
         {/* Other Attributes */}
         {otherBeamProps.length > 0 && (
-          <div
-            style={{ marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 6 }}
-          >
-            <div
-              style={{
-                fontSize: 9.5,
-                color: 'var(--text-muted)',
-                marginBottom: 4,
-                textTransform: 'uppercase',
-                letterSpacing: 0.5
-              }}
-            >
-              Other Attributes
-            </div>
+          <div className="inspector-sub-divider">
+            <div className="inspector-sub-label">Other Attributes</div>
             {otherBeamProps.map((k) => (
               <div key={k} className="prop-row">
                 <span className="prop-label">{k}</span>
@@ -548,27 +554,12 @@ export function BeamInspector({
         )}
 
         {/* Crash & Detachment Zones Section */}
-        <div style={{ marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 8 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: 6
-            }}
-          >
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                color: 'var(--text-muted)',
-                textTransform: 'uppercase',
-                letterSpacing: 0.5
-              }}
-            >
-              Crash & Detachment Zones
+        <div className="inspector-sub-divider">
+          <div className="inspector-section-title inspector-section-title--row" style={{ marginBottom: 6 }}>
+            <span className="inspector-sub-label" style={{ marginBottom: 0 }}>
+              Crash &amp; Detachment Zones
             </span>
-            <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>
+            <span className="inspector-empty-inline" style={{ padding: 0, fontStyle: 'normal' }}>
               {breakGroups.length + deformGroups.length > 0
                 ? `${breakGroups.length + deformGroups.length} Active`
                 : 'Ungrouped'}
@@ -576,35 +567,17 @@ export function BeamInspector({
           </div>
 
           {breakGroups.length > 0 && (
-            <div style={{ marginBottom: 6 }}>
-              <div style={{ fontSize: 9.5, color: '#fda4af', marginBottom: 3, fontWeight: 600 }}>
+            <div className="inspector-crash-group">
+              <div className="inspector-crash-title inspector-crash-title--break">
                 Break Group (Detachment Latch)
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              <div className="inspector-crash-chips">
                 {breakGroups.map((bg) => (
                   <span
                     key={bg}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      fontSize: 10,
-                      fontWeight: 600,
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background: 'rgba(244,63,94,0.15)',
-                      border: `1px solid ${getCrashGroupColor(bg)}`,
-                      color: '#f8fafc'
-                    }}
+                    className="inspector-crash-chip inspector-crash-chip--break"
+                    style={{ borderColor: getCrashGroupColor(bg) }}
                   >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        backgroundColor: getCrashGroupColor(bg)
-                      }}
-                    />
                     {bg}
                   </span>
                 ))}
@@ -613,35 +586,17 @@ export function BeamInspector({
           )}
 
           {deformGroups.length > 0 && (
-            <div style={{ marginBottom: 6 }}>
-              <div style={{ fontSize: 9.5, color: '#7dd3fc', marginBottom: 3, fontWeight: 600 }}>
+            <div className="inspector-crash-group">
+              <div className="inspector-crash-title inspector-crash-title--deform">
                 Deform Group (Mesh Crush / Shatter)
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              <div className="inspector-crash-chips">
                 {deformGroups.map((dg) => (
                   <span
                     key={dg}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      fontSize: 10,
-                      fontWeight: 600,
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background: 'rgba(14,165,233,0.15)',
-                      border: `1px solid ${getCrashGroupColor(dg)}`,
-                      color: '#f8fafc'
-                    }}
+                    className="inspector-crash-chip inspector-crash-chip--deform"
+                    style={{ borderColor: getCrashGroupColor(dg) }}
                   >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        backgroundColor: getCrashGroupColor(dg)
-                      }}
-                    />
                     {dg}
                   </span>
                 ))}
@@ -650,7 +605,7 @@ export function BeamInspector({
           )}
 
           {breakGroups.length === 0 && deformGroups.length === 0 && (
-            <div style={{ fontSize: 10, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+            <div className="inspector-empty-inline">
               Standard structural member (no break or deform group triggers).
             </div>
           )}
@@ -658,7 +613,10 @@ export function BeamInspector({
       </div>
 
       {beam.__meta?.range && (
-        <button
+        <Button
+          variant="secondary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(beam.__meta.range[0] + 1, {
@@ -671,11 +629,22 @@ export function BeamInspector({
               type: 'beam'
             })
           }
-          className="btn-secondary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to Beam in Source (Ln {beam.__meta.range[0] + 1})
-        </button>
+        </Button>
+      )}
+
+      {!readOnly && onDeleteSelected && inspectedBeam?.['id1:'] && inspectedBeam?.['id2:'] && (
+        <Button
+          variant="danger"
+          size="md"
+          className="inspector-full-btn"
+          aria-label={`Delete beam ${inspectedBeam['id1:']} to ${inspectedBeam['id2:']}`}
+          onClick={() => onDeleteSelected()}
+        >
+          <CloseIcon size={12} />
+          <span>Delete Beam</span>
+        </Button>
       )}
     </div>
   );

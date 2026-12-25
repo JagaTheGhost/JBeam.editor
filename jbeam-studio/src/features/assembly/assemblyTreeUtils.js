@@ -53,6 +53,39 @@ export function collectSlotSubtreeSelections(slotItem, acc = {}) {
 }
 
 /**
+ * Finds `targetPartName` inside an assemblyTree and returns a Set of that part
+ * plus all descendant partNames in its subtree.
+ */
+export function collectSubtreePartNames(rootNode, targetPartName) {
+  const out = new Set();
+  if (!rootNode || !targetPartName) return out;
+
+  const gather = (partNode) => {
+    if (!partNode) return;
+    if (partNode.partName) out.add(partNode.partName);
+    for (const slot of partNode.slots || []) {
+      if (slot?.child) gather(slot.child);
+    }
+  };
+
+  const findTarget = (partNode) => {
+    if (!partNode) return false;
+    if (partNode.partName === targetPartName) {
+      gather(partNode);
+      return true;
+    }
+    for (const slot of partNode.slots || []) {
+      if (slot?.child && findTarget(slot.child)) return true;
+    }
+    return false;
+  };
+
+  findTarget(rootNode);
+  if (out.size === 0) out.add(targetPartName);
+  return out;
+}
+
+/**
  * Checks recursively whether a slot node or any of its descendants match the search filter / diff / populated filters.
  */
 export function slotNodeMatchesFilters(

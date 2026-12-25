@@ -16,9 +16,10 @@ import {
   extractShadingContext as extractBaseShading
 } from '../viewport/shadingManager.js';
 import { clearAndDisposeGroup, disposeObject3D } from '../viewport/disposeUtils.js';
+import { getNodeSpriteMaterial } from '../viewport/visualizers/nodeVisualizer.js';
 import BlenderOrientationGizmo from '../viewport/BlenderOrientationGizmo.jsx';
 import { VIEWPORT_BG_PRESETS } from '../viewport/viewportConstants.js';
-import CustomSelect from '../../components/CustomSelect.jsx';
+import { Button, CustomSelect, Input } from '../../components/ui';
 import {
   SelectIcon,
   CubeIcon,
@@ -28,7 +29,17 @@ import {
   CloseIcon
 } from '../../components/Icons.jsx';
 import { evaluateGlowMapActive, isLightChannelOn } from './systemsExtractor.js';
-import { TRIGGER_ACTIONS, BULB_TYPES, COMMON_ELECTRICS } from '../jbeam/systemPlacers.js';
+import {
+  TRIGGER_ACTIONS,
+  BULB_TYPES,
+  COMMON_ELECTRICS,
+  triggerRow,
+  triggerLinkRows,
+  needsActionsEnabled,
+  bulbSlotRow,
+  occupantSlotRow
+} from '../jbeam/systemPlacers.js';
+import { irToInteractionGroups } from '../../domain/compiler/index.js';
 
 function LightConeToolIcon({ size = 16 }) {
   return (
@@ -174,6 +185,8 @@ export function SystemsViewport3D({
   onCreateSystemItem = null,
   onClearPendingPlacement = null,
   onDeleteItem = null,
+  onOpenSystemPlacerModal = null,
+  onInsertPlacerSections = null,
   configurations = [],
   activeConfigFile = '',
   onSelectConfigFile = null,
@@ -211,11 +224,14 @@ export function SystemsViewport3D({
   const [placeLightKind, setPlaceLightKind] = useState('bulb'); // 'bulb' | 'spotlight'
   const [placeId, setPlaceId] = useState('custom_trigger');
   const [placeAction, setPlaceAction] = useState('hoodCatch');
+  const [placeTriggerShape, setPlaceTriggerShape] = useState('box');
   const [placeTargetPart, setPlaceTargetPart] = useState('');
   const [placeElectric, setPlaceElectric] = useState('lowbeam');
   const [placeBulbType, setPlaceBulbType] = useState(
     BULB_TYPES[0]?.id || 'headlightBulb_halogen_55W'
   );
+  const [placerTab, setPlacerTab] = useState('triggers'); // 'triggers' | 'bulbs' | 'occupants'
+  const [placerMirror, setPlacerMirror] = useState(true);
 
   useEffect(() => {
     if (toolMode === 'place_trigger') {
@@ -275,7 +291,16 @@ export function SystemsViewport3D({
     onToggleOpenable,
     onToggleLightSwitch,
     onUpdateItemTransform,
-    onPlaceNewItem
+    onPlaceNewItem,
+    placeDraft: {
+      lightKind: placeLightKind,
+      id: placeId,
+      action: placeAction,
+      shape: placeTriggerShape,
+      targetPart: placeTargetPart,
+      electric: placeElectric,
+      bulbType: placeBulbType
+    }
   };
 
   // Evaluate active glowMap overrides including blinking signals
@@ -300,7 +325,7 @@ export function SystemsViewport3D({
 
     const width = Math.max(container.clientWidth || 480, 120);
     const height = Math.max(container.clientHeight || 360, 120);
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.04, 300);
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.04, 2000);
     camera.position.set(2.9, 1.8, -3.4);
     cameraRef.current = camera;
 
@@ -378,12 +403,18 @@ export function SystemsViewport3D({
     scene.add(tcHelper);
     transformControlsRef.current = tc;
 
-    const dragStartRef = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), active: false };
+    const dragStartRef = {
+      pos: new THREE.Vector3(),
+      quat: new THREE.Quaternion(),
+      scale: new THREE.Vector3(1, 1, 1),
+      active: false
+    };
     tc.addEventListener('dragging-changed', (event) => {
       orbit.enabled = !event.value;
       if (event.value) {
         dragStartRef.pos.copy(anchor.position);
         dragStartRef.quat.copy(anchor.quaternion);
+        dragStartRef.scale.copy(anchor.scale);
         dragStartRef.active = true;
       } else if (dragStartRef.active) {
         dragStartRef.active = false;
@@ -405,8 +436,49 @@ export function SystemsViewport3D({
           THREE.MathUtils.radToDeg(eDelta.z),
           THREE.MathUtils.radToDeg(eDelta.y)
         ];
-        if (Math.hypot(...deltaBng) > 1e-4 || Math.hypot(...rotDeltaDeg) > 0.05) {
-          commitFn(curSel, { deltaBng, absBng, rotDeltaDeg });
+
+        const sx = anchor.scale.x / (dragStartRef.scale.x || 1);
+        const sy = anchor.scale.z / (dragStartRef.scale.z || 1); // Three.js Z -> BeamNG Y
+        const sz = anchor.scale.y / (dragStartRef.scale.y || 1); // Three.js Y -> BeamNG Z
+        const scaleChanged =
+          Math.abs(sx - 1) > 0.015 || Math.abs(sy - 1) > 0.015 || Math.abs(sz - 1) > 0.015;
+        const updates = {};
+        if (Math.hypot(...deltaBng) > 1e-4) {
+          updates.deltaBng = deltaBng;
+          updates.absBng = absBng;
+        }
+        if (Math.hypot(...rotDeltaDeg) > 0.05) {
+          updates.rotDeltaDeg = rotDeltaDeg;
+        }
+        if (scaleChanged) {
+          if (curSel.kind === 'trigger') {
+            if (curSel.type === 'sphere') {
+              const avgScale = (sx + sy + sz) / 3;
+              updates.size = Math.max(0.01, (curSel.radius || curSel.size?.[0] || 0.06) * avgScale);
+            } else {
+              const curSize = curSel.size || [0.12, 0.05, 0.08];
+              updates.size = [
+                Math.max(0.01, curSize[0] * sx),
+                Math.max(0.01, curSize[1] * sy),
+                Math.max(0.01, curSize[2] * sz)
+              ];
+            }
+          } else if (curSel.kind === 'light' || curSel.kind === 'bulb') {
+            const avgScale = (sx + sy + sz) / 3;
+            updates.range = Math.max(1, Math.round((curSel.range || 45) * avgScale));
+            if (curSel.lightKind !== 'pointlight') {
+              const radScale = (sx + sz) / 2;
+              updates.outerAngle = Math.min(
+                160,
+                Math.max(5, Math.round((curSel.outerAngle || 45) * radScale))
+              );
+            }
+          }
+          anchor.scale.set(1, 1, 1);
+        }
+
+        if (Object.keys(updates).length > 0) {
+          commitFn(curSel, updates);
         }
       }
     });
@@ -457,11 +529,18 @@ export function SystemsViewport3D({
           const bng = threeToBeamng(hitThree.x, hitThree.y, hitThree.z);
           const posBng = [Number(bng[0]) || 0, Number(bng[1]) || 0, Number(bng[2]) || 0];
           const picked = findThreeNearestNodes(posBng, curOv?.mergedNodesMap);
+          const draft = latestRef.current.placeDraft || {};
           placeFn({
             toolMode: curTool,
             posBng,
             nearestNodes: picked.nearestNodes,
-            ownerPart: picked.ownerPart,
+            ownerPart: draft.targetPart || picked.ownerPart,
+            id: draft.id,
+            shape: draft.shape,
+            action: draft.action,
+            electric: draft.electric,
+            bulbType: draft.bulbType,
+            lightKind: draft.lightKind,
             immediate: Boolean(e.shiftKey)
           });
         }
@@ -671,13 +750,13 @@ export function SystemsViewport3D({
             )
           );
         }
-        const nMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
-        const nGeo = new THREE.SphereGeometry(0.025, 8, 6);
+        const nMat = getNodeSpriteMaterial(0x94a3b8, 1.0, true);
         for (const nObj of Object.values(nodesMap)) {
           if (visiblePartsSet && nObj.__partName && !visiblePartsSet.has(nObj.__partName)) continue;
           const c = extractNodeCoords(nObj);
           const t = beamngToThree(c[0], c[1], c[2]);
-          const sph = new THREE.Mesh(nGeo, nMat);
+          const sph = new THREE.Sprite(nMat);
+          sph.scale.setScalar(0.055);
           sph.position.set(t.x, t.y, t.z);
           wireGrp.add(sph);
           jbeamPickMeshesRef.current.push(sph);
@@ -725,9 +804,23 @@ export function SystemsViewport3D({
       }
     }
 
-    // Isolate strictly flexbodies & visual props declared in active effectiveParts (hides unused roof racks/lightbars/origin templates & toggled-off parts)
+    // Isolate strictly flexbodies & visual props declared in active effectiveParts (preferring compiled VehicleIR)
     const declaredMeshes = [];
-    if (effectiveParts && typeof effectiveParts === 'object') {
+    const compiledIr = targetParts?.__ir;
+    if (compiledIr && Array.isArray(compiledIr.flexbodies)) {
+      const allowedParts = visiblePartsSet;
+      for (const fb of compiledIr.flexbodies) {
+        if (!fb || fb.disable === true || typeof fb.mesh !== 'string') continue;
+        if (allowedParts && fb.partOrigin && !allowedParts.has(fb.partOrigin)) continue;
+        declaredMeshes.push(fb.mesh);
+      }
+      for (const pr of compiledIr.props || []) {
+        if (!pr || pr.disable === true || typeof pr.mesh !== 'string') continue;
+        if (pr.mesh === 'SPOTLIGHT' || pr.mesh === 'POINTLIGHT') continue;
+        if (allowedParts && pr.partOrigin && !allowedParts.has(pr.partOrigin)) continue;
+        declaredMeshes.push(pr.mesh);
+      }
+    } else if (effectiveParts && typeof effectiveParts === 'object') {
       for (const [pk, p] of Object.entries(effectiveParts)) {
         if (pk === '__meta' || pk === '__mergedDicts' || !p || typeof p !== 'object') continue;
         for (const sec of [p.flexbodies, p.props]) {
@@ -735,7 +828,7 @@ export function SystemsViewport3D({
           const rows = Array.isArray(sec) ? sec : Object.values(sec);
           const isPropsSec = sec === p.props;
           for (const r of rows) {
-            if (!r || typeof r !== 'object') continue;
+            if (!r || typeof r !== 'object' || r.disable === true || r.disable === 1) continue;
             const m = typeof r.mesh === 'string' ? r.mesh : r[isPropsSec ? 1 : 0];
             if (typeof m === 'string' && m !== 'mesh' && m !== 'SPOTLIGHT' && m !== 'POINTLIGHT') {
               declaredMeshes.push(m);
@@ -754,8 +847,14 @@ export function SystemsViewport3D({
       allowedMeshNames: allowedSet,
       forceExplicit: emptyFilter || allowedSet.size > 0
     });
+    // Only hide un-instanced origin wheel/tire templates when flexInstanceMeshes actually replaced them
+    const hasFlexWheel = vmm.flexInstanceMeshes.some(
+      (fm) =>
+        /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(fm.name || '')
+    );
     for (const mesh of [...vmm.allMeshes, ...vmm.flexInstanceMeshes]) {
       if (
+        hasFlexWheel &&
         !mesh.userData?.isFlexInstance &&
         /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(mesh.name) &&
         !/(steeringwheel|flywheel|wheeldata|wheelwell)/i.test(mesh.name)
@@ -812,7 +911,7 @@ export function SystemsViewport3D({
         });
     } else {
       if (scene) scene.environment = null;
-      vmm.setRenderMode('ghost', null, null);
+      vmm.setRenderMode('flat', null, null);
       setMeshLoadedTick((t) => t + 1);
       requestRenderRef.current?.();
     }
@@ -847,10 +946,11 @@ export function SystemsViewport3D({
     }
     vmm.meshGroup?.updateMatrixWorld(true);
 
-    // Apply Openable hinge rotations around computed pivot in meshGroup world space
+    // Apply Openable hinge rotations only when a physical hinge axis was resolved from primary nodes
     for (const op of overview?.openables || []) {
       const frac = Number(openablesProgress?.[op.id]) || 0;
-      if (Math.abs(frac) < 0.001 || !op.flexbodyMeshes?.length) continue;
+      if (op.hasPhysicalHinge === false || Math.abs(frac) < 0.001 || !op.flexbodyMeshes?.length)
+        continue;
 
       const angleRad = frac * op.maxAngleDeg * DEG;
       const pv = beamngToThree(op.pivot[0], op.pivot[1], op.pivot[2]);
@@ -880,34 +980,22 @@ export function SystemsViewport3D({
     }
     vmm.meshGroup?.updateMatrixWorld(true);
 
-    // Animate Steering Wheel, Needles, Pedals, Turn-Signal Stalk, Beacon Spinners, Wipers & Sunvisors
+    // Animate Props & Gauges from exact vehicle electrics func keys (propSim[prop.func])
     for (const prop of overview?.props || []) {
-      const fn = String(prop.func || '').toLowerCase();
+      const rawFn = String(prop.func || '').trim();
+      const fn = rawFn.toLowerCase();
       let inputVal = 0;
-      if (fn.includes('steer')) {
-        const rawSteer =
-          (Number(propSim.steering) || 0) !== 0
-            ? Number(propSim.steering)
-            : (Number(suspensionSim?.steering) || 0) * 450;
-        inputVal =
-          Math.abs(prop.max) <= 1.5 && Math.abs(prop.min) <= 1.5 ? rawSteer / 450 : rawSteer;
+      if (rawFn && Object.prototype.hasOwnProperty.call(propSim, rawFn)) {
+        inputVal = Number(propSim[rawFn]) || 0;
+      } else if (fn && Object.prototype.hasOwnProperty.call(propSim, fn)) {
+        inputVal = Number(propSim[fn]) || 0;
+      } else if (fn.includes('steer')) {
+        inputVal = Number(propSim.steering) || 0;
       } else if (fn.includes('rpm') || fn.includes('tach')) {
-        const rawRpm = Number(propSim.rpm) || 0;
-        inputVal = Math.abs(prop.max) <= 1.5 && Math.abs(prop.min) <= 1.5 ? rawRpm / 8000 : rawRpm;
+        inputVal = Number(propSim.rpm) || 0;
       } else if (fn.includes('wheelspeed') || fn.includes('speedo')) {
         inputVal = Number(propSim.wheelspeed) || 0;
-      } else if (fn.includes('throttle')) inputVal = Number(propSim.throttle) || 0;
-      else if (fn.includes('parkingbrake')) inputVal = Number(propSim.parkingbrake) || 0;
-      else if (fn.includes('clutch')) inputVal = Number(propSim.clutch) || 0;
-      else if (fn.includes('brake')) inputVal = Number(propSim.brake) || 0;
-      else if (fn.includes('turnsignal') || fn === 'signal')
-        inputVal = Number(propSim.turnsignal) || 0;
-      else if (fn.includes('sunvisor')) inputVal = Number(propSim.sunvisor) || 0;
-      else if (fn.includes('wiper')) inputVal = Number(propSim.wiper) || 0;
-      else if (fn.includes('beaconspin') || fn.includes('driveshaft') || fn.includes('fan'))
-        inputVal = Number(propSim.spin) || 0;
-      else if (fn.includes('fuel')) inputVal = 0.75;
-      else if (fn.includes('watertemp') || fn.includes('oiltemp')) inputVal = 0.5;
+      }
 
       const minV = Number.isFinite(prop.min) ? prop.min : -Infinity;
       const maxV = Number.isFinite(prop.max) ? prop.max : Infinity;
@@ -1002,49 +1090,8 @@ export function SystemsViewport3D({
         }
       }
     }
-    // Apply Live Suspension Simulation (Heave/Compression on sprung body + Steering on front wheels/hubs in world space)
-    const suspComp = Number(suspensionSim?.compression) || 0;
-    const suspSteer = Number(suspensionSim?.steering) || 0;
-    if (Math.abs(suspComp) > 0.001 || Math.abs(suspSteer) > 0.001) {
-      const heaveY = -suspComp * 0.095; // Three.js world +Y is up
-      const steerRad = suspSteer * 28 * DEG;
-      vmm.meshGroup?.updateMatrixWorld(true);
-      for (const m of allSceneMeshes) {
-        if (!m.visible || !m.userData?.baseTransformSaved) continue;
-        const mLow = String(m.name || '').toLowerCase();
-        const isWheelOrTire =
-          /(?:wheel|tire|rim|tyre|hubcap|brake|rotor|caliper)/i.test(mLow) &&
-          !/(steeringwheel|flywheel|wheelwell)/i.test(mLow);
-        const parentMat = m.parent ? m.parent.matrixWorld : new THREE.Matrix4();
-        const parentInv = m.parent ? m.parent.matrixWorld.clone().invert() : new THREE.Matrix4();
-        if (!isWheelOrTire) {
-          if (Math.abs(heaveY) > 1e-4) {
-            const worldPos = m.position.clone().applyMatrix4(parentMat);
-            worldPos.y += heaveY;
-            m.position.copy(worldPos.applyMatrix4(parentInv));
-          }
-        } else if (Math.abs(steerRad) > 0.001) {
-          const box = new THREE.Box3().setFromObject(m);
-          const center = new THREE.Vector3();
-          if (!box.isEmpty()) box.getCenter(center);
-          // Front wheels are forward (-Z in Three.js)
-          if (center.z < -0.35) {
-            const qSteer = new THREE.Quaternion().setFromAxisAngle(
-              new THREE.Vector3(0, 1, 0),
-              -steerRad
-            );
-            const worldPos = m.position.clone().applyMatrix4(parentMat);
-            const offset = worldPos.sub(center).applyQuaternion(qSteer).add(center);
-            m.position.copy(offset.applyMatrix4(parentInv));
-            const qParent = new THREE.Quaternion().setFromRotationMatrix(parentMat);
-            const qLocal = qParent.clone().invert().multiply(qSteer).multiply(qParent);
-            m.quaternion.premultiply(qLocal);
-          }
-        }
-      }
-    }
     requestRenderRef.current?.();
-  }, [overview, openablesProgress, propSim, suspensionSim, meshLoadedTick]);
+  }, [overview, openablesProgress, propSim, meshLoadedTick]);
 
   // 4A. Rebuild Triggers, Props, Cameras & Mirrors (isolated from blinker lightSwitches ticks!)
   useEffect(() => {
@@ -1083,7 +1130,7 @@ export function SystemsViewport3D({
 
     // A. Triggers (oriented boxes & spheres)
     for (const trig of overview?.triggers || []) {
-      if (!isPartShown(trig.partName)) continue;
+      if (!isPartShown(trig.partName) || trig.unresolved || !trig.center) continue;
       const isSel = selUid === trig.uid;
       const g = new THREE.Group();
       const cPos = beamngToThree(trig.center[0], trig.center[1], trig.center[2]);
@@ -1103,11 +1150,11 @@ export function SystemsViewport3D({
       const hexCol = isSel ? 0x22d3ee : trig.openableId ? 0xf59e0b : 0xfb923c;
       const geo =
         trig.type === 'sphere'
-          ? new THREE.SphereGeometry(Math.max(0.02, trig.radius), 14, 12)
+          ? new THREE.SphereGeometry(Math.max(0.02, Math.abs(trig.radius)), 14, 12)
           : new THREE.BoxGeometry(
-              Math.max(0.02, trig.size[0]),
-              Math.max(0.02, trig.size[2]),
-              Math.max(0.02, trig.size[1])
+              Math.max(0.01, Math.abs(trig.size[0])),
+              Math.max(0.01, Math.abs(trig.size[2])),
+              Math.max(0.01, Math.abs(trig.size[1]))
             );
 
       const fillMat = new THREE.MeshBasicMaterial({
@@ -1135,7 +1182,7 @@ export function SystemsViewport3D({
 
     // C. Props (Gauges, Steering Wheel, Pedals)
     for (const pr of overview?.props || []) {
-      if (!isPartShown(pr.partName)) continue;
+      if (!isPartShown(pr.partName) || pr.unresolved || !pr.origin) continue;
       const isSel = selUid === pr.uid;
       const g = new THREE.Group();
       const posT = beamngToThree(pr.origin[0], pr.origin[1], pr.origin[2]);
@@ -1175,23 +1222,24 @@ export function SystemsViewport3D({
       const flen = 0.35;
       const hw = Math.tan(cam.fov * 0.5 * DEG) * flen;
       const hh = hw * 0.6;
+      const fz = -flen; // BeamNG forward (-Y) maps to Three.js -Z
       const pts = [
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(-hw, hh, flen),
+        new THREE.Vector3(-hw, hh, fz),
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(hw, hh, flen),
+        new THREE.Vector3(hw, hh, fz),
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(hw, -hh, flen),
+        new THREE.Vector3(hw, -hh, fz),
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(-hw, -hh, flen),
-        new THREE.Vector3(-hw, hh, flen),
-        new THREE.Vector3(hw, hh, flen),
-        new THREE.Vector3(hw, hh, flen),
-        new THREE.Vector3(hw, -hh, flen),
-        new THREE.Vector3(hw, -hh, flen),
-        new THREE.Vector3(-hw, -hh, flen),
-        new THREE.Vector3(-hw, -hh, flen),
-        new THREE.Vector3(-hw, hh, flen)
+        new THREE.Vector3(-hw, -hh, fz),
+        new THREE.Vector3(-hw, hh, fz),
+        new THREE.Vector3(hw, hh, fz),
+        new THREE.Vector3(hw, hh, fz),
+        new THREE.Vector3(hw, -hh, fz),
+        new THREE.Vector3(hw, -hh, fz),
+        new THREE.Vector3(-hw, -hh, fz),
+        new THREE.Vector3(-hw, -hh, fz),
+        new THREE.Vector3(-hw, hh, fz)
       ];
       g.add(
         new THREE.LineSegments(
@@ -1221,6 +1269,63 @@ export function SystemsViewport3D({
       applyOpenableToGroup(mesh, mir.openableId);
       cGrp.add(mesh);
       pickTargetsRef.current.push(mesh);
+    }
+
+    // D2. Hydros, Couplers & Occupants
+    for (const hyd of overview?.hydros || []) {
+      if (!isPartShown(hyd.partName)) continue;
+      const isSel = selUid === hyd.uid;
+      const p1T = beamngToThree(hyd.p1[0], hyd.p1[1], hyd.p1[2]);
+      const p2T = beamngToThree(hyd.p2[0], hyd.p2[1], hyd.p2[2]);
+      const col = isSel ? 0x22d3ee : 0x38bdf8;
+      pGrp.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(p1T.x, p1T.y, p1T.z),
+            new THREE.Vector3(p2T.x, p2T.y, p2T.z)
+          ]),
+          new THREE.LineBasicMaterial({ color: col })
+        )
+      );
+      const midT = beamngToThree(hyd.origin[0], hyd.origin[1], hyd.origin[2]);
+      const marker = new THREE.Mesh(
+        new THREE.SphereGeometry(isSel ? 0.032 : 0.022, 10, 8),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      marker.position.set(midT.x, midT.y, midT.z);
+      marker.userData = { systemItem: hyd };
+      pGrp.add(marker);
+      pickTargetsRef.current.push(marker);
+    }
+
+    for (const cp of overview?.couplers || []) {
+      if (!isPartShown(cp.partName)) continue;
+      const isSel = selUid === cp.uid;
+      const col = isSel ? 0x22d3ee : 0xf472b6;
+      const posT = beamngToThree(cp.origin[0], cp.origin[1], cp.origin[2]);
+      const marker = new THREE.Mesh(
+        new THREE.OctahedronGeometry(isSel ? 0.036 : 0.025),
+        new THREE.MeshBasicMaterial({ color: col, wireframe: true })
+      );
+      marker.position.set(posT.x, posT.y, posT.z);
+      marker.userData = { systemItem: cp };
+      tGrp.add(marker);
+      pickTargetsRef.current.push(marker);
+    }
+
+    for (const occ of overview?.occupants || []) {
+      if (!isPartShown(occ.partName)) continue;
+      const isSel = selUid === occ.uid;
+      const col = isSel ? 0x22d3ee : 0x10b981;
+      const posT = beamngToThree(occ.origin[0], occ.origin[1], occ.origin[2]);
+      const marker = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.22, 0.18),
+        new THREE.MeshBasicMaterial({ color: col, wireframe: true })
+      );
+      marker.position.set(posT.x, posT.y, posT.z);
+      marker.userData = { systemItem: occ };
+      pGrp.add(marker);
+      pickTargetsRef.current.push(marker);
     }
 
     // E. Pending 3D Placement Target Crosshair Marker (unified click-to-place preview)
@@ -1254,7 +1359,7 @@ export function SystemsViewport3D({
     const openablesById = new Map((overview?.openables || []).map((o) => [o.id, o]));
 
     for (const lt of overview?.lights || []) {
-      if (!isPartShown(lt.partName)) continue;
+      if (!isPartShown(lt.partName) || lt.unresolved || !lt.origin) continue;
       const isSel = selUid === lt.uid;
       const isOn = isLightChannelOn(lt.electric || lt.func, lightSwitches, true);
       const g = new THREE.Group();
@@ -1365,7 +1470,14 @@ export function SystemsViewport3D({
     if (!tc || !anchor) return;
 
     const itemBng = selectedItem?.origin || selectedItem?.center || selectedItem?.pos;
-    if (!selectedItem || !itemBng || gizmoMode === 'off' || selectedItem.kind === 'glowMap') {
+    if (
+      !selectedItem ||
+      !itemBng ||
+      gizmoMode === 'off' ||
+      selectedItem.kind === 'glowMap' ||
+      selectedItem.kind === 'hydro' ||
+      selectedItem.kind === 'coupler'
+    ) {
       tc.detach();
       tc.visible = false;
       tc.enabled = false;
@@ -1374,8 +1486,33 @@ export function SystemsViewport3D({
 
     const posT = beamngToThree(itemBng[0], itemBng[1], itemBng[2]);
     anchor.position.set(posT.x, posT.y, posT.z);
-    anchor.quaternion.identity();
-    tc.setMode(gizmoMode === 'rotate' ? 'rotate' : 'translate');
+    anchor.scale.set(1, 1, 1);
+    if (selectedItem.kind === 'trigger' && selectedItem.frame) {
+      const toT = (a) => {
+        const v = beamngToThree(a[0], a[1], a[2]);
+        return new THREE.Vector3(v.x, v.y, v.z).normalize();
+      };
+      anchor.quaternion.setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(
+          toT(selectedItem.frame.X),
+          toT(selectedItem.frame.Y),
+          toT(selectedItem.frame.Z)
+        )
+      );
+    } else if ((selectedItem.kind === 'light' || selectedItem.kind === 'bulb') && selectedItem.dir) {
+      const d = beamngToThree(selectedItem.dir[0], selectedItem.dir[1], selectedItem.dir[2]);
+      const dirThree = new THREE.Vector3(d.x, d.y, d.z).normalize();
+      if (dirThree.lengthSq() > 0.001) {
+        anchor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirThree);
+      } else {
+        anchor.quaternion.identity();
+      }
+    } else {
+      anchor.quaternion.identity();
+    }
+    tc.setMode(
+      gizmoMode === 'rotate' ? 'rotate' : gizmoMode === 'scale' ? 'scale' : 'translate'
+    );
     tc.attach(anchor);
     tc.visible = true;
     tc.enabled = true;
@@ -1420,24 +1557,18 @@ export function SystemsViewport3D({
     requestRenderRef.current?.();
   };
 
+  const effectiveTriggerActions = useMemo(
+    () => irToInteractionGroups(targetParts?.__ir || null, TRIGGER_ACTIONS),
+    [targetParts]
+  );
+
   return (
     <div className="mech-viewport-root">
-      {/* Top Viewport Strip: Shading Dropdown + Colored-Dot Layer Toggles + Solo Action */}
-      <div className="mech-viewport-toolbar" style={{ justifyContent: 'space-between' }}>
-        <div className="mech-vp-group">
-          <CustomSelect
-            compact
-            prefixLabel="View"
-            value={meshRenderMode}
-            onChange={(val) => onChangeMeshRenderMode?.(val)}
-            title="Visual vehicle body shading mode"
-          >
-            <option value="shaded">Shaded</option>
-            <option value="ghost">Ghost</option>
-          </CustomSelect>
-        </div>
+      {/* Top Viewport Strip: Layer Toggles (Center) | Solo + PC Config + Shaded/Flat Cycle (Right) */}
+      <div className="mech-viewport-toolbar sys-vp-toolbar">
+        <div className="mech-vp-group sys-vp-left" />
 
-        <div className="mech-vp-group" style={{ margin: '0 auto' }}>
+        <div className="mech-vp-group sys-vp-layers-group" role="group" aria-label="3D layer visibility">
           {[
             { id: 'triggers', label: 'Triggers', dot: '#f59e0b' },
             { id: 'lights', label: 'Lights', dot: '#fde047' },
@@ -1448,6 +1579,7 @@ export function SystemsViewport3D({
             <button
               key={l.id}
               type="button"
+              aria-pressed={Boolean(layerVis[l.id])}
               className={`vp-layer-toggle ${layerVis[l.id] ? 'is-on' : ''}`}
               onClick={() => onToggleLayerVis?.(l.id)}
             >
@@ -1457,29 +1589,11 @@ export function SystemsViewport3D({
           ))}
         </div>
 
-        <div className="mech-vp-group">
-          {onSelectConfigFile && (
-            <div style={{ minWidth: 165, maxWidth: 230 }} title="Select .pc vehicle configuration">
-              <CustomSelect
-                compact
-                value={activeConfigFile || '__default_slots__'}
-                onChange={(val) => onSelectConfigFile(val)}
-              >
-                <option value="__default_slots__">Default Root Slots</option>
-                {(configurations || []).map((c) =>
-                  c?.fileName ? (
-                    <option key={c.fileName} value={c.fileName}>
-                      {c.configurationName ? `${c.configurationName} (${c.fileName})` : c.fileName}
-                    </option>
-                  ) : null
-                )}
-              </CustomSelect>
-            </div>
-          )}
-
+        <div className="mech-vp-group sys-vp-right">
           {(selectedItem?.partName || soloSelectedPart) && (
             <button
               type="button"
+              aria-pressed={Boolean(soloSelectedPart)}
               className={`vp-solo-btn ${soloSelectedPart ? 'is-active' : ''}`}
               onClick={() => onToggleSoloSelectedPart?.()}
               title={
@@ -1504,12 +1618,65 @@ export function SystemsViewport3D({
               </span>
             </button>
           )}
+
+          {onSelectConfigFile && (
+            <div className="sys-vp-config-wrap" title="Select .pc vehicle configuration">
+              <CustomSelect
+                compact
+                value={activeConfigFile || '__default_slots__'}
+                onChange={(val) => onSelectConfigFile(val)}
+              >
+                <option value="__default_slots__">Default Root Slots</option>
+                {(configurations || []).map((c) =>
+                  c?.fileName ? (
+                    <option key={c.fileName} value={c.fileName}>
+                      {c.configurationName ? `${c.configurationName} (${c.fileName})` : c.fileName}
+                    </option>
+                  ) : null
+                )}
+              </CustomSelect>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`sys-vp-view-cycle-btn ${meshRenderMode === 'shaded' ? 'is-shaded' : 'is-flat'}`}
+            onClick={() =>
+              onChangeMeshRenderMode?.(meshRenderMode === 'shaded' ? 'flat' : 'shaded')
+            }
+            title={`Shading Mode: ${meshRenderMode === 'shaded' ? 'Shaded' : 'Flat'} (Click to toggle)`}
+            aria-label="Toggle shaded or flat view"
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill={meshRenderMode === 'shaded' ? 'currentColor' : 'none'}
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 2 3 7v10l9 5 9-5V7z" />
+              <path d="M3 7l9 5 9-5" stroke="currentColor" fill="none" />
+              <path d="M12 12v10" stroke="currentColor" fill="none" />
+            </svg>
+            <span>{meshRenderMode === 'shaded' ? 'Shaded' : 'Flat'}</span>
+          </button>
+          {!beamngFolder && (
+            <span
+              className="ws-metric-chip warn"
+              title="BeamNG.drive game folder is not set in Settings — common/ tires, wheels, and lightbars will not load"
+            >
+              No common/ linked
+            </span>
+          )}
         </div>
       </div>
 
       {/* Three.js Canvas Host + Floating Vertical 3D Tool Shelf */}
       <div className="mech-vp-canvas-host" ref={containerRef}>
-        <div className="blender-tool-shelf" style={{ top: 10, left: 10 }}>
+        <div className="blender-tool-shelf" style={{ top: 10, right: 10 }}>
           <button
             type="button"
             className={`blender-tool-btn ${toolMode === 'select' ? 'active' : ''}`}
@@ -1585,6 +1752,46 @@ export function SystemsViewport3D({
             <RotateGizmoIcon size={16} />
             <span className="tool-tooltip">Rotate Gizmo</span>
           </button>
+          <button
+            type="button"
+            className={`blender-tool-btn ${gizmoMode === 'scale' ? 'active' : ''}`}
+            onClick={() => onChangeGizmoMode?.(gizmoMode === 'scale' ? 'off' : 'scale')}
+            title="3D Scale Gizmo — resize trigger box/sphere or light cone (toggle)"
+          >
+            <CubeIcon size={15} />
+            <span className="tool-tooltip">Scale Gizmo</span>
+          </button>
+
+          {(onInsertPlacerSections || onOpenSystemPlacerModal) && (
+            <>
+              <div className="blender-tool-divider" />
+              <button
+                type="button"
+                className={`blender-tool-btn ${toolMode === 'place_040' ? 'active' : ''}`}
+                onClick={() =>
+                  onChangeToolMode?.(toolMode === 'place_040' ? 'select' : 'place_040')
+                }
+                title="0.40 Placers (Triggers2 / Modular Bulbs / Occupants)"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <path d="M17.5 14v7M14 17.5h7" />
+                </svg>
+                <span className="tool-tooltip">0.40 Placers</span>
+              </button>
+            </>
+          )}
 
           {selectedItem?.__meta?.range && onDeleteItem && (
             <>
@@ -1604,64 +1811,59 @@ export function SystemsViewport3D({
 
         {toolMode !== 'select' && (
           <div
-            style={{
-              position: 'absolute',
-              top: 10,
-              left: 58,
-              zIndex: 35,
-              width: 256,
-              background: 'rgba(20, 25, 33, 0.94)',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              borderRadius: 8,
-              padding: '8px 10px',
-              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.5)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
-              backdropFilter: 'blur(8px)'
+            className="sys-vp-place-popover"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                onClearPendingPlacement?.();
+                onChangeToolMode?.('select');
+              }
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: '#f8fafc' }}>
-                {toolMode === 'place_trigger'
-                  ? 'Place Trigger'
-                  : toolMode === 'place_light'
-                    ? 'Place Light / Bulb'
-                    : toolMode === 'place_prop'
-                      ? 'Place Prop / Gauge'
-                      : 'Place Internal Camera'}
+            <div className="sys-vp-place-header">
+              <span className="sys-vp-place-title">
+                {toolMode === 'place_040'
+                  ? '0.40 Placers'
+                  : toolMode === 'place_trigger'
+                    ? 'Place Trigger'
+                    : toolMode === 'place_light'
+                      ? 'Place Light / Bulb'
+                      : toolMode === 'place_prop'
+                        ? 'Place Prop / Gauge'
+                        : 'Place Internal Camera'}
               </span>
-              <button
-                type="button"
-                className="prompt-cancel-btn"
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<CloseIcon size={10} />}
                 onClick={() => {
                   onClearPendingPlacement?.();
                   onChangeToolMode?.('select');
                 }}
               >
-                <CloseIcon size={10} />
-                <span>Done</span>
-              </button>
+                Done
+              </Button>
             </div>
 
             {toolMode === 'place_light' && (
-              <div style={{ display: 'flex', gap: 4 }}>
+              <div className="sys-vp-place-kind-row" role="group" aria-label="Light placement kind">
                 {[
                   { id: 'bulb', label: '0.40 Bulb (slots2)' },
                   { id: 'spotlight', label: 'Spotlight (props)' }
                 ].map((opt) => (
-                  <button
+                  <Button
                     key={opt.id}
-                    type="button"
-                    className={`ws-filter-chip ${placeLightKind === opt.id ? 'active' : ''}`}
-                    style={{ flex: 1, fontSize: 10.5 }}
+                    variant="ghost"
+                    size="sm"
+                    active={placeLightKind === opt.id}
+                    aria-pressed={placeLightKind === opt.id}
+                    style={{ flex: 1 }}
                     onClick={() => {
                       setPlaceLightKind(opt.id);
                       setPlaceId(opt.id === 'spotlight' ? 'headlight_cone' : 'custom_bulb_L');
                     }}
                   >
                     {opt.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -1676,29 +1878,107 @@ export function SystemsViewport3D({
               }))}
             />
 
-            <input
+            <Input
               type="text"
-              className="mech-prop-input"
+              size="sm"
+              mono
               value={placeId}
               onChange={(e) => setPlaceId(e.target.value)}
               placeholder={
                 toolMode === 'place_prop' ? 'Mesh name (e.g. steeringwheel)' : 'ID / Name'
               }
-              style={{ fontSize: 11, padding: '4px 7px' }}
+              aria-label="Placed item ID or mesh name"
             />
 
             {toolMode === 'place_trigger' && (
-              <CustomSelect value={placeAction} onChange={(val) => setPlaceAction(val)}>
-                {TRIGGER_ACTIONS.map((grp) => (
-                  <optgroup key={grp.group} label={grp.group}>
-                    {grp.actions.map((act) => (
-                      <option key={act.id} value={act.id}>
-                        {act.label} ({act.id})
-                      </option>
+              <>
+                <CustomSelect
+                  value={placeTriggerShape}
+                  onChange={(val) => setPlaceTriggerShape(val)}
+                  options={[
+                    { value: 'box', label: 'Box' },
+                    { value: 'sphere', label: 'Sphere' }
+                  ]}
+                  aria-label="Trigger shape"
+                />
+                <CustomSelect value={placeAction} onChange={(val) => setPlaceAction(val)}>
+                  {effectiveTriggerActions.map((grp) => (
+                    <optgroup key={grp.group} label={grp.group}>
+                      {grp.actions.map((act) => (
+                        <option key={act.id} value={act.id}>
+                          {act.label} ({act.id})
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </CustomSelect>
+              </>
+            )}
+
+            {toolMode === 'place_040' && (
+              <>
+                <div className="sys-040-tabs" role="tablist">
+                  {[
+                    { id: 'triggers', label: 'Triggers2' },
+                    { id: 'bulbs', label: 'Bulb' },
+                    { id: 'occupants', label: 'Seat' }
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={placerTab === t.id}
+                      className={`sys-040-tab ${placerTab === t.id ? 'is-active' : ''}`}
+                      onClick={() => setPlacerTab(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <Input
+                  size="sm"
+                  value={placeId}
+                  onChange={(e) => setPlaceId(e.target.value)}
+                  placeholder={
+                    placerTab === 'triggers'
+                      ? 'door_FL'
+                      : placerTab === 'bulbs'
+                        ? 'veh_headlight_low_L_bulb'
+                        : 'veh_seat_FL_occupant'
+                  }
+                />
+                {placerTab === 'triggers' && (
+                  <CustomSelect
+                    value={placeAction}
+                    onChange={(val) => setPlaceAction(val)}
+                  >
+                    {TRIGGER_ACTIONS.map((grp) => (
+                      <optgroup key={grp.group} label={grp.group}>
+                        {grp.actions.map((act) => (
+                          <option key={act.id} value={act.id}>
+                            {act.label} ({act.id})
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
-                  </optgroup>
-                ))}
-              </CustomSelect>
+                  </CustomSelect>
+                )}
+                {placerTab === 'bulbs' && (
+                  <CustomSelect
+                    value={placeBulbType}
+                    onChange={(val) => setPlaceBulbType(val)}
+                    options={BULB_TYPES.map((b) => ({ value: b.id, label: `${b.use} (${b.id})` }))}
+                  />
+                )}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#9ba5b4' }}>
+                  <input
+                    type="checkbox"
+                    checked={placerMirror}
+                    onChange={(e) => setPlacerMirror(e.target.checked)}
+                  />
+                  <span>Add X-mirror twin</span>
+                </label>
+              </>
             )}
 
             {toolMode === 'place_light' && (
@@ -1718,16 +1998,13 @@ export function SystemsViewport3D({
               </>
             )}
 
-            <div style={{ fontSize: 10, color: '#94a3b8', lineHeight: 1.35 }}>
+            <div className="sys-vp-place-hint">
               {Array.isArray(pendingPlacement?.posBng) && pendingPlacement.posBng.length >= 3 ? (
-                <span
-                  style={{ color: '#38bdf8' }}
-                  title={`Nearest nodes: ${pendingPlacement.nearestNodes?.join(', ')}`}
-                >
+                <strong title={`Nearest nodes: ${pendingPlacement.nearestNodes?.join(', ')}`}>
                   Picked: [
                   {pendingPlacement.posBng.map((n) => (Number(n) || 0).toFixed(2)).join(', ')}] ·{' '}
                   {pendingPlacement.nearestNodes?.[0]}
-                </span>
+                </strong>
               ) : (
                 <span>
                   Click vehicle in 3D to pick position (<strong>Shift+Click</strong> places
@@ -1736,21 +2013,50 @@ export function SystemsViewport3D({
               )}
             </div>
 
-            {onCreateSystemItem && (
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 2 }}>
+            {(onCreateSystemItem || (toolMode === 'place_040' && onInsertPlacerSections)) && (
+              <div className="sys-vp-place-footer">
                 {pendingPlacement && (
-                  <button
-                    type="button"
-                    className="ws-filter-chip"
-                    onClick={() => onClearPendingPlacement?.()}
-                  >
+                  <Button variant="ghost" size="sm" onClick={() => onClearPendingPlacement?.()}>
                     Clear Pick
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="ws-action-btn primary"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={async () => {
+                    if (toolMode === 'place_040' && onInsertPlacerSections) {
+                      const posArr = Array.isArray(pendingPlacement?.posBng) && pendingPlacement.posBng.length >= 3
+                        ? pendingPlacement.posBng.map((n) => Number(n) || 0)
+                        : [0.7, -0.2, 0.75];
+                      const posObj = { x: posArr[0], y: posArr[1], z: posArr[2] };
+                      const idVal = placeId.trim() || (placerTab === 'triggers' ? 'door_FL' : placerTab === 'bulbs' ? 'veh_headlight_low_L_bulb' : 'veh_seat_FL_occupant');
+                      const batches = [];
+                      if (placerTab === 'triggers') {
+                        const tRows = [triggerRow({ id: idVal, type: placeTriggerShape, pos: posObj, size: { x: 0.14, y: 0.1, z: 0.1 } })];
+                        const lRows = [...triggerLinkRows({ triggerId: idVal, action: placeAction })];
+                        if (placerMirror) {
+                          tRows.push(triggerRow({ id: `${idVal}_R`, type: placeTriggerShape, pos: { ...posObj, x: -posObj.x }, size: { x: 0.14, y: 0.1, z: 0.1 } }));
+                          lRows.push(...triggerLinkRows({ triggerId: `${idVal}_R`, action: placeAction }));
+                        }
+                        batches.push({ sectionName: 'triggers2', rows: tRows });
+                        batches.push({ sectionName: 'triggerEventLinks2', rows: lRows });
+                        if (needsActionsEnabled(placeAction)) {
+                          batches.push({ sectionName: 'actionsEnabled', rows: [{ id: placeAction }] });
+                        }
+                      } else if (placerTab === 'bulbs') {
+                        const rows = [bulbSlotRow({ slotName: idVal, bulbType: placeBulbType, pos: posObj })];
+                        if (placerMirror) {
+                          rows.push(bulbSlotRow({ slotName: `${idVal}_R`, bulbType: placeBulbType, pos: { ...posObj, x: -posObj.x } }));
+                        }
+                        batches.push({ sectionName: 'slots2', rows });
+                      } else {
+                        batches.push({ sectionName: 'slots2', rows: [occupantSlotRow({ slotName: idVal, pos: posObj })] });
+                      }
+                      onInsertPlacerSections(batches);
+                      onClearPendingPlacement?.();
+                      onChangeToolMode?.('select');
+                      return;
+                    }
                     const resolvedKind =
                       toolMode === 'place_trigger'
                         ? 'trigger'
@@ -1763,6 +2069,7 @@ export function SystemsViewport3D({
                       kind: resolvedKind,
                       partName: placeTargetPart || overview?.partNames?.[0] || 'main',
                       id: placeId.trim() || 'custom_item',
+                      shape: placeTriggerShape,
                       action: placeAction,
                       electric: placeElectric,
                       bulb: placeBulbType,
@@ -1776,7 +2083,7 @@ export function SystemsViewport3D({
                   }}
                 >
                   Insert
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1797,48 +2104,28 @@ export function SystemsViewport3D({
 
       {hoveredTrigger && toolMode === 'select' && (
         <div
+          className="sys-vp-hover-tip"
           style={{
             position: 'absolute',
             left: Math.min(Math.max(12, hoveredTrigger.x + 14), 560),
             top: Math.max(44, hoveredTrigger.y - 14),
             zIndex: 40,
             pointerEvents: 'none',
-            background: 'rgba(15, 23, 42, 0.92)',
-            border: '1px solid rgba(245, 158, 11, 0.55)',
-            borderRadius: 6,
+            border: '1px solid var(--color-state-warning-border)',
+            borderRadius: 'var(--radius-md)',
             padding: '4px 8px',
-            fontSize: 11,
-            color: '#f8fafc',
-            boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
+            fontSize: 'var(--text-xs)',
+            boxShadow: 'var(--shadow-md)',
             whiteSpace: 'nowrap'
           }}
         >
-          <strong style={{ color: '#fbbf24' }}>{hoveredTrigger.label}</strong>
-          <span style={{ color: '#94a3b8' }}>
+          <strong className="sys-vp-hover-title">{hoveredTrigger.label}</strong>
+          <span className="sys-vp-hover-sub">
             {' '}
             · Shift+Click or Double-Click: {hoveredTrigger.actionLabel}
           </span>
         </div>
       )}
-
-      <div className="mech-vp-legend">
-        <span>
-          <i style={{ background: '#f59e0b' }} />
-          Triggers (Shift+Click / Double-Click to interact)
-        </span>
-        <span>
-          <i style={{ background: '#fde047' }} />
-          Light Cones
-        </span>
-        <span>
-          <i style={{ background: '#a78bfa' }} />
-          Props
-        </span>
-        <span>
-          <i style={{ background: '#34d399' }} />
-          Cameras
-        </span>
-      </div>
     </div>
   );
 }

@@ -247,9 +247,10 @@ export function invertNodeXform(xf, x, y, z) {
  * Applies a NodeXform to a flexbody or prop position & rotation (meshs.lua).
  * Returns null when identity (nothing applies).
  */
-export function flexbodyXform(xf, x, y, z, rx = 0, ry = 0, rz = 0) {
+export function flexbodyXform(xf, x, y, z, rx = 0, ry = 0, rz = 0, refX = x) {
   if (!xf || xf.identity) return null;
-  const t = x > 0 ? xf.tPos : x < 0 ? xf.tNeg : xf.tZero;
+  const sideX = x !== 0 ? x : refX;
+  const t = sideX > 0 ? xf.tPos : sideX < 0 ? xf.tNeg : xf.tZero;
   if (xf.hasRot) {
     const p = rotateBng(xf.rot, x, y, z);
     const q = quatMul(xf.rot, quatFromEulerBng(-rx * RAD, -ry * RAD, -rz * RAD));

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { DEFAULT_APP_SETTINGS } from '../../utils/appSettings.js';
 import { FolderIcon } from '../Icons.jsx';
+import { Input, Button, ConfirmDialog, ValidationBanner } from '../ui/index.js';
 import { ToggleSwitch, SegmentedControl, SettingRow, SliderControl } from './SettingsControls.jsx';
 
 export function SettingsCategoryPanels({
@@ -11,8 +12,78 @@ export function SettingsCategoryPanels({
   update,
   resetCategory,
   onUpdateSettings,
-  onResetBetaNotice
+  onResetBetaNotice,
+  onOpenPrivacyPolicy = null,
+  onOpenLegalDoc = null,
+  onOpenAbout = null,
+  legalStatus = null
 }) {
+  const [activeGpuLabel, setActiveGpuLabel] = useState('Detecting GPU...');
+  const [storageStats, setStorageStats] = useState(null);
+  const [cleanupNotice, setCleanupNotice] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+
+  const refreshStorageStats = () => {
+    if (typeof window !== 'undefined' && window.jbeamAPI?.diagnostics?.getStorageStats) {
+      window.jbeamAPI.diagnostics
+        .getStorageStats()
+        .then((res) => {
+          if (res?.ok && res.stats) setStorageStats(res.stats);
+        })
+        .catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    refreshStorageStats();
+  }, []);
+
+  useEffect(() => {
+    try {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2', { powerPreference: 'high-performance' });
+      if (gl) {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        const rendererStr = dbg
+          ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+          : gl.getParameter(gl.RENDERER);
+        if (rendererStr) setActiveGpuLabel(rendererStr);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } else {
+        setActiveGpuLabel('WebGL2 unavailable');
+      }
+    } catch {
+      setActiveGpuLabel('Unknown GPU');
+    }
+  }, []);
+
+  const handleQualityPreset = (preset) => {
+    if (preset === 'performance') {
+      onUpdateSettings({
+        ...s,
+        renderQualityPreset: 'performance',
+        viewportPixelRatioCap: 1,
+        viewportAntialias: false,
+        viewportToneMapping: 'none'
+      });
+    } else if (preset === 'ultra') {
+      onUpdateSettings({
+        ...s,
+        renderQualityPreset: 'ultra',
+        viewportPixelRatioCap: 2,
+        viewportAntialias: true,
+        viewportToneMapping: 'aces'
+      });
+    } else {
+      onUpdateSettings({
+        ...s,
+        renderQualityPreset: 'balanced',
+        viewportPixelRatioCap: 1.5,
+        viewportAntialias: true,
+        viewportToneMapping: 'aces'
+      });
+    }
+  };
   return (
     <div className="settings-content">
       {showCat('viewport') && (
@@ -178,6 +249,45 @@ export function SettingsCategoryPanels({
             />
           )}
 
+          {matches('render quality preset performance balanced ultra') && (
+            <SettingRow
+              title="3D Render Quality Preset"
+              description="One-click balance between 3D sharpness/lighting and frame rate."
+              modified={s.renderQualityPreset !== DEFAULT_APP_SETTINGS.renderQualityPreset}
+              control={
+                <SegmentedControl
+                  value={s.renderQualityPreset || 'balanced'}
+                  onChange={handleQualityPreset}
+                  options={[
+                    { value: 'performance', label: 'Performance' },
+                    { value: 'balanced', label: 'Balanced' },
+                    { value: 'ultra', label: 'Ultra' }
+                  ]}
+                />
+              }
+            />
+          )}
+
+          {matches('active gpu graphics adapter dedicated') && (() => {
+            // Shorten verbose "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 ... Direct3D11 ...)" to the clean GPU name
+            const cleanGpuMatch = activeGpuLabel.match(/^ANGLE\s*\([^,]+,\s*([^()]+?)(?:\s*\(0x[0-9a-fA-F]+\))?(?:\s+Direct3D.*)?\)$/);
+            const displayGpu = cleanGpuMatch ? cleanGpuMatch[1].trim() : activeGpuLabel;
+            return (
+              <SettingRow
+                title="Active 3D Graphics Adapter"
+                description="Windows High-Performance GPU preference is automatically applied for Electron."
+                control={
+                  <span
+                    className="settings-hint-pill settings-gpu-pill"
+                    title={activeGpuLabel}
+                  >
+                    {displayGpu}
+                  </span>
+                }
+              />
+            );
+          })()}
+
           {matches('render pixel ratio dpr performance') && (
             <SettingRow
               title="Render Resolution (DPR Cap)"
@@ -191,6 +301,40 @@ export function SettingsCategoryPanels({
                     { value: 1, label: '1.0x' },
                     { value: 1.5, label: '1.5x' },
                     { value: 2, label: '2.0x' }
+                  ]}
+                />
+              }
+            />
+          )}
+
+          {matches('antialias msaa smoothing edges') && (
+            <SettingRow
+              title="3D Antialiasing (MSAA)"
+              description="Smooth jagged mesh and wireframe edges (requires viewport reopen or reload)."
+              modified={s.viewportAntialias !== DEFAULT_APP_SETTINGS.viewportAntialias}
+              control={
+                <ToggleSwitch
+                  checked={s.viewportAntialias !== false}
+                  onChange={(v) => update('viewportAntialias', v)}
+                  ariaLabel="3D Antialiasing"
+                />
+              }
+            />
+          )}
+
+          {matches('tone mapping aces filmic neutral lighting') && (
+            <SettingRow
+              title="Tone Mapping"
+              description="Controls highlight rolloff and PBR contrast in 3D viewports."
+              modified={s.viewportToneMapping !== DEFAULT_APP_SETTINGS.viewportToneMapping}
+              control={
+                <SegmentedControl
+                  value={s.viewportToneMapping || 'aces'}
+                  onChange={(v) => update('viewportToneMapping', v)}
+                  options={[
+                    { value: 'aces', label: 'ACES Filmic' },
+                    { value: 'neutral', label: 'Neutral' },
+                    { value: 'none', label: 'Standard' }
                   ]}
                 />
               }
@@ -787,12 +931,13 @@ export function SettingsCategoryPanels({
               description="Pre-filled author name when creating new vehicle mod projects."
               modified={s.defaultAuthor !== DEFAULT_APP_SETTINGS.defaultAuthor}
               control={
-                <input
+                <Input
                   type="text"
-                  className="wizard-input"
+                  size="sm"
+                  aria-label="Default Mod Author Name"
                   value={s.defaultAuthor || ''}
                   onChange={(e) => update('defaultAuthor', e.target.value)}
-                  style={{ width: 160 }}
+                  wrapperClassName="settings-input-author"
                 />
               }
             />
@@ -896,24 +1041,12 @@ export function SettingsCategoryPanels({
             />
           )}
 
-          {onResetBetaNotice && matches('early beta safety notice') && (
-            <SettingRow
-              title="Early Beta Safety Notice"
-              description="Re-display the startup safety & backup reminder."
-              control={
-                <button type="button" className="modal-btn secondary" onClick={onResetBetaNotice}>
-                  Show Notice
-                </button>
-              }
-            />
-          )}
-
           {matches('beamng common parts vehicles/common install folder') && (
             <div className="settings-subcard">
               <div className="settings-subcard-title">
                 BeamNG.drive Common Parts (<code>vehicles/common</code>)
               </div>
-              <div className="settings-row-desc" style={{ marginBottom: 4 }}>
+              <div className="settings-row-desc settings-subcard-desc">
                 Allow read-only access to your BeamNG.drive install folder to resolve official
                 shared wheels, tires, brakes, and common parts.
               </div>
@@ -928,18 +1061,22 @@ export function SettingsCategoryPanels({
                   />
                 }
               />
-              <div className="folder-picker-row" style={{ marginTop: 4 }}>
-                <input
+              <div className="folder-picker-row settings-folder-picker-row">
+                <Input
                   type="text"
-                  className="wizard-input folder-path-input"
+                  size="sm"
+                  mono
+                  aria-label="BeamNG.drive Install Folder"
                   value={s.beamngGamePath || ''}
                   onChange={(e) => update('beamngGamePath', e.target.value)}
                   placeholder="e.g. D:\BeamNGDrive\current or E:\SteamLibrary\...\BeamNG.drive"
+                  wrapperClassName="settings-input-path-wrap"
                 />
                 {(window.jbeamAPI?.pickBeamngFolder || window.jbeamAPI?.openFolderDialog) && (
-                  <button
-                    type="button"
-                    className="folder-picker-btn"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<FolderIcon size={13} />}
                     onClick={async () => {
                       const picker =
                         window.jbeamAPI.pickBeamngFolder || window.jbeamAPI.openFolderDialog;
@@ -953,9 +1090,8 @@ export function SettingsCategoryPanels({
                       }
                     }}
                   >
-                    <FolderIcon size={13} />
-                    <span>Browse...</span>
-                  </button>
+                    Browse...
+                  </Button>
                 )}
               </div>
             </div>
@@ -984,12 +1120,14 @@ export function SettingsCategoryPanels({
               description="TCP/WebSocket host running the BeamNG.drive JBeam bridge."
               modified={s.simHost !== DEFAULT_APP_SETTINGS.simHost}
               control={
-                <input
+                <Input
                   type="text"
-                  className="wizard-input wizard-mono"
+                  size="sm"
+                  mono
+                  aria-label="Sim Host"
                   value={s.simHost}
                   onChange={(e) => update('simHost', e.target.value)}
-                  style={{ width: 150 }}
+                  wrapperClassName="settings-input-host"
                 />
               }
             />
@@ -1001,12 +1139,14 @@ export function SettingsCategoryPanels({
               description="Port used for live telemetry and vehicle reload."
               modified={s.simPort !== DEFAULT_APP_SETTINGS.simPort}
               control={
-                <input
+                <Input
                   type="number"
-                  className="wizard-input wizard-mono"
+                  size="sm"
+                  mono
+                  aria-label="Sim Port"
                   value={s.simPort}
                   onChange={(e) => update('simPort', Number(e.target.value))}
-                  style={{ width: 110 }}
+                  wrapperClassName="settings-input-port"
                 />
               }
             />
@@ -1045,6 +1185,338 @@ export function SettingsCategoryPanels({
               }
             />
           )}
+        </div>
+      )}
+
+      {showCat('privacy') && (
+        <div className="settings-section-group">
+          <div className="settings-section-head">
+            <h4>Privacy & Diagnostics</h4>
+            {!q && (
+              <button
+                type="button"
+                className="settings-reset-link"
+                onClick={() => resetCategory('privacy')}
+              >
+                Reset Section
+              </button>
+            )}
+          </div>
+
+          {cleanupNotice && (
+            <ValidationBanner severity={cleanupNotice.type}>{cleanupNotice.message}</ValidationBanner>
+          )}
+
+          {matches('default attach diagnostics feedback report') && (
+            <SettingRow
+              title="Pre-check Diagnostic Attachment in Feedback"
+              description="Controls the default checkbox state only. You still review and confirm before every submission."
+              modified={
+                Boolean(s.defaultAttachDiagnostics) !==
+                DEFAULT_APP_SETTINGS.defaultAttachDiagnostics
+              }
+              control={
+                <ToggleSwitch
+                  checked={Boolean(s.defaultAttachDiagnostics)}
+                  onChange={(v) => update('defaultAttachDiagnostics', v)}
+                  ariaLabel="Pre-check Diagnostic Attachment in Feedback"
+                />
+              }
+            />
+          )}
+
+          {matches('diagnostic log retention files') && (
+            <SettingRow
+              title="Diagnostic Log Retention"
+              description="Maximum rotated JSONL log files kept locally under userData/logs."
+              modified={
+                s.diagnosticLogRetentionFiles !==
+                DEFAULT_APP_SETTINGS.diagnosticLogRetentionFiles
+              }
+              control={
+                <SegmentedControl
+                  value={s.diagnosticLogRetentionFiles}
+                  onChange={(v) => {
+                    update('diagnosticLogRetentionFiles', v);
+                    window.jbeamAPI?.diagnostics?.updateRetention?.({ maxLogFiles: v });
+                  }}
+                  options={[
+                    { value: 2, label: '2 Files' },
+                    { value: 5, label: '5 Files' },
+                    { value: 10, label: '10 Files' }
+                  ]}
+                />
+              }
+            />
+          )}
+
+          {matches('crash dump retention') && (
+            <SettingRow
+              title="Local Crash Dump Retention"
+              description="Maximum native crash dumps kept locally (never uploaded)."
+              modified={
+                s.crashDumpRetentionCount !== DEFAULT_APP_SETTINGS.crashDumpRetentionCount
+              }
+              control={
+                <SegmentedControl
+                  value={s.crashDumpRetentionCount}
+                  onChange={(v) => {
+                    update('crashDumpRetentionCount', v);
+                    window.jbeamAPI?.diagnostics?.updateRetention?.({ maxCrashDumps: v });
+                  }}
+                  options={[
+                    { value: 0, label: '0' },
+                    { value: 3, label: '3' },
+                    { value: 5, label: '5' }
+                  ]}
+                />
+              }
+            />
+          )}
+
+          {matches('clear local diagnostic logs crash dumps feedback reports storage') && (
+            <>
+              <SettingRow
+                title="Local Diagnostic Logs"
+                description={
+                  storageStats
+                    ? `${storageStats.logFiles} log file(s) (${(storageStats.logBytes / 1024).toFixed(1)} KB)`
+                    : 'Stored locally in userData/logs'
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: 'logs',
+                        title: 'Clear Local Diagnostic Logs',
+                        message: 'Delete all locally stored diagnostic log files?',
+                        subtext: 'Application settings and vehicle projects will not be affected.'
+                      })
+                    }
+                  >
+                    Clear Logs...
+                  </Button>
+                }
+              />
+
+              <SettingRow
+                title="Local Crash Dumps"
+                description={
+                  storageStats
+                    ? `${storageStats.crashDumps} local dump file(s)`
+                    : 'Stored locally in userData/crashDumps'
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: 'dumps',
+                        title: 'Clear Local Crash Dumps',
+                        message: 'Delete all locally stored native crash dump files?',
+                        subtext: 'Crash dumps are never uploaded to GitHub.'
+                      })
+                    }
+                  >
+                    Clear Dumps...
+                  </Button>
+                }
+              />
+
+              <SettingRow
+                title="Local Crash & Hang Incidents"
+                description={
+                  storageStats
+                    ? `${storageStats.incidents ?? 0} retained incident record(s)`
+                    : 'Stored locally in userData/diagnostics'
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: 'incidents',
+                        title: 'Clear Crash & Hang Incidents',
+                        message: 'Delete acknowledged crash and hang incident metadata?',
+                        subtext:
+                          'Active-session recovery state and diagnostic logs are preserved.'
+                      })
+                    }
+                  >
+                    Clear Incidents...
+                  </Button>
+                }
+              />
+
+              <SettingRow
+                title="Saved Feedback Reports"
+                description={
+                  storageStats
+                    ? `${storageStats.totalReports} saved (${storageStats.pendingReports} pending/unsent)`
+                    : 'Stored locally in userData/feedback'
+                }
+                control={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setConfirmAction({
+                        type: 'reports',
+                        title: 'Clear Submitted Feedback History',
+                        message:
+                          storageStats?.pendingReports > 0
+                            ? `Clear submitted reports? ${storageStats.pendingReports} pending/unsent report(s) will be preserved.`
+                            : 'Clear all locally saved feedback history?',
+                        subtext: 'Pending/failed reports are preserved unless you confirm deleting all.'
+                      })
+                    }
+                  >
+                    Clear History...
+                  </Button>
+                }
+              />
+            </>
+          )}
+
+          {onOpenPrivacyPolicy && matches('privacy policy data collection') && (
+            <SettingRow
+              title="Feedback & Diagnostics Privacy Notice"
+              description="Review what feedback/diagnostic data is stored locally, what is sent to GitHub, and what is never collected."
+              control={
+                <Button variant="secondary" size="sm" onClick={onOpenPrivacyPolicy}>
+                  View Privacy Policy...
+                </Button>
+              }
+            />
+          )}
+
+          {onOpenLegalDoc && matches('terms of use privacy policy third party notices mit license legal about beta acceptance status') && (
+            <>
+              <SettingRow
+                title="Legal Documents & Beta Info"
+                description="JBeam.editor Beta — Early Development. Read the Terms of Use, Privacy Policy, Third-Party Notices, and MIT License."
+                control={
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('terms')}>
+                      Terms of Use
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('privacy')}>
+                      Privacy Policy
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('notices')}>
+                      Third-Party Notices
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('license')}>
+                      MIT License
+                    </Button>
+                    {onOpenAbout && (
+                      <Button variant="secondary" size="sm" onClick={onOpenAbout}>
+                        About
+                      </Button>
+                    )}
+                  </div>
+                }
+              />
+
+              {legalStatus && (
+                <SettingRow
+                  title="Legal Acceptance Status"
+                  description={
+                    <div>
+                      <div>
+                        Separate from optional diagnostics consent. Reflects the latest stored
+                        acceptance record.
+                      </div>
+                      <div className="legal-status-summary">
+                        <span>
+                          <strong>Terms of Use:</strong> Current v
+                          {legalStatus.currentTermsVersion || '1.0'} · Accepted{' '}
+                          {legalStatus.record?.termsVersion
+                            ? `v${legalStatus.record.termsVersion}`
+                            : 'None'}
+                          {legalStatus.requiresTerms ? ' (Renewal required)' : ' (Up to date)'}
+                        </span>
+                        <span>
+                          <strong>Privacy Policy:</strong> Current v
+                          {legalStatus.currentPrivacyVersion || '1.0'} · Acknowledged{' '}
+                          {legalStatus.record?.privacyVersion
+                            ? `v${legalStatus.record.privacyVersion}`
+                            : 'None'}
+                          {legalStatus.requiresPrivacy ? ' (Renewal required)' : ' (Up to date)'}
+                        </span>
+                        <span>
+                          <strong>Accepted At:</strong>{' '}
+                          {legalStatus.record?.acceptedAt
+                            ? new Date(legalStatus.record.acceptedAt).toLocaleString()
+                            : 'Not yet accepted'}
+                        </span>
+                      </div>
+                    </div>
+                  }
+                  control={null}
+                />
+              )}
+            </>
+          )}
+
+          <ConfirmDialog
+            isOpen={Boolean(confirmAction)}
+            title={confirmAction?.title || 'Confirm Cleanup'}
+            message={confirmAction?.message || ''}
+            subtext={confirmAction?.subtext || ''}
+            confirmLabel="Delete"
+            confirmVariant="destructive"
+            onCancel={() => setConfirmAction(null)}
+            onConfirm={async () => {
+              const action = confirmAction;
+              setConfirmAction(null);
+              if (!action) return;
+              try {
+                if (action.type === 'logs' && window.jbeamAPI?.diagnostics?.clearLogs) {
+                  const res = await window.jbeamAPI.diagnostics.clearLogs();
+                  setCleanupNotice({
+                    type: res?.ok ? 'success' : 'error',
+                    message: res?.ok
+                      ? `Cleared ${res.deletedCount || 0} diagnostic log file(s).`
+                      : res?.error || 'Could not clear all log files.'
+                  });
+                } else if (action.type === 'dumps' && window.jbeamAPI?.diagnostics?.clearCrashDumps) {
+                  const res = await window.jbeamAPI.diagnostics.clearCrashDumps();
+                  setCleanupNotice({
+                    type: res?.ok ? 'success' : 'error',
+                    message: res?.ok
+                      ? `Cleared ${res.deletedCount || 0} crash dump file(s).`
+                      : res?.error || 'Could not clear all crash dumps.'
+                  });
+                } else if (action.type === 'incidents' && window.jbeamAPI?.diagnostics?.clearIncidents) {
+                  const res = await window.jbeamAPI.diagnostics.clearIncidents({
+                    includePending: false
+                  });
+                  setCleanupNotice({
+                    type: res?.ok ? 'success' : 'error',
+                    message: res?.ok
+                      ? `Cleared ${res.deletedCount || 0} incident record(s).${res.preservedPendingCount ? ` Preserved ${res.preservedPendingCount} unacknowledged incident(s).` : ''}`
+                      : res?.error || 'Could not clear incident records.'
+                  });
+                } else if (action.type === 'reports' && window.jbeamAPI?.feedback?.clearReports) {
+                  const res = await window.jbeamAPI.feedback.clearReports({ includePending: false });
+                  setCleanupNotice({
+                    type: res?.ok ? 'success' : 'error',
+                    message: res?.ok
+                      ? `Cleared ${res.deletedCount || 0} submitted report(s).${res.preservedPendingCount ? ` Preserved ${res.preservedPendingCount} pending report(s).` : ''}`
+                      : res?.error || 'Could not clear reports.'
+                  });
+                }
+                refreshStorageStats();
+              } catch {
+                setCleanupNotice({ type: 'error', message: 'Cleanup failed.' });
+              }
+            }}
+          />
         </div>
       )}
     </div>

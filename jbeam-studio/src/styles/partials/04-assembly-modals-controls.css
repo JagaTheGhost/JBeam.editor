@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    Vehicle Assembly & Slot Manager
    ========================================================================== */
 .assembly-manager {
@@ -108,10 +108,17 @@
   text-align: left;
 }
 
-.bng-custom-select-trigger:hover {
+.bng-custom-select-trigger:hover:not(:disabled) {
   background: var(--bg-hover, rgba(220, 227, 236, 0.06));
   border-color: var(--border-strong, rgba(220, 227, 236, 0.24));
   color: var(--text-primary, #dce3ec);
+}
+
+.bng-custom-select-trigger:disabled {
+  color: var(--color-text-disabled);
+  border-color: var(--color-border-subtle);
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .bng-custom-select-container.is-open .bng-custom-select-trigger {
@@ -346,7 +353,7 @@
   padding: 3px 6px;
 }
 
-.bng-custom-select-container.slot-part-custom-select .bng-custom-select-trigger:hover {
+.bng-custom-select-container.slot-part-custom-select .bng-custom-select-trigger:hover:not(:disabled) {
   background: var(--bg-hover, rgba(220, 227, 236, 0.06));
   border-color: var(--border-strong, rgba(220, 227, 236, 0.24));
   color: var(--text-primary, #dce3ec);
@@ -405,18 +412,19 @@
 }
 
 .action-pill-btn {
-  background: #2a2a35;
-  border: 1px solid #444;
-  color: #ccc;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-secondary);
   font-size: 9px;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm, 3px);
   cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .action-pill-btn:hover {
-  background: #3a3a48;
-  color: #fff;
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
 }
 
 .assembly-filter-input {
@@ -1278,9 +1286,9 @@
 }
 
 .action-pill-btn.active {
-  background: rgba(0, 153, 255, 0.2);
-  border-color: #0099ff;
-  color: #38bdf8;
+  background: var(--color-accent-subtle);
+  border-color: var(--color-accent-border);
+  color: var(--color-accent-primary);
 }
 
 /* Info, Mass & CoG, Paints & Diagnostics Panel */
@@ -1303,7 +1311,7 @@
 
 .assembly-info-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: 8px;
 }
 
@@ -1548,7 +1556,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
   border: 1px solid rgba(255, 255, 255, 0.85);
   cursor: pointer;
   box-shadow: 0 0 5px rgba(0, 153, 255, 0.6);
@@ -1563,7 +1571,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
   border: 1px solid rgba(255, 255, 255, 0.85);
   cursor: pointer;
 }
@@ -2017,10 +2025,10 @@ input[type='number'] {
 }
 
 .dark-stepper-input {
-  background: transparent !important;
-  border: none !important;
-  outline: none !important;
-  color: #ffffff !important;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
   font-family: var(--font-mono, monospace);
   font-size: 11px;
   padding: 0 4px;
@@ -2248,8 +2256,8 @@ input[type='number'] {
 }
 
 .reload-sim-btn:hover {
-  background: var(--bng-orange, #0099ff);
-  border-color: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
   color: #fff;
   box-shadow: 0 0 10px rgba(0, 153, 255, 0.4);
 }
@@ -2272,7 +2280,7 @@ input[type='number'] {
 }
 
 .status-sim-btn.connected {
-  color: var(--bng-green, #4caf50);
+  color: var(--color-state-success, #4caf50);
 }
 
 .status-sponsor-btn {
@@ -2320,15 +2328,15 @@ input[type='number'] {
 }
 
 .status-reload-btn svg {
-  color: var(--bng-orange, #0099ff);
+  color: var(--color-accent-primary, #0099ff);
   transition:
     transform 0.25s ease,
     color 0.15s ease;
 }
 
 .status-reload-btn:hover {
-  background: var(--bng-orange, #0099ff);
-  border-color: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
   color: #ffffff;
   box-shadow: 0 0 10px rgba(0, 153, 255, 0.5);
 }
@@ -2339,7 +2347,7 @@ input[type='number'] {
 }
 
 .status-reload-btn:active {
-  background: var(--bng-orange-hover, #33adff);
+  background: var(--color-accent-hover, #33adff);
   transform: scale(0.98);
 }
 
@@ -2356,8 +2364,8 @@ input[type='number'] {
 }
 
 .modal-container {
-  background: var(--bng-deep-charcoal, #1a1a1a);
-  border: 1px solid var(--bng-gunmetal, #3d3d3d);
+  background: var(--color-bg-canvas, #1a1a1a);
+  border: 1px solid var(--color-border-default, #3d3d3d);
   border-radius: 6px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
   width: 540px;
@@ -2372,8 +2380,8 @@ input[type='number'] {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  background: var(--bng-surface-gray, #262626);
-  border-bottom: 1px solid var(--bng-gunmetal, #3d3d3d);
+  background: var(--color-surface-secondary, #262626);
+  border-bottom: 1px solid var(--color-border-default, #3d3d3d);
 }
 
 .modal-title-row {
@@ -2386,7 +2394,7 @@ input[type='number'] {
 }
 
 .modal-icon {
-  color: var(--bng-orange, #0099ff);
+  color: var(--color-accent-primary, #0099ff);
 }
 
 .modal-title {
@@ -2444,7 +2452,7 @@ input[type='number'] {
 }
 
 .wizard-input:focus {
-  border-color: var(--bng-orange, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
 }
 
 .field-hint {
@@ -2530,7 +2538,7 @@ input[type='number'] {
 }
 
 .wizard-preset-card.selected {
-  border-color: var(--bng-orange, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
   background: rgba(0, 153, 255, 0.12);
 }
 
@@ -2564,8 +2572,8 @@ input[type='number'] {
 }
 
 .wizard-preset-dot.active {
-  border-color: var(--bng-orange, #0099ff);
-  background: var(--bng-orange, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
   box-shadow: 0 0 6px rgba(0, 153, 255, 0.65);
 }
 
@@ -2673,7 +2681,7 @@ input[type='number'] {
 }
 
 .wizard-toggle-chip.active .wizard-toggle-switch {
-  background: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
 }
 
 .wizard-toggle-chip.active .wizard-toggle-switch::after {
@@ -2979,8 +2987,8 @@ input[type='number'] {
 
 .settings-segmented {
   display: inline-flex;
-  background: var(--bg-base, #141921);
-  border: 1px solid var(--border-subtle, rgba(220, 227, 236, 0.08));
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-sm, 4px);
   padding: 2px;
   gap: 2px;
@@ -3378,7 +3386,7 @@ input[type='number'] {
 }
 
 .archetype-card.selected {
-  border-color: var(--bng-orange, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
   background: rgba(0, 153, 255, 0.12);
 }
 
@@ -3435,8 +3443,8 @@ input[type='number'] {
   justify-content: flex-end;
   gap: 10px;
   padding: 12px 18px;
-  border-top: 1px solid var(--bng-gunmetal, #3d3d3d);
-  background: var(--bng-surface-gray, #262626);
+  border-top: 1px solid var(--color-border-default, #3d3d3d);
+  background: var(--color-surface-secondary, #262626);
 }
 
 .modal-btn {
@@ -3450,27 +3458,27 @@ input[type='number'] {
 }
 
 .modal-btn.secondary {
-  background: var(--bng-deep-charcoal, #1a1a1a);
-  border-color: var(--bng-gunmetal, #3d3d3d);
+  background: var(--color-bg-canvas, #1a1a1a);
+  border-color: var(--color-border-default, #3d3d3d);
   color: #ddd;
 }
 
 .modal-btn.secondary:hover {
   background: #2a2a2a;
-  border-color: var(--bng-orange, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
   color: #fff;
 }
 
 .modal-btn.primary {
-  background: var(--bng-orange, #0099ff);
-  border-color: var(--bng-orange, #0099ff);
+  background: var(--color-accent-primary, #0099ff);
+  border-color: var(--color-accent-primary, #0099ff);
   color: #fff;
   font-weight: 600;
 }
 
 .modal-btn.primary:hover {
-  background: var(--bng-orange-hover, #33adff);
-  border-color: var(--bng-orange-hover, #33adff);
+  background: var(--color-accent-hover, #33adff);
+  border-color: var(--color-accent-hover, #33adff);
   box-shadow: 0 0 10px rgba(0, 153, 255, 0.4);
 }
 

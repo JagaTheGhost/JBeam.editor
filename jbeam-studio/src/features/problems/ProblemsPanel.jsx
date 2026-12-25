@@ -1,19 +1,22 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   ErrorIcon,
   WarningIcon,
   InfoIcon,
   CheckIcon,
   ReloadIcon,
+  SearchIcon,
   CloseIcon
 } from '../../components/Icons.jsx';
 import { parseLogContent, filterLogEntries, getLogSummary } from '../logparser/logProcessor.js';
+import './problemsPanel.css';
 
 export function ProblemsPanel({
   problems = [],
   onNavigateToProblem,
   logEntries = [],
-  onLoadLogContent = null
+  onLoadLogContent = null,
+  onClose = null
 }) {
   const [activeTab, setActiveTab] = useState('problems');
   const [problemSearch, setProblemSearch] = useState('');
@@ -26,12 +29,54 @@ export function ProblemsPanel({
   const [selectedLevels, setSelectedLevels] = useState(['error', 'warning', 'info']);
   const [vehicleOnly, setVehicleOnly] = useState(false);
   const [internalLogEntries, setInternalLogEntries] = useState([]);
-  const fileInputRef = useRef(null);
+  const [logLoading, setLogLoading] = useState(false);
+  const [logError, setLogError] = useState('');
+  const [logSourceMeta, setLogSourceMeta] = useState(null);
+  const hasAutoLoadedRef = useRef(false);
+
+  const problemsTabRef = useRef(null);
+  const logTabRef = useRef(null);
+
+  const refreshGameLog = useCallback(async () => {
+    const api = window?.jbeamAPI;
+    if (!api?.readBeamngGameLog) {
+      setLogError('Direct game log access requires the desktop app.');
+      return;
+    }
+    setLogLoading(true);
+    setLogError('');
+    try {
+      const res = await api.readBeamngGameLog();
+      if (res?.success && typeof res.content === 'string') {
+        const parsed = parseLogContent(res.content);
+        setInternalLogEntries(parsed);
+        if (onLoadLogContent) onLoadLogContent(parsed);
+        setLogSourceMeta({
+          path: res.path,
+          mtimeMs: res.mtimeMs
+        });
+      } else {
+        setLogError(res?.error || 'Could not locate beamng.log in your BeamNG.drive folder.');
+      }
+    } catch (err) {
+      setLogError(err?.message || 'Failed to read beamng.log.');
+    } finally {
+      setLogLoading(false);
+    }
+  }, [onLoadLogContent]);
+
+  // Automatically fetch BeamNG.drive logs directly when switching to the Game Log tab
+  useEffect(() => {
+    if (activeTab === 'log' && !hasAutoLoadedRef.current) {
+      hasAutoLoadedRef.current = true;
+      refreshGameLog();
+    }
+  }, [activeTab, refreshGameLog]);
 
   const handleToggleProblemSeverity = (sev) => {
     setSelectedProblemSeverities((prev) => {
       if (prev.includes(sev)) {
-        if (prev.length === 1) return prev; // Keep at least one severity visible
+        if (prev.length === 1) return prev;
         return prev.filter((s) => s !== sev);
       }
       return [...prev, sev];
@@ -39,7 +84,7 @@ export function ProblemsPanel({
   };
 
   const filteredProblems = useMemo(() => {
-    const q = problemSearch.trim().toLowerCase();
+    const q = (problemSearch || '').trim().toLowerCase();
     return problems.filter((p) => {
       const sev = p.severity || 'warning';
       if (!selectedProblemSeverities.includes(sev)) return false;
@@ -51,12 +96,10 @@ export function ProblemsPanel({
     });
   }, [problems, selectedProblemSeverities, problemSearch]);
 
-  // Combine external log entries (e.g. from sim socket or disk) with internal ones
   const effectiveLogEntries = useMemo(() => {
     return logEntries.length > 0 ? logEntries : internalLogEntries;
   }, [logEntries, internalLogEntries]);
 
-  // Log Filtering
   const filteredLogs = useMemo(() => {
     return filterLogEntries(effectiveLogEntries, {
       search: logSearch,
@@ -65,313 +108,331 @@ export function ProblemsPanel({
     });
   }, [effectiveLogEntries, logSearch, selectedLevels, vehicleOnly]);
 
-  const logSummary = useMemo(() => {
-    return getLogSummary(effectiveLogEntries);
-  }, [effectiveLogEntries]);
+  const logSummary = useMemo(() => getLogSummary(effectiveLogEntries), [effectiveLogEntries]);
 
   const handleToggleLevel = (levelId) => {
     setSelectedLevels((prev) => {
       if (prev.includes(levelId)) {
-        if (prev.length === 1) return prev; // Keep at least one
+        if (prev.length === 1) return prev;
         return prev.filter((l) => l !== levelId);
       }
       return [...prev, levelId];
     });
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result;
-      if (typeof text === 'string') {
-        const parsed = parseLogContent(text);
-        setInternalLogEntries(parsed);
-        if (onLoadLogContent) onLoadLogContent(parsed);
-        setActiveTab('log');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
   const errorCount = problems.filter((p) => p.severity === 'error').length;
   const warningCount = problems.filter((p) => p.severity === 'warning').length;
   const infoCount = problems.filter((p) => p.severity === 'info').length;
 
-  return (
-    <div className="problems-panel-container">
-      {/* Tab Switcher Header */}
-      <div className="bottom-panel-subtabs">
-        <button
-          onClick={() => setActiveTab('problems')}
-          className={`subtab-btn ${activeTab === 'problems' ? 'active' : ''}`}
-        >
-          <span>JBeam Diagnostics</span>
-          <span className="subtab-badge problems-badge">{problems.length}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('log')}
-          className={`subtab-btn ${activeTab === 'log' ? 'active' : ''}`}
-        >
-          <span>BeamNG Game Log</span>
-          <span className={`subtab-badge log-badge ${logSummary.errors > 0 ? 'has-errors' : ''}`}>
-            {effectiveLogEntries.length > 0
-              ? `${logSummary.errors}E / ${logSummary.warnings}W`
-              : '0'}
-          </span>
-        </button>
-      </div>
+  const handleSubtabKeyDown = (e) => {
+    if (
+      e.key === 'ArrowRight' ||
+      e.key === 'ArrowLeft' ||
+      e.key === 'Home' ||
+      e.key === 'End'
+    ) {
+      e.preventDefault();
+      const next =
+        e.key === 'Home'
+          ? 'problems'
+          : e.key === 'End'
+            ? 'log'
+            : activeTab === 'problems'
+              ? 'log'
+              : 'problems';
+      setActiveTab(next);
+      (next === 'problems' ? problemsTabRef : logTabRef).current?.focus();
+    }
+  };
 
-      {activeTab === 'problems' ? (
-        /* ================= PROBLEMS TAB ================= */
-        problems.length === 0 ? (
-          <div className="problems-empty">
-            <CheckIcon size={18} className="check-icon" />
-            <span>No problems detected in current JBeam structure.</span>
-          </div>
-        ) : (
-          <div className="problems-panel">
-            <div className="problems-summary">
-              <div className="problems-filter-pills">
+  return (
+    <div className="dp-root">
+      {/* Unified Top Bar: JBeam Diagnostics | BeamNG Game Log + Close */}
+      <div className="dp-topbar">
+        <div className="dp-tabs" role="tablist" aria-label="Diagnostics Views">
+          <button
+            ref={problemsTabRef}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'problems'}
+            tabIndex={activeTab === 'problems' ? 0 : -1}
+            onClick={() => setActiveTab('problems')}
+            onKeyDown={handleSubtabKeyDown}
+            className={`dp-tab ${activeTab === 'problems' ? 'is-active' : ''}`}
+          >
+            <span>JBeam Diagnostics</span>
+            <span className={`dp-tab-count ${errorCount > 0 ? 'has-error' : ''}`}>
+              {problems.length}
+            </span>
+          </button>
+          <button
+            ref={logTabRef}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'log'}
+            tabIndex={activeTab === 'log' ? 0 : -1}
+            onClick={() => setActiveTab('log')}
+            onKeyDown={handleSubtabKeyDown}
+            className={`dp-tab ${activeTab === 'log' ? 'is-active' : ''}`}
+          >
+            <span>BeamNG Game Log</span>
+            <span className={`dp-tab-count ${logSummary.errors > 0 ? 'has-error' : ''}`}>
+              {effectiveLogEntries.length > 0
+                ? `${logSummary.errors}E / ${logSummary.warnings}W`
+                : '0'}
+            </span>
+          </button>
+        </div>
+
+        <div className="dp-topbar-right">
+          {activeTab === 'problems' ? (
+            <>
+              <div className="dp-sev-group">
                 {errorCount > 0 && (
                   <button
                     type="button"
+                    aria-pressed={selectedProblemSeverities.includes('error')}
                     onClick={() => handleToggleProblemSeverity('error')}
-                    className={`summary-filter-btn error-text ${selectedProblemSeverities.includes('error') ? 'active' : 'inactive'}`}
-                    title={
-                      selectedProblemSeverities.includes('error') ? 'Hide Errors' : 'Show Errors'
-                    }
+                    className={`dp-sev-pill is-error ${selectedProblemSeverities.includes('error') ? 'active' : ''}`}
+                    title="Toggle errors"
                   >
-                    <ErrorIcon size={13} className="summary-icon" />
-                    <span>
-                      {errorCount} {errorCount === 1 ? 'Error' : 'Errors'}
-                    </span>
+                    <ErrorIcon size={11} />
+                    <span>{errorCount}</span>
                   </button>
                 )}
                 {warningCount > 0 && (
                   <button
                     type="button"
+                    aria-pressed={selectedProblemSeverities.includes('warning')}
                     onClick={() => handleToggleProblemSeverity('warning')}
-                    className={`summary-filter-btn warning-text ${selectedProblemSeverities.includes('warning') ? 'active' : 'inactive'}`}
-                    title={
-                      selectedProblemSeverities.includes('warning')
-                        ? 'Hide Warnings'
-                        : 'Show Warnings'
-                    }
+                    className={`dp-sev-pill is-warning ${selectedProblemSeverities.includes('warning') ? 'active' : ''}`}
+                    title="Toggle warnings"
                   >
-                    <WarningIcon size={13} className="summary-icon" />
-                    <span>
-                      {warningCount} {warningCount === 1 ? 'Warning' : 'Warnings'}
-                    </span>
+                    <WarningIcon size={11} />
+                    <span>{warningCount}</span>
                   </button>
                 )}
                 {infoCount > 0 && (
                   <button
                     type="button"
+                    aria-pressed={selectedProblemSeverities.includes('info')}
                     onClick={() => handleToggleProblemSeverity('info')}
-                    className={`summary-filter-btn info-text ${selectedProblemSeverities.includes('info') ? 'active' : 'inactive'}`}
-                    title={
-                      selectedProblemSeverities.includes('info') ? 'Hide Notices' : 'Show Notices'
-                    }
+                    className={`dp-sev-pill is-info ${selectedProblemSeverities.includes('info') ? 'active' : ''}`}
+                    title="Toggle notices"
                   >
-                    <InfoIcon size={13} className="summary-icon" />
-                    <span>
-                      {infoCount} {infoCount === 1 ? 'Notice' : 'Notices'}
-                    </span>
-                  </button>
-                )}
-                {(selectedProblemSeverities.length < 3 || problemSearch.trim()) && (
-                  <button
-                    type="button"
-                    className="summary-reset-btn"
-                    onClick={() => {
-                      setSelectedProblemSeverities(['error', 'warning', 'info']);
-                      setProblemSearch('');
-                    }}
-                    title="Show all Errors, Warnings & Notices"
-                  >
-                    Show All
+                    <InfoIcon size={11} />
+                    <span>{infoCount}</span>
                   </button>
                 )}
               </div>
-
-              <div className="problems-search-wrap">
+              <div className="dp-search-wrap">
+                <SearchIcon size={11} className="dp-search-icon" />
                 <input
                   type="text"
-                  value={problemSearch}
+                  value={problemSearch ?? ''}
                   onChange={(e) => setProblemSearch(e.target.value)}
                   placeholder="Filter diagnostics..."
-                  className="problems-search-input"
+                  aria-label="Filter diagnostics"
+                  className="dp-search-input"
                 />
                 {problemSearch && (
                   <button
                     type="button"
-                    className="problems-search-clear"
+                    className="dp-search-clear"
                     onClick={() => setProblemSearch('')}
-                    title="Clear filter"
+                    aria-label="Clear filter"
                   >
                     <CloseIcon size={10} />
                   </button>
                 )}
               </div>
-            </div>
-
-            <div className="problems-list">
-              {filteredProblems.length === 0 ? (
-                <div className="problems-empty" style={{ padding: '14px 8px' }}>
-                  <span>No diagnostics match the active filter.</span>
-                </div>
-              ) : (
-                filteredProblems.map((problem, idx) => {
-                  const isError = problem.severity === 'error';
-                  const isInfo = problem.severity === 'info';
-                  const rowClass = isError
-                    ? 'problem-error'
-                    : isInfo
-                      ? 'problem-info'
-                      : 'problem-warning';
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`problem-row ${rowClass}`}
-                      onClick={() => onNavigateToProblem && onNavigateToProblem(problem)}
-                      title="Click to jump to source code location"
-                    >
-                      <span className="problem-icon">
-                        {isError ? (
-                          <ErrorIcon size={13} />
-                        ) : isInfo ? (
-                          <InfoIcon size={13} />
-                        ) : (
-                          <WarningIcon size={13} />
-                        )}
-                      </span>
-                      <span className="problem-source">[{problem.source || 'Validator'}]</span>
-                      <span className="problem-message">{problem.message}</span>
-                      <span className="problem-loc">
-                        Ln {problem.line}, Col {problem.column}
-                      </span>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )
-      ) : (
-        /* ================= BEAMNG GAME LOG TAB ================= */
-        <div className="game-log-panel">
-          {/* Controls Bar */}
-          <div className="game-log-toolbar">
-            <div className="log-toolbar-left">
-              <input
-                type="text"
-                value={logSearch}
-                onChange={(e) => setLogSearch(e.target.value)}
-                placeholder="Search log messages, origin (e.g. powertrain, flexmesh)..."
-                className="log-search-input"
-              />
-              <button
-                onClick={() => handleToggleLevel('error')}
-                className={`log-filter-btn filter-error ${selectedLevels.includes('error') ? 'active' : ''}`}
-                title="Toggle Error log lines"
-              >
-                Errors ({logSummary.errors})
-              </button>
-              <button
-                onClick={() => handleToggleLevel('warning')}
-                className={`log-filter-btn filter-warning ${selectedLevels.includes('warning') ? 'active' : ''}`}
-                title="Toggle Warning log lines"
-              >
-                Warnings ({logSummary.warnings})
-              </button>
-              <button
-                onClick={() => handleToggleLevel('info')}
-                className={`log-filter-btn filter-info ${selectedLevels.includes('info') ? 'active' : ''}`}
-                title="Toggle Info log lines"
-              >
-                Info ({logSummary.info})
-              </button>
-              <button
-                onClick={() => setVehicleOnly((v) => !v)}
-                className={`log-filter-btn filter-vehicle ${vehicleOnly ? 'active' : ''}`}
-                title="Filter only vehicle physics, powertrain, and flexmesh entries"
-              >
-                Vehicle Physics Only
-              </button>
-            </div>
-
-            <div className="log-toolbar-right">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".log,.txt"
-                onChange={handleFileChange}
-                style={{ display: 'none' }}
-              />
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="log-action-btn load-log-btn"
-                title="Load BeamNG.drive beamng.log file from disk"
-              >
-                Load beamng.log
-              </button>
-              {effectiveLogEntries.length > 0 && (
+            </>
+          ) : (
+            <>
+              <div className="dp-sev-group">
                 <button
-                  onClick={() => setInternalLogEntries([])}
-                  className="log-action-btn clear-log-btn"
-                  title="Clear loaded logs"
+                  type="button"
+                  aria-pressed={selectedLevels.includes('error')}
+                  onClick={() => handleToggleLevel('error')}
+                  className={`dp-sev-pill is-error ${selectedLevels.includes('error') ? 'active' : ''}`}
+                  title="Toggle errors"
                 >
-                  Clear
+                  <span>E {logSummary.errors}</span>
                 </button>
-              )}
-            </div>
-          </div>
+                <button
+                  type="button"
+                  aria-pressed={selectedLevels.includes('warning')}
+                  onClick={() => handleToggleLevel('warning')}
+                  className={`dp-sev-pill is-warning ${selectedLevels.includes('warning') ? 'active' : ''}`}
+                  title="Toggle warnings"
+                >
+                  <span>W {logSummary.warnings}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedLevels.includes('info')}
+                  onClick={() => handleToggleLevel('info')}
+                  className={`dp-sev-pill is-info ${selectedLevels.includes('info') ? 'active' : ''}`}
+                  title="Toggle info"
+                >
+                  <span>I {logSummary.info}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={vehicleOnly}
+                  onClick={() => setVehicleOnly((v) => !v)}
+                  className={`dp-sev-pill ${vehicleOnly ? 'active' : ''}`}
+                  title="Filter only vehicle physics, powertrain, and flexmesh entries"
+                >
+                  <span>Vehicle</span>
+                </button>
+              </div>
+              <div className="dp-search-wrap">
+                <SearchIcon size={11} className="dp-search-icon" />
+                <input
+                  type="text"
+                  value={logSearch ?? ''}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                  placeholder="Filter game log..."
+                  aria-label="Filter game log"
+                  className="dp-search-input"
+                />
+                {logSearch && (
+                  <button
+                    type="button"
+                    className="dp-search-clear"
+                    onClick={() => setLogSearch('')}
+                    aria-label="Clear filter"
+                  >
+                    <CloseIcon size={10} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={refreshGameLog}
+                disabled={logLoading}
+                className="dp-icon-btn"
+                title={
+                  logSourceMeta?.path
+                    ? `Refresh from ${logSourceMeta.path}`
+                    : 'Fetch latest beamng.log directly from BeamNG.drive'
+                }
+                aria-label="Refresh BeamNG game log"
+              >
+                <ReloadIcon size={12} className={logLoading ? 'dp-spin' : ''} />
+              </button>
+            </>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="dp-icon-btn dp-close-btn"
+              title="Close Panel (Ctrl+`)"
+              aria-label="Close Panel"
+            >
+              <CloseIcon size={13} />
+            </button>
+          )}
+        </div>
+      </div>
 
-          {/* Log Stream Body */}
-          {filteredLogs.length === 0 ? (
-            <div className="game-log-empty">
-              {effectiveLogEntries.length === 0 ? (
-                <>
-                  <InfoIcon size={18} className="info-icon" />
-                  <span>
-                    No log file loaded. Click <b>"Load beamng.log"</b> to inspect in-game engine and
-                    Lua exceptions live.
-                  </span>
-                </>
-              ) : (
-                <span>No log entries match the current filter criteria.</span>
-              )}
+      {/* Body */}
+      <div className="dp-body">
+        {activeTab === 'problems' ? (
+          problems.length === 0 ? (
+            <div className="dp-empty">
+              <CheckIcon size={15} className="dp-empty-ok" />
+              <span>No syntax or structural issues detected in this JBeam file.</span>
+            </div>
+          ) : filteredProblems.length === 0 ? (
+            <div className="dp-empty">
+              <span>No diagnostics match the active filter.</span>
             </div>
           ) : (
-            <div className="game-log-stream">
-              {filteredLogs.map((entry, idx) => {
-                const isErr = entry.level === 'error';
-                const isWarn = entry.level === 'warning';
-                const rowClass = isErr
-                  ? 'log-row-error'
-                  : isWarn
-                    ? 'log-row-warning'
-                    : 'log-row-info';
-
+            <div className="dp-list">
+              {filteredProblems.map((problem, idx) => {
+                const isError = problem.severity === 'error';
+                const isInfo = problem.severity === 'info';
+                const rowClass = isError ? 'is-error' : isInfo ? 'is-info' : 'is-warning';
                 return (
-                  <div key={idx} className={`game-log-row ${rowClass}`}>
-                    <span className="log-time">{entry.timestamp.toFixed(3)}s</span>
-                    <span className={`log-badge log-badge-${entry.level}`}>
-                      {entry.level.toUpperCase()}
+                  <div
+                    key={idx}
+                    role="button"
+                    tabIndex={0}
+                    className={`dp-row ${rowClass}`}
+                    onClick={() => onNavigateToProblem && onNavigateToProblem(problem)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onNavigateToProblem && onNavigateToProblem(problem);
+                      }
+                    }}
+                    title="Click to jump to source code location"
+                  >
+                    <span className="dp-row-icon">
+                      {isError ? (
+                        <ErrorIcon size={12} />
+                      ) : isInfo ? (
+                        <InfoIcon size={12} />
+                      ) : (
+                        <WarningIcon size={12} />
+                      )}
                     </span>
-                    <span className="log-origin">[{entry.origin}]</span>
-                    <span className="log-msg">{entry.message}</span>
+                    <span className="dp-row-source">{problem.source || 'Validator'}</span>
+                    <span className="dp-row-msg">{problem.message}</span>
+                    <span className="dp-row-loc">
+                      Ln {problem.line}, Col {problem.column}
+                    </span>
                   </div>
                 );
               })}
             </div>
-          )}
-        </div>
-      )}
+          )
+        ) : logLoading && effectiveLogEntries.length === 0 ? (
+          <div className="dp-empty">
+            <ReloadIcon size={14} className="dp-spin" />
+            <span>Reading beamng.log directly from BeamNG.drive…</span>
+          </div>
+        ) : logError && effectiveLogEntries.length === 0 ? (
+          <div className="dp-empty">
+            <WarningIcon size={14} className="dp-empty-warn" />
+            <span>{logError}</span>
+            <button type="button" className="dp-retry-btn" onClick={refreshGameLog}>
+              Retry
+            </button>
+          </div>
+        ) : filteredLogs.length === 0 ? (
+          <div className="dp-empty">
+            <InfoIcon size={14} />
+            <span>
+              {effectiveLogEntries.length === 0
+                ? 'No game log entries found yet.'
+                : 'No log entries match the active filter.'}
+            </span>
+          </div>
+        ) : (
+          <div className="dp-list">
+            {filteredLogs.map((entry, idx) => {
+              const rowClass =
+                entry.level === 'error'
+                  ? 'is-error'
+                  : entry.level === 'warning'
+                    ? 'is-warning'
+                    : 'is-info';
+              return (
+                <div key={idx} className={`dp-row dp-log-row ${rowClass}`}>
+                  <span className="dp-log-time">{entry.timestamp.toFixed(3)}s</span>
+                  <span className={`dp-log-level ${rowClass}`}>{entry.level.toUpperCase()}</span>
+                  <span className="dp-row-source">{entry.origin}</span>
+                  <span className="dp-row-msg">{entry.message}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

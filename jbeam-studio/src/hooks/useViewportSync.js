@@ -10,10 +10,6 @@ export function useViewportSync({
   setIsViewportDetached,
   detachedWindow,
   setDetachedWindow,
-  setLeftSidebarOpen,
-  setLeftTab,
-  setRightSidebarOpen,
-  setRightTab,
   syncState,
   actionHandlers
 }) {
@@ -51,6 +47,9 @@ export function useViewportSync({
         case 'SET_ACTIVE_TOOL':
           h.setActiveTool?.(data.tool);
           break;
+        case 'SET_GRID_SNAP':
+          h.setGridSnap?.(data.gridSnap);
+          break;
         case 'TOGGLE_SYMMETRY':
           h.setSymmetryEnabled?.(data.symmetryEnabled);
           break;
@@ -81,29 +80,23 @@ export function useViewportSync({
         case 'CHANGE_BEAM_TYPE':
           h.handleChangeBeamType?.(data.beamKey, data.newType);
           break;
-        case 'RENAME_NODE':
-          h.handleRenameNode?.(data.oldId, data.newId);
-          break;
         case 'BATCH_RENAME_NODE':
           h.handleBatchRenameNode?.(data.nodeId, data.newName);
           break;
         case 'HIGHLIGHT_SUBMESH':
           h.handleHighlightSubmesh?.(data.submeshName);
           break;
-        case 'SELECT_SLOT_PART':
-          h.handleSelectPartForSlot?.(data.slotName, data.partName);
-          break;
-        case 'SET_CONFIGURATION':
-          h.handleSelectConfiguration?.(data.configName);
-          break;
-        case 'SET_ROOT_PART':
-          h.handleSelectRootPart?.(data.rootPartName);
-          break;
         case 'UNDO':
           h.handleUndo?.();
           break;
         case 'REDO':
           h.handleRedo?.();
+          break;
+        case 'SAVE_ACTIVE_FILE':
+          h.handleSaveActiveFile?.();
+          break;
+        case 'SYNC_CAMERA_STATE':
+          if (data.cameraState) h.setCameraState?.(data.cameraState);
           break;
         case 'SELECT_NODE':
           h.handleSelectNode?.(data.nodeId);
@@ -141,9 +134,6 @@ export function useViewportSync({
         case 'TOGGLE_PART_VISIBILITY':
           h.handleTogglePartVisibility?.(data.partName);
           break;
-        case 'TOGGLE_ALL_VISIBILITY':
-          h.handleToggleAllVisibility?.(data.visible);
-          break;
         case 'LOAD_DAE':
           if (data.daeText) {
             h.setVisualMeshDaeText?.(data.daeText);
@@ -159,31 +149,66 @@ export function useViewportSync({
         case 'LOAD_DAE_CONTENT':
           h.handleLoadDaeContent?.(data.content, data.name, data.fullPath);
           break;
-        case 'UPLOAD_DAE_FILE':
-          h.handleUploadDaeFile?.(data.fileObj);
-          break;
-        case 'TOGGLE_SPAWN_MESH':
-          h.handleToggleSpawnMesh?.(data.meshName);
-          break;
-        case 'SPAWN_ALL_MESHES':
-          h.handleSpawnAllMeshes?.();
-          break;
-        case 'DESPAWN_ALL_MESHES':
-          h.handleDespawnAllMeshes?.();
-          break;
         case 'SET_MESH_OPACITY':
           h.setMeshOpacity?.(data.opacity);
           break;
         case 'SET_MESH_WIREFRAME':
           h.setMeshWireframe?.(data.wireframe);
           break;
-        case 'CREATE_JBEAM_FOR_MESH':
-          h.handleCreateWorkspaceFile?.(data.fileName, data.content);
+        case 'MECH_NODE_CLICKED':
+          h.handleMechNodeClicked?.(data.nodeId);
+          break;
+        case 'MECH_CLEAR_SELECTION':
+          h.handleMechClearSelection?.();
+          break;
+        case 'SYS_SELECT_ITEM':
+          h.handleSysSelectItem?.(data.item);
+          break;
+        case 'SYS_SET_TOOL_MODE':
+          h.setSysToolMode?.(data.toolMode);
+          break;
+        case 'SYS_SET_GIZMO_MODE':
+          h.setSysGizmoMode?.(data.gizmoMode);
+          break;
+        case 'SYS_TOGGLE_LAYER_VIS':
+          h.handleSysToggleLayerVis?.(data.key);
+          break;
+        case 'SYS_SET_MESH_RENDER_MODE':
+          h.setSysMeshRenderMode?.(data.mode);
+          break;
+        case 'SYS_TOGGLE_LIGHT_SWITCH':
+          h.handleSysToggleLightSwitch?.(data.key);
+          break;
+        case 'SYS_TOGGLE_OPENABLE':
+          h.handleSysToggleOpenable?.(data.item);
+          break;
+        case 'SYS_TOGGLE_SOLO_PART':
+          h.handleSysToggleSoloPart?.();
+          break;
+        case 'SYS_UPDATE_ITEM_TRANSFORM':
+          h.handleSysUpdateItemTransform?.(data.item, data.transform);
+          break;
+        case 'SYS_PLACE_NEW_ITEM':
+          h.handleSysPlaceNewItem?.(data.item);
+          break;
+        case 'SYS_CREATE_FROM_FORM':
+          h.handleSysCreateFromForm?.(data.payload);
+          break;
+        case 'SYS_CLEAR_PENDING_PLACEMENT':
+          h.handleSysClearPendingPlacement?.();
+          break;
+        case 'SYS_DELETE_ITEM':
+          h.handleSysDeleteItem?.(data.item);
+          break;
+        case 'SYS_SELECT_CONFIG_FILE':
+          h.handleSysSelectConfigFile?.(data.cfgFile);
+          break;
+        case 'PL_CHANGE_TRANSFORM':
+          h.handlePartsLibraryTransform?.(data.transform);
           break;
         case 'REATTACH_REQUESTED':
           h.setIsViewportDetached?.(false);
           h.setDetachedWindow?.(null);
-          h.setLeftSidebarOpen?.(true);
           break;
         default:
           break;
@@ -214,6 +239,7 @@ export function useViewportSync({
     });
   }, [
     isViewportDetached,
+    syncState.activeWorkspace,
     syncState.viewportSource,
     syncState.parts,
     syncState.compositeVehicleParts,
@@ -223,15 +249,9 @@ export function useViewportSync({
     syncState.activeConfigPaints,
     syncState.symmetryEnabled,
     syncState.activeTool,
+    syncState.gridSnap,
     syncState.partVisibility,
-    syncState.assemblyTree,
-    syncState.configurations,
-    syncState.activeConfigName,
-    syncState.rootParts,
-    syncState.activeRootPart,
     syncState.visualMeshName,
-    syncState.visualMeshSubnames,
-    syncState.visualMeshSubmeshDetails,
     syncState.visualMeshDaeText,
     syncState.isolateMatchingMesh,
     syncState.highlightedSubmesh,
@@ -240,7 +260,10 @@ export function useViewportSync({
     syncState.spawnedMeshNames,
     syncState.meshOpacity,
     syncState.meshWireframe,
-    syncState.appSettings
+    syncState.appSettings,
+    syncState.mechanicalState,
+    syncState.systemsState,
+    syncState.partsLibraryState
   ]);
 
   // Live broadcast cursor / selection changes to detached window
@@ -281,10 +304,7 @@ export function useViewportSync({
     }
     setDetachedWindow(null);
     setIsViewportDetached(false);
-    setLeftSidebarOpen(true);
-    setRightSidebarOpen(true);
-    setRightTab('inspector');
-  }, [detachedWindow]);
+  }, [detachedWindow, setDetachedWindow, setIsViewportDetached]);
 
   const handleToggleDetachViewport = useCallback(() => {
     if (isViewportDetached) {
@@ -302,10 +322,6 @@ export function useViewportSync({
       if (newWin) {
         setDetachedWindow(newWin);
         setIsViewportDetached(true);
-        // Code is the main center area; left sidebar has files explorer
-        setLeftSidebarOpen(true);
-        setLeftTab('files');
-        setRightSidebarOpen(false);
 
         if (winTimerRef.current) clearInterval(winTimerRef.current);
         // Check window.closed to detect when detached window is closed by browser or OS

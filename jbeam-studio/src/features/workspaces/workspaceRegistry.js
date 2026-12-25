@@ -75,7 +75,7 @@ export const WORKSPACES = [
     shortcut: 'Ctrl+Alt+4',
     description: 'Triggers, Light Cones, GlowMaps, Props, Cameras & Openables Studio',
     capabilities: {
-      usesKeepAliveViewport: false,
+      usesKeepAliveViewport: true,
       usesCodeEditor: true,
       usesStatusBar: true,
       preferredViewportSource: null,
@@ -127,6 +127,12 @@ export const DEFAULT_WORKSPACE_PREFS = {
     rightWidth: 335,
     viewMode: 'split', // combined '3D & Code' split view
     activeFilter: 'all' // 'all' | 'triggers' | 'lights' | 'props' | 'cameras'
+  },
+  parts_library: {
+    leftWidth: 270,
+    rightWidth: 420,
+    browseMode: 'vehicles',
+    pageSize: 24
   }
 };
 
@@ -154,7 +160,8 @@ export function sanitizeWorkspacePrefs(raw) {
       ...DEFAULT_WORKSPACE_PREFS,
       assembly: { ...DEFAULT_WORKSPACE_PREFS.assembly },
       mechanical: { ...DEFAULT_WORKSPACE_PREFS.mechanical },
-      systems: { ...DEFAULT_WORKSPACE_PREFS.systems }
+      systems: { ...DEFAULT_WORKSPACE_PREFS.systems },
+      parts_library: { ...DEFAULT_WORKSPACE_PREFS.parts_library }
     };
   }
   if (raw.version !== undefined && raw.version !== WORKSPACE_PREFS_VERSION) {
@@ -162,7 +169,8 @@ export function sanitizeWorkspacePrefs(raw) {
       ...DEFAULT_WORKSPACE_PREFS,
       assembly: { ...DEFAULT_WORKSPACE_PREFS.assembly },
       mechanical: { ...DEFAULT_WORKSPACE_PREFS.mechanical },
-      systems: { ...DEFAULT_WORKSPACE_PREFS.systems }
+      systems: { ...DEFAULT_WORKSPACE_PREFS.systems },
+      parts_library: { ...DEFAULT_WORKSPACE_PREFS.parts_library }
     };
   }
 
@@ -186,6 +194,9 @@ export function sanitizeWorkspacePrefs(raw) {
   const rawAssembly = raw.assembly && typeof raw.assembly === 'object' ? raw.assembly : {};
   const rawMechanical = raw.mechanical && typeof raw.mechanical === 'object' ? raw.mechanical : {};
   const rawSystems = raw.systems && typeof raw.systems === 'object' ? raw.systems : {};
+  const rawPartsLib =
+    raw.parts_library && typeof raw.parts_library === 'object' ? raw.parts_library : {};
+  const validBrowseModes = ['vehicles', 'parts', 'chassis'];
 
   return {
     version: WORKSPACE_PREFS_VERSION,
@@ -248,6 +259,24 @@ export function sanitizeWorkspacePrefs(raw) {
       activeFilter: validSystemsFilters.includes(rawSystems.activeFilter)
         ? rawSystems.activeFilter
         : DEFAULT_WORKSPACE_PREFS.systems.activeFilter
+    },
+    parts_library: {
+      leftWidth: clampNumber(
+        rawPartsLib.leftWidth,
+        220,
+        420,
+        DEFAULT_WORKSPACE_PREFS.parts_library.leftWidth
+      ),
+      rightWidth: clampNumber(
+        rawPartsLib.rightWidth,
+        300,
+        680,
+        DEFAULT_WORKSPACE_PREFS.parts_library.rightWidth
+      ),
+      browseMode: validBrowseModes.includes(rawPartsLib.browseMode)
+        ? rawPartsLib.browseMode
+        : DEFAULT_WORKSPACE_PREFS.parts_library.browseMode,
+      pageSize: clampNumber(rawPartsLib.pageSize, 12, 60, DEFAULT_WORKSPACE_PREFS.parts_library.pageSize)
     }
   };
 }

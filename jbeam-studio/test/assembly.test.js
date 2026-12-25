@@ -7,6 +7,7 @@ import {
 import {
   resolveAssemblyTree,
   getActiveAssembledParts,
+  getAssembledPartsWithVisibility,
   buildCompositeVehicleData,
   applyNodeOffsets,
   PART_PALETTE
@@ -172,7 +173,7 @@ export function runAssemblyTests() {
   };
   const mockReader = async (p) => mockFileContents[p];
 
-  return buildCompositeVehicleData(activeParts, mockReader).then((composite) => {
+  return buildCompositeVehicleData(activeParts, mockReader).then(async (composite) => {
     assert.ok(composite.frame_long, 'frame_long present in composite');
     assert.ok(composite.cab_sleeper, 'cab_sleeper present in composite');
 
@@ -269,6 +270,50 @@ export function runAssemblyTests() {
       false,
       'Alternative short frame must be hidden'
     );
+
+    // Test 9: Duplicate reused parts (e.g. L/R light bulbs) preserved via partPath instance keys
+    const dupFiles = {
+      'body.jbeam': JSON.stringify({
+        test_body: {
+          slotType: 'main',
+          slots2: [
+            ['name', 'allowTypes', 'denyTypes', 'default', 'description'],
+            ['bulb_L', ['common_bulb'], [], 'common_bulb', 'Left Bulb', { variables: { $px: 0.7 } }],
+            ['bulb_R', ['common_bulb'], [], 'common_bulb', 'Right Bulb', { variables: { $px: -0.7 } }]
+          ],
+          nodes: [['id', 'posX', 'posY', 'posZ'], ['b0', 0, 0, 0]]
+        }
+      }),
+      'common_bulb.jbeam': JSON.stringify({
+        common_bulb: {
+          slotType: 'common_bulb',
+          nodes: [['id', 'posX', 'posY', 'posZ'], ['n1', '$px', -1.8, 0.7]]
+        }
+      })
+    };
+    const dupIdx = buildWorkspaceIndex([
+      { path: 'body.jbeam', content: dupFiles['body.jbeam'] },
+      { path: 'common_bulb.jbeam', content: dupFiles['common_bulb.jbeam'] }
+    ]);
+    const dupTree = resolveAssemblyTree('test_body', dupIdx.partsMap, dupIdx.slotTypeMap, {});
+    const dupWithVis = getAssembledPartsWithVisibility(dupTree, { '/bulb_R/': false });
+    const leftEntry = dupWithVis.find((p) => p.partPath === '/bulb_L/');
+    const rightEntry = dupWithVis.find((p) => p.partPath === '/bulb_R/');
+    assert.ok(leftEntry && leftEntry.hidden === false, 'Left bulb instance should be visible');
+    assert.ok(rightEntry && rightEntry.hidden === true, 'Right bulb instance should be hidden by partPath');
+
+    const dupComposite = await buildCompositeVehicleData(
+      dupWithVis,
+      async (fp) => dupFiles[fp]
+    );
+    const bulbKeys = Object.keys(dupComposite).filter(
+      (k) => dupComposite[k]?.__partName === 'common_bulb'
+    );
+    assert.strictEqual(bulbKeys.length, 2, 'Both reused bulb instances must be preserved');
+    const bulbXs = bulbKeys
+      .map((k) => Math.round(dupComposite[k].nodes.n1.pos[0] * 10) / 10)
+      .sort((a, b) => a - b);
+    assert.deepStrictEqual(bulbXs, [-0.7, 0.7], 'Each instance must keep its own slot variable');
 
     console.log('✓ Multi-Part Vehicle Assembly & Slot Manager tests passed!');
   });

@@ -12,7 +12,17 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    strictPort: true
+    strictPort: true,
+    fs: {
+      strict: true,
+      allow: [
+        path.resolve(__dirname),
+        path.resolve(__dirname, '../docs/legal'),
+        path.resolve(__dirname, '../THIRD_PARTY_NOTICES.md'),
+        path.resolve(__dirname, '../LICENSE')
+      ],
+      deny: ['**/.env', '**/.env.*', '**/*.pem', '**/*.key', '**/*private-key*', '**/.git/**']
+    }
   },
   build: {
     outDir: 'dist',

@@ -1,0 +1,51 @@
+/**
+ * BetaCautionModal Styles (Phase 5B Final Verification)
+ * Scoped inside @layer workspaces beneath .dev-notice-modal-shell using tokens.css.
+ */
+
+@layer workspaces {
+  .dev-notice-modal-shell {
+    max-width: min(500px, 94vw);
+  }
+
+  .dev-notice-modal-shell .ui-modal-header {
+    padding: 18px 20px 15px;
+    background: var(--color-state-warning-bg);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .dev-notice-modal-shell .ui-modal-title-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 14px;
+    row-gap: 3px;
+    align-items: center;
+    width: 100%;
+  }
+
+  .dev-notice-modal-shell .dev-notice-icon-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .dev-notice-modal-shell .dev-notice-brand-row {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dev-notice-modal-shell .ui-modal-title-row > span {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .dev-notice-modal-shell .ui-modal-body {
+    padding: 0;
+  }
+
+  .dev-notice-modal-shell .ui-modal-footer {
+    justify-content: space-between;
+    gap: var(--space-3, 12px);
+    flex-wrap: wrap;
+  }
+}

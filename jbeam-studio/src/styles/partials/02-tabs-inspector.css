@@ -1,9 +1,9 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    Editor Tabs Bar & Tab Item Styling (BeamNG Charcoal & Orange Theme)
    ========================================================================== */
 .tab-bar-container {
-  height: 35px;
-  min-height: 35px;
+  height: var(--size-tabbar-h, 34px);
+  min-height: var(--size-tabbar-h, 34px);
   display: flex;
   align-items: stretch;
   background: var(--bg-toolbar, #181818);
@@ -11,8 +11,8 @@
   position: relative;
   user-select: none;
   width: 100%;
-  overflow: visible !important;
-  z-index: 10;
+  overflow: visible;
+  z-index: 45;
 }
 
 .tab-bar {
@@ -42,8 +42,7 @@
   padding: 0 10px 0 12px;
   font-size: 11.5px;
   font-weight: 500;
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--font-sans);
   background: var(--bg-panel, #202020);
   border-right: 1px solid #2d2d2d;
   border-top: 2px solid transparent;
@@ -132,10 +131,11 @@
   opacity: 0.9;
 }
 
+.tab-item .tab-close-btn:hover,
 .tab-close-btn:hover {
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
-  opacity: 1 !important;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  opacity: 1;
 }
 
 /* Dirty indicator: when tab is dirty, show dot; on hover reveal close button */
@@ -192,7 +192,7 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 2px;
-  width: 250px;
+  width: min(250px, calc(100vw - 24px));
   max-height: 320px;
   background: var(--bg-panel, #202020);
   border: 1px solid var(--border-color, #3d3d3d);
@@ -311,8 +311,8 @@
   opacity: 0.8;
 }
 
-.tab-dropdown-close:hover {
-  opacity: 1 !important;
+.tab-dropdown-item .tab-dropdown-close:hover {
+  opacity: 1;
   color: #ffffff;
   background: rgba(255, 255, 255, 0.12);
 }
@@ -419,13 +419,13 @@
 
 .right-sidebar.is-expanded {
   min-width: 200px;
-  max-width: 520px;
+  max-width: min(520px, 44vw);
 }
 
 .right-sidebar.is-collapsed {
-  min-width: 46px !important;
-  max-width: 46px !important;
-  width: 46px !important;
+  min-width: var(--size-rail-collapsed);
+  max-width: var(--size-rail-collapsed);
+  width: var(--size-rail-collapsed);
 }
 
 .sidebar-tabs {
@@ -596,7 +596,6 @@
   border-radius: 4px;
   font-size: 11px;
   margin-bottom: 6px;
-  outline: none;
 }
 
 .tree-item-list {
@@ -655,8 +654,8 @@
 }
 
 .structure-global-search {
-  margin-bottom: 0 !important;
-  padding-right: 22px !important;
+  margin-bottom: 0;
+  padding-right: 22px;
 }
 
 .structure-clear-btn {
@@ -796,9 +795,42 @@
 }
 
 .tree-more {
-  font-size: 10px;
-  color: var(--text-dim);
-  padding: 4px 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px);
+  font-size: var(--text-xs, 10px);
+  color: var(--color-text-muted);
+  padding: var(--space-1, 4px) var(--space-1, 4px);
+}
+
+.tree-more-btn {
+  background: transparent;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs, 2px);
+  color: var(--color-accent-primary);
+  font-size: var(--text-xs, 10px);
+  padding: 2px 6px;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast, 60ms) var(--motion-ease, ease),
+    border-color var(--motion-fast, 60ms) var(--motion-ease, ease);
+}
+
+.tree-more-btn:hover:not(:disabled) {
+  background: var(--color-interaction-hover);
+  border-color: var(--color-border-default);
+}
+
+.tree-more-btn:focus-visible {
+  outline: var(--a11y-focus-width, 2px) solid var(--color-focus-ring);
+  outline-offset: var(--a11y-focus-offset, 1px);
+}
+
+.tree-more-btn:disabled {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 /* Inspector Panel */
@@ -856,7 +888,6 @@
   font-size: 12px;
   font-family: inherit;
   padding: 2px 6px;
-  outline: none;
 }
 
 .rename-action-btn {
@@ -1646,7 +1677,8 @@
 }
 
 .problems-search-input {
-  width: 190px;
+  width: clamp(130px, 24vw, 220px);
+  max-width: 100%;
   background: rgba(0, 0, 0, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 4px;
@@ -1725,6 +1757,8 @@
   padding: 4px 12px;
   background: #14171c;
   border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .subtab-btn {
@@ -1797,7 +1831,9 @@
   font-size: 11px;
   padding: 3px 8px;
   border-radius: 4px;
-  min-width: 220px;
+  min-width: 140px;
+  width: clamp(140px, 28vw, 280px);
+  max-width: 100%;
   outline: none;
 }
 
@@ -1892,7 +1928,7 @@
 }
 
 .log-time {
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
   font-size: 10px;
   min-width: 50px;
 }
@@ -1953,10 +1989,13 @@
 .problem-source {
   color: var(--text-muted);
   font-size: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .problem-message {
   flex: 1;
+  min-width: 0;
   color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
@@ -1966,6 +2005,8 @@
 .problem-loc {
   color: var(--text-dim);
   font-size: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .problems-empty {
@@ -1986,16 +2027,39 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 0 10px;
   font-size: 11px;
   color: var(--text-muted);
+  overflow: hidden;
+  white-space: nowrap;
   z-index: 50;
 }
 
 .status-section {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.status-item.file-item {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1050px) {
+  .status-section .enc-item,
+  .status-section .lang-item {
+    display: none;
+  }
+
+  .status-item.file-item {
+    max-width: 140px;
+  }
 }
 
 .status-btn {
@@ -2081,26 +2145,26 @@
 }
 
 .sidebar-toggle-close-btn {
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  color: var(--text-muted) !important;
-  width: 26px !important;
-  height: 26px !important;
-  margin: 0 4px 0 2px !important;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  width: 26px;
+  height: 26px;
+  margin: 0 4px 0 2px;
   border-radius: 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: all 0.15s ease;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
   z-index: 5;
 }
 
 .sidebar-toggle-close-btn:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  color: #fff !important;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
 }
 
 /* Smooth Sidebar Ease-Out Transition Panes */
@@ -2160,14 +2224,14 @@
 
 /* Resizer handle behavior when sidebar is collapsed */
 .resizer-col.is-collapsed {
-  display: none !important;
+  display: none;
 }
 
 /* Sleek Activity Bar / Collapsed Sidebar Strip (BeamNG Theme) */
 .collapsed-sidebar-strip {
   position: absolute;
   top: 0;
-  width: 46px;
+  width: var(--size-rail-collapsed, 44px);
   height: 100%;
   background: var(--bng-deep-charcoal, #1a1a1a);
   display: flex;

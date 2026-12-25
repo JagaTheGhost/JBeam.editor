@@ -89,10 +89,61 @@ export function extractLutPoints(t, xKey = 'rpm', yKey = 'torque') {
 const at = (c, i) => (c && i >= 0 && i < c.length && !Number.isNaN(c[i]) ? c[i] : undefined);
 
 /**
- * Computes full BeamNG torque & power curves across RPM for a combustion engine + forced induction + nitrous.
+ * Computes BeamNG torque & power curves across RPM for an electricMotor (electricMotor.lua getTorqueData).
+ */
+export function computeElectricMotorCurves(motor) {
+  if (!motor || typeof motor !== 'object') return null;
+  const basePts = extractLutPoints(motor.torque);
+  if (basePts.length < 2) return null;
+
+  let maxRPM = 0;
+  for (const p of basePts) maxRPM = Math.max(maxRPM, p[0]);
+  if (Number(motor.maxRPM) > 0) maxRPM = Math.min(Number(motor.maxRPM), maxRPM);
+  const rawBase = createCurve(basePts);
+  if (!rawBase) return null;
+
+  const n = Math.max(0, Math.ceil(maxRPM) + 1);
+  const friction = Number(motor.friction) || 0;
+  const dynFriction = Number(motor.dynamicFriction) || 0;
+  const table = new Float64Array(n).fill(NaN);
+  const combined = new Float64Array(n).fill(NaN);
+  const na = new Float64Array(n).fill(NaN);
+  const final = new Float64Array(n).fill(NaN);
+
+  for (let k = 0; k < n; k++) {
+    const v = at(rawBase, k);
+    if (v === undefined) continue;
+    table[k] = v;
+    combined[k] = v;
+    const net = v - friction - dynFriction * k * RPM_TO_AV;
+    na[k] = net;
+    final[k] = net;
+  }
+
+  return {
+    maxRPM,
+    basePts,
+    table,
+    combined,
+    na,
+    final,
+    boostCoef: null,
+    boostPSI: null,
+    nitrous: null,
+    hasTurbo: false,
+    hasSupercharger: false,
+    hasNitrous: false,
+    isElectric: true
+  };
+}
+
+/**
+ * Computes full BeamNG torque & power curves across RPM for a combustion engine + forced induction + nitrous,
+ * or an electricMotor.
  */
 export function computeEngineCurves(eng, turbo = null, sc = null, n2o = null) {
   if (!eng || typeof eng !== 'object') return null;
+  if (eng.__isElectricMotor) return computeElectricMotorCurves(eng);
   const basePts = extractLutPoints(eng.torque);
   if (basePts.length < 2) return null;
 
@@ -379,6 +430,7 @@ export function resolveMechanicalEngineBundle(targetParts) {
   let engName = 'mainEngine';
   let ownerPart = null;
   let eng = merged?.mainEngine || merged?.engine || null;
+  let isElectricMotor = false;
 
   if (merged?.engine && !merged?.mainEngine) engName = 'engine';
 
@@ -394,7 +446,46 @@ export function resolveMechanicalEngineBundle(targetParts) {
       }
       if (eng) break;
     }
-  } else {
+  }
+
+  // Fallback to electricMotor (e.g. EVs with mainMotor / rearMotor / frontMotor)
+  if (!eng || !eng.torque) {
+    const motorNames = ['mainMotor', 'electricMotor', 'rearMotor', 'frontMotor'];
+    if (merged) {
+      for (const mn of motorNames) {
+        if (merged[mn] && typeof merged[mn] === 'object' && merged[mn].torque) {
+          eng = { ...merged[mn], __isElectricMotor: true };
+          engName = mn;
+          isElectricMotor = true;
+          break;
+        }
+      }
+    }
+    if (!isElectricMotor) {
+      for (const [pKey, part] of partEntries) {
+        const ptRows = getRowsList(part.powertrain);
+        const motorRow = ptRows.find(
+          (r) =>
+            (Array.isArray(r) && r[0] === 'electricMotor' && r[1]) ||
+            (r && typeof r === 'object' && r.type === 'electricMotor' && r.name)
+        );
+        const motorName = motorRow
+          ? Array.isArray(motorRow)
+            ? motorRow[1]
+            : motorRow.name
+          : motorNames.find((mn) => part[mn]?.torque);
+        if (motorName && part[motorName]?.torque) {
+          eng = { ...part[motorName], __isElectricMotor: true };
+          engName = motorName;
+          ownerPart = pKey;
+          isElectricMotor = true;
+          break;
+        }
+      }
+    }
+  }
+
+  if (eng && !ownerPart) {
     for (const [pKey, part] of partEntries) {
       if (part[engName]?.torque) {
         ownerPart = pKey;

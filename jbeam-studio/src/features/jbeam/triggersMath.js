@@ -164,6 +164,15 @@ export function computeTriggerPlacement(triggerRow, nodesDict, slotOptions = nul
   const frame = triggerFrame(ref, px, py, readXYZ(triggerRow.baseRotation, 0));
   if (!frame) return null;
 
+  // Apply optional static `rotation` offset (degrees) to local trigger axes
+  const rotOff = readXYZ(triggerRow.rotation, 0);
+  if (rotOff[0] !== 0 || rotOff[1] !== 0 || rotOff[2] !== 0) {
+    const rq = quatFromEuler(-rotOff[0] * DEG, rotOff[1] * DEG, -rotOff[2] * DEG);
+    frame.X = qrot(rq, frame.X);
+    frame.Y = qrot(rq, frame.Y);
+    frame.Z = qrot(rq, frame.Z);
+  }
+
   const gKey = [
     'baseTranslationGlobal',
     'baseTranslationGlobalElastic',
@@ -180,6 +189,14 @@ export function computeTriggerPlacement(triggerRow, nodesDict, slotOptions = nul
     origin = add(
       add(add(ref, mul(frame.nx, bt[0])), mul(frame.camUp, bt[1])),
       mul(frame.nz, bt[2])
+    );
+  }
+
+  const trOff = readXYZ(triggerRow.translation, 0);
+  if (trOff[0] !== 0 || trOff[1] !== 0 || trOff[2] !== 0) {
+    origin = add(
+      add(add(origin, mul(frame.X, trOff[0])), mul(frame.Y, trOff[1])),
+      mul(frame.Z, trOff[2])
     );
   }
 

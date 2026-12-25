@@ -143,12 +143,19 @@ function buildApplicationMenu(win, resolveIcon) {
           {
             label: 'About JBeam.editor',
             click: () => {
+              const ver = typeof app.getVersion === 'function' ? app.getVersion() : '0.6.0';
               dialog.showMessageBox(win, {
                 type: 'info',
                 title: 'About JBeam.editor',
-                message: 'JBeam.editor — Modding Edition',
-                detail:
-                  'Professional hybrid code editor & 3D development environment for BeamNG.drive vehicle physics.',
+                message: `JBeam.editor Beta — Early Development (v${ver})`,
+                detail: [
+                  'Independently developed, open-source BeamNG JBeam modding editor.',
+                  'Copyright (c) 2026 Jagadeeswaran A (JagaTheGhost)',
+                  'License: MIT License',
+                  'Contact: jbeameditor.contact@gmail.com',
+                  '',
+                  'Notice: JBeam.editor is in early development (beta). Keep independent backups of your projects and important files.'
+                ].join('\n'),
                 icon: resolveIcon('logo.ico') || resolveIcon('logo.png')
               });
             }

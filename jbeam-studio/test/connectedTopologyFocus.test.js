@@ -145,8 +145,12 @@ export function runConnectedTopologyFocusTests() {
     false,
     'Rear bumper beam must not be marked isConnectedByFocus'
   );
+  const focusRefMesh = beamsGroup.children.find((c) => c.name === 'focus_ref_beams');
+  assert.ok(focusRefMesh, 'Unconnected beams must render in classic focus_ref_beams group');
+  assert.strictEqual(focusRefMesh.material.color.getHex(), 0x475569);
+  assert.strictEqual(focusRefMesh.material.opacity, 0.14);
   console.log(
-    '✓ Test 6: 3D beams group construction with focused connections and dimmed background beams passed.'
+    '✓ Test 6: 3D beams group construction with focused connections and classic ref view background beams passed.'
   );
 
   // Test 7: Node Billboard Labels Focus Filter

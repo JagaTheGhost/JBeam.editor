@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import AppBrandName from './AppBrandName.jsx';
-import { CloseIcon } from './Icons.jsx';
+import { CloseIcon, CheckIcon, InfoIcon, WarningIcon } from './Icons.jsx';
 import CustomSelect from './CustomSelect.jsx';
 
 /**
@@ -158,24 +158,45 @@ export function UpdateBanner({ updateInfo, onDismiss }) {
           )}
 
           {downloadState === 'ready' && (
-            <span className="bng-update-desc completed">
-              ✓{' '}
-              {stageResult?.mode === 'in-place'
-                ? 'Update staged! Click restart to apply in-place.'
-                : stageResult?.mode === 'setup'
-                  ? 'Setup downloaded and ready to install!'
-                  : `Standalone zip saved to Downloads (${stageResult?.fileName || 'archive'})`}
+            <span
+              className="bng-update-desc completed"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <CheckIcon size={12} />
+              <span>
+                {stageResult?.mode === 'in-place'
+                  ? 'Update staged! Click restart to apply in-place.'
+                  : stageResult?.mode === 'setup'
+                    ? 'Setup downloaded and ready to install!'
+                    : `Standalone zip saved to Downloads (${stageResult?.fileName || 'archive'})`}
+              </span>
             </span>
           )}
 
           {devNotice && (
-            <span className="bng-update-desc" style={{ color: '#FFB74D', fontSize: '11px' }}>
-              ℹ {devNotice}
+            <span
+              className="bng-update-desc"
+              style={{
+                color: 'var(--color-state-warning)',
+                fontSize: 'var(--text-sm)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5
+              }}
+            >
+              <InfoIcon size={12} />
+              <span>{devNotice}</span>
             </span>
           )}
 
           {downloadState === 'error' && (
-            <span className="bng-update-desc error">⚠ {errorMsg || 'Update failed.'}</span>
+            <span
+              className="bng-update-desc error"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <WarningIcon size={12} />
+              <span>{errorMsg || 'Update failed.'}</span>
+            </span>
           )}
         </div>
       </div>

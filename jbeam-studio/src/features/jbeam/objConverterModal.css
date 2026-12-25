@@ -1,0 +1,99 @@
+/**
+ * ObjConverterModal Styles (Phase 5C.1 Stage A)
+ * Scoped inside @layer workspaces beneath .obj-converter-modal using canonical tokens.css.
+ */
+
+@layer workspaces {
+  .obj-converter-modal {
+    max-width: min(640px, 95vw);
+    max-height: 88vh;
+  }
+
+  .obj-converter-modal .ui-modal-body {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .obj-converter-modal .obj-tabs {
+    padding: 0 var(--space-4, 16px);
+    background: var(--color-surface-primary);
+    border-bottom: 1px solid var(--color-border-default);
+    flex-shrink: 0;
+  }
+
+  .obj-converter-modal .obj-tabs .ui-tab-btn {
+    padding: var(--space-2) var(--space-3, 12px);
+  }
+
+  .obj-converter-modal .obj-modal-body {
+    padding: var(--space-4, 16px) var(--space-5, 20px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .obj-converter-modal .obj-upload-card {
+    border: 1px dashed var(--color-border-strong);
+    border-radius: var(--radius-md);
+    padding: 18px;
+    text-align: center;
+    background: var(--color-surface-secondary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2-5, 10px);
+  }
+
+  .obj-converter-modal .obj-upload-hint {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .obj-converter-modal .obj-options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3, 12px);
+  }
+
+  .obj-converter-modal .obj-label {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    display: block;
+    margin-bottom: 5px;
+  }
+
+  .obj-converter-modal .obj-actions-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2-5, 10px);
+    margin-top: var(--space-1);
+  }
+
+  .obj-converter-modal .obj-export-card {
+    background: var(--color-surface-secondary);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    padding: var(--space-4, 16px);
+  }
+
+  .obj-converter-modal .obj-export-title {
+    margin: 0 0 var(--space-2) 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-primary);
+    font-weight: 500;
+  }
+
+  .obj-converter-modal .obj-export-desc {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+  }
+}

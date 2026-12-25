@@ -13,6 +13,34 @@ const { app, shell } = require('electron');
 
 const DEFAULT_REPO = 'JagaTheGhost/JBeam.editor';
 
+const APPROVED_EXTERNAL_HOSTS = new Set([
+  'github.com',
+  'www.github.com',
+  'gist.github.com',
+  'objects.githubusercontent.com',
+  'apps.microsoft.com',
+  'www.microsoft.com',
+  'microsoft.com',
+  'documentation.beamng.com',
+  'www.beamng.com',
+  'beamng.com',
+  'discord.gg',
+  'discord.com',
+  'www.reddit.com',
+  'reddit.com'
+]);
+
+function isApprovedExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return false;
+    return APPROVED_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 function parseVersion(vStr) {
   if (!vStr) return [0, 0, 0];
   const cleaned = String(vStr)
@@ -512,8 +540,8 @@ function registerUpdaterIpc(ipcMain, getMainWindow) {
   });
 
   ipcMain.handle('app-open-external', async (_event, url) => {
-    if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
-      await shell.openExternal(url);
+    if (isApprovedExternalUrl(url)) {
+      await shell.openExternal(url.trim());
       return true;
     }
     return false;
@@ -702,5 +730,6 @@ module.exports = {
   findAppRootInStaging,
   formatBytes,
   formatSpeed,
-  formatETA
+  formatETA,
+  isApprovedExternalUrl
 };

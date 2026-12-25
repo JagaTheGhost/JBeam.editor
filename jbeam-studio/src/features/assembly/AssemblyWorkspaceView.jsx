@@ -11,6 +11,9 @@
 
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import CustomSelect from '../../components/CustomSelect.jsx';
+import { UnifiedWorkspaceHeader } from '../../components/UnifiedWorkspaceHeader.jsx';
+import { Input, EmptyState, Spinner } from '../../components/ui/index.js';
+import './assemblyOverrides.css';
 import {
   SaveIcon,
   CodeIcon,
@@ -19,6 +22,7 @@ import {
   InfoIcon,
   CloseIcon,
   CheckIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   ChevronDownIcon,
   CubeIcon,
@@ -30,10 +34,10 @@ import { SlotTreeNode } from './components/SlotTreeNode.jsx';
 import { AssemblyTuningPanel } from './components/AssemblyTuningPanel.jsx';
 import { AssemblyInfoPanel } from './components/AssemblyInfoPanel.jsx';
 import { computeConfigDiff } from '../workspaces/workspaceRegistry.js';
+import { buildCompiledVehicleComposite } from '../../domain/compiler/compileVehicleComposite.js';
 import {
   resolveAssemblyTree,
-  getActiveAssembledParts,
-  buildCompositeVehicleData
+  getActiveAssembledParts
 } from './assemblyResolver.js';
 import { calculateMassProperties } from '../viewport/cogCalculator.js';
 import {
@@ -126,21 +130,24 @@ export function AssemblyWorkspaceHeader({
   }, [showAddMenu]);
 
   return (
-    <div className="ws-subbar assembly-ws-subbar">
-      {/* .pc Config Tabs styled like JBeam EditorTabs */}
-      <div className="assembly-ws-tabs-group">
-        <div className="assembly-ws-tabs-scroll">
+    <UnifiedWorkspaceHeader
+      className="assembly-ws-subbar"
+      tabListAriaLabel="Open Configurations"
+      tabsContent={
+        <>
           {assemblyTabs.map((tab) => {
             const isActive = activeAssemblyTab && tab.id === activeAssemblyTab.id;
             const label = tab.configFileName || tab.title || 'config.pc';
             return (
               <div
                 key={tab.id}
-                className={`editor-tab assembly-pc-tab ${isActive ? 'active' : ''}`}
+                role="tab"
+                aria-selected={isActive}
+                className={`tab-item assembly-pc-tab ${isActive ? 'active' : ''}`}
                 onClick={() => onSelectAssemblyTab?.(tab.id)}
                 title={tab.configFileName || tab.title}
               >
-                <span className="tab-type-icon" style={{ color: '#38bdf8' }}>
+                <span className="tab-icon-wrapper tab-type-icon">
                   <LayersIcon size={13} />
                 </span>
                 <span className="tab-title">{label}</span>
@@ -154,6 +161,7 @@ export function AssemblyWorkspaceHeader({
                       onCloseAssemblyTab?.(tab.id);
                     }}
                     title="Close config tab"
+                    aria-label={`Close ${label}`}
                   >
                     <CloseIcon size={12} />
                   </button>
@@ -161,14 +169,18 @@ export function AssemblyWorkspaceHeader({
               </div>
             );
           })}
-        </div>
-
-        {/* Add / Open Config Dropdown (rendered outside scroll container so it never clips) */}
+        </>
+      }
+      afterTabsContent={
+        /* Add / Open Config Dropdown (rendered outside .tab-bar overflow:hidden so menu never clips) */
         <div className="assembly-ws-add-wrapper" ref={addMenuRef}>
           <button
             type="button"
-            className={`assembly-ctrl-btn ${showAddMenu ? 'active' : ''}`}
-            onClick={() => setShowAddMenu((prev) => !prev)}
+            className={`header-pill-btn assembly-open-pc-btn ${showAddMenu ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowAddMenu((prev) => !prev);
+            }}
             title="Open .pc configuration or create new blank config"
           >
             + Open .pc
@@ -226,68 +238,9 @@ export function AssemblyWorkspaceHeader({
             </div>
           )}
         </div>
-      </div>
-
-      {/* Config Actions */}
-      {activeAssemblyTab && (
-        <div className="assembly-ws-actions">
-          <button
-            type="button"
-            className={`ws-action-btn ${activeAssemblyTab.isDirty ? 'primary' : ''}`}
-            onClick={() => onSaveAssemblyTab?.(activeAssemblyTab.id, false)}
-            title="Save .pc configuration"
-          >
-            <SaveIcon size={12} />
-            <span>Save</span>
-          </button>
-          <button
-            type="button"
-            className="ws-action-btn"
-            onClick={() => onSaveAssemblyTab?.(activeAssemblyTab.id, true)}
-            title="Save As new .pc file"
-          >
-            <span>Save As</span>
-          </button>
-          {dirtyTabCount >= 2 && onSaveAllAssemblyTabs && (
-            <button
-              type="button"
-              className="ws-action-btn primary"
-              onClick={() => onSaveAllAssemblyTabs()}
-            >
-              <span>Save All ({dirtyTabCount})</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="ws-action-btn"
-            onClick={() => onDuplicateAssemblyTab?.(activeAssemblyTab.id)}
-            title="Clone into a new config tab"
-          >
-            <span>Clone</span>
-          </button>
-          {onPruneDefaultSlots && (
-            <button
-              type="button"
-              className="ws-action-btn"
-              onClick={() => onPruneDefaultSlots()}
-              title="Remove slot entries matching part defaults"
-            >
-              <span>Prune</span>
-            </button>
-          )}
-          {activeAssemblyTab.isDirty && activeAssemblyTab.configFileName && (
-            <button
-              type="button"
-              className="ws-action-btn warn"
-              onClick={() => onRevertAssemblyTab?.(activeAssemblyTab.id)}
-            >
-              <ReloadIcon size={11} />
-              <span>Revert</span>
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+      }
+      rightControls={null}
+    />
   );
 }
 
@@ -323,7 +276,11 @@ export function AssemblySlotsPane({
   onUpdateAssemblyTabMeta,
   isAssembling = false,
   rawPcText = '',
-  onSaveAssemblyTab = null
+  onSaveAssemblyTab = null,
+  onDuplicateAssemblyTab = null,
+  onPruneDefaultSlots = null,
+  onRevertAssemblyTab = null,
+  onCollapseSidebar = null
 }) {
   const [leftSection, setLeftSection] = useState('slots'); // 'slots' | 'raw'
   const [copiedPc, setCopiedPc] = useState(false);
@@ -434,9 +391,11 @@ export function AssemblySlotsPane({
   return (
     <div className="assembly-ws-left-pane">
       {/* Left Panel Section Switcher: Slot Tree | Raw .pc */}
-      <div className="assembly-ws-studio-tabs">
+      <div className="assembly-ws-studio-tabs" role="tablist" aria-label="Assembly Left Views">
         <button
           type="button"
+          role="tab"
+          aria-selected={leftSection === 'slots'}
           className={`assembly-ws-studio-tab ${leftSection === 'slots' ? 'active' : ''}`}
           onClick={() => setLeftSection('slots')}
         >
@@ -445,52 +404,89 @@ export function AssemblySlotsPane({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={leftSection === 'raw'}
           className={`assembly-ws-studio-tab ${leftSection === 'raw' ? 'active' : ''}`}
           onClick={() => setLeftSection('raw')}
         >
           <CodeIcon size={12} />
           <span>Raw .pc</span>
         </button>
+        {onCollapseSidebar && (
+          <button
+            type="button"
+            onClick={onCollapseSidebar}
+            className="sidebar-toggle-close-btn"
+            style={{ marginLeft: 'auto' }}
+            title="Collapse Slot Tree Sidebar"
+            aria-label="Collapse Slot Tree Sidebar"
+          >
+            <ChevronLeftIcon size={15} />
+          </button>
+        )}
       </div>
 
       {leftSection === 'raw' ? (
-        <div className="assembly-raw-pc-pane" style={{ padding: 10, flex: 1, minHeight: 0 }}>
+        <div className="assembly-raw-pc-pane assembly-raw-pc-container">
           {!activeAssemblyTab ? (
-            <div className="assembly-empty">
-              <p>No active configuration selected.</p>
-            </div>
+            <EmptyState title="No active configuration selected" />
           ) : (
             <>
               <div className="assembly-raw-pc-toolbar">
-                <span className="assembly-raw-pc-filename">
-                  {activeAssemblyTab.configFileName || `${activeAssemblyTab.title || 'config'}.pc`}
-                </span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="ws-filter-chip"
-                    onClick={() => {
-                      if (navigator?.clipboard?.writeText) {
-                        navigator.clipboard.writeText(rawPcText || '{}');
-                        setCopiedPc(true);
-                        setTimeout(() => setCopiedPc(false), 1600);
-                      }
-                    }}
-                  >
-                    {copiedPc ? 'Copied' : 'Copy JSON'}
-                  </button>
-                  {onSaveAssemblyTab && (
-                    <button
-                      type="button"
-                      className={`ws-filter-chip ${activeAssemblyTab.isDirty ? 'active' : ''}`}
-                      onClick={() => onSaveAssemblyTab(activeAssemblyTab.id, false)}
-                    >
-                      Save .pc
-                    </button>
-                  )}
+                <div className="assembly-raw-pc-meta">
+                  <span className="assembly-raw-pc-filename">
+                    {activeAssemblyTab.configFileName || `${activeAssemblyTab.title || 'config'}.pc`}
+                  </span>
+                  <span className="assembly-raw-pc-lines-badge">
+                    {(rawPcText || '{}').split('\n').length} lines
+                  </span>
                 </div>
+                <button
+                  type="button"
+                  className={`action-pill-btn ${copiedPc ? 'active' : ''}`}
+                  onClick={() => {
+                    if (navigator?.clipboard?.writeText) {
+                      navigator.clipboard.writeText(rawPcText || '{}');
+                      setCopiedPc(true);
+                      setTimeout(() => setCopiedPc(false), 1600);
+                    }
+                  }}
+                >
+                  {copiedPc ? 'Copied' : 'Copy JSON'}
+                </button>
               </div>
-              <pre className="assembly-raw-pc-code">{rawPcText || '{}'}</pre>
+              <div className="assembly-raw-pc-code" role="region" aria-label="Raw .pc JSON">
+                {(rawPcText || '{}').split('\n').map((line, idx) => {
+                  const kvMatch = line.match(/^(\s*)("[^"]+")(\s*:\s*)(.*)$/);
+                  let rendered = line;
+                  if (kvMatch) {
+                    const [, indent, key, colon, rest] = kvMatch;
+                    const trimmed = rest.replace(/,\s*$/, '');
+                    const comma = rest.endsWith(',') ? ',' : '';
+                    let valCls = 'pc-tok-punct';
+                    if (trimmed.startsWith('"')) valCls = 'pc-tok-str';
+                    else if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) valCls = 'pc-tok-num';
+                    else if (/^(true|false|null)$/.test(trimmed)) valCls = 'pc-tok-kw';
+                    rendered = (
+                      <>
+                        {indent}
+                        <span className="pc-tok-key">{key}</span>
+                        <span className="pc-tok-punct">{colon}</span>
+                        <span className={valCls}>{trimmed}</span>
+                        {comma && <span className="pc-tok-punct">{comma}</span>}
+                      </>
+                    );
+                  } else if (/^\s*[{}[\],]+\s*$/.test(line)) {
+                    rendered = <span className="pc-tok-punct">{line}</span>;
+                  }
+                  return (
+                    <div key={idx} className="assembly-raw-pc-line">
+                      <span className="assembly-raw-pc-ln">{idx + 1}</span>
+                      <span className="assembly-raw-pc-text">{rendered}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </div>
@@ -545,7 +541,7 @@ export function AssemblySlotsPane({
 
           <div className="assembly-ws-controls">
             {uniqueRootParts.length > 0 && (
-              <div className="assembly-field" style={{ marginBottom: 6 }}>
+              <div className="assembly-field assembly-chassis-select-wrap">
                 <label>Root Chassis:</label>
                 <CustomSelect
                   value={activeRootPart || ''}
@@ -567,12 +563,15 @@ export function AssemblySlotsPane({
             )}
 
             <div className="assembly-ws-search-row">
-              <input
-                type="text"
+              <Input
+                type="search"
+                size="sm"
                 placeholder="Search slots, slotTypes or part names..."
                 value={filterQuery}
                 onChange={(e) => onUpdateAssemblyTabMeta?.({ filterQuery: e.target.value })}
-                className="assembly-search-input"
+                onClear={() => onUpdateAssemblyTabMeta?.({ filterQuery: '' })}
+                aria-label="Search slots or parts"
+                wrapperClassName="assembly-ws-search-wrap"
                 style={{ flex: 1, minWidth: 0 }}
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
@@ -713,6 +712,43 @@ export function AssemblySlotsPane({
                 )}
               </div>
             </div>
+
+            {activeAssemblyTab && (onDuplicateAssemblyTab || onPruneDefaultSlots) && (
+              <div className="assembly-ws-left-actions">
+                {onDuplicateAssemblyTab && (
+                  <button
+                    type="button"
+                    className="action-pill-btn"
+                    onClick={() => onDuplicateAssemblyTab(activeAssemblyTab.id)}
+                    title="Clone into a new config tab"
+                  >
+                    Clone
+                  </button>
+                )}
+                {onPruneDefaultSlots && (
+                  <button
+                    type="button"
+                    className="action-pill-btn"
+                    onClick={() => onPruneDefaultSlots()}
+                    title="Remove slot entries matching part defaults"
+                  >
+                    Prune
+                  </button>
+                )}
+                {activeAssemblyTab.isDirty &&
+                  activeAssemblyTab.configFileName &&
+                  onRevertAssemblyTab && (
+                    <button
+                      type="button"
+                      className="action-pill-btn"
+                      onClick={() => onRevertAssemblyTab(activeAssemblyTab.id)}
+                      title="Revert unsaved config changes"
+                    >
+                      Revert
+                    </button>
+                  )}
+              </div>
+            )}
           </div>
 
           <div className="assembly-scroll-shell" style={{ flex: 1, minHeight: 0 }}>
@@ -747,16 +783,22 @@ export function AssemblySlotsPane({
                 })}
               </div>
             )}
-            <div className="assembly-tree-scroll" ref={slotScrollRef} onScroll={updateStickySlots}>
+            <div
+              className="assembly-tree-scroll"
+              ref={slotScrollRef}
+              onScroll={updateStickySlots}
+              role="tree"
+              aria-label="Vehicle Slot Hierarchy"
+            >
               <AssemblyErrorBoundary>
                 {!activeAssemblyTab ? (
-                  <div className="assembly-empty">
-                    <p>No configuration loaded.</p>
-                    <p className="subtext">Use + Open .pc above to create or load a .pc file.</p>
-                  </div>
+                  <EmptyState
+                    title="No configuration loaded"
+                    description="Use + Open .pc above to create or load a .pc file."
+                  />
                 ) : isAssembling ? (
                   <div className="assembly-loading">
-                    <span>Resolving vehicle slot hierarchy...</span>
+                    <Spinner size="md" label="Resolving vehicle slot hierarchy..." />
                   </div>
                 ) : assemblyTree ? (
                   <SlotTreeNode
@@ -833,7 +875,8 @@ export function AssemblyStudioPane({
   onCopyVarsToTab,
   onSelectPartForSlot,
   activeSubTab = 'tuning',
-  onChangeSubTab
+  onChangeSubTab,
+  onCollapseSidebar = null
 }) {
   const otherTabs = useMemo(
     () => assemblyTabs.filter((t) => t.id !== activeAssemblyTab?.id),
@@ -881,11 +924,14 @@ export function AssemblyStudioPane({
           compareTab.configVars || {}
         );
         const activeParts = getActiveAssembledParts(tree, {});
-        const composite = await buildCompositeVehicleData(
+        const rootPart = compareTab.rootPart || Object.keys(partsMap)[0] || '';
+        const composite = await buildCompiledVehicleComposite({
           activeParts,
-          readPartFileContent,
-          compareTab.configVars || {}
-        );
+          readFileFn: readPartFileContent,
+          rootPartName: rootPart,
+          slotSelections: compareTab.slotSelections || {},
+          configVars: compareTab.configVars || {}
+        });
         if (alive) setComparePerfSummary(summarizeAssemblyVehiclePerf(composite));
       } catch {
         if (alive) setComparePerfSummary(null);
@@ -914,9 +960,23 @@ export function AssemblyStudioPane({
 
   return (
     <div className="assembly-ws-right-pane">
-      <div className="assembly-ws-studio-tabs">
+      <div className="assembly-ws-studio-tabs" role="tablist" aria-label="Assembly Studio Views">
+        {onCollapseSidebar && (
+          <button
+            type="button"
+            onClick={onCollapseSidebar}
+            className="sidebar-toggle-close-btn"
+            style={{ marginRight: '4px' }}
+            title="Collapse Assembly Studio Sidebar"
+            aria-label="Collapse Assembly Studio Sidebar"
+          >
+            <ChevronRightIcon size={15} />
+          </button>
+        )}
         <button
           type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'tuning'}
           className={`assembly-ws-studio-tab ${activeSubTab === 'tuning' ? 'active' : ''}`}
           onClick={() => onChangeSubTab?.('tuning')}
         >
@@ -925,6 +985,8 @@ export function AssemblyStudioPane({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'paint'}
           className={`assembly-ws-studio-tab ${activeSubTab === 'paint' ? 'active' : ''}`}
           onClick={() => onChangeSubTab?.('paint')}
         >
@@ -933,6 +995,8 @@ export function AssemblyStudioPane({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeSubTab === 'compare'}
           className={`assembly-ws-studio-tab ${activeSubTab === 'compare' ? 'active' : ''}`}
           onClick={() => onChangeSubTab?.('compare')}
         >

@@ -27,7 +27,7 @@ import {
 } from '../../domain/jbeam/statsAndTopology.js';
 
 import { buildNodesGroup, buildNodeLabelsGroup } from './visualizers/nodeVisualizer.js';
-import { generateDashDotPositions, buildBeamsGroup } from './visualizers/beamVisualizer.js';
+import { buildBeamsGroup } from './visualizers/beamVisualizer.js';
 import { buildTrianglesGroup } from './visualizers/surfaceVisualizer.js';
 import {
   buildEnvironmentGroup,
@@ -55,7 +55,6 @@ export {
   computeConnectedTopology,
   buildNodesGroup,
   buildNodeLabelsGroup,
-  generateDashDotPositions,
   buildBeamsGroup,
   buildTrianglesGroup,
   buildEnvironmentGroup,

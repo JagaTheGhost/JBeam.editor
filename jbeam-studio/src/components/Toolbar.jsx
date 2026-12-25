@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import AppBrandName from './AppBrandName.jsx';
 import {
   SidebarLeftIcon,
@@ -12,7 +12,8 @@ import {
   CubeIcon,
   SplitIcon,
   CodeIcon,
-  ChevronDownIcon
+  ChevronDownIcon,
+  CheckIcon
 } from './Icons.jsx';
 import {
   WORKSPACES,
@@ -39,6 +40,7 @@ export function Toolbar({
   onOpenBlueprintModal = null,
   onOpenObjModal = null,
   onOpenSystemPlacerModal = null,
+  onOpenPartsLibrary = null,
   onUndo = null,
   onRedo = null,
   onReloadVehicleInSim = null,
@@ -51,6 +53,10 @@ export function Toolbar({
   isViewportDetached = false,
   onOpenSearch = null,
   onCheckForUpdates = null,
+  onOpenFeedback = null,
+  onOpenPrivacyPolicy = null,
+  onOpenLegalDoc = null,
+  onOpenAbout = null,
   onOpenSettings = null,
   layoutMode = 'hybrid',
   onChangeLayoutMode = null,
@@ -66,6 +72,9 @@ export function Toolbar({
   const [openMenu, setOpenMenu] = useState(null);
   const [isMaximized, setIsMaximized] = useState(false);
   const menuBarRef = useRef(null);
+  const triggerRefs = useRef({});
+  const wsRefs = useRef({});
+  const MENU_ORDER = ['file', 'edit', 'selection', 'view', 'tools', 'help'];
 
   // Sync window maximized state from Electron preload
   useEffect(() => {
@@ -80,18 +89,97 @@ export function Toolbar({
     }
   }, []);
 
-  // Close menus when clicking outside
+  const focusFirstMenuItem = useCallback((menuKey) => {
+    setTimeout(() => {
+      const dropdown = menuBarRef.current?.querySelector(
+        `[data-menu-key="${menuKey}"] .titlebar-menu-dropdown`
+      );
+      const firstItem = dropdown?.querySelector('.menu-dropdown-item:not(:disabled)');
+      firstItem?.focus();
+    }, 0);
+  }, []);
+
+  // Close menus when clicking outside or pressing Escape / handle menu item arrow keys
   useEffect(() => {
+    if (!openMenu) return;
     const handleClickOutside = (e) => {
       if (menuBarRef.current && !menuBarRef.current.contains(e.target)) {
         setOpenMenu(null);
       }
     };
-    if (openMenu) {
-      window.addEventListener('pointerdown', handleClickOutside);
-      return () => window.removeEventListener('pointerdown', handleClickOutside);
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        const closingMenu = openMenu;
+        setOpenMenu(null);
+        triggerRefs.current[closingMenu]?.focus();
+        return;
+      }
+      const dropdown = menuBarRef.current?.querySelector(
+        `[data-menu-key="${openMenu}"] .titlebar-menu-dropdown`
+      );
+      if (!dropdown) return;
+      const items = Array.from(dropdown.querySelectorAll('.menu-dropdown-item:not(:disabled)'));
+      if (items.length === 0) return;
+      const curIdx = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        items[curIdx === -1 ? 0 : (curIdx + 1) % items.length]?.focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        items[curIdx <= 0 ? items.length - 1 : curIdx - 1]?.focus();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        items[0]?.focus();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        items[items.length - 1]?.focus();
+      } else if (
+        (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
+        MENU_ORDER.includes(openMenu)
+      ) {
+        e.preventDefault();
+        const idx = MENU_ORDER.indexOf(openMenu);
+        const delta = e.key === 'ArrowRight' ? 1 : -1;
+        const nextMenu = MENU_ORDER[(idx + delta + MENU_ORDER.length) % MENU_ORDER.length];
+        setOpenMenu(nextMenu);
+        focusFirstMenuItem(nextMenu);
+      }
+    };
+    window.addEventListener('pointerdown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [openMenu, focusFirstMenuItem]);
+
+  const handleMenuBarKeyDown = (e, menuName) => {
+    const idx = MENU_ORDER.indexOf(menuName);
+    if (idx === -1) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      const next = MENU_ORDER[(idx + 1) % MENU_ORDER.length];
+      triggerRefs.current[next]?.focus();
+      if (openMenu) {
+        setOpenMenu(next);
+        focusFirstMenuItem(next);
+      }
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const prev = MENU_ORDER[(idx - 1 + MENU_ORDER.length) % MENU_ORDER.length];
+      triggerRefs.current[prev]?.focus();
+      if (openMenu) {
+        setOpenMenu(prev);
+        focusFirstMenuItem(prev);
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOpenMenu(menuName);
+      focusFirstMenuItem(menuName);
     }
-  }, [openMenu]);
+  };
 
   const handleMenuClick = (menuName) => {
     setOpenMenu((prev) => (prev === menuName ? null : menuName));
@@ -138,19 +226,24 @@ export function Toolbar({
           <img src="./icons/logo.png" alt="JBeam.editor" className="titlebar-logo-img" />
         </div>
 
-        <nav className="titlebar-menu-bar">
+        <nav className="titlebar-menu-bar" role="menubar" aria-label="Application Menu">
           {/* FILE MENU */}
-          <div className="menu-item-wrapper">
+          <div className="menu-item-wrapper" data-menu-key="file">
             <button
+              ref={(el) => (triggerRefs.current.file = el)}
               type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'file'}
               className={`titlebar-menu-btn ${openMenu === 'file' ? 'active' : ''}`}
               onClick={() => handleMenuClick('file')}
               onMouseEnter={() => handleMenuHover('file')}
+              onKeyDown={(e) => handleMenuBarKeyDown(e, 'file')}
             >
               File
             </button>
             {openMenu === 'file' && (
-              <div className="titlebar-menu-dropdown">
+              <div className="titlebar-menu-dropdown" role="menu" aria-label="File Menu">
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -213,17 +306,22 @@ export function Toolbar({
           </div>
 
           {/* EDIT MENU */}
-          <div className="menu-item-wrapper">
+          <div className="menu-item-wrapper" data-menu-key="edit">
             <button
+              ref={(el) => (triggerRefs.current.edit = el)}
               type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'edit'}
               className={`titlebar-menu-btn ${openMenu === 'edit' ? 'active' : ''}`}
               onClick={() => handleMenuClick('edit')}
               onMouseEnter={() => handleMenuHover('edit')}
+              onKeyDown={(e) => handleMenuBarKeyDown(e, 'edit')}
             >
               Edit
             </button>
             {openMenu === 'edit' && (
-              <div className="titlebar-menu-dropdown">
+              <div className="titlebar-menu-dropdown" role="menu" aria-label="Edit Menu">
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -245,17 +343,22 @@ export function Toolbar({
           </div>
 
           {/* SELECTION MENU */}
-          <div className="menu-item-wrapper">
+          <div className="menu-item-wrapper" data-menu-key="selection">
             <button
+              ref={(el) => (triggerRefs.current.selection = el)}
               type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'selection'}
               className={`titlebar-menu-btn ${openMenu === 'selection' ? 'active' : ''}`}
               onClick={() => handleMenuClick('selection')}
               onMouseEnter={() => handleMenuHover('selection')}
+              onKeyDown={(e) => handleMenuBarKeyDown(e, 'selection')}
             >
               Selection
             </button>
             {openMenu === 'selection' && (
-              <div className="titlebar-menu-dropdown">
+              <div className="titlebar-menu-dropdown" role="menu" aria-label="Selection Menu">
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -277,17 +380,22 @@ export function Toolbar({
           </div>
 
           {/* VIEW MENU */}
-          <div className="menu-item-wrapper">
+          <div className="menu-item-wrapper" data-menu-key="view">
             <button
+              ref={(el) => (triggerRefs.current.view = el)}
               type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'view'}
               className={`titlebar-menu-btn ${openMenu === 'view' ? 'active' : ''}`}
               onClick={() => handleMenuClick('view')}
               onMouseEnter={() => handleMenuHover('view')}
+              onKeyDown={(e) => handleMenuBarKeyDown(e, 'view')}
             >
               View
             </button>
             {openMenu === 'view' && (
-              <div className="titlebar-menu-dropdown">
+              <div className="titlebar-menu-dropdown" role="menu" aria-label="View Menu">
                 {onSelectWorkspace && (
                   <>
                     {WORKSPACES.map((ws) => (
@@ -297,9 +405,9 @@ export function Toolbar({
                         className="menu-dropdown-item"
                         onClick={() => executeMenuAction(() => onSelectWorkspace(ws.id))}
                       >
-                        <span>
-                          {activeWorkspace === ws.id ? '✓ ' : ''}
-                          {ws.label} Workspace
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          {activeWorkspace === ws.id && <CheckIcon size={12} />}
+                          <span>{ws.label} Workspace</span>
                         </span>
                         <span className="item-shortcut">{ws.shortcut}</span>
                       </button>
@@ -307,93 +415,6 @@ export function Toolbar({
                     <div className="menu-dropdown-separator" />
                   </>
                 )}
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() =>
-                    executeMenuAction(
-                      () => onChangeViewportSource && onChangeViewportSource('activeDocument')
-                    )
-                  }
-                >
-                  <span>Part View (Single Component)</span>
-                </button>
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() =>
-                    executeMenuAction(() =>
-                      onSelectWorkspace
-                        ? onSelectWorkspace('assembly')
-                        : onSelectLeftTab && onSelectLeftTab('assembly')
-                    )
-                  }
-                >
-                  <span>Vehicle Assembly Workspace</span>
-                </button>
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() =>
-                    executeMenuAction(
-                      () => onChangeViewportSource && onChangeViewportSource('openTabs')
-                    )
-                  }
-                >
-                  <span>Multi-Part Linkage (Open Tabs)</span>
-                </button>
-                {onChangeLayoutMode && !isViewportDetached && (
-                  <>
-                    <div className="menu-dropdown-separator" />
-                    <button
-                      type="button"
-                      className="menu-dropdown-item"
-                      onClick={() => executeMenuAction(() => onChangeLayoutMode('viewport'))}
-                    >
-                      <span>{layoutMode === 'viewport' ? '✓ ' : ''}3D Focus</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="menu-dropdown-item"
-                      onClick={() => executeMenuAction(() => onChangeLayoutMode('code'))}
-                    >
-                      <span>{layoutMode === 'code' ? '✓ ' : ''}Code Focus</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="menu-dropdown-item"
-                      onClick={() => executeMenuAction(() => onChangeLayoutMode('hybrid'))}
-                    >
-                      <span>{layoutMode === 'hybrid' ? '✓ ' : ''}Split View (Code + 3D)</span>
-                    </button>
-                  </>
-                )}
-                <div className="menu-dropdown-separator" />
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(onToggleLeftSidebar)}
-                >
-                  <span>Toggle Primary Sidebar</span>
-                  <span className="item-shortcut">Ctrl+B</span>
-                </button>
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(onToggleBottomPanel)}
-                >
-                  <span>Toggle Bottom Panel</span>
-                  <span className="item-shortcut">Ctrl+`</span>
-                </button>
-                <button
-                  type="button"
-                  className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(onToggleRightSidebar)}
-                >
-                  <span>Toggle Secondary Sidebar</span>
-                  <span className="item-shortcut">Ctrl+J</span>
-                </button>
-                <div className="menu-dropdown-separator" />
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -417,17 +438,22 @@ export function Toolbar({
           </div>
 
           {/* TOOLS MENU */}
-          <div className="menu-item-wrapper">
+          <div className="menu-item-wrapper" data-menu-key="tools">
             <button
+              ref={(el) => (triggerRefs.current.tools = el)}
               type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'tools'}
               className={`titlebar-menu-btn ${openMenu === 'tools' ? 'active' : ''}`}
               onClick={() => handleMenuClick('tools')}
               onMouseEnter={() => handleMenuHover('tools')}
+              onKeyDown={(e) => handleMenuBarKeyDown(e, 'tools')}
             >
               Tools
             </button>
             {openMenu === 'tools' && (
-              <div className="titlebar-menu-dropdown">
+              <div className="titlebar-menu-dropdown" role="menu" aria-label="Tools Menu">
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -462,29 +488,35 @@ export function Toolbar({
                 >
                   <span>Wavefront OBJ Converter...</span>
                 </button>
+                <div className="menu-dropdown-separator" />
                 <button
                   type="button"
                   className="menu-dropdown-item"
-                  onClick={() => executeMenuAction(onOpenSystemPlacerModal)}
+                  onClick={() => executeMenuAction(onOpenPartsLibrary)}
                 >
-                  <span>0.40 Placers (Triggers / Bulbs / Occupants)...</span>
+                  <span>Parts Library...</span>
                 </button>
               </div>
             )}
           </div>
 
           {/* HELP MENU */}
-          <div className="menu-item-wrapper">
+          <div className="menu-item-wrapper" data-menu-key="help">
             <button
+              ref={(el) => (triggerRefs.current.help = el)}
               type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'help'}
               className={`titlebar-menu-btn ${openMenu === 'help' ? 'active' : ''}`}
               onClick={() => handleMenuClick('help')}
               onMouseEnter={() => handleMenuHover('help')}
+              onKeyDown={(e) => handleMenuBarKeyDown(e, 'help')}
             >
               Help
             </button>
             {openMenu === 'help' && (
-              <div className="titlebar-menu-dropdown">
+              <div className="titlebar-menu-dropdown" role="menu" aria-label="Help Menu">
                 <button
                   type="button"
                   className="menu-dropdown-item"
@@ -512,6 +544,75 @@ export function Toolbar({
                 >
                   <span>BeamNG Modding Wiki</span>
                 </button>
+                {onOpenFeedback && (
+                  <button
+                    type="button"
+                    className="menu-dropdown-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenFeedback();
+                    }}
+                  >
+                    <span>Feedback & Diagnostics Center...</span>
+                  </button>
+                )}
+                {onOpenLegalDoc && (
+                  <>
+                    <div className="menu-dropdown-separator" />
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenLegalDoc('terms');
+                      }}
+                    >
+                      <span>Terms of Use...</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenLegalDoc('privacy');
+                      }}
+                    >
+                      <span>Privacy Policy...</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenLegalDoc('notices');
+                      }}
+                    >
+                      <span>Third-Party Notices...</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="menu-dropdown-item"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onOpenLegalDoc('license');
+                      }}
+                    >
+                      <span>MIT License...</span>
+                    </button>
+                  </>
+                )}
+                {onOpenAbout && (
+                  <button
+                    type="button"
+                    className="menu-dropdown-item"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onOpenAbout();
+                    }}
+                  >
+                    <span>About JBeam.editor...</span>
+                  </button>
+                )}
                 {onCheckForUpdates && (
                   <button
                     type="button"
@@ -532,16 +633,35 @@ export function Toolbar({
         {/* Workspace Switcher Strip */}
         {onSelectWorkspace && (
           <div className="titlebar-workspaces" role="tablist" aria-label="Editor Workspaces">
-            {WORKSPACES.map((ws) => {
+            {WORKSPACES.map((ws, wsIdx) => {
               const isActive = activeWorkspace === ws.id;
               return (
                 <button
                   key={ws.id}
+                  ref={(el) => (wsRefs.current[ws.id] = el)}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
                   className={`titlebar-workspace-tab ${isActive ? 'active' : ''}`}
                   onClick={() => onSelectWorkspace(ws.id)}
+                  onKeyDown={(e) => {
+                    let target = null;
+                    if (e.key === 'ArrowRight') {
+                      target = WORKSPACES[(wsIdx + 1) % WORKSPACES.length];
+                    } else if (e.key === 'ArrowLeft') {
+                      target = WORKSPACES[(wsIdx - 1 + WORKSPACES.length) % WORKSPACES.length];
+                    } else if (e.key === 'Home') {
+                      target = WORKSPACES[0];
+                    } else if (e.key === 'End') {
+                      target = WORKSPACES[WORKSPACES.length - 1];
+                    }
+                    if (target) {
+                      e.preventDefault();
+                      onSelectWorkspace(target.id);
+                      wsRefs.current[target.id]?.focus();
+                    }
+                  }}
                   title={`${ws.label} Workspace (${ws.shortcut}) — ${ws.description}`}
                 >
                   <span>{ws.label}</span>
@@ -550,9 +670,12 @@ export function Toolbar({
             })}
 
             {/* Extensible Future Workspaces Indicator (+) */}
-            <div className="menu-item-wrapper">
+            <div className="menu-item-wrapper" data-menu-key="workspaces-more">
               <button
+                ref={(el) => (triggerRefs.current['workspaces-more'] = el)}
                 type="button"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'workspaces-more'}
                 className={`titlebar-workspace-add-btn ${openMenu === 'workspaces-more' ? 'active' : ''}`}
                 onClick={() =>
                   setOpenMenu((prev) => (prev === 'workspaces-more' ? null : 'workspaces-more'))
@@ -563,7 +686,11 @@ export function Toolbar({
                 +
               </button>
               {openMenu === 'workspaces-more' && (
-                <div className="titlebar-menu-dropdown workspace-more-dropdown">
+                <div
+                  className="titlebar-menu-dropdown workspace-more-dropdown"
+                  role="menu"
+                  aria-label="More Workspaces"
+                >
                   <div className="workspace-dropdown-heading">Active Workspaces</div>
                   {WORKSPACES.map((ws) => (
                     <button
@@ -572,9 +699,9 @@ export function Toolbar({
                       className="menu-dropdown-item"
                       onClick={() => executeMenuAction(() => onSelectWorkspace(ws.id))}
                     >
-                      <span>
-                        {activeWorkspace === ws.id ? '✓ ' : ''}
-                        {ws.label}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        {activeWorkspace === ws.id && <CheckIcon size={12} />}
+                        <span>{ws.label}</span>
                       </span>
                       <span className="item-shortcut">{ws.shortcut}</span>
                     </button>
@@ -671,6 +798,7 @@ export function Toolbar({
             onClick={handleMinimize}
             className="window-control-btn minimize"
             title="Minimize"
+            aria-label="Minimize"
           >
             <MinimizeIcon size={12} />
           </button>
@@ -679,6 +807,7 @@ export function Toolbar({
             onClick={handleMaximize}
             className="window-control-btn maximize"
             title={isMaximized ? 'Restore' : 'Maximize'}
+            aria-label={isMaximized ? 'Restore' : 'Maximize'}
           >
             {isMaximized ? <RestoreIcon size={11} /> : <MaximizeIcon size={11} />}
           </button>
@@ -687,6 +816,7 @@ export function Toolbar({
             onClick={handleClose}
             className="window-control-btn close"
             title="Close"
+            aria-label="Close"
           >
             <CloseIcon size={13} />
           </button>

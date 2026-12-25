@@ -183,19 +183,19 @@ export function runFlexbodyAssociationTests() {
     assert.strictEqual(meshN2.userData.isHighlighted, true);
     assert.strictEqual(meshN3.userData.isHighlighted, false);
 
-    // Highlighted node should have cyan color (0x00e5ff) and scaled up (1.35)
+    // Highlighted node should have cyan color (0x00e5ff) and scaled up (1.15)
     assert.strictEqual(meshN2.material.color.getHex(), 0x00e5ff);
-    assert.strictEqual(Number(meshN2.scale.x.toFixed(2)), 1.35);
+    assert.strictEqual(Number(meshN2.scale.x.toFixed(2)), 1.15);
 
     // Selected node takes priority over highlighted
     const groupWithSelect = buildNodesGroup(nodes, 'n2', 'type', highlightedSet);
     const meshN2Selected = groupWithSelect.children.find((c) => c.userData.id === 'n2');
     assert.strictEqual(
       meshN2Selected.material.color.getHex(),
-      0xffeb3b,
+      0xfef08a,
       'Selection gold takes priority'
     );
-    assert.strictEqual(Number(meshN2Selected.scale.x.toFixed(2)), 1.5);
+    assert.strictEqual(Number(meshN2Selected.scale.x.toFixed(2)), 1.22);
 
     console.log('✓ Test 4: 3D node highlighting in visualizers passed.');
   }

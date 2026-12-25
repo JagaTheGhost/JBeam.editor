@@ -10,24 +10,24 @@ export function buildEnvironmentGroup() {
   const group = new THREE.Group();
   group.name = 'environment_group';
 
-  // Harmonized neutral ground grid for dark/gray editor theme
-  const gridHelper = new THREE.GridHelper(16, 32, 0x5e6878, 0x2e3440);
+  // Expanded ground grid (64m x 64m, 1m cells) to accommodate 6x6 limos, semis, buses, and trailers
+  const gridHelper = new THREE.GridHelper(64, 64, 0x5e6878, 0x2e3440);
   gridHelper.position.y = 0;
   gridHelper.name = 'ground_grid';
   if (gridHelper.material) {
     if (Array.isArray(gridHelper.material)) {
       gridHelper.material.forEach((m) => {
         m.transparent = true;
-        m.opacity = 0.75;
+        m.opacity = 0.72;
       });
     } else {
       gridHelper.material.transparent = true;
-      gridHelper.material.opacity = 0.75;
+      gridHelper.material.opacity = 0.72;
     }
   }
   group.add(gridHelper);
 
-  const axesHelper = new THREE.AxesHelper(1.2);
+  const axesHelper = new THREE.AxesHelper(1.6);
   axesHelper.name = 'origin_axes';
   group.add(axesHelper);
 
@@ -47,147 +47,109 @@ export function buildFrontIndicatorGroup() {
   shaftShape.moveTo(-0.006, 1.8); // Tapered rear tail
   shaftShape.lineTo(0.006, 1.8);
   shaftShape.lineTo(0.014, -2.05); // Slightly wider toward front arrow
-  shaftShape.lineTo(-0.014, -2.05);
+  shaftShape.lineTo(-0.008, -2.25);
   shaftShape.closePath();
 
   const shaftGeom = new THREE.ShapeGeometry(shaftShape);
   const shaftMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
+    color: 0x5b9bdf,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.38,
     side: THREE.DoubleSide,
     depthWrite: false
   });
   const shaftMesh = new THREE.Mesh(shaftGeom, shaftMat);
   shaftMesh.rotation.x = Math.PI / 2;
-  shaftMesh.position.y = 0.005;
+  shaftMesh.position.y = 0.004;
   group.add(shaftMesh);
 
-  // Subtle 1m longitudinal scale ticks & Rear T-stop crossbar
-  const tickGeom = new THREE.PlaneGeometry(0.14, 0.012);
+  // Subtle 1m longitudinal scale ticks & Rear marker tick
+  const tickGeom = new THREE.PlaneGeometry(0.1, 0.008);
   const tickMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
+    color: 0x5b9bdf,
     transparent: true,
-    opacity: 0.38,
+    opacity: 0.3,
     side: THREE.DoubleSide,
     depthWrite: false
   });
   for (const zTick of [-1.0, 1.0]) {
     const tick = new THREE.Mesh(tickGeom, tickMat);
     tick.rotation.x = -Math.PI / 2;
-    tick.position.set(0, 0.005, zTick);
+    tick.position.set(0, 0.004, zTick);
     group.add(tick);
   }
 
-  const rearStopGeom = new THREE.PlaneGeometry(0.24, 0.016);
+  const rearStopGeom = new THREE.PlaneGeometry(0.18, 0.01);
   const rearStopMat = new THREE.MeshBasicMaterial({
-    color: 0xf59e0b,
+    color: 0x64748b,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.48,
     side: THREE.DoubleSide,
     depthWrite: false
   });
   const rearStop = new THREE.Mesh(rearStopGeom, rearStopMat);
   rearStop.rotation.x = -Math.PI / 2;
-  rearStop.position.set(0, 0.006, 1.8);
+  rearStop.position.set(0, 0.004, 1.8);
   group.add(rearStop);
 
-  // 2. Primary Beveled 3D Studio Arrowhead (pointing forward to -Z)
+  // 2. Clean Flat Vector CAD Arrowhead (flush on studio ground plane)
   const arrowShape = new THREE.Shape();
-  arrowShape.moveTo(0, -2.82); // Sharp front apex
-  arrowShape.lineTo(-0.3, -2.3); // Left swept wingtip
-  arrowShape.lineTo(-0.11, -2.37); // Left inner notch
-  arrowShape.lineTo(0, -2.47); // Center notch
-  arrowShape.lineTo(0.11, -2.37); // Right inner notch
-  arrowShape.lineTo(0.3, -2.3); // Right swept wingtip
+  arrowShape.moveTo(0, -2.58);
+  arrowShape.lineTo(-0.14, -2.24);
+  arrowShape.lineTo(0, -2.31);
+  arrowShape.lineTo(0.14, -2.24);
   arrowShape.closePath();
 
-  const arrowGeom = new THREE.ExtrudeGeometry(arrowShape, {
-    depth: 0.012,
-    bevelEnabled: true,
-    bevelThickness: 0.004,
-    bevelSize: 0.004,
-    bevelSegments: 2
-  });
-  const arrowMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    emissive: 0x0284c7,
-    emissiveIntensity: 0.45,
-    roughness: 0.25,
-    metalness: 0.35,
+  const arrowGeom = new THREE.ShapeGeometry(arrowShape);
+  const arrowMat = new THREE.MeshBasicMaterial({
+    color: 0x5b9bdf,
     transparent: true,
-    opacity: 0.92
-  });
-  const arrowMesh = new THREE.Mesh(arrowGeom, arrowMat);
-  arrowMesh.rotation.x = Math.PI / 2;
-  arrowMesh.position.y = 0.018;
-  group.add(arrowMesh);
-
-  // 3. Clean Detached Trailing Pulse Chevron (no shaft overlap)
-  const chevronShape = new THREE.Shape();
-  chevronShape.moveTo(0, -2.26);
-  chevronShape.lineTo(-0.19, -1.94);
-  chevronShape.lineTo(-0.13, -1.94);
-  chevronShape.lineTo(0, -2.15);
-  chevronShape.lineTo(0.13, -1.94);
-  chevronShape.lineTo(0.19, -1.94);
-  chevronShape.closePath();
-
-  const chevronGeom = new THREE.ShapeGeometry(chevronShape);
-  const chevronMat = new THREE.MeshBasicMaterial({
-    color: 0x7dd3fc,
-    transparent: true,
-    opacity: 0.55,
+    opacity: 0.78,
     side: THREE.DoubleSide,
     depthWrite: false
   });
-  const chevronMesh = new THREE.Mesh(chevronGeom, chevronMat);
-  chevronMesh.rotation.x = Math.PI / 2;
-  chevronMesh.position.y = 0.006;
-  group.add(chevronMesh);
+  const arrowMesh = new THREE.Mesh(arrowGeom, arrowMat);
+  arrowMesh.rotation.x = Math.PI / 2;
+  arrowMesh.position.y = 0.005;
+  group.add(arrowMesh);
 
-  // 4. Refined Glass-Pill Billboard Badges
+  // 3. Ground-Projected Typography Labels (flush on floor, never floating over mesh)
   if (typeof document !== 'undefined') {
-    const makeBadge = (text, accentHex, pos, scale) => {
+    const makeFloorLabel = (text, colorHex, zPos, width, height) => {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 128;
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.80)';
-      ctx.roundRect(16, 18, 480, 92, 46);
-      ctx.fill();
-
-      ctx.strokeStyle = accentHex;
-      ctx.lineWidth = 3;
-      ctx.roundRect(16, 18, 480, 92, 46);
-      ctx.stroke();
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.font = '600 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = colorHex;
+      ctx.font = '600 44px "Inter", "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, 256, 65);
+      ctx.fillText(text, 256, 64);
 
       const texture = new THREE.CanvasTexture(canvas);
       texture.minFilter = THREE.LinearFilter;
-      const mat = new THREE.SpriteMaterial({
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({
         map: texture,
-        depthTest: false,
-        transparent: true
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
       });
-      const sprite = new THREE.Sprite(mat);
-      sprite.position.set(pos[0], pos[1], pos[2]);
-      sprite.scale.set(scale[0], scale[1], 1);
-      return sprite;
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+      plane.rotation.x = -Math.PI / 2;
+      plane.position.set(0, 0.005, zPos);
+      return plane;
     };
 
-    const frontBadge = makeBadge('▲ FRONT (-Y)', '#38bdf8', [0, 0.28, -3.15], [0.64, 0.16]);
-    if (frontBadge) group.add(frontBadge);
+    const frontLabel = makeFloorLabel('FRONT (-Y)', '#7ab3ef', -2.82, 0.72, 0.18);
+    if (frontLabel) group.add(frontLabel);
 
-    const rearBadge = makeBadge('▼ REAR (+Y)', '#f59e0b', [0, 0.24, 2.15], [0.56, 0.14]);
-    if (rearBadge) group.add(rearBadge);
+    const rearLabel = makeFloorLabel('REAR (+Y)', '#94a3b8', 2.02, 0.64, 0.16);
+    if (rearLabel) group.add(rearLabel);
   }
 
   return group;
@@ -316,7 +278,7 @@ export function buildCodeHoverGroup(input, nodesDict) {
       color: 0x00ffff,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.24,
       depthTest: false,
       depthWrite: false
     });
@@ -328,9 +290,9 @@ export function buildCodeHoverGroup(input, nodesDict) {
     edgeGeom.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3));
     const edgeMat = new THREE.LineBasicMaterial({
       color: 0x00e5ff,
-      linewidth: 2,
+      linewidth: 1.5,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.75,
       depthTest: false,
       depthWrite: false
     });
@@ -350,15 +312,14 @@ export function buildCodeHoverGroup(input, nodesDict) {
 
       beamLinePositions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
 
-      // Volume cylinder
+      // Slender translucent highlight tube
       const distance = p1.distanceTo(p2);
       if (distance > 0.001) {
-        const cylGeom = new THREE.CylinderGeometry(0.022, 0.022, distance, 8);
+        const cylGeom = new THREE.CylinderGeometry(0.006, 0.006, distance, 8);
         const cylMat = new THREE.MeshBasicMaterial({
           color: 0x00e5ff,
           transparent: true,
-          opacity: 0.7,
-          depthTest: false,
+          opacity: 0.45,
           depthWrite: false
         });
         const cylMesh = new THREE.Mesh(cylGeom, cylMat);
@@ -379,9 +340,9 @@ export function buildCodeHoverGroup(input, nodesDict) {
     bGeom.setAttribute('position', new THREE.Float32BufferAttribute(beamLinePositions, 3));
     const bMat = new THREE.LineBasicMaterial({
       color: 0x00ffff,
-      linewidth: 3,
+      linewidth: 2,
       transparent: true,
-      opacity: 0.98,
+      opacity: 0.85,
       depthTest: false,
       depthWrite: false
     });
@@ -396,11 +357,11 @@ export function buildCodeHoverGroup(input, nodesDict) {
       const [px, py, pz] = extractNodeCoords(nodesDict[n.id]);
       const pos = beamngToThree(px, py, pz);
 
-      const sphereGeom = new THREE.SphereGeometry(0.048, 16, 16);
+      const sphereGeom = new THREE.SphereGeometry(0.036, 12, 12);
       const sphereMat = new THREE.MeshBasicMaterial({
         color: 0x00ffff,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.32,
         depthTest: false,
         depthWrite: false
       });
@@ -409,12 +370,12 @@ export function buildCodeHoverGroup(input, nodesDict) {
       sphereMesh.renderOrder = 999;
       group.add(sphereMesh);
 
-      const ringGeom = new THREE.RingGeometry(0.065, 0.09, 32);
+      const ringGeom = new THREE.RingGeometry(0.044, 0.054, 24);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0x00e5ff,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.95,
+        opacity: 0.72,
         depthTest: false,
         depthWrite: false
       });

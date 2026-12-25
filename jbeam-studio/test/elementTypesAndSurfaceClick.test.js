@@ -102,7 +102,7 @@ export function runElementTypesAndSurfaceClickTests() {
     const sampleNode = normalNodesGroup.children.find((c) => c.name === 'node_body2');
     assert.strictEqual(
       sampleNode.material.color.getHex(),
-      0xf8fafc,
+      0xf1f5f9,
       'Normal node should be Diamond White / Platinum'
     );
 
@@ -128,36 +128,36 @@ export function runElementTypesAndSurfaceClickTests() {
     const nodeHub = typeNodesGroup.children.find((c) => c.name === 'node_fw1r');
     assert.strictEqual(
       nodeHub.material.color.getHex(),
-      0xeab308,
-      'Wheel hub node should be Radiant Sun Gold'
+      0xfde047,
+      'Wheel hub node should be Lemon Gold'
     );
 
     const nodeMount = typeNodesGroup.children.find((c) => c.name === 'node_em1r');
     assert.strictEqual(
       nodeMount.material.color.getHex(),
-      0xef4444,
-      'Mount node should be Crimson Red'
+      0xfb7185,
+      'Mount node should be Coral Rose'
     );
 
     const nodeGhost = typeNodesGroup.children.find((c) => c.name === 'node_ghost1');
     assert.strictEqual(
       nodeGhost.material.color.getHex(),
       0x64748b,
-      'Non-collidable node should be Slate Grey'
+      'Non-collidable node should be Muted Graphite'
     );
 
     const nodeSelf = typeNodesGroup.children.find((c) => c.name === 'node_body1');
     assert.strictEqual(
       nodeSelf.material.color.getHex(),
-      0x38bdf8,
-      'Self-colliding node should be Sky Blue'
+      0x60a5fa,
+      'Self-colliding node should be Clear Azure Blue'
     );
 
     const nodeCollision = typeNodesGroup.children.find((c) => c.name === 'node_body2');
     assert.strictEqual(
       nodeCollision.material.color.getHex(),
-      0xf8fafc,
-      'Standard collision node should be Diamond White / Platinum'
+      0xf1f5f9,
+      'Standard collision node should be Crisp Ice White'
     );
 
     console.log(
@@ -500,12 +500,11 @@ export function runElementTypesAndSurfaceClickTests() {
     );
     assert.strictEqual(
       extMesh.material.color.getHex(),
-      0x38bdf8,
-      'External selfCollision node sphere must use sky blue physics type color'
+      0x60a5fa,
+      'External selfCollision node sphere must use Clear Azure Blue physics type color'
     );
     const extCage = extMesh.children.find((ch) => ch.userData?.isExternalHalo === true);
-    assert.ok(extCage, 'External node must have violet wireframe diamond cage child');
-    assert.strictEqual(extCage.material.color.getHex(), 0xc084fc);
+    assert.strictEqual(extCage, undefined, 'External node must not have distracting diamond cage');
 
     const extTestBeams = {
       b_ext_sup: { 'id1:': 'a1', 'id2:': 'ext_self', beamType: '|SUPPORT', __partName: 'p1' }
@@ -513,17 +512,22 @@ export function runElementTypesAndSurfaceClickTests() {
     const extBeamsGroup = buildBeamsGroup(extTestBeams, { a1: extTestNodes.a1 }, null, 'type', {
       ext_self: extTestNodes.ext_self
     });
-    const virtualLine = extBeamsGroup.children.find((c) => c.name === 'virtual_beams_lines');
-    assert.ok(virtualLine, 'External dash-dot line must be built');
-    const colorAttr = virtualLine.geometry.getAttribute('color');
+    assert.strictEqual(
+      extBeamsGroup.children.some((c) => c.name === 'virtual_beams_lines'),
+      false,
+      'External beams must not render as special virtual_beams_lines'
+    );
+    const supportLine = extBeamsGroup.children.find((c) => c.name === 'support_beams_lines');
+    assert.ok(supportLine, 'External |SUPPORT beam must render as standard support_beams_lines');
+    const colorAttr = supportLine.geometry.getAttribute('color');
     const supColor = new THREE.Color(0xfbbf24);
     assert.ok(
       Math.abs(colorAttr.getX(0) - supColor.r) < 0.02 &&
         Math.abs(colorAttr.getY(0) - supColor.g) < 0.02,
-      'External |SUPPORT beam in Type mode must use Support gold color while keeping dash-dot pattern'
+      'External |SUPPORT beam in Type mode must use Support gold color'
     );
     console.log(
-      '✓ Test 9: External nodes (violet diamond cage + type color) and external beams (dash-dot + type color) verified.'
+      '✓ Test 9: External nodes and external beams render cleanly with their actual BeamNG physics types.'
     );
   }
 

@@ -10,6 +10,65 @@ import {
   resolveNodeType
 } from '../../../domain/jbeam/elementUtils.js';
 
+// Shared high-DPI 2D disc texture & SpriteMaterial pool (2 triangles per node instead of 512)
+let cachedNodeDiscTexture = null;
+const cachedNodeSpriteMats = new Map();
+
+function getNodeDiscTexture() {
+  if (cachedNodeDiscTexture) return cachedNodeDiscTexture;
+  if (typeof document === 'undefined') return null;
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 5;
+
+  ctx.clearRect(0, 0, size, size);
+  // Crisp 2D circle with slightly thicker dark-slate border matching the editor theme
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+  ctx.stroke();
+
+  // Subtle thin outer rim so dark circles remain distinct on dark backgrounds
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)';
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  tex._isSharedShadingTex = true; // Prevent disposeUtils from nulling out shared node disc texture
+  cachedNodeDiscTexture = tex;
+  return tex;
+}
+
+export function getNodeSpriteMaterial(colorHex, opacity = 1.0, depthWrite = true) {
+  const key = `${colorHex}|${opacity}|${depthWrite ? 1 : 0}`;
+  let mat = cachedNodeSpriteMats.get(key);
+  if (!mat) {
+    mat = new THREE.SpriteMaterial({
+      map: getNodeDiscTexture(),
+      color: colorHex,
+      transparent: true,
+      opacity,
+      alphaTest: 0.12,
+      depthWrite
+    });
+    mat._isSharedShadingMat = true; // Prevent disposeUtils from disposing pooled SpriteMaterial
+    cachedNodeSpriteMats.set(key, mat);
+  }
+  return mat;
+}
+
 export function buildNodesGroup(
   nodesDict,
   selectedNodeId = null,
@@ -33,8 +92,12 @@ export function buildNodesGroup(
   const isMultiPartSubduedMode =
     nonActiveStyle === 'mountPoints' || nonActiveStyle === 'crossBeams';
 
-  const sphereGeometry = new THREE.SphereGeometry(0.033, 16, 16);
-  const nodeShapeMode = options?.nodeShapeMode || '3d';
+  const nodeShapeMode = options?.nodeShapeMode || '2d';
+  const use2DSprites = nodeShapeMode === '2d' && typeof document !== 'undefined';
+  const sphereGeometry =
+    nodeShapeMode === '3d'
+      ? new THREE.SphereGeometry(0.033, 16, 16)
+      : new THREE.SphereGeometry(0.033, 6, 4);
   const nodeScale = Number(options?.nodeScale) > 0 ? Number(options.nodeScale) : 1.0;
   const nodeShapeGeometries =
     nodeShapeMode === '3d'
@@ -61,14 +124,14 @@ export function buildNodesGroup(
   const selectedMaterial = new THREE.MeshStandardMaterial({
     color: SELECTION_COLOR,
     emissive: 0xffa000,
-    emissiveIntensity: 0.4,
-    roughness: 0.2,
+    emissiveIntensity: 0.22,
+    roughness: 0.25,
     metalness: 0.1
   });
   const neighborMaterial = new THREE.MeshStandardMaterial({
     color: 0x38bdf8, // Electric Sky Blue for connected 1-hop neighbor nodes
     emissive: 0x0284c7,
-    emissiveIntensity: 0.55,
+    emissiveIntensity: 0.25,
     roughness: 0.25,
     metalness: 0.3
   });
@@ -77,14 +140,14 @@ export function buildNodesGroup(
     roughness: 0.8,
     metalness: 0.1,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.14,
     depthWrite: false
   });
   const highlightedMaterial = new THREE.MeshStandardMaterial({
     color: 0x00e5ff, // Bright radiant cyan for active flexbody driver nodes
     emissive: 0x00b4d8,
-    emissiveIntensity: 0.6,
-    roughness: 0.2,
+    emissiveIntensity: 0.28,
+    roughness: 0.25,
     metalness: 0.2
   });
   const fixedMaterial = new THREE.MeshStandardMaterial({
@@ -280,7 +343,7 @@ export function buildNodesGroup(
           typeMaterials.set(
             'wheelHub',
             new THREE.MeshStandardMaterial({
-              color: 0xeab308, // Radiant Sun Gold for Wheel Hubs & Spindles
+              color: 0xfde047, // Lemon Gold (distinct from Amber |SUPPORT)
               roughness: 0.25,
               metalness: 0.4
             })
@@ -292,7 +355,7 @@ export function buildNodesGroup(
           typeMaterials.set(
             'mount',
             new THREE.MeshStandardMaterial({
-              color: 0xef4444, // Vivid Crimson Red for Drivetrain & Engine Mounts
+              color: 0xfb7185, // Coral Rose (distinct from Orange |ANISOTROPIC & Red |BROKEN)
               roughness: 0.25,
               metalness: 0.3
             })
@@ -304,10 +367,10 @@ export function buildNodesGroup(
           typeMaterials.set(
             'nonCollidable',
             new THREE.MeshStandardMaterial({
-              color: 0x64748b, // Graphite / Slate Grey for Non-Collidable nodes
+              color: 0x64748b, // Muted Graphite for Non-Collidable nodes
               roughness: 0.6,
               transparent: true,
-              opacity: 0.45
+              opacity: 0.55
             })
           );
         }
@@ -317,7 +380,7 @@ export function buildNodesGroup(
           typeMaterials.set(
             'selfCollision',
             new THREE.MeshStandardMaterial({
-              color: 0x38bdf8, // Electric Sky Blue for Self-Colliding body nodes
+              color: 0x60a5fa, // Clear Azure Blue (distinct from Sky |HYDRO)
               roughness: 0.25,
               metalness: 0.2
             })
@@ -331,7 +394,7 @@ export function buildNodesGroup(
           typeMaterials.set(
             'collisionOnly',
             new THREE.MeshStandardMaterial({
-              color: 0xf8fafc, // Diamond White / Platinum for Standard Collision (pops on colored beams)
+              color: 0xf1f5f9, // Crisp Ice White for Standard Collision
               roughness: 0.3,
               metalness: 0.3
             })
@@ -384,10 +447,22 @@ export function buildNodesGroup(
       nodeMaterial = partMaterials[node.__partColor];
     }
 
-    const nodeGeometry =
-      (nodeShapeGeometries && nodeShapeGeometries[baseNodeType]) || sphereGeometry;
-    const mesh = new THREE.Mesh(nodeGeometry, nodeMaterial);
-    mesh.position.copy(worldPos);
+    let mesh;
+    if (use2DSprites) {
+      const hexColor = nodeMaterial?.color ? nodeMaterial.color.getHex() : NODE_DEFAULT_COLOR;
+      const op =
+        nodeMaterial?.transparent && typeof nodeMaterial.opacity === 'number'
+          ? nodeMaterial.opacity
+          : 1.0;
+      const dw = op >= 0.99;
+      mesh = new THREE.Sprite(getNodeSpriteMaterial(hexColor, op, dw));
+      mesh.position.copy(worldPos);
+    } else {
+      const nodeGeometry =
+        (nodeShapeGeometries && nodeShapeGeometries[baseNodeType]) || sphereGeometry;
+      mesh = new THREE.Mesh(nodeGeometry, nodeMaterial);
+      mesh.position.copy(worldPos);
+    }
     mesh.name = `node_${nodeId}`;
     mesh.userData = {
       type: 'node',
@@ -407,30 +482,6 @@ export function buildNodesGroup(
       componentIndex: node.__componentIndex
     };
 
-    // External nodes get a crisp violet wireframe diamond cage so they stay distinct from active nodes
-    // even while the inner sphere shows their real BeamNG node type color (Collision, Self-Coll, Hub, etc.).
-    if (
-      isExternalNode &&
-      !isMultiPartSubduedMode &&
-      !(isFocusActive && !isSelected && !isNeighbor)
-    ) {
-      if (!partMaterials.__extDiamondGeo) {
-        partMaterials.__extDiamondGeo = new THREE.OctahedronGeometry(0.042, 0);
-      }
-      if (!partMaterials.__extDiamondMat) {
-        partMaterials.__extDiamondMat = new THREE.MeshBasicMaterial({
-          color: 0xc084fc,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.9
-        });
-      }
-      const extCage = new THREE.Mesh(partMaterials.__extDiamondGeo, partMaterials.__extDiamondMat);
-      extCage.name = `external_cage_${nodeId}`;
-      extCage.userData = { isExternalHalo: true };
-      mesh.add(extCage);
-    }
-
     let massScale = 1.0;
     if (isMassMode) {
       const weight = Number(node.nodeWeight) || 5.0;
@@ -438,27 +489,30 @@ export function buildNodesGroup(
       massScale = 0.75 + 1.25 * t; // Dynamic radius: 0.75x for light up to 2.0x for heavy nodes
     }
 
+    const spriteBase = use2DSprites ? 0.072 : 1.0;
     if (isSelected) {
-      mesh.scale.setScalar(massScale * nodeScale * 1.5);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 1.22);
     } else if (isClashNode) {
-      mesh.scale.setScalar(massScale * nodeScale * 1.45);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 1.25);
     } else if (isMultiPartHighlighted) {
-      mesh.scale.setScalar(massScale * nodeScale * 1.35);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 1.2);
     } else if (isMultiPartSubduedMode) {
-      mesh.scale.setScalar(massScale * nodeScale * 0.52);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 0.52);
     } else if (isNeighbor) {
-      mesh.scale.setScalar(massScale * nodeScale * 1.25);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 1.12);
     } else if (isFocusActive) {
-      mesh.scale.setScalar(massScale * nodeScale * 0.65);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 0.65);
     } else if (isHighlighted) {
-      mesh.scale.setScalar(massScale * nodeScale * 1.35);
-    } else if (isMassMode || nodeScale !== 1.0) {
-      mesh.scale.setScalar(massScale * nodeScale);
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale * 1.15);
+    } else if (use2DSprites || isMassMode || nodeScale !== 1.0) {
+      mesh.scale.setScalar(spriteBase * massScale * nodeScale);
     }
 
+    mesh.renderOrder = 12;
     group.add(mesh);
   }
 
+  group.renderOrder = 12;
   if (options?.xray) {
     group.renderOrder = 520;
     group.traverse((obj) => {

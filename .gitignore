@@ -11,6 +11,7 @@ release/
 *.blockmap
 
 # Unrelated / Reference / Temporary folders (Excluded)
+.junk/
 .references/
 sample-project/
 scratch/
@@ -24,3 +25,4 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+*.pem

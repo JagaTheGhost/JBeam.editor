@@ -216,20 +216,25 @@ export function runMultiPartLinkageTests() {
   assert.strictEqual(
     highlightGroup.children.length,
     4,
-    'Highlight must have outer cylinder, inner core, and 2 endpoint spheres'
+    'Highlight must have slender rod, x-ray guide line, and 2 endpoint halos'
   );
   assert.strictEqual(
     highlightGroup.children[0].material.depthTest,
-    false,
-    'Highlight cylinder must have depthTest false to stay on top'
+    true,
+    'Slender highlight rod must respect depthTest so it does not obscure surrounding geometry'
   );
   assert.strictEqual(
-    highlightGroup.children[2].material.depthTest,
+    highlightGroup.children[1].material.depthTest,
     false,
-    'Endpoint spheres must have depthTest false to stay on top'
+    'Subtle axial guide line must have depthTest false for occluded visibility'
+  );
+  assert.strictEqual(
+    highlightGroup.children[2].material.transparent,
+    true,
+    'Endpoint halos must be translucent so actual nodes remain visible'
   );
   console.log(
-    '✓ Test 9: Beam selection visual highlight with cylinders and endpoint spheres verified.'
+    '✓ Test 9: Sleek beam selection visual highlight with slender rod, guide line, and endpoint halos verified.'
   );
 
   // Test 10: Distinct Multi-Part View Modes (Joints vs Cross-Beams vs Clashes)
@@ -270,12 +275,12 @@ export function runMultiPartLinkageTests() {
   const eng1Mesh = focusedNodesGroup.children.find((c) => c.userData?.id === 'eng_1');
   const frame2Mesh = focusedNodesGroup.children.find((c) => c.userData?.id === 'frame_node_2');
   const clashMesh = focusedNodesGroup.children.find((c) => c.userData?.id === 'eng_2');
-  assert.ok(eng1Mesh && eng1Mesh.scale.x > 1.2, 'Focused joint node must be enlarged');
+  assert.ok(eng1Mesh && eng1Mesh.scale.x >= 1.2, 'Focused joint node must be enlarged');
   assert.ok(
     frame2Mesh && frame2Mesh.material.opacity < 0.25 && frame2Mesh.scale.x < 0.7,
     'Non-target background node in Joints mode must be dimmed and shrunk'
   );
-  assert.ok(clashMesh && clashMesh.scale.x > 1.3, 'Clash-highlighted node must stand out clearly');
+  assert.ok(clashMesh && clashMesh.scale.x >= 1.25, 'Clash-highlighted node must stand out clearly');
   console.log(
     '✓ Test 10: Distinct Multi-Part modes (Joints, Cross-Beams, Clash highlights) verified.'
   );

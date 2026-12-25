@@ -23,6 +23,11 @@ import {
   extrudeNodesLossless
 } from '../features/jbeam/astUpdater.js';
 import { extractNodeCoords } from '../domain/jbeam/elementUtils.js';
+import {
+  detectCursorNodeContext,
+  extractNodeCommentSections,
+  resolveNextNodeId
+} from '../features/jbeam/nodePlacementUtils.js';
 import { getSymmetricNodeId, getSymmetricCoordinates } from '../features/jbeam/symmetryUtils.js';
 import { formatBatchNodeName } from '../features/jbeam/batchRenamer.js';
 
@@ -454,16 +459,21 @@ export function useJBeamEditing({
     ]
   );
 
-  // Option 2: Add Node visually
+  // Option 2: Add Node visually (cursor-aware, smart naming & bidirectional mirror parity)
   const handleAddNode = useCallback(
-    (beamngPos, properties = {}) => {
+    (beamngPos, properties = {}, placementOptions = {}) => {
       const curTab = activeTabRef.current || activeTab;
       if (!curTab || !Array.isArray(beamngPos)) return;
       const parts = (validationResultRef.current || validationResult).parts || {};
       const partKeys = Object.keys(parts).filter((k) => k !== '__meta');
-      const targetPartName = partKeys.length > 0 ? partKeys[0] : 'main';
+      const fallbackPartName = partKeys.length > 0 ? partKeys[0] : 'main';
 
-      // Auto-name: increment from highest existing nX
+      // Inspect live Monaco cursor position for in-section insertion & context detection
+      const liveCursorLine = editorRef.current?.getPosition?.()?.lineNumber || null;
+      const cursorCtx = detectCursorNodeContext(curTab.content, liveCursorLine, fallbackPartName);
+      const targetPartName = cursorCtx.partName || fallbackPartName;
+
+      // Collect all existing node IDs across parts to guarantee collision-free naming
       const existingNodeIds = new Set();
       for (const pKey of partKeys) {
         const p = parts[pKey];
@@ -474,28 +484,55 @@ export function useJBeamEditing({
         }
       }
 
-      let maxNum = 0;
-      for (const nid of existingNodeIds) {
-        const m = nid.match(/^(?:n|node_?)(\d+)/i);
-        if (m) {
-          const num = parseInt(m[1], 10);
-          if (num > maxNum) maxNum = num;
-        }
-      }
-      const nextNum = maxNum + 1;
       const isSymmetric = symmetryEnabled && Math.abs(beamngPos[0]) > 0.005;
-      // In BeamNG coordinate system: X < 0 is Right (r), X > 0 is Left (l)
-      let newNodeId;
-      if (isSymmetric) {
-        newNodeId = beamngPos[0] < 0 ? `n${nextNum}r` : `n${nextNum}l`;
-      } else {
-        newNodeId = `n${nextNum}`;
+      const requestedBase =
+        typeof placementOptions.namePrefix === 'string' && placementOptions.namePrefix.trim()
+          ? placementOptions.namePrefix.trim()
+          : cursorCtx.inNodesSection && cursorCtx.detectedBaseName
+            ? cursorCtx.detectedBaseName
+            : '';
+
+      const newNodeId = resolveNextNodeId({
+        baseName: requestedBase,
+        existingNodeIds,
+        isSymmetric,
+        xCoord: beamngPos[0]
+      });
+
+      const resolvedGroup =
+        typeof placementOptions.group === 'string'
+          ? placementOptions.group.trim()
+          : cursorCtx.inNodesSection
+            ? cursorCtx.activeGroup
+            : '';
+
+      const resolvedComment = typeof placementOptions.comment === 'string'
+        ? placementOptions.comment.trim()
+        : '';
+
+      // Determine insertion line: cursor position if inside matching section, else end of selected comment section
+      let targetInsertAfterLine = cursorCtx.inNodesSection ? cursorCtx.insertAfterLine : null;
+      if (resolvedComment) {
+        const sections = extractNodeCommentSections(curTab.content, targetPartName);
+        const matchedSection = sections.find((s) => s.comment === resolvedComment);
+        if (matchedSection) {
+          if (!cursorCtx.inNodesSection || cursorCtx.activeComment !== resolvedComment) {
+            targetInsertAfterLine = matchedSection.lastLine;
+          }
+        }
       }
 
       const res = addNodeLossless(
         curTab.content,
         targetPartName,
-        { id: newNodeId, pos: beamngPos, properties },
+        {
+          id: newNodeId,
+          pos: beamngPos,
+          properties,
+          comment: resolvedComment,
+          group: resolvedGroup,
+          insertAfterLine: targetInsertAfterLine
+        },
         symmetryEnabled
       );
 
@@ -505,10 +542,14 @@ export function useJBeamEditing({
       }
 
       applyDocumentEdit(res.updatedText, 'add-node');
+      if (typeof res.insertedEndLine === 'number' && editorRef.current) {
+        const nextLine1Based = res.insertedEndLine + 1;
+        editorRef.current.setPosition({ lineNumber: nextLine1Based, column: 1 });
+      }
       setSelectedNodeId(newNodeId);
       runValidation(res.updatedText, curTab.filePath || curTab.title);
     },
-    [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation]
+    [activeTab, validationResult, symmetryEnabled, applyDocumentEdit, runValidation, editorRef]
   );
 
   // Option 2: Add Beam visually (Intra-Part or Cross-Part Mounting across any open tab)

@@ -47,6 +47,9 @@ export const DEFAULT_APP_SETTINGS = {
   showGizmo: true,
   viewportFov: 45, // 30 - 75
   viewportPixelRatioCap: 2, // 1 | 1.5 | 2
+  renderQualityPreset: 'balanced', // 'performance' | 'balanced' | 'ultra'
+  viewportAntialias: true,
+  viewportToneMapping: 'aces', // 'aces' | 'neutral' | 'none'
   daeOpacityDefault: 1.0, // 0.2 - 1.0
   viewportProjection: 'perspective', // 'perspective' | 'orthographic'
   cameraSensitivity: 1.0, // 0.4 - 2.0
@@ -73,7 +76,15 @@ export const DEFAULT_APP_SETTINGS = {
 
   // BeamNG.drive Common Parts Access (Permission-gated)
   beamngCommonAccess: 'ask', // 'ask' | 'granted' | 'denied'
-  beamngGamePath: ''
+  beamngGamePath: '',
+
+  // Feedback & Diagnostics Backend URL (empty = built-in HTTPS default)
+  feedbackApiUrl: '',
+
+  // Privacy & Diagnostics Preferences (Phase 7)
+  defaultAttachDiagnostics: false,
+  diagnosticLogRetentionFiles: 5,
+  crashDumpRetentionCount: 5
 };
 
 export const LAYOUT_STORAGE_KEY = 'jbeam_editor_layout';
@@ -86,8 +97,8 @@ export const DEFAULT_LAYOUT_PREFS = {
   leftSidebarOpen: true,
   rightSidebarOpen: true,
   bottomPanelOpen: true,
-  leftSidebarWidth: 300, // 180 - 900
-  rightSidebarWidth: 340, // 200 - 520
+  leftSidebarWidth: 300, // 300 - 900
+  rightSidebarWidth: 340, // 340 - 520
   bottomPanelHeight: 170, // 80 - 450
   layoutMode: 'hybrid', // 'viewport' | 'code' | 'hybrid'
   splitRatio: 50 // 15 - 85
@@ -125,13 +136,13 @@ export function sanitizeLayoutPrefs(raw) {
         : DEFAULT_LAYOUT_PREFS.bottomPanelOpen,
     leftSidebarWidth: clampFinite(
       raw.leftSidebarWidth,
-      180,
+      300,
       900,
       DEFAULT_LAYOUT_PREFS.leftSidebarWidth
     ),
     rightSidebarWidth: clampFinite(
       raw.rightSidebarWidth,
-      200,
+      340,
       520,
       DEFAULT_LAYOUT_PREFS.rightSidebarWidth
     ),

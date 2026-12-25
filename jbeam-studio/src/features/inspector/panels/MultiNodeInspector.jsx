@@ -1,12 +1,16 @@
 import React from 'react';
 import CustomSelect from '../../../components/CustomSelect.jsx';
+import { Button } from '../../../components/ui/index.js';
+import { CloseIcon } from '../../../components/Icons.jsx';
 
 export function MultiNodeInspector({
   multiSelectedNodes,
   jbeamParts,
   onBatchUpdateNodes,
   onSelectNode,
-  onMultiSelectChange
+  onMultiSelectChange,
+  onDeleteSelected = null,
+  readOnly = false
 }) {
   const selectedNodesList = [];
   let sumMass = 0;
@@ -100,15 +104,13 @@ export function MultiNodeInspector({
         <div className="inspector-section-title">Selection Center & Mass</div>
         <div className="prop-row">
           <span className="prop-label">Average Center</span>
-          <span className="prop-value" style={{ fontFamily: 'monospace' }}>
+          <span className="prop-value inspector-val-mono">
             [{avgX}, {avgY}, {avgZ}]
           </span>
         </div>
         <div className="prop-row">
           <span className="prop-label">Total Mass</span>
-          <span className="prop-value" style={{ color: '#00e676', fontWeight: 600 }}>
-            {sumMass.toFixed(2)} kg
-          </span>
+          <span className="prop-value inspector-val-success">{sumMass.toFixed(2)} kg</span>
         </div>
         <div className="prop-row">
           <span className="prop-label">Node Count</span>
@@ -116,7 +118,7 @@ export function MultiNodeInspector({
         </div>
       </div>
 
-      {onBatchUpdateNodes && (
+      {!readOnly && onBatchUpdateNodes && (
         <div className="inspector-section">
           <div className="inspector-section-title">Batch Edit Selected Nodes</div>
           <form
@@ -138,7 +140,7 @@ export function MultiNodeInspector({
                 onBatchUpdateNodes(multiSelectedNodes, updates);
               }
             }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+            className="inspector-batch-form"
           >
             <div className="prop-row">
               <label className="prop-label" htmlFor="batchWeight">
@@ -150,8 +152,7 @@ export function MultiNodeInspector({
                 type="number"
                 step="0.1"
                 placeholder="Unchanged"
-                className="inspector-input"
-                style={{ width: 110 }}
+                className="inspector-input inspector-batch-control"
               />
             </div>
             <div className="prop-row">
@@ -163,8 +164,7 @@ export function MultiNodeInspector({
                 name="batchGroup"
                 type="text"
                 placeholder="Unchanged"
-                className="inspector-input"
-                style={{ width: 110 }}
+                className="inspector-input inspector-batch-control"
               />
             </div>
             <div className="prop-row">
@@ -174,7 +174,7 @@ export function MultiNodeInspector({
               <CustomSelect
                 id="batchCollision"
                 name="batchCollision"
-                style={{ width: 110 }}
+                className="inspector-batch-control"
                 defaultValue=""
               >
                 <option value="">Unchanged</option>
@@ -189,7 +189,7 @@ export function MultiNodeInspector({
               <CustomSelect
                 id="batchSelfCollision"
                 name="batchSelfCollision"
-                style={{ width: 110 }}
+                className="inspector-batch-control"
                 defaultValue=""
               >
                 <option value="">Unchanged</option>
@@ -197,9 +197,9 @@ export function MultiNodeInspector({
                 <option value="false">false</option>
               </CustomSelect>
             </div>
-            <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: 4 }}>
+            <Button type="submit" variant="primary" size="lg" className="inspector-full-btn">
               Apply to {count} Nodes
-            </button>
+            </Button>
           </form>
         </div>
       )}
@@ -207,6 +207,19 @@ export function MultiNodeInspector({
       <div className="inspector-hint">
         Hold Shift and click in 3D to add/remove nodes, or drag a selection box (Shift+Drag).
       </div>
+
+      {!readOnly && onDeleteSelected && count > 1 && (
+        <Button
+          variant="danger"
+          size="md"
+          className="inspector-full-btn"
+          aria-label={`Delete ${count} selected nodes`}
+          onClick={() => onDeleteSelected()}
+        >
+          <CloseIcon size={12} />
+          <span>Delete Selected Nodes ({count})</span>
+        </Button>
+      )}
     </div>
   );
 }

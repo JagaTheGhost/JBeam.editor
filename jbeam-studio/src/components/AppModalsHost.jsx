@@ -4,8 +4,12 @@ import { BlueprintOverlayModal } from '../features/viewport/BlueprintOverlayModa
 import { ObjConverterModal } from '../features/jbeam/ObjConverterModal.jsx';
 import { SystemPlacerModal } from '../features/templates/SystemPlacerModal.jsx';
 import SettingsModal from './SettingsModal.jsx';
-import BetaCautionModal from './BetaCautionModal.jsx';
-import { CloseIcon } from './Icons.jsx';
+import FeedbackCenterModal from '../features/feedback/FeedbackCenterModal.jsx';
+import PrivacyPolicyModal from '../features/feedback/PrivacyPolicyModal.jsx';
+import LegalTermsModal from '../features/legal/LegalTermsModal.jsx';
+import LegalDocumentModal from '../features/legal/LegalDocumentModal.jsx';
+import AboutModal from '../features/legal/AboutModal.jsx';
+import { ConfirmDialog } from './ui/index.js';
 
 /**
  * Renders all application-level modals and confirmation dialogs.
@@ -31,11 +35,21 @@ export default function AppModalsHost({
   handleInsertPlacerSections,
   isSettingsOpen,
   setIsSettingsOpen,
+  isFeedbackOpen,
+  setIsFeedbackOpen,
+  isPrivacyPolicyOpen,
+  setIsPrivacyPolicyOpen,
+  legalChecked = true,
+  legalStatus,
+  onAcceptLegalTerms,
+  onExitWithoutAccepting,
+  activeLegalDoc,
+  setActiveLegalDoc,
+  isAboutOpen,
+  setIsAboutOpen,
+  feedbackInitialIncident = null,
   appSettings,
   handleUpdateAppSettings,
-  setShowBetaCaution,
-  showBetaCaution,
-  handleAcknowledgeCaution,
   unsavedAssemblyModal,
   setUnsavedAssemblyModal,
   handleDiscardAssemblyClose,
@@ -43,7 +57,11 @@ export default function AppModalsHost({
   unsavedModalTab,
   handleCancelClose,
   handleDiscardAndClose,
-  handleConfirmSaveAndClose
+  handleConfirmSaveAndClose,
+  pendingAppCloseDirtyTabs,
+  handleCancelAppClose,
+  handleDiscardAppClose,
+  handleConfirmSaveAppClose
 }) {
   const firstActivePart = activeViewportParts
     ? Object.values(activeViewportParts).filter((p) => p && typeof p === 'object')[0]
@@ -103,112 +121,116 @@ export default function AppModalsHost({
         onClose={() => setIsSettingsOpen(false)}
         settings={appSettings}
         onUpdateSettings={handleUpdateAppSettings}
-        onResetBetaNotice={() => {
-          localStorage.removeItem('jbeam_beta_caution_suppressed_version');
-          setShowBetaCaution(true);
-        }}
+        onOpenPrivacyPolicy={() => setIsPrivacyPolicyOpen(true)}
+        onOpenLegalDoc={(docId) => setActiveLegalDoc?.(docId)}
+        onOpenAbout={() => setIsAboutOpen?.(true)}
+        legalStatus={legalStatus}
       />
 
-      <BetaCautionModal
-        isOpen={showBetaCaution}
-        version={appVersion}
-        onClose={() => setShowBetaCaution(false)}
-        onAcknowledge={handleAcknowledgeCaution}
+      <LegalTermsModal
+        isOpen={Boolean(legalStatus?.requiresAcceptance)}
+        termsVersion={legalStatus?.currentTermsVersion || '1.0'}
+        privacyVersion={legalStatus?.currentPrivacyVersion || '1.0'}
+        requiresTerms={Boolean(legalStatus?.requiresTerms)}
+        requiresPrivacy={Boolean(legalStatus?.requiresPrivacy)}
+        onOpenDocument={(docId) => setActiveLegalDoc?.(docId)}
+        onAccept={onAcceptLegalTerms}
+        onExit={onExitWithoutAccepting}
       />
 
-      {unsavedAssemblyModal && (
-        <div className="blueprint-modal-backdrop" onClick={() => setUnsavedAssemblyModal(null)}>
-          <div className="bng-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <div className="bng-dialog-header">
-              <span className="bng-dialog-title">Unsaved Config Changes</span>
-              <button
-                type="button"
-                onClick={() => setUnsavedAssemblyModal(null)}
-                className="bng-dialog-close-btn"
-                title="Cancel (Esc)"
-              >
-                <CloseIcon size={12} />
-              </button>
-            </div>
-            <div className="bng-dialog-body">
-              <p className="bng-dialog-message">
-                {unsavedAssemblyModal.dirtyTabs.length === 1 ? (
-                  <>
-                    Save changes to config{' '}
-                    <strong>{unsavedAssemblyModal.dirtyTabs[0].title}</strong> before closing?
-                  </>
-                ) : (
-                  <>
-                    Save changes to{' '}
-                    <strong>{unsavedAssemblyModal.dirtyTabs.length} unsaved configs</strong> before
-                    closing?
-                  </>
-                )}
-              </p>
-              <p className="bng-dialog-subtext">
-                Your .pc slot and tuning edits will be lost if you close without saving.
-              </p>
-            </div>
-            <div className="bng-dialog-actions">
-              <button type="button" className="bng-btn danger" onClick={handleDiscardAssemblyClose}>
-                Don't Save
-              </button>
-              <button
-                type="button"
-                className="bng-btn secondary"
-                onClick={() => setUnsavedAssemblyModal(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="bng-btn primary"
-                onClick={handleConfirmSaveAssemblyClose}
-              >
-                Save &amp; Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FeedbackCenterModal
+        isOpen={isFeedbackOpen}
+        onClose={() => setIsFeedbackOpen(false)}
+        feedbackApiUrl={appSettings?.feedbackApiUrl || ''}
+        defaultAttachDiagnostics={Boolean(appSettings?.defaultAttachDiagnostics)}
+        initialIncident={feedbackInitialIncident}
+        onOpenPrivacyPolicy={() => setIsPrivacyPolicyOpen(true)}
+      />
 
-      {unsavedModalTab && (
-        <div className="blueprint-modal-backdrop" onClick={handleCancelClose}>
-          <div className="bng-dialog-card" onClick={(e) => e.stopPropagation()}>
-            <div className="bng-dialog-header">
-              <span className="bng-dialog-title">Unsaved Changes</span>
-              <button
-                type="button"
-                onClick={handleCancelClose}
-                className="bng-dialog-close-btn"
-                title="Cancel (Esc)"
-              >
-                <CloseIcon size={12} />
-              </button>
-            </div>
-            <div className="bng-dialog-body">
-              <p className="bng-dialog-message">
-                Do you want to save the changes you made to <strong>{unsavedModalTab.title}</strong>
-                ?
-              </p>
-              <p className="bng-dialog-subtext">
-                Your changes will be lost if you close this file without saving.
-              </p>
-            </div>
-            <div className="bng-dialog-actions">
-              <button type="button" className="bng-btn danger" onClick={handleDiscardAndClose}>
-                Don't Save
-              </button>
-              <button type="button" className="bng-btn secondary" onClick={handleCancelClose}>
-                Cancel
-              </button>
-              <button type="button" className="bng-btn primary" onClick={handleConfirmSaveAndClose}>
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PrivacyPolicyModal
+        isOpen={Boolean(isPrivacyPolicyOpen)}
+        onClose={() => setIsPrivacyPolicyOpen?.(false)}
+      />
+
+      <AboutModal
+        isOpen={Boolean(isAboutOpen)}
+        onClose={() => setIsAboutOpen?.(false)}
+        appVersion={legalStatus?.appVersion || appVersion}
+        onOpenDocument={(docId) => setActiveLegalDoc?.(docId)}
+      />
+
+      <LegalDocumentModal
+        docId={activeLegalDoc}
+        isOpen={Boolean(activeLegalDoc)}
+        onClose={() => setActiveLegalDoc?.(null)}
+        onSelectDoc={(docId) => setActiveLegalDoc?.(docId)}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(unsavedAssemblyModal)}
+        onCancel={() => setUnsavedAssemblyModal(null)}
+        onDiscard={handleDiscardAssemblyClose}
+        onConfirm={handleConfirmSaveAssemblyClose}
+        title="Unsaved Config Changes"
+        confirmLabel="Save & Close"
+        message={
+          unsavedAssemblyModal &&
+          (unsavedAssemblyModal.dirtyTabs.length === 1 ? (
+            <>
+              Save changes to config <strong>{unsavedAssemblyModal.dirtyTabs[0].title}</strong>{' '}
+              before closing?
+            </>
+          ) : (
+            <>
+              Save changes to{' '}
+              <strong>{unsavedAssemblyModal.dirtyTabs.length} unsaved configs</strong> before
+              closing?
+            </>
+          ))
+        }
+        subtext="Your .pc slot and tuning edits will be lost if you close without saving."
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(unsavedModalTab)}
+        onCancel={handleCancelClose}
+        onDiscard={handleDiscardAndClose}
+        onConfirm={handleConfirmSaveAndClose}
+        title="Unsaved Changes"
+        confirmLabel="Save"
+        message={
+          unsavedModalTab && (
+            <>
+              Do you want to save the changes you made to <strong>{unsavedModalTab.title}</strong>?
+            </>
+          )
+        }
+        subtext="Your changes will be lost if you close this file without saving."
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingAppCloseDirtyTabs?.length)}
+        onCancel={handleCancelAppClose}
+        onDiscard={handleDiscardAppClose}
+        onConfirm={handleConfirmSaveAppClose}
+        title="Unsaved Changes"
+        confirmLabel="Save & Close"
+        message={
+          pendingAppCloseDirtyTabs?.length === 1 ? (
+            <>
+              Do you want to save the changes you made to{' '}
+              <strong>{pendingAppCloseDirtyTabs[0].title}</strong> before closing?
+            </>
+          ) : pendingAppCloseDirtyTabs?.length > 1 ? (
+            <>
+              You have <strong>{pendingAppCloseDirtyTabs.length} unsaved files</strong> (
+              {pendingAppCloseDirtyTabs.map((t) => t.title).join(', ')}). Save changes before
+              closing?
+            </>
+          ) : null
+        }
+        subtext="Your changes will be lost if you close without saving."
+      />
     </>
   );
 }

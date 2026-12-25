@@ -1,30 +1,76 @@
-﻿# Keyboard Shortcuts
+# Keyboard Shortcuts
 
-| Category | Shortcut | Action |
-| :--- | :---: | :--- |
-| **File & Editor** | <kbd>Ctrl + O</kbd> | Open JBeam file |
-| | <kbd>Ctrl + S</kbd> | Save active JBeam file |
-| | <kbd>Ctrl + Z</kbd> | Multi-file Undo (works across JBeam, Assembly, Mechanical & Systems) |
-| | <kbd>Ctrl + Y</kbd> / <kbd>Ctrl + Shift + Z</kbd> | Multi-file Redo |
-| | <kbd>F2</kbd> | Cascading Node Rename (with optional `X-Mirror` symmetry) |
-| | <kbd>Ctrl + F</kbd> | Find / Replace in Monaco editor |
-| **Workspaces & Layout** | <kbd>Ctrl + Alt + 1</kbd> | Switch to **JBeam** Workspace |
-| | <kbd>Ctrl + Alt + 2</kbd> | Switch to **Assembly** Workspace |
-| | <kbd>Ctrl + Alt + 3</kbd> | Switch to **Mechanical** Workspace |
-| | <kbd>Ctrl + Alt + 4</kbd> | Switch to **Systems** Workspace |
-| | <kbd>Ctrl + B</kbd> | Toggle Primary Sidebar (Left) |
-| | <kbd>Ctrl + J</kbd> | Toggle Secondary Sidebar (Right) |
-| **3D Selection & Modeling** | <kbd>V</kbd> | Select Tool |
-| | <kbd>B</kbd> | Box Select (Marquee) Tool |
-| | <kbd>Shift + Click</kbd> | Multi-select nodes |
-| | <kbd>E</kbd> | Extrude selected nodes with beams & cross-bracing |
-| | <kbd>F</kbd> | Quick-Connect selected nodes into beam, triangle, or quad |
-| | <kbd>W</kbd> | Subdivide selected beam |
-| | <kbd>Alt + F</kbd> | Toggle **Connected Topology Focus** (Neighborhood X-Ray) |
-| | <kbd>Alt + G</kbd> | Reset 3D gizmo offsets |
-| | <kbd>Delete</kbd> | Delete selected node(s), beam, or surface |
-| | <kbd>Esc</kbd> | Cancel active creation tool / clear pending nodes |
-| **3D Camera** | <kbd>Numpad 1</kbd> / <kbd>3</kbd> / <kbd>7</kbd> | Snap camera to Front / Side / Top view |
-| | <kbd>Numpad 5</kbd> | Toggle Perspective / Orthographic |
-| | <kbd>Numpad 9</kbd> | Invert camera view (opposite side) |
-| **Simulation** | <kbd>Ctrl + R</kbd> | Reload active vehicle in BeamNG.drive (when SimConnection is active) |
+All shortcuts listed below are verified against the current **JBeam.editor** source handlers.
+
+---
+
+## Global & File Operations
+
+| Shortcut                        | Action                     |
+| :------------------------------ | :------------------------- |
+| `Ctrl + N`                      | New JBeam file             |
+| `Ctrl + Shift + N`              | New Vehicle Project wizard |
+| `Ctrl + O`                      | Open JBeam file            |
+| `Ctrl + Shift + O`              | Open Vehicle folder        |
+| `Ctrl + M`                      | Load Visual Mesh (`.dae`)  |
+| `Ctrl + S`                      | Save active file           |
+| `Ctrl + Shift + S`              | Save As...                 |
+| `Ctrl + W`                      | Close active tab           |
+| `Ctrl + ,`                      | Open Settings              |
+| `Ctrl + Z`                      | Multi-file Undo            |
+| `Ctrl + Y` / `Ctrl + Shift + Z` | Multi-file Redo            |
+
+---
+
+## Workspaces & Layout
+
+| Shortcut         | Action                                               |
+| :--------------- | :--------------------------------------------------- |
+| `Ctrl + Alt + 1` | Switch to **JBeam** workspace                        |
+| `Ctrl + Alt + 2` | Switch to **Assembly** workspace                     |
+| `Ctrl + Alt + 3` | Switch to **Mechanical** workspace                   |
+| `Ctrl + Alt + 4` | Switch to **Systems** workspace                      |
+| `Ctrl + Alt + 5` | Switch to **Parts Library** workspace _(inline)_     |
+| `Ctrl + B`       | Toggle Left Sidebar (`Files` / `Meshes`)             |
+| `Ctrl + J`       | Toggle Right Sidebar (`Inspector` / `Structure`)     |
+| `Ctrl + \``      | Toggle Bottom Panel (`Problems` / `BeamNG Game Log`) |
+| `Ctrl + \`       | Cycle layout (`Split` / `Code` / `3D`)               |
+
+---
+
+## Monaco Code Editor
+
+| Shortcut   | Action                                                    |
+| :--------- | :-------------------------------------------------------- |
+| `F2`       | Cascading Node Rename (with optional `X-Mirror` symmetry) |
+| `Ctrl + F` | Find / Replace in active file                             |
+
+---
+
+## 3D Viewport & Modeling (`JBeam` Workspace)
+
+| Shortcut        | Action                                                                    |
+| :-------------- | :------------------------------------------------------------------------ |
+| `W` or `V`      | **Select & Move** tool                                                    |
+| `B`             | **Box / Marquee Select** tool (`Shift + Drag` also works in Select mode)  |
+| `Shift + Click` | Multi-select nodes                                                        |
+| `N`             | **Add Node** tool                                                         |
+| `C`             | **Add Beam** tool                                                         |
+| `T`             | **Add Triangle** tool                                                     |
+| `Q`             | **Add Quad** tool                                                         |
+| `R`             | **Batch Renamer** tool                                                    |
+| `E`             | **Extrude** selected node(s)                                              |
+| `F`             | **Quick Connect** selected nodes (2 → beam, 3 → triangle, 4 → quad)       |
+| `G`             | Cycle Grid Snap step (if Grid Snap active) or toggle DAE Vertex Snap      |
+| `Alt + F`       | _(Experimental)_ Toggle **Connected Topology Focus** (Neighborhood X-Ray) |
+| `.` or `Home`   | Fit camera to active structure                                            |
+| `Delete`        | Delete selected node(s), beam, triangle, or quad                          |
+| `Esc`           | Cancel active creation tool / clear pending nodes                         |
+
+---
+
+## Simulation
+
+| Shortcut   | Action                                                               |
+| :--------- | :------------------------------------------------------------------- |
+| `Ctrl + R` | Reload active vehicle in BeamNG.drive (when SimConnection is active) |

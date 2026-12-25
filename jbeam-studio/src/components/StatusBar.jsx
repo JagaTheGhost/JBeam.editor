@@ -24,9 +24,12 @@ export function StatusBar({
     <footer className="status-bar">
       <div className="status-section left">
         <button
+          type="button"
           className={`status-btn problem-btn ${errorCount > 0 ? 'has-errors' : ''}`}
           onClick={onToggleBottomPanel}
           title="Toggle Problems / Validation Panel"
+          aria-label={`Toggle Problems Panel (${errorCount} Errors, ${warningCount} Warnings)`}
+          aria-pressed={bottomPanelOpen}
         >
           {errorCount > 0 ? (
             <ErrorIcon size={14} className="stat-icon error" />
@@ -75,11 +78,13 @@ export function StatusBar({
         <span className="status-item enc-item">UTF-8</span>
         <span className="status-item lang-item">JBeam</span>
         <button
+          type="button"
           className={`status-item status-sim-btn ${simStatus}`}
           onClick={onToggleSimConnection}
           title={`BeamNG Live Socket: ${simStatus === 'connected' ? 'Connected' : simStatus === 'connecting' ? 'Connecting to port 7000...' : 'Disconnected. Click to connect'}`}
+          aria-label={`BeamNG Live Socket: ${simStatus}`}
         >
-          <span className={`sim-dot ${simStatus}`} />
+          <span className={`sim-dot ${simStatus}`} aria-hidden="true" />
           <GameIcon size={12} />
           <span>BeamNG: {simStatus}</span>
         </button>

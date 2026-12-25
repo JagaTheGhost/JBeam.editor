@@ -46,6 +46,22 @@ export function getPartColor(partName, index = 0) {
   return PART_PALETTE[colorIndex];
 }
 
+export function partFitsSlot(partInfo, slot) {
+  if (!partInfo || !slot) return false;
+  const candTypes =
+    partInfo.slotTypes && partInfo.slotTypes.length > 0
+      ? partInfo.slotTypes
+      : partInfo.slotType
+        ? [partInfo.slotType]
+        : [];
+  const allowTypes = slot.allowTypes || (slot.type ? [slot.type] : []);
+  const denyTypes = slot.denyTypes || [];
+  const allowed = candTypes.some((t) => allowTypes.includes(t));
+  if (!allowed) return false;
+  if (denyTypes.length > 0 && candTypes.some((t) => denyTypes.includes(t))) return false;
+  return true;
+}
+
 /**
  * Recursively resolves a nested slot hierarchy tree starting from a root part.
  *
@@ -78,6 +94,7 @@ export function resolveAssemblyTree(
 
   const resolvedNode = {
     partName: rootPartName,
+    partPath: slotPathPrefix,
     description: partInfo.information?.name?.txt || partInfo.information?.name || rootPartName,
     slotType: partInfo.slotType,
     filePath: partInfo.filePath,
@@ -140,11 +157,32 @@ export function resolveAssemblyTree(
       }
     }
 
+    // BeamNG slotSystem.lua: coreSlot cannot be left empty if a default exists
+    if (
+      slot.coreSlot &&
+      (!chosenPartName || chosenPartName === '' || chosenPartName === 'none') &&
+      slot.default
+    ) {
+      chosenPartName = slot.default;
+      if (typeof chosenPartName === 'string' && chosenPartName.startsWith('$=') && configVars) {
+        const evalVars = {
+          ...(accumulatedOptions?.variables || {}),
+          ...configVars,
+          ...(slot.slotOptions?.variables || {})
+        };
+        const evaluated = evaluateJBeamValue(chosenPartName, evalVars);
+        chosenPartName =
+          typeof evaluated === 'string' && !evaluated.startsWith('$=') ? evaluated : '';
+      }
+    }
+
     // If an empty string or "none" was chosen
     const isNone = chosenPartName === '' || chosenPartName === 'none';
 
     let childSubtree = null;
-    if (!isNone && chosenPartName && partsMap[chosenPartName]) {
+    const candidatePart = !isNone && chosenPartName ? partsMap[chosenPartName] : null;
+    const fitsSlot = candidatePart ? partFitsSlot(candidatePart, slot) : false;
+    if (candidatePart && fitsSlot) {
       // BeamNG overwrite semantics: child slotOptions override parent slotOptions, while variables merge
       const childAccumulated = {
         ...(accumulatedOptions || {}),
@@ -182,8 +220,8 @@ export function resolveAssemblyTree(
       allowTypes: slot.allowTypes,
       coreSlot: slot.coreSlot,
       defaultPart: slot.default || '',
-      chosenPart: chosenPartName,
-      isNone,
+      chosenPart: isNone ? '' : fitsSlot || !candidatePart ? chosenPartName : '',
+      isNone: isNone || (Boolean(candidatePart) && !fitsSlot),
       availableParts: compatibleParts,
       slotOptions: slot.slotOptions,
       child: childSubtree
@@ -203,9 +241,14 @@ export function getAssembledPartsWithVisibility(treeNode, partVisibility = {}) {
 
   function traverse(node) {
     if (!node) return;
-    const isVisible = partVisibility[node.partName] !== false; // default visible
+    const visKey =
+      node.partPath && partVisibility[node.partPath] !== undefined
+        ? node.partPath
+        : node.partName;
+    const isVisible = partVisibility[visKey] !== false; // default visible
     result.push({
       partName: node.partName,
+      partPath: node.partPath || null,
       filePath: node.filePath,
       color: node.color,
       slotOptions: node.slotOptions || null,
@@ -236,10 +279,15 @@ export function getActiveAssembledParts(treeNode, partVisibility = {}) {
 
   function traverse(node) {
     if (!node) return;
-    const isVisible = partVisibility[node.partName] !== false; // default visible
+    const visKey =
+      node.partPath && partVisibility[node.partPath] !== undefined
+        ? node.partPath
+        : node.partName;
+    const isVisible = partVisibility[visKey] !== false; // default visible
     if (isVisible) {
       result.push({
         partName: node.partName,
+        partPath: node.partPath || null,
         filePath: node.filePath,
         color: node.color,
         slotOptions: node.slotOptions || null
@@ -328,7 +376,7 @@ export function applyNodeOffsets(node, slotOptions = null, variables = {}) {
 
 // Bounded cross-call cache of raw decoded AST bundles (keyed by filePath, validated by exact text)
 const rawBundleCache = new Map();
-const MAX_PARSED_BUNDLE_CACHE = 200;
+const MAX_PARSED_BUNDLE_CACHE = 800;
 
 function cloneRawWithMeta(val) {
   if (val === null || typeof val !== 'object') return val;
@@ -375,6 +423,84 @@ const SKIP_DICT_SECTIONS = new Set([
  * @param {Object} [configVars={}] - User vehicle configuration variables (from .pc)
  * @returns {Promise<Object>} Merged composite parts object ready for JBeamViewport
  */
+const SCALING_IGNORE_SECTIONS = new Set([
+  'maxIDs',
+  'options',
+  'slotType',
+  'skinName',
+  'globalSkin',
+  'skinType',
+  'validTables'
+]);
+
+/**
+ * BeamNG scaling.lua parity: multiplies numeric `<key>` by `scale<key>` and removes `scale<key>`.
+ */
+export function applyScalingModifiers(partData) {
+  if (!partData || typeof partData !== 'object') return;
+  for (const [secKey, secVal] of Object.entries(partData)) {
+    if (
+      SCALING_IGNORE_SECTIONS.has(secKey) ||
+      secKey.startsWith('__') ||
+      !secVal ||
+      typeof secVal !== 'object' ||
+      Array.isArray(secVal)
+    ) {
+      continue;
+    }
+    const stack = [secVal];
+    while (stack.length > 0) {
+      const cur = stack.pop();
+      if (!cur || typeof cur !== 'object') continue;
+      for (const [k, v] of Object.entries(cur)) {
+        if (k === '__meta' || k.startsWith('__')) continue;
+        if (typeof v === 'number' && k.startsWith('scale') && k.length > 5) {
+          const baseKey = k.slice(5);
+          if (typeof cur[baseKey] === 'number') {
+            cur[baseKey] = cur[baseKey] * v;
+          }
+          delete cur[k];
+        } else if (v && typeof v === 'object') {
+          stack.push(v);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * BeamNG sectionMerger.lua parity: merges `triggers2` -> `triggers` and `rails2` -> `rails`.
+ */
+export function mergeCompatibilitySections(partData) {
+  if (!partData || typeof partData !== 'object') return;
+  for (const [source, target] of [
+    ['triggers2', 'triggers'],
+    ['rails2', 'rails']
+  ]) {
+    const srcSec = partData[source];
+    if (!srcSec || typeof srcSec !== 'object') continue;
+    if (!partData[target] || typeof partData[target] !== 'object') {
+      partData[target] = {};
+    }
+    let nextIdx = 0;
+    for (const tk of Object.keys(partData[target])) {
+      if (tk === '__meta') continue;
+      const n = Number(tk);
+      if (Number.isInteger(n) && n >= nextIdx) nextIdx = n + 1;
+    }
+    for (const [k, v] of Object.entries(srcSec)) {
+      if (k === '__meta') continue;
+      const n = Number(k);
+      if (Number.isInteger(n) && n >= 0) {
+        partData[target][String(nextIdx++)] = v;
+      } else {
+        partData[target][k] = v;
+      }
+    }
+    delete partData[source];
+  }
+}
+
 export async function buildCompositeVehicleData(activeParts, readFileFn, configVars = {}) {
   const compositeParts = {};
   const loadedEntries = [];
@@ -382,12 +508,33 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
   const callRawCache = new Map(); // filePath -> raw bundle.data within this call
   const modifierCarryOver = {}; // sectionName -> { local, origins } carried in assembly order
 
-  // Pass 1: Load, decode, and run tableSchema in assembly tree order (preserving modifier carry-over)
+  // Pass 0: Prefetch all unique file paths concurrently (avoids sequential disk I/O stalls on large vanilla vehicles)
+  const uniqueFilePaths = [];
+  const seenPaths = new Set();
+  for (const item of activeParts) {
+    if (item?.filePath && !seenPaths.has(item.filePath)) {
+      seenPaths.add(item.filePath);
+      uniqueFilePaths.push(item.filePath);
+    }
+  }
+  const fileTextByPath = new Map();
+  await Promise.all(
+    uniqueFilePaths.map(async (fp) => {
+      try {
+        const text = await readFileFn(fp);
+        if (text) fileTextByPath.set(fp, text);
+      } catch (err) {
+        console.warn(`[AssemblyResolver] Error reading file ${fp}:`, err);
+      }
+    })
+  );
+
+  // Pass 1: Decode and run tableSchema in assembly tree order (preserving modifier carry-over)
   for (const item of activeParts) {
     try {
       let rawFileData = callRawCache.get(item.filePath);
       if (!rawFileData) {
-        const text = await readFileFn(item.filePath);
+        const text = fileTextByPath.get(item.filePath);
         if (!text) continue;
 
         const cached = rawBundleCache.get(item.filePath);
@@ -475,6 +622,8 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
       partData.__slotOptions = resolvedSlotOptions;
 
       resolvePartNodesAndBeams(partData, activeVars);
+      mergeCompatibilitySections(partData);
+      applyScalingModifiers(partData);
 
       // Merge dictionary sections (engine, turbocharger, etc.) with $+, $*, $<, $> support
       for (const [secName, secVal] of Object.entries(partData)) {
@@ -515,6 +664,19 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
 
       // Transform flexbody pos/rot with nodeRotate/nodeOffset/nodeMove (meshs.lua parity)
       if (partData.flexbodies) {
+        let sumNodeX = 0;
+        let countNodeX = 0;
+        if (partData.nodes) {
+          for (const nKey of Object.keys(partData.nodes)) {
+            if (nKey === '__meta') continue;
+            const nx = Number(partData.nodes[nKey]?.pos?.[0] ?? partData.nodes[nKey]?.x);
+            if (Number.isFinite(nx)) {
+              sumNodeX += nx;
+              countNodeX++;
+            }
+          }
+        }
+        const refNodeX = countNodeX > 0 ? sumNodeX / countNodeX : 0;
         const evalNum = (v) => {
           const ev = evaluateJBeamValue(v, activeVars);
           const n = Number(ev);
@@ -536,7 +698,8 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
               Number(p.z) || 0,
               Number(r.x) || 0,
               Number(r.y) || 0,
-              Number(r.z) || 0
+              Number(r.z) || 0,
+              Math.abs(refNodeX) > 0.05 ? refNodeX : 0
             );
             if (res) {
               fb.pos = res.pos;
@@ -605,11 +768,32 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
         }
       }
 
-      compositeParts[item.partName] = partData;
+      // Avoid silently overwriting duplicate reused parts (e.g. L/R light bulbs, shared wheels/tires/emitters)
+      let instanceKey = item.partName;
+      if (Object.prototype.hasOwnProperty.call(compositeParts, instanceKey)) {
+        instanceKey = item.partPath ? `${item.partName}@${item.partPath}` : `${item.partName}#2`;
+        let dupIdx = 2;
+        while (Object.prototype.hasOwnProperty.call(compositeParts, instanceKey)) {
+          dupIdx += 1;
+          instanceKey = `${item.partName}#${dupIdx}`;
+        }
+      }
+      partData.__partPath = item.partPath || null;
+      partData.__instanceKey = instanceKey;
+
+      compositeParts[instanceKey] = partData;
     } catch (err) {
       console.warn(`[AssemblyResolver] Error resolving part ${item.partName}:`, err);
     }
   }
+
+  // BeamNG loader.lua global vehicle.options defaults
+  if (!mergedDicts.options) mergedDicts.options = {};
+  if (mergedDicts.options.beamSpring === undefined) mergedDicts.options.beamSpring = 4300000;
+  if (mergedDicts.options.beamDeform === undefined) mergedDicts.options.beamDeform = 220000;
+  if (mergedDicts.options.beamDamp === undefined) mergedDicts.options.beamDamp = 580;
+  if (mergedDicts.options.nodeWeight === undefined) mergedDicts.options.nodeWeight = 25;
+  if (mergedDicts.options.beamStrength === undefined) mergedDicts.options.beamStrength = Infinity;
 
   Object.defineProperty(compositeParts, '__mergedDicts', {
     value: mergedDicts,
@@ -625,6 +809,26 @@ export async function buildCompositeVehicleData(activeParts, readFileFn, configV
   return compositeParts;
 }
 
+/**
+ * Deterministic spawn hash matching BeamNG loader.lua's cache key concept.
+ * Deliberately excludes `hidden` so toggling part visibility does not trigger a full vehicle rebuild.
+ */
+export function computeAssemblyHash(activeParts = [], configVars = {}) {
+  const partsSig = activeParts.map((p) => ({
+    n: p.partName,
+    p: p.partPath || '',
+    f: p.filePath || '',
+    o: p.slotOptions || null
+  }));
+  const str = JSON.stringify({ parts: partsSig, vars: configVars || {} });
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
 export default {
   PART_PALETTE,
   getPartColor,
@@ -632,5 +836,6 @@ export default {
   getActiveAssembledParts,
   getAssembledPartsWithVisibility,
   buildCompositeVehicleData,
-  applyNodeOffsets
+  applyNodeOffsets,
+  computeAssemblyHash
 };

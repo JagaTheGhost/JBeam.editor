@@ -20,6 +20,7 @@ export function useMonacoController({
   setTabs,
   runValidation,
   setCursorPos,
+  setScrollTopLine = null,
   setCodeSelectedElements,
   setCodeHoveredElement,
   setSelectedNodeId,
@@ -282,9 +283,52 @@ export function useMonacoController({
         setCodeHoveredElement(null);
       });
 
-      monacoDisposablesRef.current = [selDisposable, moveDisposable, leaveDisposable].filter(
-        Boolean
-      );
+      const syncScrollAndSticky = () => {
+        if (!setScrollTopLine) return;
+        const topLine = editor.getVisibleRanges?.()?.[0]?.startLineNumber;
+        const stickyEl = editor.getDomNode?.()?.querySelector('.sticky-widget');
+        const stickyHeight = stickyEl ? stickyEl.offsetHeight : 0;
+        const layout = editor.getLayoutInfo?.();
+        const lineHeight =
+          monaco?.editor?.EditorOption?.lineHeight !== undefined
+            ? editor.getOption(monaco.editor.EditorOption.lineHeight)
+            : 19;
+        const fontSize =
+          monaco?.editor?.EditorOption?.fontSize !== undefined
+            ? editor.getOption(monaco.editor.EditorOption.fontSize)
+            : 13;
+        if (typeof topLine === 'number' && topLine >= 1) {
+          setScrollTopLine({
+            line: topLine,
+            stickyHeight,
+            lineNumbersLeft: layout?.lineNumbersLeft ?? 0,
+            lineNumbersWidth: layout?.lineNumbersWidth ?? 40,
+            contentLeft: layout?.contentLeft ?? 60,
+            contentWidth: layout?.contentWidth ?? 400,
+            lineHeight,
+            fontSize
+          });
+        }
+      };
+
+      const scrollDisposable = setScrollTopLine
+        ? editor.onDidScrollChange(syncScrollAndSticky)
+        : null;
+      const layoutDisposable = setScrollTopLine
+        ? editor.onDidLayoutChange(syncScrollAndSticky)
+        : null;
+
+      if (setScrollTopLine) {
+        requestAnimationFrame(syncScrollAndSticky);
+      }
+
+      monacoDisposablesRef.current = [
+        selDisposable,
+        moveDisposable,
+        leaveDisposable,
+        scrollDisposable,
+        layoutDisposable
+      ].filter(Boolean);
 
       if (activeTab) {
         runValidation(activeTab.content, activeTab.filePath || activeTab.title);
@@ -299,6 +343,7 @@ export function useMonacoController({
       activeTab,
       runValidation,
       setCursorPos,
+      setScrollTopLine,
       setCodeSelectedElements,
       setCodeHoveredElement,
       setSelectedNodeId,

@@ -55,7 +55,7 @@ export default [
     }
   },
   {
-    files: ['electron/**/*.cjs'],
+    files: ['electron/**/*.cjs', 'shared/**/*.cjs'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'commonjs',
@@ -71,7 +71,7 @@ export default [
     }
   },
   {
-    files: ['test/**/*.js', 'scripts/**/*.js', 'vite.config.js', 'vitest.config.js'],
+    files: ['test/**/*.js', 'scripts/**/*.js', 'scripts/**/*.mjs', 'vite.config.js', 'vitest.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

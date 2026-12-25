@@ -1,6 +1,7 @@
-﻿@import './partials/01-base-layout.css';
-@import './partials/02-tabs-inspector.css';
-@import './partials/03-viewport.css';
-@import './partials/04-assembly-modals-controls.css';
-@import './partials/05-viewport-hud-powertrain.css';
-@import './partials/06-workspaces-and-polish.css';
+@import './partials/01-base-layout.css' layer(base);
+@import './partials/02-tabs-inspector.css' layer(components);
+@import '../components/ui/ui.css' layer(components);
+@import './partials/03-viewport.css' layer(workspaces);
+@import './partials/04-assembly-modals-controls.css' layer(components);
+@import './partials/05-viewport-hud-powertrain.css' layer(workspaces);
+@import './partials/06-workspaces-and-polish.css' layer(overrides);

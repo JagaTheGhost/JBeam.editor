@@ -24,7 +24,7 @@ import {
   CodeIcon,
   WarningIcon
 } from '../../components/Icons.jsx';
-import CustomSelect from '../../components/CustomSelect.jsx';
+import { Button, CustomSelect, IconButton, Input } from '../../components/ui';
 
 function getCategoryIcon(category, size = 14) {
   switch (category) {
@@ -222,129 +222,55 @@ export function MechanicalTree({
 
   return (
     <div className="mechanical-tree-container" onMouseLeave={() => emitHover(null, null)}>
-      {/* Mechanical Header & Actions */}
-      <div className="mechanical-header-card">
-        <div className="drivetrain-title-row">
-          <span className="count-badge" style={{ marginLeft: 0 }}>
-            <strong>{overview?.totalDevices || 0}</strong> Devices
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {variantSlots.length > 0 && onSelectSlotVariant && (
-              <button
-                type="button"
-                className={`structure-chip-btn ${showVariants ? 'active' : ''}`}
-                onClick={() => setShowVariants((prev) => !prev)}
-                title="Switch active .jbeam mechanical part variants (independent of .pc)"
-              >
-                Parts ({variantSlots.length})
-              </button>
-            )}
-            <button
-              type="button"
-              className="structure-mini-btn"
-              onClick={() => setAllExpanded(!isAnyExpanded)}
-              title={
-                isAnyExpanded
-                  ? 'Collapse all mechanical sections'
-                  : 'Expand all mechanical sections'
-              }
-              aria-label={isAnyExpanded ? 'Collapse all sections' : 'Expand all sections'}
-            >
-              {isAnyExpanded ? '−' : '+'}
-            </button>
-          </div>
-        </div>
-
-        {/* Independent Workspace Mechanical Slot Variant Switcher */}
-        {showVariants && variantSlots.length > 0 && onSelectSlotVariant && (
-          <div className="mech-variant-switcher">
-            {variantSlots.map((vs) => (
-              <div key={vs.slotName} className="mech-variant-row">
-                <span className="mech-variant-label" title={vs.slotName}>
-                  {vs.description || vs.slotName}
-                </span>
-                <CustomSelect
-                  style={{ flex: 1, minWidth: 0 }}
-                  value={vs.currentPart}
-                  onChange={(val) => onSelectSlotVariant(vs.slotName, val)}
-                >
-                  {vs.options.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </CustomSelect>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Search Bar with Domain Filter */}
-      <div className="mechanical-search-box" style={{ position: 'relative' }}>
-        <SearchIcon size={13} className="search-icon-muted" />
-        <input
-          type="text"
+      {/* Search Bar with Domain Filter & Expand/Collapse */}
+      <div className="mechanical-search-box">
+        <Input
+          type="search"
+          size="sm"
+          leftIcon={<SearchIcon size={13} />}
           placeholder="Filter engine, hydros, shocks, brakes..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="mechanical-search-input"
+          onClear={() => setSearchQuery('')}
+          aria-label="Filter mechanical components"
         />
-        {searchQuery && (
-          <button
-            type="button"
-            className="search-clear-btn"
-            onClick={() => setSearchQuery('')}
-            title="Clear filter"
-          >
-            <CloseIcon size={10} />
-          </button>
-        )}
-        <button
-          type="button"
-          className={`search-clear-btn ${domainFilter !== 'auto' ? 'active' : ''}`}
+        <IconButton
+          size="sm"
+          active={domainFilter !== 'auto'}
+          ariaLabel={`Filter domain: ${domainFilter}`}
+          aria-expanded={showFilterMenu}
+          tooltip={`Filter domain: ${domainFilter}`}
+          className={domainFilter !== 'auto' ? 'mech-filter-btn-active' : undefined}
           onClick={() => setShowFilterMenu((prev) => !prev)}
-          title={`Filter domain: ${domainFilter}`}
-          style={{
-            marginLeft: 2,
-            color: domainFilter !== 'auto' ? '#38bdf8' : undefined,
-            background: domainFilter !== 'auto' ? 'rgba(56, 189, 248, 0.14)' : undefined,
-            borderRadius: 4,
-            padding: '3px 5px'
-          }}
-        >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-          </svg>
-        </button>
+          icon={
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
+          }
+        />
+        <IconButton
+          size="sm"
+          className="structure-mini-btn"
+          onClick={() => setAllExpanded(!isAnyExpanded)}
+          tooltip={
+            isAnyExpanded
+              ? 'Collapse all mechanical sections'
+              : 'Expand all mechanical sections'
+          }
+          ariaLabel={isAnyExpanded ? 'Collapse all sections' : 'Expand all sections'}
+          icon={<span>{isAnyExpanded ? '−' : '+'}</span>}
+        />
         {showFilterMenu && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '100%',
-              right: 0,
-              marginTop: 4,
-              zIndex: 60,
-              minWidth: 168,
-              background: '#1a1f27',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              borderRadius: 8,
-              padding: 4,
-              boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2
-            }}
-          >
+          <div className="mech-domain-filter-menu" role="menu" aria-label="Domain filter">
             {[
               { id: 'auto', label: `Auto (${centerView === 'suspension' ? 'Susp' : 'PT'})` },
               { id: 'all', label: 'All' },
@@ -356,28 +282,16 @@ export function MechanicalTree({
                 <button
                   key={df.id}
                   type="button"
+                  role="menuitemradio"
+                  aria-checked={isSelected}
                   onClick={() => {
                     setDomainFilter(df.id);
                     setShowFilterMenu(false);
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    width: '100%',
-                    padding: '6px 8px',
-                    border: 'none',
-                    borderRadius: 5,
-                    background: isSelected ? 'rgba(56, 189, 248, 0.16)' : 'transparent',
-                    color: isSelected ? '#e0f2fe' : '#cbd5e1',
-                    fontSize: 11,
-                    fontWeight: isSelected ? 600 : 500,
-                    cursor: 'pointer',
-                    textAlign: 'left'
-                  }}
+                  className={`mech-domain-filter-option ${isSelected ? 'active' : ''}`}
                 >
                   <span>{df.label}</span>
-                  {isSelected && <span style={{ fontSize: 10, color: '#38bdf8' }}>✓</span>}
+                  {isSelected && <span className="mech-domain-filter-check">✓</span>}
                 </button>
               );
             })}
@@ -424,9 +338,7 @@ export function MechanicalTree({
                         <div className="item-text-stack">
                           <span className="item-primary-name">
                             {dev.name}
-                            {hasIssue && (
-                              <WarningIcon size={10} style={{ color: '#f87171', marginLeft: 4 }} />
-                            )}
+                            {hasIssue && <WarningIcon size={10} className="mech-tree-warn-icon" />}
                           </span>
                           <span className="item-sub-desc">
                             {dev.type} {dev.inputName ? `← ${dev.inputName}` : '(Root)'}

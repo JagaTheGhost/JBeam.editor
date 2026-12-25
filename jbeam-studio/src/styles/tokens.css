@@ -1,198 +1,312 @@
 /* ==========================================================================
-   JBeam.editor — Semantic Design System Tokens (Blender / CAD Engineering)
-   4px-based spacing, compact technical typography, restrained blue accent.
+   JBeam.editor — Canonical Design System Tokens (Phase 1)
+   4px-based spacing, compact CAD engineering typography, unified blue accent.
    ========================================================================== */
 
-:root {
-  /* ------------------------------------------------------------------------
-     1. Surface & Background Hierarchy
-     ------------------------------------------------------------------------ */
-  --bg-main: #171b22;
-  --bg-panel: #202630;
-  --bg-panel-secondary: #252d38;
-  --bg-elevated: #2b3542;
-  --bg-toolbar: #14181e;
-  --bg-statusbar: #13171d;
-  --bg-input: #1a2029;
-  --bg-hover: rgba(220, 227, 236, 0.06);
-  --bg-active: rgba(91, 155, 223, 0.14);
-  --bg-selected: rgba(91, 155, 223, 0.18);
+@layer tokens, base, components, workspaces, overrides;
 
-  /* ------------------------------------------------------------------------
-     2. Borders & Dividers
-     ------------------------------------------------------------------------ */
-  --border-subtle: #2c3542;
-  --border-default: #394453;
-  --border-strong: #4a586b;
-  --border-active: #5b9bdf;
+@layer tokens {
+  :root {
+    /* ----------------------------------------------------------------------
+       1. Colors — Foundation Surfaces & Borders (Neutral Charcoal matching Editor)
+       ---------------------------------------------------------------------- */
+    --color-bg-canvas: #181a1d;
+    --color-bg-toolbar: #141619;
+    --color-bg-statusbar: #141619;
+    --color-surface-primary: #1e2126;
+    --color-surface-secondary: #24282f;
+    --color-surface-elevated: #2b3038;
+    --color-surface-input: #16181c;
+    --color-surface-overlay: rgba(20, 22, 25, 0.86);
+    --color-border-subtle: rgba(255, 255, 255, 0.07);
+    --color-border-default: rgba(255, 255, 255, 0.13);
+    --color-border-interactive: rgba(255, 255, 255, 0.22);
+    --color-border-strong: rgba(255, 255, 255, 0.30);
 
-  /* ------------------------------------------------------------------------
-     3. Typography & Text Hierarchy
-     ------------------------------------------------------------------------ */
-  --text-primary: #dce3ec;
-  --text-secondary: #929eae;
-  --text-muted: #6c7889;
-  --text-disabled: #515c6b;
-  --text-inverse: #0f1318;
+    /* ----------------------------------------------------------------------
+       2. Colors — Text Hierarchy (WCAG 2.2 AA verified on #202630)
+       ---------------------------------------------------------------------- */
+    --color-text-primary: #dce3ec;
+    --color-text-secondary: #929eae;
+    --color-text-muted: #8a97a8;
+    --color-text-disabled: #515c6b;
+    --color-text-inverse: #0f1318;
+    --color-text-on-accent: #ffffff;
+    --color-text-link: #5b9bdf;
 
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
+    /* ----------------------------------------------------------------------
+       3. Colors — Official Accent & Semantic Status
+       ---------------------------------------------------------------------- */
+    --color-accent-primary: #5b9bdf;
+    --color-accent-hover: #74afe8;
+    --color-accent-deep: #3e7cc0;
+    --color-accent-fill: #2b6cb0;
+    --color-accent-fill-hover: #3174ba;
+    --color-accent-fill-pressed: #245c99;
+    --color-accent-subtle: rgba(91, 155, 223, 0.14);
+    --color-accent-border: rgba(91, 155, 223, 0.55);
+    --color-accent-glow: rgba(91, 155, 223, 0.35);
+    --color-accent-disabled: rgba(43, 108, 176, 0.4);
+    --color-focus-ring: #5b9bdf;
 
-  --text-xs: 10px;
-  --text-sm: 11px;
-  --text-base: 12px;
-  --text-md: 13px;
-  --text-lg: 14px;
+    --color-state-success: #4bae7a;
+    --color-state-success-bg: rgba(75, 174, 122, 0.14);
+    --color-state-success-border: rgba(75, 174, 122, 0.45);
+    --color-state-warning: #d6a44c;
+    --color-state-warning-bg: rgba(214, 164, 76, 0.14);
+    --color-state-warning-border: rgba(214, 164, 76, 0.45);
+    --color-state-error: #e06c75;
+    --color-state-error-bg: rgba(224, 108, 117, 0.14);
+    --color-state-error-border: rgba(224, 108, 117, 0.5);
+    --color-danger-fill: #c53030;
+    --color-danger-fill-hover: #9b2c2c;
+    --color-state-info: #5b9bdf;
+    --color-state-info-bg: rgba(91, 155, 223, 0.14);
+    --color-state-neutral: #8a97a8;
 
-  /* ------------------------------------------------------------------------
-     4. Accent & Semantic Status Colors
-     ------------------------------------------------------------------------ */
-  --accent-primary: #5b9bdf;
-  --accent-hover: #74afe8;
-  --accent-deep: #3e7cc0;
-  --accent-subtle: rgba(91, 155, 223, 0.14);
-  --accent-border: rgba(91, 155, 223, 0.45);
-  --accent-glow: rgba(91, 155, 223, 0.35);
+    /* ----------------------------------------------------------------------
+       4. Colors — Interaction States
+       ---------------------------------------------------------------------- */
+    --color-interaction-hover: rgba(220, 227, 236, 0.06);
+    --color-interaction-pressed: rgba(220, 227, 236, 0.11);
+    --color-interaction-selected: rgba(91, 155, 223, 0.18);
+    --color-interaction-checked: #5b9bdf;
+    --color-interaction-drop: rgba(91, 155, 223, 0.22);
 
-  --status-success: #4bae7a;
-  --status-warning: #d6a44c;
-  --status-danger: #e06c75;
-  --status-info: #5b9bdf;
+    /* ----------------------------------------------------------------------
+       5. Typography
+       ---------------------------------------------------------------------- */
+    --font-sans:
+      'Saira', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-heading: 'Rajdhani', 'Saira', sans-serif;
+    --font-viewport: 'Rajdhani', 'Saira', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
 
-  /* ------------------------------------------------------------------------
-     5. 4px-Based Spacing, Radii & Component Dimensions
-     ------------------------------------------------------------------------ */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
+    --text-xs: 10px;
+    --text-sm: 11px;
+    --text-base: 12px;
+    --text-md: 13px;
+    --text-lg: 14px;
 
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
+    /* ----------------------------------------------------------------------
+       6. 4px-Based Spacing, Dimensions, Borders, Radii & Elevation
+       ---------------------------------------------------------------------- */
+    --space-0: 0px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
 
-  --titlebar-height: 34px;
-  --statusbar-height: 24px;
-  --rail-width: 44px;
-  --row-height: 24px;
-  --control-height: 24px;
-  --control-height-sm: 20px;
-  --panel-header-height: 32px;
+    --size-control-xs: 20px;
+    --size-control-sm: 22px;
+    --size-control-md: 24px;
+    --size-control-lg: 28px;
+    --size-icon-sm: 12px;
+    --size-icon-md: 14px;
+    --size-icon-lg: 16px;
+    --size-titlebar-h: 34px;
+    --size-tabbar-h: 34px;
+    --size-panel-header-h: 32px;
+    --size-statusbar-h: 24px;
+    --size-resizer: 4px;
+    --size-rail-collapsed: 44px;
 
-  --icon-sm: 12px;
-  --icon-md: 14px;
-  --icon-lg: 16px;
+    --border-width-default: 1px;
+    --border-width-active: 2px;
 
-  --shadow-popover: 0 6px 20px rgba(0, 0, 0, 0.48);
-  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.6);
+    --radius-xs: 2px;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-modal: 6px;
+    --radius-full: 9999px;
 
-  /* ------------------------------------------------------------------------
-     6. Legacy Variable Aliases (Backward Compatibility with app.css)
-     ------------------------------------------------------------------------ */
-  --bng-orange: var(--accent-primary);
-  --bng-orange-hover: var(--accent-hover);
-  --bng-azure-deep: var(--accent-deep);
-  --bng-azure-glow: var(--accent-glow);
-  --bng-azure-tint: var(--accent-subtle);
-  --bng-deep-charcoal: var(--bg-main);
-  --bng-surface-gray: var(--bg-panel-secondary);
-  --bng-gunmetal: var(--border-default);
-  --bng-white: var(--text-primary);
-  --bng-silver: var(--text-secondary);
-  --bng-green: var(--status-success);
-  --bng-yellow: var(--status-warning);
-  --bng-red: var(--status-danger);
+    --shadow-none: none;
+    --shadow-popover: 0 6px 20px rgba(0, 0, 0, 0.48);
+    --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.6);
 
-  --bg-panel-alt: var(--bg-panel-secondary);
-  --border-color: var(--border-default);
-  --text-main: var(--text-primary);
-  --text-dim: var(--text-muted);
-  --accent-green: var(--status-success);
-  --accent-yellow: var(--status-warning);
-  --accent-red: var(--status-danger);
-  --accent-blue: var(--accent-primary);
-  --accent-cyan: var(--accent-primary);
-  --tab-active-bg: var(--bg-panel-secondary);
-  --tab-inactive-bg: var(--bg-main);
+    /* ----------------------------------------------------------------------
+       7. Interaction, Motion & Accessibility
+       ---------------------------------------------------------------------- */
+    --motion-fast: 60ms;
+    --motion-normal: 120ms;
+    --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+    --tooltip-delay-open: 260ms;
+    --tooltip-delay-warm: 45ms;
+
+    --a11y-focus-width: 2px;
+    --a11y-focus-offset: 1px;
+    --a11y-target-min: 24px;
+    --a11y-target-large: 28px;
+
+    /* ----------------------------------------------------------------------
+       8. Backward-Compatible Aliases (Existing partials & previously-undefined vars)
+       ---------------------------------------------------------------------- */
+    --bg-main: var(--color-bg-canvas);
+    --bg-panel: var(--color-surface-primary);
+    --bg-panel-secondary: var(--color-surface-secondary);
+    --bg-elevated: var(--color-surface-elevated);
+    --bg-toolbar: var(--color-bg-toolbar);
+    --bg-statusbar: var(--color-bg-statusbar);
+    --bg-input: var(--color-surface-input);
+    --bg-hover: var(--color-interaction-hover);
+    --bg-active: var(--color-accent-subtle);
+    --bg-selected: var(--color-interaction-selected);
+
+    --border-subtle: var(--color-border-subtle);
+    --border-default: var(--color-border-default);
+    --border-strong: var(--color-border-strong);
+    --border-active: var(--color-accent-primary);
+
+    --text-primary: var(--color-text-primary);
+    --text-secondary: var(--color-text-secondary);
+    --text-muted: var(--color-text-muted);
+    --text-disabled: var(--color-text-disabled);
+    --text-inverse: var(--color-text-inverse);
+
+    --accent-primary: var(--color-accent-primary);
+    --accent-hover: var(--color-accent-hover);
+    --accent-deep: var(--color-accent-deep);
+    --accent-subtle: var(--color-accent-subtle);
+    --accent-border: var(--color-accent-border);
+    --accent-glow: var(--color-accent-glow);
+
+    --status-success: var(--color-state-success);
+    --status-warning: var(--color-state-warning);
+    --status-danger: var(--color-state-error);
+    --status-info: var(--color-state-info);
+
+    --titlebar-height: var(--size-titlebar-h);
+    --statusbar-height: var(--size-statusbar-h);
+    --rail-width: var(--size-rail-collapsed);
+    --row-height: var(--size-control-md);
+    --control-height: var(--size-control-md);
+    --control-height-sm: var(--size-control-xs);
+    --panel-header-height: var(--size-panel-header-h);
+
+    --icon-sm: var(--size-icon-sm);
+    --icon-md: var(--size-icon-md);
+    --icon-lg: var(--size-icon-lg);
+
+    /* Legacy & previously-undefined variable aliases */
+    --bng-orange: var(--color-accent-primary);
+    --bng-orange-hover: var(--color-accent-hover);
+    --bng-azure-deep: var(--color-accent-deep);
+    --bng-azure-glow: var(--color-accent-glow);
+    --bng-azure-tint: var(--color-accent-subtle);
+    --bng-deep-charcoal: var(--color-bg-canvas);
+    --bng-charcoal: var(--color-bg-canvas);
+    --bng-surface-gray: var(--color-surface-secondary);
+    --bng-gunmetal: var(--color-border-default);
+    --bng-white: var(--color-text-primary);
+    --bng-silver: var(--color-text-secondary);
+    --bng-green: var(--color-state-success);
+    --bng-yellow: var(--color-state-warning);
+    --bng-red: var(--color-state-error);
+
+    --bg-primary: var(--color-bg-canvas);
+    --bg-secondary: var(--color-surface-primary);
+    --bg-tertiary: var(--color-surface-secondary);
+    --bg-base: var(--color-bg-canvas);
+    --bg-dark: var(--color-bg-toolbar);
+    --bg-panel-alt: var(--color-surface-secondary);
+    --border-color: var(--color-border-default);
+    --text-main: var(--color-text-primary);
+    --text-color: var(--color-text-primary);
+    --text-dim: var(--color-text-muted);
+    --accent-color: var(--color-accent-primary);
+    --accent-soft: var(--color-accent-subtle);
+    --accent-green: var(--color-state-success);
+    --accent-yellow: var(--color-state-warning);
+    --accent-red: var(--color-state-error);
+    --accent-blue: var(--color-accent-primary);
+    --accent-cyan: var(--color-accent-primary);
+    --font-ui: var(--font-sans);
+    --font-code: var(--font-mono);
+    --shadow-md: var(--shadow-popover);
+    --tab-active-bg: var(--color-surface-secondary);
+    --tab-inactive-bg: var(--color-bg-canvas);
+  }
 }
 
 /* ==========================================================================
    Reusable CAD Engineering UI Primitives
    ========================================================================== */
 
-:focus-visible {
-  outline: 1px solid var(--accent-primary);
-  outline-offset: 1px;
+@layer base {
+  :focus-visible {
+    outline: var(--a11y-focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--a11y-focus-offset);
+  }
 }
 
-.cad-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--panel-header-height);
-  padding: 0 var(--space-2);
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
+@layer components {
+  .cad-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--panel-header-height);
+    padding: 0 var(--space-2);
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
 
-.cad-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
-  padding: 0;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  transition:
-    background-color 0.1s ease,
-    color 0.1s ease,
-    border-color 0.1s ease;
-}
+  .cad-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    padding: 0;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    transition:
+      background-color var(--motion-normal) var(--motion-ease),
+      color var(--motion-normal) var(--motion-ease),
+      border-color var(--motion-normal) var(--motion-ease);
+  }
 
-.cad-icon-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
+  .cad-icon-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 
-.cad-icon-btn.active {
-  background: var(--bg-active);
-  color: var(--accent-primary);
-  border-color: var(--accent-border);
-}
+  .cad-icon-btn.active {
+    background: var(--bg-active);
+    color: var(--accent-primary);
+    border-color: var(--accent-border);
+  }
 
-.cad-icon-btn:disabled {
-  color: var(--text-disabled);
-  cursor: not-allowed;
-  opacity: 0.55;
-}
+  .cad-icon-btn:disabled {
+    color: var(--text-disabled);
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 
-.cad-input {
-  height: var(--control-height);
-  padding: 0 var(--space-2);
-  background: var(--bg-input);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: var(--text-base);
-}
+  .cad-input {
+    height: var(--control-height);
+    padding: 0 var(--space-2);
+    background: var(--bg-input);
+    border: 1px solid var(--color-border-interactive);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-size: var(--text-base);
+  }
 
-.cad-input:focus {
-  border-color: var(--accent-primary);
-  outline: none;
-}
+  .cad-input:focus {
+    border-color: var(--accent-primary);
+  }
 
-.cad-input:disabled {
-  color: var(--text-disabled);
-  background: var(--bg-panel);
-  cursor: not-allowed;
+  .cad-input:disabled {
+    color: var(--text-disabled);
+    background: var(--bg-panel);
+    cursor: not-allowed;
+  }
 }

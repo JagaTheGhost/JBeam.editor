@@ -577,7 +577,31 @@ export function readDae(text) {
   return { names: [...nodes.keys(), ...geoByName.keys()], build };
 }
 
+const daeMeshesCache = new Map();
+
 export function buildAllDaeMeshes(text, local = false) {
+  if (typeof text === 'string' && text.length > 0) {
+    const key = `${local ? 1 : 0}:${text.length}:${text.slice(0, 128)}:${text.slice(-128)}`;
+    const cached = daeMeshesCache.get(key);
+    if (cached) {
+      daeMeshesCache.delete(key);
+      daeMeshesCache.set(key, cached);
+      return cached;
+    }
+    const f = readDae(text);
+    const meshes = [];
+    for (const name of f.names) {
+      const m = f.build(name, local);
+      if (m) meshes.push(m);
+    }
+    const res = { names: f.names, meshes };
+    if (daeMeshesCache.size >= 3) {
+      const oldest = daeMeshesCache.keys().next().value;
+      daeMeshesCache.delete(oldest);
+    }
+    daeMeshesCache.set(key, res);
+    return res;
+  }
   const f = readDae(text);
   const meshes = [];
   for (const name of f.names) {

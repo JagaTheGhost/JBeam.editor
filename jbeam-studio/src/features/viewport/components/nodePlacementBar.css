@@ -1,0 +1,347 @@
+/* ==========================================================================
+   JBeam.editor — Node Placement Bar (Ground-Up CAD Rewrite)
+   Matches canonical design tokens in src/styles/tokens.css.
+   Uses unique .npb-* namespace to stay isolated from legacy prompt styles.
+   ========================================================================== */
+
+@layer overrides {
+  .npb-root {
+    position: absolute;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 26;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 540px;
+    max-width: calc(100% - 28px);
+    background: rgba(26, 32, 41, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--color-border-default, #394453);
+    border-radius: var(--radius-md, 6px);
+    box-shadow: var(--shadow-popover, 0 6px 20px rgba(0, 0, 0, 0.48));
+    color: var(--color-text-primary, #dce3ec);
+    font-family: var(--font-sans);
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  .npb-root *,
+  .npb-root *::before,
+  .npb-root *::after {
+    box-sizing: border-box;
+  }
+
+  /* ---- Top Status & Actions Strip ---- */
+  .npb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--color-border-subtle, #2c3542);
+    background: rgba(32, 38, 48, 0.72);
+    border-radius: var(--radius-md, 6px) var(--radius-md, 6px) 0 0;
+  }
+
+  .npb-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .npb-header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* ---- Primary Pressable Controls ---- */
+  .npb-close-btn:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #5b9bdf);
+    outline-offset: 1px;
+  }
+
+  .npb-preview-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm, 4px);
+    background: var(--color-accent-subtle, rgba(91, 155, 223, 0.14));
+    border: 1px solid var(--color-accent-border, rgba(91, 155, 223, 0.5));
+    color: var(--color-accent-hover, #74afe8);
+    font-family: var(--font-mono, 'JetBrains Mono', Consolas, monospace);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .npb-coords {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm, 4px);
+    background: var(--color-surface-input, #1a2029);
+    border: 1px solid var(--color-border-subtle, #2c3542);
+    color: var(--color-text-secondary, #929eae);
+    font-family: var(--font-mono, 'JetBrains Mono', Consolas, monospace);
+    font-size: 10.5px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .npb-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: var(--radius-sm, 4px);
+    background: var(--color-surface-elevated, #2b3542);
+    border: 1px solid var(--color-border-interactive, #62738a);
+    color: var(--color-text-primary, #dce3ec);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition:
+      background-color var(--motion-fast, 60ms) var(--motion-ease, ease),
+      border-color var(--motion-fast, 60ms) var(--motion-ease, ease),
+      color var(--motion-fast, 60ms) var(--motion-ease, ease);
+  }
+
+  .npb-close-btn:hover {
+    background: var(--color-interaction-pressed, rgba(220, 227, 236, 0.14));
+    border-color: var(--color-border-strong, #74869e);
+    color: #ffffff;
+  }
+
+  .npb-close-btn:active {
+    transform: translateY(0.5px);
+  }
+
+  /* ---- Controls Grid (Stacked Micro-Label + Input) ---- */
+  .npb-body {
+    display: grid;
+    grid-template-columns: minmax(128px, 1.15fr) minmax(88px, 0.8fr) minmax(118px, 1fr) minmax(150px, 1.2fr);
+    gap: 10px;
+    padding: 9px 12px 11px;
+    align-items: end;
+  }
+
+  .npb-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    position: relative;
+  }
+
+  .npb-label {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-text-muted, #8a97a8);
+    line-height: 1;
+    padding-left: 1px;
+  }
+
+  .npb-combo {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .npb-input {
+    width: 100%;
+    height: 26px;
+    padding: 0 24px 0 8px;
+    background: var(--color-surface-input, #1a2029);
+    border: 1px solid var(--color-border-default, #394453);
+    border-radius: var(--radius-sm, 4px);
+    color: var(--color-text-primary, #dce3ec);
+    font-size: 11px;
+    font-family: var(--font-sans);
+    outline: none;
+    transition: border-color var(--motion-fast, 60ms) var(--motion-ease, ease);
+  }
+
+  .npb-input.is-mono {
+    font-family: var(--font-mono, 'JetBrains Mono', Consolas, monospace);
+    font-weight: 500;
+  }
+
+  .npb-input::placeholder {
+    color: var(--color-text-muted, #8a97a8);
+    opacity: 0.65;
+  }
+
+  .npb-input:hover {
+    border-color: var(--color-border-interactive, #62738a);
+  }
+
+  .npb-input:focus-visible {
+    border-color: var(--color-accent-primary, #5b9bdf);
+    box-shadow: 0 0 0 2px rgba(91, 155, 223, 0.22);
+  }
+
+  .npb-combo-btn {
+    position: absolute;
+    right: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-xs, 2px);
+    color: var(--color-text-muted, #8a97a8);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .npb-combo-btn:hover {
+    background: var(--color-interaction-hover, rgba(220, 227, 236, 0.08));
+    color: var(--color-text-primary, #dce3ec);
+  }
+
+  /* ---- Dropdown Menu (Opens Upward) ---- */
+  .npb-menu {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 0;
+    min-width: 100%;
+    width: max-content;
+    max-width: 240px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--color-surface-secondary, #252d38);
+    border: 1px solid var(--color-border-interactive, #62738a);
+    border-radius: var(--radius-md, 6px);
+    box-shadow: var(--shadow-popover, 0 6px 20px rgba(0, 0, 0, 0.48));
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    z-index: 45;
+  }
+
+  .npb-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 8px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm, 4px);
+    color: var(--color-text-primary, #dce3ec);
+    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .npb-menu-item:hover {
+    background: var(--color-interaction-hover, rgba(220, 227, 236, 0.08));
+  }
+
+  .npb-menu-item.is-active {
+    background: var(--color-interaction-selected, rgba(91, 155, 223, 0.2));
+    color: #ffffff;
+  }
+
+  .npb-menu-hint {
+    font-family: var(--font-mono, 'JetBrains Mono', Consolas, monospace);
+    font-size: 10px;
+    color: var(--color-text-muted, #8a97a8);
+  }
+
+  .npb-preset-select {
+    width: 100%;
+  }
+
+  .npb-preset-select .custom-select-trigger {
+    height: 26px !important;
+    min-height: 26px !important;
+    background: var(--color-surface-input, #1a2029);
+    border: 1px solid var(--color-border-default, #394453);
+    border-radius: var(--radius-sm, 4px);
+    font-size: 11px;
+  }
+
+  .npb-preset-select .custom-select-trigger:hover {
+    border-color: var(--color-border-interactive, #62738a);
+  }
+
+  @media (max-width: 640px) {
+    .npb-root {
+      min-width: 0;
+      width: calc(100% - 20px);
+    }
+
+    .npb-body {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ---- Native In-Editor Sticky Group & Comment Lines (below Monaco stickyScroll) ---- */
+  .monaco-sticky-overlay {
+    position: absolute;
+    left: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    background: #1a1a1a;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+    font-family: Consolas, 'Courier New', monospace;
+    user-select: none;
+  }
+
+  .monaco-sticky-comment-line {
+    display: flex;
+    align-items: center;
+    white-space: pre;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .monaco-sticky-comment-line:hover {
+    background: #22252b;
+  }
+
+  .monaco-sticky-comment-gutter {
+    flex-shrink: 0;
+    text-align: right;
+    color: #858585;
+    box-sizing: border-box;
+  }
+
+  .monaco-sticky-comment-text {
+    color: #6a9955;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .monaco-sticky-group-text {
+    color: #ce9178;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

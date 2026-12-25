@@ -4,8 +4,11 @@ import {
   resolveAssemblyTree,
   getActiveAssembledParts,
   getAssembledPartsWithVisibility,
-  buildCompositeVehicleData
+  buildCompositeVehicleData,
+  computeAssemblyHash
 } from './assemblyResolver.js';
+import { collectSubtreePartNames } from './assemblyTreeUtils.js';
+import { compileVehicleAsync, irToCompositeParts } from '../../domain/compiler/index.js';
 
 /**
  * Manages multi-config vehicle assembly tabs (.pc configs), slot/variable editing,
@@ -77,6 +80,24 @@ export function useAssemblyManager({
           ? cfg.mainPartName
           : cfg?.mainPartName || fallbackRootPart || '';
       if (cfg) {
+        // Support modern BeamNG .pc partsTree alongside legacy flat parts map
+        const flattenedParts = {};
+        const walkPartsTree = (node, prefix = '/') => {
+          if (!node || typeof node !== 'object' || !node.children) return;
+          for (const [slotId, child] of Object.entries(node.children)) {
+            if (!child || typeof child !== 'object') continue;
+            const slotPath = `${prefix}${slotId}/`;
+            if (typeof child.chosenPartName === 'string') {
+              flattenedParts[slotPath] = child.chosenPartName;
+              if (flattenedParts[slotId] === undefined) {
+                flattenedParts[slotId] = child.chosenPartName;
+              }
+            }
+            walkPartsTree(child, slotPath);
+          }
+        };
+        if (cfg.partsTree) walkPartsTree(cfg.partsTree);
+
         return {
           id: `pc-${cfg.fileName || cfg.filePath || Date.now()}`,
           configFileName: cfg.fileName || '',
@@ -84,7 +105,7 @@ export function useAssemblyManager({
           title: cfg.configurationName || cfg.fileName?.replace(/\.pc$/i, '') || 'Config',
           model: cfg.model || resolvedRoot,
           rootPart: resolvedRoot,
-          slotSelections: { ...(cfg.parts || {}) },
+          slotSelections: { ...flattenedParts, ...(cfg.parts || {}) },
           configVars: { ...(cfg.vars || {}) },
           paints: Array.isArray(cfg.paints) ? cfg.paints.map((p) => ({ ...p })) : [],
           licenseName: cfg.licenseName || '',
@@ -130,9 +151,72 @@ export function useAssemblyManager({
   }, [activeRootPart, workspaceIndex, activeSlotSelections, activeConfigVars]);
 
   // Asynchronously build composite vehicle parts data for 3D viewport
+  // Uses computeAssemblyHash fast-path so visibility-only toggles never trigger a full rebuild
+  const lastAssemblyHashRef = useRef(null);
+  const lastCompositeRef = useRef(null);
+
   useEffect(() => {
     if (!assemblyTree) {
+      lastAssemblyHashRef.current = null;
+      lastCompositeRef.current = null;
       setCompositeVehicleParts((prev) => (prev === null ? prev : null));
+      return;
+    }
+
+    const activeParts = getAssembledPartsWithVisibility(assemblyTree, partVisibility);
+    const nextHash = computeAssemblyHash(activeParts, activeConfigVars);
+
+    if (
+      lastAssemblyHashRef.current === nextHash &&
+      lastCompositeRef.current &&
+      typeof lastCompositeRef.current === 'object'
+    ) {
+      // Visibility-only update: shallow-copy top-level map and update __hidden flags in place
+      const prevComposite = lastCompositeRef.current;
+      const hiddenByKey = new Map();
+      for (const item of activeParts) {
+        if (item.partPath) hiddenByKey.set(`${item.partName}@${item.partPath}`, Boolean(item.hidden));
+        if (!hiddenByKey.has(item.partName)) hiddenByKey.set(item.partName, Boolean(item.hidden));
+      }
+      const nextComposite = {};
+      for (const [k, partObj] of Object.entries(prevComposite)) {
+        if (!partObj || typeof partObj !== 'object') {
+          nextComposite[k] = partObj;
+          continue;
+        }
+        const byPathKey = partObj.__partPath ? `${partObj.__partName}@${partObj.__partPath}` : null;
+        const hiddenVal =
+          byPathKey && hiddenByKey.has(byPathKey)
+            ? hiddenByKey.get(byPathKey)
+            : hiddenByKey.has(partObj.__partName)
+              ? hiddenByKey.get(partObj.__partName)
+              : Boolean(partObj.__hidden);
+        nextComposite[k] =
+          partObj.__hidden === hiddenVal ? partObj : { ...partObj, __hidden: hiddenVal };
+      }
+      if (prevComposite.__ir) {
+        Object.defineProperty(nextComposite, '__ir', {
+          value: prevComposite.__ir,
+          enumerable: false,
+          configurable: true
+        });
+      }
+      if (prevComposite.__mergedDicts) {
+        Object.defineProperty(nextComposite, '__mergedDicts', {
+          value: prevComposite.__mergedDicts,
+          enumerable: false,
+          configurable: true
+        });
+      }
+      if (prevComposite.__modifierLeaks) {
+        Object.defineProperty(nextComposite, '__modifierLeaks', {
+          value: prevComposite.__modifierLeaks,
+          enumerable: false,
+          configurable: true
+        });
+      }
+      lastCompositeRef.current = nextComposite;
+      setCompositeVehicleParts(nextComposite);
       return;
     }
 
@@ -140,13 +224,55 @@ export function useAssemblyManager({
     const buildComposite = async () => {
       setIsAssembling(true);
       try {
-        const activeParts = getAssembledPartsWithVisibility(assemblyTree, partVisibility);
-        const composite = await buildCompositeVehicleData(
-          activeParts,
-          readPartFileContent,
-          activeConfigVars
-        );
+        let composite = null;
+        // Primary path: canonical EditorNG/BeamNG emit() compiler running off the main thread
+        try {
+          const uniquePaths = [];
+          const seenFp = new Set();
+          for (const ap of activeParts) {
+            if (ap?.filePath && !seenFp.has(ap.filePath)) {
+              seenFp.add(ap.filePath);
+              uniquePaths.push(ap.filePath);
+            }
+          }
+          const filesPayload = [];
+          await Promise.all(
+            uniquePaths.map(async (fp) => {
+              const content = await readPartFileContent(fp);
+              if (content) filesPayload.push({ path: fp, content });
+            })
+          );
+          if (filesPayload.length > 0 && activeRootPart) {
+            const { ir } = await compileVehicleAsync({
+              files: filesPayload,
+              config: {
+                mainPartName: activeRootPart,
+                parts: activeSlotSelections || {},
+                vars: activeConfigVars || {}
+              },
+              model: activeRootPart,
+              workspaceIndex,
+              cacheKey: `${activeRootPart}:${nextHash}`
+            });
+            if (ir && ir.nodes?.length >= 0) {
+              composite = irToCompositeParts(ir, partVisibility);
+            }
+          }
+        } catch (compilerErr) {
+          console.warn('[AssemblyManager] Canonical compiler fallback to legacy resolver:', compilerErr);
+        }
+
+        if (!composite) {
+          composite = await buildCompositeVehicleData(
+            activeParts,
+            readPartFileContent,
+            activeConfigVars
+          );
+        }
+
         if (isMounted) {
+          lastAssemblyHashRef.current = nextHash;
+          lastCompositeRef.current = composite;
           setCompositeVehicleParts(composite);
         }
       } catch (err) {
@@ -163,6 +289,9 @@ export function useAssemblyManager({
   }, [
     assemblyTree,
     partVisibility,
+    activeRootPart,
+    activeSlotSelections,
+    workspaceIndex,
     activeConfigVars,
     readPartFileContent,
     setCompositeVehicleParts
@@ -805,18 +934,20 @@ export function useAssemblyManager({
         }
       };
 
-      function walkSlots(partName, selections) {
+      function walkSlots(partName, selections, pathPrefix = '/') {
         if (
           !partName ||
-          visited.has(`${partName}::${selections === mechSlotOverrides ? 'm' : 'a'}`)
+          visited.has(`${partName}::${pathPrefix}::${selections === mechSlotOverrides ? 'm' : 'a'}`)
         )
           return;
-        visited.add(`${partName}::${selections === mechSlotOverrides ? 'm' : 'a'}`);
+        visited.add(`${partName}::${pathPrefix}::${selections === mechSlotOverrides ? 'm' : 'a'}`);
         const partInfo = modPartsMap[partName] || catalogParts[partName];
         if (!partInfo) return;
 
         for (const slot of partInfo.slots || []) {
-          let chosen = selections?.[slot.name];
+          const slotPath = `${pathPrefix}${slot.name}/`;
+          let chosen = selections?.[slotPath];
+          if (chosen === undefined) chosen = selections?.[slot.name];
           if (chosen === undefined) chosen = slot.default;
           if (
             !chosen ||
@@ -826,7 +957,7 @@ export function useAssemblyManager({
             continue;
 
           recordCommon(chosen, slot.name);
-          walkSlots(chosen, selections);
+          walkSlots(chosen, selections, slotPath);
         }
       }
 
@@ -1089,8 +1220,11 @@ export function useAssemblyManager({
     [ensureFileOpenAndJump]
   );
 
+  const [hoveredAssemblyPart, setHoveredAssemblyPart] = useState(null);
+
   const handleHoverAssemblyPart = useCallback(
     (partName) => {
+      setHoveredAssemblyPart(partName || null);
       if (!partName || !compositeVehicleParts?.[partName]) {
         setHighlightedSubmesh(null);
         return;
@@ -1145,6 +1279,22 @@ export function useAssemblyManager({
     selectedSurfaceInfo
   ]);
 
+  const focusedSubtreeMeshes = useMemo(() => {
+    const focusPart = hoveredAssemblyPart || selectedPartIn3D;
+    if (viewportSource !== 'assembly' || !focusPart || !compositeVehicleParts) return null;
+    const subtreePartNames = collectSubtreePartNames(assemblyTree, focusPart);
+    const meshes = new Set();
+    for (const pName of subtreePartNames) {
+      const pData = compositeVehicleParts[pName];
+      if (!pData || !Array.isArray(pData.flexbodies)) continue;
+      for (const fb of pData.flexbodies) {
+        const mName = typeof fb === 'string' ? fb : fb?.mesh || fb?.name || '';
+        if (mName && typeof mName === 'string') meshes.add(mName.trim());
+      }
+    }
+    return meshes.size > 0 ? [...meshes] : null;
+  }, [viewportSource, hoveredAssemblyPart, selectedPartIn3D, assemblyTree, compositeVehicleParts]);
+
   const commonPartsBySlotType = useMemo(() => {
     if (appSettings.beamngCommonAccess !== 'granted') return {};
     const catalogParts = commonCatalogRef.current?.partsMap || {};
@@ -1196,6 +1346,7 @@ export function useAssemblyManager({
     handleHoverAssemblyPart,
     handleSelectAssemblyPartIn3D,
     selectedPartIn3D,
+    focusedSubtreeMeshes,
     commonPartsBySlotType
   };
 }

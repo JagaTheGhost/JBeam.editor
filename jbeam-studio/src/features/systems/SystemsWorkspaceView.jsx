@@ -1,9 +1,10 @@
 /**
  * JBeam Studio - Systems Workspace UI (Header, Left Systems Tree, Right Live Animator & Inspector)
  */
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   SearchIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -14,7 +15,8 @@ import {
   InspectorIcon,
   TrashIcon
 } from '../../components/Icons.jsx';
-import { CustomSelect } from '../../components/CustomSelect.jsx';
+import { Button, Checkbox, CustomSelect, IconButton, Input, RangeSlider } from '../../components/ui';
+import './systemsOverrides.css';
 import {
   TRIGGER_ACTIONS,
   BULB_TYPES,
@@ -44,46 +46,20 @@ function hexToRgb(hex) {
 function CompactSliderRow({ label, valueText, min, max, step, value, onChange }) {
   const safeVal = Number.isFinite(Number(value)) ? Number(value) : 0;
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(86px, 0.95fr) minmax(70px, 1.2fr) 52px',
-        alignItems: 'center',
-        gap: 6,
-        padding: '3px 6px',
-        borderRadius: 5,
-        background: 'rgba(15, 23, 42, 0.32)',
-        border: '1px solid rgba(148, 163, 184, 0.08)'
-      }}
-    >
-      <span
-        style={{
-          fontSize: 11,
-          color: '#cbd5e1',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis'
-        }}
-        title={label}
-      >
+    <div className="sys-slider-row">
+      <span className="sys-slider-label" title={label}>
         {label}
       </span>
-      <input
-        type="range"
+      <RangeSlider
         min={min}
         max={max}
         step={step}
         value={safeVal}
-        onChange={(e) => onChange(parseFloat(e.target.value))}
-        className="hydro-range-input"
-        style={{ margin: 0, height: 14 }}
+        showValue={false}
+        onChange={onChange}
+        ariaLabel={label}
       />
-      <span
-        className="limit-tag"
-        style={{ textAlign: 'right', fontSize: 10, fontFamily: 'var(--font-mono, monospace)' }}
-      >
-        {valueText}
-      </span>
+      <span className="limit-tag sys-slider-value">{valueText}</span>
     </div>
   );
 }
@@ -112,7 +88,7 @@ export function SystemsWorkspaceHeader({
 
   return (
     <div className="ws-subbar mechanical-ws-subbar">
-      <div className="mechanical-ws-mode-tabs">
+      <div className="mechanical-ws-mode-tabs" role="group" aria-label="Systems category filter">
         {[
           { id: 'all', label: 'All Systems' },
           { id: 'triggers', label: `Triggers (${overview?.triggers?.length || 0})` },
@@ -126,6 +102,7 @@ export function SystemsWorkspaceHeader({
           <button
             key={f.id}
             type="button"
+            aria-pressed={activeFilter === f.id}
             className={`mechanical-ws-mode-btn ${activeFilter === f.id ? 'active' : ''}`}
             onClick={() => onChangeFilter?.(f.id)}
           >
@@ -134,10 +111,10 @@ export function SystemsWorkspaceHeader({
         ))}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="sys-header-right">
         {onSelectConfigFile && (
           <div
-            style={{ minWidth: 190, maxWidth: 260 }}
+            className="sys-header-select-wrap"
             title="Select .pc vehicle configuration for Systems 3D & Code"
           >
             <CustomSelect
@@ -151,10 +128,13 @@ export function SystemsWorkspaceHeader({
         {onChangePartScope && (
           <div
             className="mechanical-ws-split-toggles"
+            role="group"
+            aria-label="Part loading scope"
             title="Assembled loads the selected .pc vehicle; System Parts filters to parts with triggers/lights/props/cams; All Parts merges every part in workspace"
           >
             <button
               type="button"
+              aria-pressed={partScope === 'default'}
               className={`mechanical-ws-split-btn ${partScope === 'default' ? 'active' : ''}`}
               onClick={() => onChangePartScope('default')}
             >
@@ -162,6 +142,7 @@ export function SystemsWorkspaceHeader({
             </button>
             <button
               type="button"
+              aria-pressed={partScope === 'systems'}
               className={`mechanical-ws-split-btn ${partScope === 'systems' ? 'active' : ''}`}
               onClick={() => onChangePartScope('systems')}
             >
@@ -169,6 +150,7 @@ export function SystemsWorkspaceHeader({
             </button>
             <button
               type="button"
+              aria-pressed={partScope === 'all'}
               className={`mechanical-ws-split-btn ${partScope === 'all' ? 'active' : ''}`}
               onClick={() => onChangePartScope('all')}
             >
@@ -197,6 +179,9 @@ export function SystemsLeftPane({
   onFocus3D = null,
   onJumpToCode = null,
   onCreateSystemItem = null,
+  onInsertGlowMap = null,
+  onInsertMirror = null,
+  readOnly = false,
   toolMode = 'select',
   onChangeToolMode = null,
   pendingPlacement = null,
@@ -208,19 +193,63 @@ export function SystemsLeftPane({
   onTogglePartVisible = null,
   onSoloPart = null,
   onShowAllParts = null,
-  onShowOnlySystemParts = null
+  onShowOnlySystemParts = null,
+  defaultExpanded = null,
+  onCollapseSidebar = null
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [showPartsDrawer, setShowPartsDrawer] = useState(false);
   const [partsQuery, setPartsQuery] = useState('');
-  const [expanded, setExpanded] = useState({
-    triggers: true,
-    lights: true,
-    props: true,
-    cameras: true,
-    glowMaps: false
-  });
+  const [showNewMirror, setShowNewMirror] = useState(false);
+  const [newMirrorMesh, setNewMirrorMesh] = useState('');
+  const [newMirrorIdRef, setNewMirrorIdRef] = useState('main');
+  const [newMirrorError, setNewMirrorError] = useState('');
+  const [showNewGlowMap, setShowNewGlowMap] = useState(false);
+  const [newGlowKey, setNewGlowKey] = useState('');
+  const [newGlowFn, setNewGlowFn] = useState('lowhighbeam');
+  const [newGlowOff, setNewGlowOff] = useState('');
+  const [newGlowOn, setNewGlowOn] = useState('');
+  const [newGlowError, setNewGlowError] = useState('');
+  const defaultPartName = overview?.partSummaries?.[0]?.partName || '';
+  const partsBtnWrapRef = useRef(null);
+  const partsDrawerRef = useRef(null);
+
+  useEffect(() => {
+    if (!showPartsDrawer) return;
+    const handlePointerDown = (e) => {
+      if (
+        partsDrawerRef.current &&
+        !partsDrawerRef.current.contains(e.target) &&
+        !(partsBtnWrapRef.current && partsBtnWrapRef.current.contains(e.target))
+      ) {
+        setShowPartsDrawer(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowPartsDrawer(false);
+        partsBtnWrapRef.current?.querySelector('button')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [showPartsDrawer]);
+  const [expanded, setExpanded] = useState(
+    defaultExpanded || {
+      triggers: true,
+      lights: true,
+      props: true,
+      cameras: true,
+      glowMaps: false
+    }
+  );
 
   const isAnyExpanded = Object.values(expanded).some(Boolean);
   const q = searchQuery.trim().toLowerCase();
@@ -258,216 +287,66 @@ export function SystemsLeftPane({
   return (
     <div className="mechanical-ws-left-pane">
       <div className="mechanical-tree-container">
-        <div className="mechanical-header-card">
-          <div className="drivetrain-title-row">
-            <span className="layout-badge">
-              Systems:{' '}
-              <strong>
-                {(overview?.triggers?.length || 0) +
-                  (overview?.lights?.length || 0) +
-                  (overview?.props?.length || 0)}
-              </strong>
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              {overview?.partSummaries?.length > 0 && (
-                <button
-                  type="button"
-                  className={`structure-chip-btn ${showPartsDrawer || visiblePartsSet ? 'active' : ''}`}
-                  onClick={() => setShowPartsDrawer((prev) => !prev)}
-                  title="Show/Hide or Solo specific JBeam parts (both 3D mesh & systems)"
-                >
-                  Parts{visiblePartsSet ? ` (${visiblePartsSet.size})` : ''}
-                </button>
-              )}
-              <button
-                type="button"
-                className="structure-mini-btn"
-                onClick={toggleAll}
-                title={isAnyExpanded ? 'Collapse all sections' : 'Expand all sections'}
-              >
-                {isAnyExpanded ? '−' : '+'}
-              </button>
-            </div>
-          </div>
-
-          {showPartsDrawer && overview?.partSummaries?.length > 0 && (
-            <div className="mech-create-part-drawer" style={{ gap: 6 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 4
-                }}
-              >
-                <button type="button" className="ws-filter-chip" onClick={() => onShowAllParts?.()}>
-                  All ({overview.partSummaries.length})
-                </button>
-                <button
-                  type="button"
-                  className="ws-filter-chip"
-                  onClick={() => onShowOnlySystemParts?.()}
-                >
-                  Systems Only
-                </button>
-                {soloPart && (
-                  <button
-                    type="button"
-                    className="ws-filter-chip active"
-                    onClick={() => onSoloPart?.(null)}
-                  >
-                    Exit Solo
-                  </button>
-                )}
-              </div>
-              <input
-                type="text"
-                className="mech-prop-input"
-                value={partsQuery}
-                onChange={(e) => setPartsQuery(e.target.value)}
-                placeholder="Filter parts..."
-                style={{ fontSize: 11, padding: '3px 6px' }}
-              />
-              <div
-                style={{
-                  maxHeight: 165,
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 2
-                }}
-              >
-                {overview.partSummaries
-                  .filter(
-                    (ps) =>
-                      !partsQuery.trim() ||
-                      `${ps.partName} ${ps.label}`
-                        .toLowerCase()
-                        .includes(partsQuery.trim().toLowerCase())
-                  )
-                  .map((ps) => {
-                    const checked = !visiblePartsSet || visiblePartsSet.has(ps.partName);
-                    const isSolo = soloPart === ps.partName;
-                    return (
-                      <div
-                        key={ps.partName}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 6,
-                          padding: '2px 4px',
-                          borderRadius: 4,
-                          fontSize: 11,
-                          background: isSolo ? 'rgba(56, 189, 248, 0.14)' : 'transparent'
-                        }}
-                      >
-                        <label
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 6,
-                            cursor: 'pointer',
-                            flex: 1,
-                            minWidth: 0
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => onTogglePartVisible?.(ps.partName)}
-                          />
-                          <span
-                            style={{
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              color: checked ? '#e2e8f0' : '#64748b'
-                            }}
-                            title={`${ps.partName} (${ps.systemCount} systems, ${ps.flexCount} meshes)`}
-                          >
-                            {ps.partName}
-                          </span>
-                        </label>
-                        <span style={{ fontSize: 10, color: '#64748b', flexShrink: 0 }}>
-                          {ps.systemCount > 0 ? `${ps.systemCount}S` : `${ps.flexCount}M`}
-                        </span>
-                        <button
-                          type="button"
-                          className={`ws-filter-chip ${isSolo ? 'active' : ''}`}
-                          style={{ padding: '1px 5px', fontSize: 10 }}
-                          onClick={() => onSoloPart?.(isSolo ? null : ps.partName)}
-                          title={isSolo ? 'Show all parts' : `Solo ${ps.partName}`}
-                        >
-                          {isSolo ? 'Soloed' : 'Solo'}
-                        </button>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="mechanical-search-box" style={{ position: 'relative' }}>
-          <SearchIcon size={13} className="search-icon-muted" />
-          <input
-            type="text"
+        <div
+          className="mechanical-search-box"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && showFilterMenu) setShowFilterMenu(false);
+          }}
+        >
+          <Input
+            type="search"
+            size="sm"
+            leftIcon={<SearchIcon size={13} />}
             placeholder="Filter triggers, lights, props, cams..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="mechanical-search-input"
+            onClear={() => setSearchQuery('')}
+            aria-label="Filter systems"
           />
-          {searchQuery && (
-            <button type="button" className="search-clear-btn" onClick={() => setSearchQuery('')}>
-              <CloseIcon size={10} />
-            </button>
-          )}
-          <button
-            type="button"
+          <IconButton
+            size="sm"
+            active={activeFilter !== 'all'}
+            ariaLabel={`Filter category: ${activeFilter}`}
+            aria-expanded={showFilterMenu}
+            tooltip={`Filter category: ${activeFilter}`}
             className={`search-clear-btn ${activeFilter !== 'all' ? 'active' : ''}`}
             onClick={() => setShowFilterMenu((prev) => !prev)}
-            title={`Filter category: ${activeFilter}`}
-            style={{
-              marginLeft: 2,
-              color: activeFilter !== 'all' ? '#38bdf8' : undefined,
-              background: activeFilter !== 'all' ? 'rgba(56, 189, 248, 0.14)' : undefined,
-              borderRadius: 4,
-              padding: '3px 5px'
-            }}
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            icon={
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+              </svg>
+            }
+          />
+          <IconButton
+            size="sm"
+            className="structure-mini-btn"
+            onClick={toggleAll}
+            tooltip={isAnyExpanded ? 'Collapse all sections' : 'Expand all sections'}
+            ariaLabel={isAnyExpanded ? 'Collapse all sections' : 'Expand all sections'}
+            icon={<span>{isAnyExpanded ? '−' : '+'}</span>}
+          />
+          {onCollapseSidebar && (
+            <button
+              type="button"
+              onClick={onCollapseSidebar}
+              className="sidebar-toggle-close-btn"
+              title="Collapse Systems Sidebar"
+              aria-label="Collapse Systems Sidebar"
             >
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-          </button>
+              <ChevronLeftIcon size={15} />
+            </button>
+          )}
           {showFilterMenu && (
-            <div
-              style={{
-                position: 'absolute',
-                top: '100%',
-                right: 0,
-                marginTop: 4,
-                zIndex: 60,
-                minWidth: 168,
-                background: '#1a1f27',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                borderRadius: 8,
-                padding: 4,
-                boxShadow: '0 10px 28px rgba(0,0,0,0.45)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 2
-              }}
-            >
+            <div className="sys-filter-menu" role="menu" aria-label="System category filter">
               {[
                 {
                   id: 'all',
@@ -495,28 +374,16 @@ export function SystemsLeftPane({
                 <button
                   key={opt.id}
                   type="button"
+                  role="menuitemradio"
+                  aria-checked={activeFilter === opt.id}
                   onClick={() => {
                     onChangeFilter?.(opt.id);
                     setShowFilterMenu(false);
                   }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    padding: '5px 8px',
-                    borderRadius: 5,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: 11,
-                    textAlign: 'left',
-                    background:
-                      activeFilter === opt.id ? 'rgba(56, 189, 248, 0.16)' : 'transparent',
-                    color: activeFilter === opt.id ? '#38bdf8' : '#cbd5e1'
-                  }}
+                  className={`sys-filter-option ${activeFilter === opt.id ? 'active' : ''}`}
                 >
                   <span>{opt.label}</span>
-                  <span style={{ fontSize: 10, color: '#64748b' }}>{opt.count}</span>
+                  <span className="sys-filter-count">{opt.count}</span>
                 </button>
               ))}
             </div>
@@ -713,6 +580,7 @@ export function SystemsLeftPane({
                         <button
                           type="button"
                           className="item-hover-focus-btn"
+                          aria-label={`Focus prop ${p.name || 'item'} in 3D`}
                           onClick={(e) => {
                             e.stopPropagation();
                             onFocus3D?.(p);
@@ -723,6 +591,7 @@ export function SystemsLeftPane({
                         <button
                           type="button"
                           className="item-hover-focus-btn"
+                          aria-label={`Edit prop ${p.name || 'item'} code`}
                           onClick={(e) => {
                             e.stopPropagation();
                             onJumpToCode?.(p);
@@ -751,7 +620,97 @@ export function SystemsLeftPane({
                 </span>
                 <span className="section-title">Cameras & Mirrors</span>
                 <span className="section-counter">{filtered.cameras.length}</span>
+                {!readOnly && onInsertMirror && (
+                  <button
+                    type="button"
+                    className="structure-mini-btn"
+                    aria-label="Add Mirror"
+                    title="Add Mirror"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setNewMirrorError('');
+                      setShowNewMirror((prev) => !prev);
+                      setExpanded((prev) => ({ ...prev, cameras: true }));
+                    }}
+                  >
+                    +
+                  </button>
+                )}
               </div>
+              {showNewMirror && !readOnly && onInsertMirror && (
+                <div className="mech-create-part-drawer" style={{ position: 'static', width: '100%', margin: '4px 0' }}>
+                  <div className="mech-create-row">
+                    <input
+                      type="text"
+                      aria-label="New mirror mesh name"
+                      placeholder="Mirror mesh name..."
+                      className="mech-prop-input"
+                      style={{ flex: 1 }}
+                      value={newMirrorMesh}
+                      onChange={(e) => {
+                        setNewMirrorError('');
+                        setNewMirrorMesh(e.target.value);
+                      }}
+                    />
+                    <input
+                      type="text"
+                      aria-label="New mirror idRef"
+                      placeholder="idRef (main)"
+                      className="mech-prop-input"
+                      style={{ width: 76 }}
+                      value={newMirrorIdRef}
+                      onChange={(e) => setNewMirrorIdRef(e.target.value)}
+                    />
+                  </div>
+                  {newMirrorError && (
+                    <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginTop: 4 }}>
+                      {newMirrorError}
+                    </div>
+                  )}
+                  <div className="mech-create-row mech-create-actions" style={{ marginTop: 6 }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setShowNewMirror(false);
+                        setNewMirrorError('');
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={async () => {
+                        const mesh = newMirrorMesh.trim();
+                        if (!mesh) {
+                          setNewMirrorError('Mirror mesh name is required.');
+                          return;
+                        }
+                        if (!defaultPartName) {
+                          setNewMirrorError('No active JBeam part available.');
+                          return;
+                        }
+                        const res = await onInsertMirror(defaultPartName, {
+                          mesh,
+                          idRef: newMirrorIdRef.trim() || 'main',
+                          refBaseTranslation: [0, 0, 0],
+                          baseRotationGlobal: [0, 0, 0]
+                        });
+                        if (res?.ok) {
+                          setNewMirrorMesh('');
+                          setNewMirrorError('');
+                          setShowNewMirror(false);
+                        } else {
+                          setNewMirrorError(res?.error || 'Could not create Mirror.');
+                        }
+                      }}
+                    >
+                      Create Mirror
+                    </Button>
+                  </div>
+                </div>
+              )}
               {(q || expanded.cameras) && (
                 <div className="tree-items-list">
                   {filtered.cameras.length === 0 ? (
@@ -775,6 +734,7 @@ export function SystemsLeftPane({
                         <button
                           type="button"
                           className="item-hover-focus-btn"
+                          aria-label={`Focus camera ${c.name || 'item'} in 3D`}
                           onClick={(e) => {
                             e.stopPropagation();
                             onFocus3D?.(c);
@@ -785,6 +745,7 @@ export function SystemsLeftPane({
                         <button
                           type="button"
                           className="item-hover-focus-btn"
+                          aria-label={`Edit camera ${c.name || 'item'} code`}
                           onClick={(e) => {
                             e.stopPropagation();
                             onJumpToCode?.(c);
@@ -813,7 +774,125 @@ export function SystemsLeftPane({
                 </span>
                 <span className="section-title">GlowMaps (Emissives)</span>
                 <span className="section-counter">{filtered.glowMaps.length}</span>
+                {!readOnly && onInsertGlowMap && (
+                  <button
+                    type="button"
+                    className="structure-mini-btn"
+                    aria-label="Add GlowMap"
+                    title="Add GlowMap"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setNewGlowError('');
+                      setShowNewGlowMap((prev) => !prev);
+                      setExpanded((prev) => ({ ...prev, glowMaps: true }));
+                    }}
+                  >
+                    +
+                  </button>
+                )}
               </div>
+              {showNewGlowMap && !readOnly && onInsertGlowMap && (
+                <div className="mech-create-part-drawer" style={{ position: 'static', width: '100%', margin: '4px 0' }}>
+                  <div className="mech-create-row" style={{ flexDirection: 'column', gap: 4 }}>
+                    <input
+                      type="text"
+                      aria-label="New GlowMap material key"
+                      placeholder="Material key (e.g. etk800_lights)..."
+                      className="mech-prop-input"
+                      value={newGlowKey}
+                      onChange={(e) => {
+                        setNewGlowError('');
+                        setNewGlowKey(e.target.value);
+                      }}
+                    />
+                    <input
+                      type="text"
+                      aria-label="New GlowMap simpleFunction"
+                      placeholder="simpleFunction (lowhighbeam)"
+                      className="mech-prop-input"
+                      value={newGlowFn}
+                      onChange={(e) => setNewGlowFn(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <input
+                        type="text"
+                        aria-label="New GlowMap off material"
+                        placeholder="off material"
+                        className="mech-prop-input"
+                        style={{ flex: 1 }}
+                        value={newGlowOff}
+                        onChange={(e) => setNewGlowOff(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        aria-label="New GlowMap on material"
+                        placeholder="on material"
+                        className="mech-prop-input"
+                        style={{ flex: 1 }}
+                        value={newGlowOn}
+                        onChange={(e) => setNewGlowOn(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  {newGlowError && (
+                    <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginTop: 4 }}>
+                      {newGlowError}
+                    </div>
+                  )}
+                  <div className="mech-create-row mech-create-actions" style={{ marginTop: 6 }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setShowNewGlowMap(false);
+                        setNewGlowError('');
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={async () => {
+                        const key = newGlowKey.trim();
+                        if (!key) {
+                          setNewGlowError('Material key is required.');
+                          return;
+                        }
+                        if (!defaultPartName) {
+                          setNewGlowError('No active JBeam part available.');
+                          return;
+                        }
+                        const dup = (overview?.glowMaps || []).some(
+                          (g) => g.materialKey === key && g.partName === defaultPartName
+                        );
+                        if (dup) {
+                          setNewGlowError(`GlowMap "${key}" already exists in ${defaultPartName}.`);
+                          return;
+                        }
+                        const res = await onInsertGlowMap(defaultPartName, {
+                          materialKey: key,
+                          simpleFunction: newGlowFn.trim() || 'lowhighbeam',
+                          off: newGlowOff.trim(),
+                          on: newGlowOn.trim(),
+                          on_intense: newGlowOn.trim()
+                        });
+                        if (res?.ok) {
+                          setNewGlowKey('');
+                          setNewGlowOff('');
+                          setNewGlowOn('');
+                          setNewGlowError('');
+                          setShowNewGlowMap(false);
+                        } else {
+                          setNewGlowError(res?.error || 'Could not create GlowMap.');
+                        }
+                      }}
+                    >
+                      Create GlowMap
+                    </Button>
+                  </div>
+                </div>
+              )}
               {(q || expanded.glowMaps) && (
                 <div className="tree-items-list">
                   {filtered.glowMaps.map((g) => (
@@ -834,6 +913,7 @@ export function SystemsLeftPane({
                       <button
                         type="button"
                         className="item-hover-focus-btn"
+                        aria-label={`Edit GlowMap ${g.materialKey || 'item'} code`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onJumpToCode?.(g);
@@ -847,6 +927,95 @@ export function SystemsLeftPane({
               )}
             </div>
           )}
+
+          {/* Section 6: Hydros, Couplers & Occupants */}
+          {activeFilter === 'all' &&
+            ((overview?.hydros?.length || 0) > 0 ||
+              (overview?.couplers?.length || 0) > 0 ||
+              (overview?.occupants?.length || 0) > 0) && (
+              <div className="tree-section">
+                <div className="tree-section-header" onClick={() => toggleSec('actuators')}>
+                  <span className="section-chevron">
+                    {q || expanded.actuators ? (
+                      <ChevronDownIcon size={12} />
+                    ) : (
+                      <ChevronRightIcon size={12} />
+                    )}
+                  </span>
+                  <span className="section-title">Hydros, Couplers & Seats</span>
+                  <span className="section-counter">
+                    {(overview?.hydros?.length || 0) +
+                      (overview?.couplers?.length || 0) +
+                      (overview?.occupants?.length || 0)}
+                  </span>
+                </div>
+                {(q || expanded.actuators) && (
+                  <div className="tree-items-list">
+                    {[
+                      ...(overview?.hydros || []),
+                      ...(overview?.couplers || []),
+                      ...(overview?.occupants || [])
+                    ]
+                      .filter(
+                        (it) =>
+                          !q ||
+                          `${it.name} ${it.partName} ${it.inputSource || it.couplerTag || it.seatID || ''}`
+                            .toLowerCase()
+                            .includes(q)
+                      )
+                      .map((it) => (
+                        <div
+                          key={it.uid}
+                          className={`tree-item-row ${selectedItem?.uid === it.uid ? 'selected' : ''}`}
+                          onClick={() => onSelectItem?.(it)}
+                        >
+                          <span
+                            className="item-icon-wrapper"
+                            style={{
+                              color:
+                                it.kind === 'hydro'
+                                  ? '#38bdf8'
+                                  : it.kind === 'coupler'
+                                    ? '#f472b6'
+                                    : '#10b981'
+                            }}
+                          >
+                            ◆
+                          </span>
+                          <div className="item-text-stack">
+                            <span className="item-primary-name">{it.name}</span>
+                            <span className="item-sub-desc">
+                              {it.kind} · {it.partName}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="item-hover-focus-btn"
+                            title="Focus in 3D"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onFocus3D?.(it);
+                            }}
+                          >
+                            <FocusIcon size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="item-hover-focus-btn"
+                            title="Reveal in Code"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onJumpToCode?.(it);
+                            }}
+                          >
+                            <CodeIcon size={12} />
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
         </div>
       </div>
     </div>
@@ -877,8 +1046,26 @@ export function SystemsRightInspector({
   onUpdateSelectedItem = null,
   onDeleteSelectedItem = null,
   onFocus3D = null,
-  onJumpToCode = null
+  onJumpToCode = null,
+  interactionCatalog = null,
+  onCollapseSidebar = null
 }) {
+  const effectiveTriggerActions = useMemo(() => {
+    const cat = interactionCatalog || overview?.interactionCatalog || null;
+    const dynGroups = cat?.groupedActions || [];
+    if (!dynGroups.length) return TRIGGER_ACTIONS;
+    const seen = new Set();
+    const out = [];
+    for (const grp of [...dynGroups, ...TRIGGER_ACTIONS]) {
+      const actions = (grp.actions || []).filter((a) => {
+        if (!a?.id || seen.has(a.id)) return false;
+        seen.add(a.id);
+        return true;
+      });
+      if (actions.length) out.push({ ...grp, actions });
+    }
+    return out;
+  }, [interactionCatalog, overview]);
   const [subTab, setSubTab] = useState('animate'); // 'animate' | 'inspector'
   const [sectionsOpen, setSectionsOpen] = useState({
     lights: true,
@@ -894,6 +1081,31 @@ export function SystemsRightInspector({
   const rotVec = selectedItem?.rot ||
     selectedItem?.baseRotationGlobal ||
     selectedItem?.baseRotation || [0, 0, 0];
+
+  const [glowDraft, setGlowDraft] = useState({ simpleFunction: '', off: '', on: '', on_intense: '' });
+  const [mirrorMeshDraft, setMirrorMeshDraft] = useState('');
+  const [sysEditError, setSysEditError] = useState('');
+  const [sysEditFeedback, setSysEditFeedback] = useState('');
+
+  useEffect(() => {
+    setSysEditError('');
+    setSysEditFeedback('');
+    if (!selectedItem) return;
+    if (selectedItem.kind === 'glowMap') {
+      const fnStr =
+        typeof selectedItem.simpleFunction === 'string'
+          ? selectedItem.simpleFunction
+          : Object.keys(selectedItem.simpleFunction || {}).join(', ');
+      setGlowDraft({
+        simpleFunction: fnStr,
+        off: String(selectedItem.off || ''),
+        on: String(selectedItem.on || ''),
+        on_intense: String(selectedItem.on_intense || '')
+      });
+    } else if (selectedItem.kind === 'mirror') {
+      setMirrorMeshDraft(String(selectedItem.mesh || selectedItem.name || ''));
+    }
+  }, [selectedItem]);
 
   const handleNumCoord = (axisIdx, val) => {
     const n = parseFloat(val);
@@ -919,17 +1131,43 @@ export function SystemsRightInspector({
 
   return (
     <div className="assembly-ws-right-pane">
-      <div className="assembly-ws-studio-tabs">
+      <div
+        className="assembly-ws-studio-tabs"
+        role="tablist"
+        aria-label="Systems inspector tabs"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            setSubTab(effectiveTab === 'animate' ? 'inspector' : 'animate');
+          }
+        }}
+      >
+        {onCollapseSidebar && (
+          <button
+            type="button"
+            onClick={onCollapseSidebar}
+            className="sidebar-toggle-close-btn"
+            style={{ marginRight: '4px' }}
+            title="Collapse Systems Inspector"
+            aria-label="Collapse Systems Inspector"
+          >
+            <ChevronRightIcon size={15} />
+          </button>
+        )}
         <button
           type="button"
+          role="tab"
+          aria-selected={effectiveTab === 'animate'}
           className={`assembly-ws-studio-tab ${effectiveTab === 'animate' ? 'active' : ''}`}
           onClick={() => setSubTab('animate')}
         >
           <SlidersIcon size={12} />
-          <span>Animate & Lights</span>
+          <span>Electrics &amp; Couplers</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={effectiveTab === 'inspector'}
           className={`assembly-ws-studio-tab ${effectiveTab === 'inspector' ? 'active' : ''}`}
           onClick={() => setSubTab('inspector')}
         >
@@ -940,9 +1178,9 @@ export function SystemsRightInspector({
 
       <div className="assembly-ws-studio-body">
         {effectiveTab === 'animate' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {/* 1. Light Switchboard Accordion */}
-            <div className="assembly-info-card" style={{ padding: '8px 10px' }}>
+          <div className="sys-inspector-stack">
+            {/* 1. Data-Driven Light & GlowMap Electrics */}
+            <div className="assembly-info-card sys-inspector-card">
               <div
                 style={{
                   display: 'flex',
@@ -953,57 +1191,115 @@ export function SystemsRightInspector({
                 }}
                 onClick={() => toggleSection('lights')}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <div className="sys-card-header-title-wrap">
                   {sectionsOpen.lights ? (
                     <ChevronDownIcon size={12} />
                   ) : (
                     <ChevronRightIcon size={12} />
                   )}
-                  <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
-                    LIGHTS & GLOWMAP SWITCHES
+                  <div className="assembly-tuning-group-title sys-card-header-title">
+                    LIGHT &amp; GLOWMAP ELECTRICS ({overview?.electricsCatalog?.lightChannels?.length || 0})
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="ws-filter-chip"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     onResetLights?.();
                   }}
                 >
                   All Off
-                </button>
+                </Button>
               </div>
-              {sectionsOpen.lights && (
-                <div className="systems-switch-grid">
-                  {[
-                    { id: 'ignition', label: 'Ignition' },
-                    { id: 'drl', label: 'DRL' },
-                    { id: 'lowbeam', label: 'Low Beam' },
-                    { id: 'highbeam', label: 'High Beam' },
-                    { id: 'fog', label: 'Fog' },
-                    { id: 'brakelights', label: 'Brake' },
-                    { id: 'reverse', label: 'Reverse' },
-                    { id: 'signal_L', label: 'Left Signal' },
-                    { id: 'signal_R', label: 'Right Signal' },
-                    { id: 'hazard', label: 'Hazard' },
-                    { id: 'lightbar', label: 'Lightbar' },
-                    { id: 'interior', label: 'Interior' }
-                  ].map((sw) => (
-                    <button
-                      key={sw.id}
-                      type="button"
-                      className={`ws-filter-chip ${lightSwitches[sw.id] ? 'active' : ''}`}
-                      onClick={() => onToggleLightSwitch?.(sw.id)}
-                    >
-                      {sw.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {sectionsOpen.lights &&
+                (!(overview?.electricsCatalog?.lightChannels?.length > 0) ? (
+                  <div className="tree-empty-hint" style={{ padding: '4px 0' }}>
+                    No light or glowMap electrics channels found in active JBeam parts.
+                  </div>
+                ) : (
+                  <div className="systems-switch-grid">
+                    {overview.electricsCatalog.lightChannels.map((ch) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        className={`ws-filter-chip ${lightSwitches[ch.id] ? 'active' : ''}`}
+                        onClick={() => onToggleLightSwitch?.(ch.id)}
+                        title={`${ch.id} (${ch.lights} lights, ${ch.glowMaps} glowMaps)`}
+                      >
+                        {ch.id}
+                      </button>
+                    ))}
+                  </div>
+                ))}
             </div>
 
-            {/* 2. Openables Hinge Animation Accordion (Compact 1-line rows + weight-based animation) */}
+            {/* 2. Data-Driven Prop & Actuator Electrics */}
+            <div className="assembly-info-card" style={{ padding: '8px 10px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  cursor: 'pointer',
+                  marginBottom: sectionsOpen.props ? 8 : 0
+                }}
+                onClick={() => toggleSection('props')}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  {sectionsOpen.props ? (
+                    <ChevronDownIcon size={12} />
+                  ) : (
+                    <ChevronRightIcon size={12} />
+                  )}
+                  <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
+                    PROP &amp; HYDRO ELECTRICS ({overview?.electricsCatalog?.propChannels?.length || 0})
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onChangePropSim?.({});
+                  }}
+                >
+                  Reset
+                </Button>
+              </div>
+              {sectionsOpen.props &&
+                (!(overview?.electricsCatalog?.propChannels?.length > 0) ? (
+                  <div className="tree-empty-hint" style={{ padding: '4px 0' }}>
+                    No prop or hydro electrics functions found in active JBeam parts.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {overview.electricsCatalog.propChannels.map((ch) => {
+                      const min = Number.isFinite(ch.min) ? ch.min : 0;
+                      const max = Number.isFinite(ch.max) && ch.max > min ? ch.max : min + 1;
+                      const span = max - min;
+                      const step = span > 100 ? Math.round(span / 80) : span > 10 ? 1 : 0.02;
+                      const curVal = Number.isFinite(Number(propSim[ch.id]))
+                        ? Number(propSim[ch.id])
+                        : Math.max(min, Math.min(max, 0));
+                      return (
+                        <CompactSliderRow
+                          key={ch.id}
+                          label={ch.id}
+                          valueText={Number.isInteger(curVal) ? String(curVal) : curVal.toFixed(2)}
+                          min={min}
+                          max={max}
+                          step={step}
+                          value={curVal}
+                          onChange={(v) => onChangePropSim?.({ ...propSim, [ch.id]: v })}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+            </div>
+
+            {/* 3. Vehicle Controllers & Openables */}
             <div className="assembly-info-card" style={{ padding: '8px 10px' }}>
               <div
                 style={{
@@ -1022,7 +1318,7 @@ export function SystemsRightInspector({
                     <ChevronRightIcon size={12} />
                   )}
                   <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
-                    OPENABLES ({overview?.openables?.length || 0})
+                    CONTROLLERS &amp; OPENABLES ({(overview?.controllers?.length || 0) + (overview?.openables?.length || 0)})
                   </div>
                 </div>
                 {(overview?.openables?.length || 0) > 0 && (
@@ -1044,338 +1340,76 @@ export function SystemsRightInspector({
                   </div>
                 )}
               </div>
-              {sectionsOpen.openables &&
-                (!overview?.openables || overview.openables.length === 0 ? (
-                  <div className="tree-empty-hint" style={{ padding: '4px 0' }}>
-                    No door, hood, or trunk parts detected in active JBeam set.
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    {overview.openables.map((op) => {
-                      const pct = Math.round((openablesProgress[op.id] || 0) * 100);
-                      return (
-                        <div
-                          key={op.id}
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'minmax(0, 1.1fr) minmax(70px, 1fr) 34px 48px',
-                            alignItems: 'center',
-                            gap: 6,
-                            padding: '3px 6px',
-                            borderRadius: 6,
-                            background: 'rgba(15, 23, 42, 0.35)',
-                            border: '1px solid rgba(148, 163, 184, 0.1)'
-                          }}
-                        >
-                          <div style={{ minWidth: 0 }}>
-                            <div
-                              style={{
-                                fontSize: 11,
-                                color: '#e2e8f0',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis'
-                              }}
-                              title={`${op.label} (~${op.massKg || 20} kg, ${op.animDurationMs || 800} ms)`}
-                            >
-                              {op.label}
-                            </div>
-                            <div style={{ fontSize: 9.5, color: '#64748b' }}>
-                              {op.massKg || 20} kg
-                            </div>
-                          </div>
-                          <input
-                            type="range"
-                            min="0"
-                            max="1"
-                            step="0.02"
-                            value={openablesProgress[op.id] || 0}
-                            onChange={(e) =>
-                              onSetOpenableProgress?.(op.id, parseFloat(e.target.value), false)
-                            }
-                            className="hydro-range-input"
-                            style={{ margin: 0 }}
-                          />
-                          <span className="limit-tag" style={{ textAlign: 'right', fontSize: 10 }}>
-                            {pct}%
-                          </span>
-                          <button
-                            type="button"
-                            className={`hydro-center-btn ${pct > 10 ? 'active' : ''}`}
-                            style={{ padding: '2px 6px', fontSize: 10 }}
-                            onClick={() => onSetOpenableProgress?.(op.id, pct > 10 ? 0 : 1, true)}
-                          >
-                            {pct > 10 ? 'Close' : 'Open'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-            </div>
-
-            {/* 3. Props & Gauges Simulator Accordion */}
-            <div className="assembly-info-card" style={{ padding: '8px 10px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                  marginBottom: sectionsOpen.props ? 8 : 0
-                }}
-                onClick={() => toggleSection('props')}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  {sectionsOpen.props ? (
-                    <ChevronDownIcon size={12} />
-                  ) : (
-                    <ChevronRightIcon size={12} />
-                  )}
-                  <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
-                    PROPS & GAUGES
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="ws-filter-chip"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChangePropSim?.({
-                      steering: 0,
-                      rpm: 0,
-                      wheelspeed: 0,
-                      throttle: 0,
-                      brake: 0,
-                      clutch: 0,
-                      parkingbrake: 0,
-                      turnsignal: 0,
-                      sunvisor: 0,
-                      wiper: 0,
-                      spin: 0
-                    });
-                  }}
-                >
-                  Reset
-                </button>
-              </div>
-              {sectionsOpen.props && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <CompactSliderRow
-                    label="Steering"
-                    valueText={`${Math.round(propSim.steering || 0)}°`}
-                    min={-450}
-                    max={450}
-                    step={5}
-                    value={propSim.steering || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, steering: v })}
-                  />
-                  <CompactSliderRow
-                    label="Tachometer"
-                    valueText={`${Math.round(propSim.rpm || 0)} rpm`}
-                    min={0}
-                    max={8000}
-                    step={100}
-                    value={propSim.rpm || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, rpm: v })}
-                  />
-                  <CompactSliderRow
-                    label="Speedometer"
-                    valueText={`${Math.round((propSim.wheelspeed || 0) * 3.6)} km/h`}
-                    min={0}
-                    max={70}
-                    step={1}
-                    value={propSim.wheelspeed || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, wheelspeed: v })}
-                  />
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 6,
-                      padding: '3px 6px',
-                      borderRadius: 5,
-                      background: 'rgba(15, 23, 42, 0.32)',
-                      border: '1px solid rgba(148, 163, 184, 0.08)'
-                    }}
-                  >
-                    <span style={{ fontSize: 11, color: '#cbd5e1' }}>Turn Signal Stalk</span>
-                    <div style={{ display: 'flex', gap: 3 }}>
-                      {[
-                        { val: -1, label: 'Left' },
-                        { val: 0, label: 'Off' },
-                        { val: 1, label: 'Right' }
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          type="button"
-                          className={`ws-filter-chip ${(propSim.turnsignal || 0) === opt.val ? 'active' : ''}`}
-                          style={{ padding: '1px 7px', fontSize: 10 }}
-                          onClick={() => onChangePropSim?.({ ...propSim, turnsignal: opt.val })}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+              {sectionsOpen.openables && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {(overview?.controllers || []).map((ctrl) => (
+                    <div
+                      key={ctrl.uid}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: 11,
+                        padding: '3px 6px',
+                        borderRadius: 4,
+                        background: 'var(--color-bg-elevated, rgba(255,255,255,0.03))'
+                      }}
+                    >
+                      <div>
+                        <strong>{ctrl.name}</strong>
+                        <span style={{ opacity: 0.7, marginLeft: 6 }}>
+                          {ctrl.fileName}
+                          {ctrl.groupType ? ` · ${ctrl.groupType}` : ''}
+                        </span>
+                      </div>
+                      <span className="limit-tag">
+                        {ctrl.couplerNodesCount > 0 ? `${ctrl.couplerNodesCount} nodes` : ctrl.partName}
+                      </span>
                     </div>
-                  </div>
-                  <CompactSliderRow
-                    label="Throttle"
-                    valueText={`${Math.round((propSim.throttle || 0) * 100)}%`}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={propSim.throttle || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, throttle: v })}
-                  />
-                  <CompactSliderRow
-                    label="Brake"
-                    valueText={`${Math.round((propSim.brake || 0) * 100)}%`}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={propSim.brake || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, brake: v })}
-                  />
-                  <CompactSliderRow
-                    label="Sunvisors"
-                    valueText={`${Math.round((propSim.sunvisor || 0) * 100)}%`}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={propSim.sunvisor || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, sunvisor: v })}
-                  />
-                  <CompactSliderRow
-                    label="Handbrake / Clutch"
-                    valueText={`${Math.round((propSim.parkingbrake || 0) * 100)}%`}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={propSim.parkingbrake || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, parkingbrake: v, clutch: v })}
-                  />
-                  <CompactSliderRow
-                    label="Wipers"
-                    valueText={`${Math.round((propSim.wiper || 0) * 100)}%`}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={propSim.wiper || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, wiper: v })}
-                  />
-                  <CompactSliderRow
-                    label="Beacons / Fans"
-                    valueText={`${Math.round(propSim.spin || 0)}°`}
-                    min={0}
-                    max={360}
-                    step={5}
-                    value={propSim.spin || 0}
-                    onChange={(v) => onChangePropSim?.({ ...propSim, spin: v })}
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* 4. Suspension Simulation Accordion (moved from Mechanical) */}
-            <div className="assembly-info-card" style={{ padding: '8px 10px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                  marginBottom: sectionsOpen.suspension ? 8 : 0
-                }}
-                onClick={() => toggleSection('suspension')}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  {sectionsOpen.suspension ? (
-                    <ChevronDownIcon size={12} />
-                  ) : (
-                    <ChevronRightIcon size={12} />
+                  ))}
+                  {(overview?.openables || []).length > 0 && (
+                    <div className="sys-openable-list">
+                      {overview.openables.map((op) => {
+                        const pct = Math.round((openablesProgress[op.id] || 0) * 100);
+                        return (
+                          <div key={op.id} className="sys-openable-row">
+                            <div className="sys-openable-meta">
+                              <div
+                                className="sys-openable-title"
+                                title={`${op.label} (~${op.massKg || 20} kg, ${op.animDurationMs || 800} ms)`}
+                              >
+                                {op.label}
+                              </div>
+                              <div className="sys-openable-mass">{op.massKg || 20} kg</div>
+                            </div>
+                            <RangeSlider
+                              min={0}
+                              max={1}
+                              step={0.02}
+                              value={openablesProgress[op.id] || 0}
+                              showValue={false}
+                              onChange={(val) => onSetOpenableProgress?.(op.id, val, false)}
+                              ariaLabel={`${op.label} open amount`}
+                            />
+                            <span className="limit-tag sys-openable-pct">{pct}%</span>
+                            <Button
+                              variant={pct > 10 ? 'primary' : 'secondary'}
+                              size="sm"
+                              onClick={() => onSetOpenableProgress?.(op.id, pct > 10 ? 0 : 1, true)}
+                            >
+                              {pct > 10 ? 'Close' : 'Open'}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   )}
-                  <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
-                    SUSPENSION SIMULATION
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: 4 }} onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    className={`ws-filter-chip ${suspensionSim.playing ? 'active' : ''}`}
-                    onClick={() =>
-                      onChangeSuspensionSim?.((prev) => ({ ...prev, playing: !prev.playing }))
-                    }
-                  >
-                    {suspensionSim.playing ? 'Pause' : 'Play'}
-                  </button>
-                  <button
-                    type="button"
-                    className="ws-filter-chip"
-                    onClick={() =>
-                      onChangeSuspensionSim?.((prev) => ({
-                        ...prev,
-                        playing: false,
-                        steering: 0,
-                        compression: 0
-                      }))
-                    }
-                  >
-                    Reset
-                  </button>
-                </div>
-              </div>
-              {sectionsOpen.suspension && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {[
-                      { id: 'bounce', label: 'Bounce' },
-                      { id: 'steer', label: 'Steer' },
-                      { id: 'roll', label: 'Roll' },
-                      { id: 'bump', label: 'Bump' }
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`ws-filter-chip ${suspensionSim.mode === m.id ? 'active' : ''}`}
-                        onClick={() =>
-                          onChangeSuspensionSim?.((prev) => ({
-                            ...prev,
-                            mode: m.id,
-                            playing: true
-                          }))
-                        }
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                  <CompactSliderRow
-                    label="Steering"
-                    valueText={`${Math.round((suspensionSim.steering || 0) * 100)}%`}
-                    min={-1}
-                    max={1}
-                    step={0.02}
-                    value={suspensionSim.steering || 0}
-                    onChange={(v) =>
-                      onChangeSuspensionSim?.((prev) => ({ ...prev, playing: false, steering: v }))
-                    }
-                  />
-                  <CompactSliderRow
-                    label="Heave / Comp"
-                    valueText={`${Math.round((suspensionSim.compression || 0) * 100)}%`}
-                    min={-1}
-                    max={1}
-                    step={0.02}
-                    value={suspensionSim.compression || 0}
-                    onChange={(v) =>
-                      onChangeSuspensionSim?.((prev) => ({
-                        ...prev,
-                        playing: false,
-                        compression: v
-                      }))
-                    }
-                  />
+                  {(overview?.controllers?.length || 0) === 0 &&
+                    (overview?.openables?.length || 0) === 0 && (
+                      <div className="tree-empty-hint" style={{ padding: '4px 0' }}>
+                        No controllers or openables found in active JBeam parts.
+                      </div>
+                    )}
                 </div>
               )}
             </div>
@@ -1404,41 +1438,29 @@ export function SystemsRightInspector({
                   {selectedItem.id || selectedItem.name || selectedItem.materialKey}
                 </div>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 8 }}>
-                Part:{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>{selectedItem.partName}</strong>
+              <div className="sys-inspector-part-meta">
+                Part: <strong>{selectedItem.partName}</strong>
                 {selectedItem.sectionName ? ` · [${selectedItem.sectionName}]` : ''}
               </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <div className="sys-inspector-actions-row">
                 {selectedItem.kind !== 'glowMap' && (
-                  <button
-                    type="button"
-                    className="ws-filter-chip active"
-                    onClick={() => onFocus3D?.(selectedItem)}
-                  >
+                  <Button variant="primary" size="sm" onClick={() => onFocus3D?.(selectedItem)}>
                     Focus 3D
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="ws-filter-chip"
-                  onClick={() => onJumpToCode?.(selectedItem)}
-                >
+                <Button variant="secondary" size="sm" onClick={() => onJumpToCode?.(selectedItem)}>
                   Reveal Code
-                </button>
+                </Button>
                 {selectedItem.__meta?.range && onDeleteSelectedItem && (
-                  <button
-                    type="button"
-                    className="ws-filter-chip"
-                    style={{
-                      color: 'var(--status-danger)',
-                      borderColor: 'rgba(224, 108, 117, 0.35)'
-                    }}
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    icon={<TrashIcon size={11} />}
                     onClick={() => onDeleteSelectedItem(selectedItem)}
                     title="Delete item from JBeam file"
                   >
-                    <TrashIcon size={11} /> Delete
-                  </button>
+                    Delete
+                  </Button>
                 )}
               </div>
             </div>
@@ -1464,7 +1486,8 @@ export function SystemsRightInspector({
                 {(selectedItem.kind === 'light' ||
                   selectedItem.kind === 'bulb' ||
                   selectedItem.kind === 'trigger' ||
-                  selectedItem.kind === 'prop') && (
+                  selectedItem.kind === 'prop' ||
+                  selectedItem.kind === 'mirror') && (
                   <>
                     <div className="assembly-tuning-group-title" style={{ marginTop: 10 }}>
                       BASE ROTATION (DEG)
@@ -1543,7 +1566,7 @@ export function SystemsRightInspector({
                         placeholder="Select trigger action..."
                       >
                         {selectedItem.actions?.[0]?.action &&
-                          !TRIGGER_ACTIONS.some((g) =>
+                          !effectiveTriggerActions.some((g) =>
                             g.actions.some((a) => a.id === selectedItem.actions[0].action)
                           ) && (
                             <option value={selectedItem.actions[0].action}>
@@ -1551,7 +1574,7 @@ export function SystemsRightInspector({
                             </option>
                           )}
                         <option value="">None (unlinked)</option>
-                        {TRIGGER_ACTIONS.map((grp) => (
+                        {effectiveTriggerActions.map((grp) => (
                           <optgroup key={grp.group} label={grp.group}>
                             {grp.actions.map((act) => (
                               <option key={act.id} value={act.id}>
@@ -1724,6 +1747,38 @@ export function SystemsRightInspector({
                         />
                       </label>
                     </div>
+                    <div className="systems-xyz-grid" style={{ marginTop: 8 }}>
+                      <label className="systems-num-field" style={{ gridColumn: 'span 2' }}>
+                        <span>Deform Group</span>
+                        <input
+                          type="text"
+                          className="mech-prop-input"
+                          style={{ textAlign: 'left' }}
+                          value={selectedItem.deformGroup || ''}
+                          onChange={(e) =>
+                            onUpdateSelectedItem?.(selectedItem, {
+                              deformGroup: e.target.value
+                            })
+                          }
+                          placeholder="e.g. headlightglass_L_break"
+                        />
+                      </label>
+                      <label className="systems-num-field">
+                        <span>Flare</span>
+                        <input
+                          type="text"
+                          className="mech-prop-input"
+                          style={{ textAlign: 'left' }}
+                          value={selectedItem.flareName || ''}
+                          onChange={(e) =>
+                            onUpdateSelectedItem?.(selectedItem, {
+                              flareName: e.target.value
+                            })
+                          }
+                          placeholder="flare"
+                        />
+                      </label>
+                    </div>
                   </>
                 )}
 
@@ -1808,6 +1863,20 @@ export function SystemsRightInspector({
                           }
                         />
                       </label>
+                      <label className="systems-num-field">
+                        <span>Offset</span>
+                        <input
+                          type="number"
+                          step="0.1"
+                          className="mech-prop-input"
+                          value={selectedItem.offset ?? 0}
+                          onChange={(e) =>
+                            onUpdateSelectedItem?.(selectedItem, {
+                              offset: parseFloat(e.target.value)
+                            })
+                          }
+                        />
+                      </label>
                     </div>
                   </>
                 )}
@@ -1860,6 +1929,273 @@ export function SystemsRightInspector({
                       ))}
                     </div>
                   </>
+                )}
+              </div>
+            )}
+
+            {selectedItem.kind === 'hydro' && (
+              <div className="assembly-info-card">
+                <div className="assembly-tuning-group-title">HYDRO ACTUATOR</div>
+                <div className="systems-xyz-grid" style={{ marginBottom: 8 }}>
+                  <label className="systems-num-field" style={{ gridColumn: 'span 3' }}>
+                    <span>Input Source</span>
+                    <input
+                      type="text"
+                      className="mech-prop-input"
+                      style={{ textAlign: 'left' }}
+                      value={selectedItem.inputSource || ''}
+                      onChange={(e) =>
+                        onUpdateSelectedItem?.(selectedItem, { inputSource: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="systems-num-field">
+                    <span>In Limit</span>
+                    <input
+                      type="number"
+                      step="0.05"
+                      className="mech-prop-input"
+                      value={selectedItem.inLimit ?? 1}
+                      onChange={(e) =>
+                        onUpdateSelectedItem?.(selectedItem, {
+                          inLimit: parseFloat(e.target.value)
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="systems-num-field">
+                    <span>Out Limit</span>
+                    <input
+                      type="number"
+                      step="0.05"
+                      className="mech-prop-input"
+                      value={selectedItem.outLimit ?? 1}
+                      onChange={(e) =>
+                        onUpdateSelectedItem?.(selectedItem, {
+                          outLimit: parseFloat(e.target.value)
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="systems-num-field">
+                    <span>In Rate</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      className="mech-prop-input"
+                      value={selectedItem.inRate ?? 1}
+                      onChange={(e) =>
+                        onUpdateSelectedItem?.(selectedItem, {
+                          inRate: parseFloat(e.target.value)
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="sys-inspector-part-meta">
+                  Nodes: <strong>{selectedItem.id1}</strong> ↔ <strong>{selectedItem.id2}</strong>
+                </div>
+              </div>
+            )}
+
+            {selectedItem.kind === 'coupler' && (
+              <div className="assembly-info-card">
+                <div className="assembly-tuning-group-title">COUPLER / LATCH</div>
+                <div className="sys-inspector-part-meta">
+                  Tag: <strong>{selectedItem.couplerTag || '—'}</strong> · Radius:{' '}
+                  <strong>{selectedItem.couplerRadius} m</strong> · Strength:{' '}
+                  <strong>{String(selectedItem.couplerStrength)}</strong>
+                </div>
+              </div>
+            )}
+
+            {selectedItem.kind === 'occupant' && (
+              <div className="assembly-info-card">
+                <div className="assembly-tuning-group-title">OCCUPANT SEAT</div>
+                <div className="sys-inspector-part-meta">
+                  Seat ID: <strong>{selectedItem.seatID}</strong> · Recline:{' '}
+                  <strong>{selectedItem.recline}°</strong> · Drag Coef:{' '}
+                  <strong>{selectedItem.dragCoef}</strong>
+                </div>
+              </div>
+            )}
+
+            {selectedItem.kind === 'mirror' && (
+              <div className="assembly-info-card">
+                <div className="assembly-tuning-group-title">MIRROR PROPERTIES</div>
+                <label className="systems-num-field" style={{ marginBottom: 8 }}>
+                  <span>Mesh Name</span>
+                  <input
+                    type="text"
+                    aria-label="Mirror mesh name"
+                    className="mech-prop-input"
+                    value={mirrorMeshDraft}
+                    onChange={(e) => {
+                      setSysEditError('');
+                      setSysEditFeedback('');
+                      setMirrorMeshDraft(e.target.value);
+                    }}
+                  />
+                </label>
+                {sysEditError && (
+                  <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginBottom: 6 }}>
+                    {sysEditError}
+                  </div>
+                )}
+                {onUpdateSelectedItem && (
+                  <div className="sys-inspector-actions-row">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={async () => {
+                        const trimmed = mirrorMeshDraft.trim();
+                        if (!trimmed) {
+                          setSysEditError('Mirror mesh name is required.');
+                          return;
+                        }
+                        const ok = await onUpdateSelectedItem(selectedItem, { mesh: trimmed });
+                        if (ok === false) {
+                          setSysEditError('Could not update Mirror in source.');
+                        } else {
+                          setSysEditError('');
+                          setSysEditFeedback('Saved');
+                        }
+                      }}
+                    >
+                      Apply Mirror
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSysEditError('');
+                        setSysEditFeedback('');
+                        setMirrorMeshDraft(String(selectedItem.mesh || selectedItem.name || ''));
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    {sysEditFeedback && <span className="prop-val highlight">{sysEditFeedback}</span>}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {selectedItem.kind === 'glowMap' && (
+              <div className="assembly-info-card">
+                <div className="assembly-tuning-group-title">GLOWMAP PROPERTIES</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
+                  <label className="systems-num-field">
+                    <span>simpleFunction</span>
+                    <input
+                      type="text"
+                      aria-label="GlowMap simpleFunction"
+                      className="mech-prop-input"
+                      value={glowDraft.simpleFunction}
+                      onChange={(e) => {
+                        setSysEditError('');
+                        setSysEditFeedback('');
+                        setGlowDraft((prev) => ({ ...prev, simpleFunction: e.target.value }));
+                      }}
+                    />
+                  </label>
+                  <label className="systems-num-field">
+                    <span>off</span>
+                    <input
+                      type="text"
+                      aria-label="GlowMap off material"
+                      className="mech-prop-input"
+                      value={glowDraft.off}
+                      onChange={(e) => {
+                        setSysEditError('');
+                        setSysEditFeedback('');
+                        setGlowDraft((prev) => ({ ...prev, off: e.target.value }));
+                      }}
+                    />
+                  </label>
+                  <label className="systems-num-field">
+                    <span>on</span>
+                    <input
+                      type="text"
+                      aria-label="GlowMap on material"
+                      className="mech-prop-input"
+                      value={glowDraft.on}
+                      onChange={(e) => {
+                        setSysEditError('');
+                        setSysEditFeedback('');
+                        setGlowDraft((prev) => ({ ...prev, on: e.target.value }));
+                      }}
+                    />
+                  </label>
+                  <label className="systems-num-field">
+                    <span>on_intense</span>
+                    <input
+                      type="text"
+                      aria-label="GlowMap on_intense material"
+                      className="mech-prop-input"
+                      value={glowDraft.on_intense}
+                      onChange={(e) => {
+                        setSysEditError('');
+                        setSysEditFeedback('');
+                        setGlowDraft((prev) => ({ ...prev, on_intense: e.target.value }));
+                      }}
+                    />
+                  </label>
+                </div>
+                {sysEditError && (
+                  <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginBottom: 6 }}>
+                    {sysEditError}
+                  </div>
+                )}
+                {onUpdateSelectedItem && (
+                  <div className="sys-inspector-actions-row">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={async () => {
+                        const fnTrim = glowDraft.simpleFunction.trim();
+                        if (!fnTrim) {
+                          setSysEditError('simpleFunction is required.');
+                          return;
+                        }
+                        const ok = await onUpdateSelectedItem(selectedItem, {
+                          simpleFunction: fnTrim,
+                          off: glowDraft.off,
+                          on: glowDraft.on,
+                          on_intense: glowDraft.on_intense
+                        });
+                        if (ok === false) {
+                          setSysEditError('Could not update GlowMap in source.');
+                        } else {
+                          setSysEditError('');
+                          setSysEditFeedback('Saved');
+                        }
+                      }}
+                    >
+                      Apply GlowMap
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSysEditError('');
+                        setSysEditFeedback('');
+                        const fnStr =
+                          typeof selectedItem.simpleFunction === 'string'
+                            ? selectedItem.simpleFunction
+                            : Object.keys(selectedItem.simpleFunction || {}).join(', ');
+                        setGlowDraft({
+                          simpleFunction: fnStr,
+                          off: String(selectedItem.off || ''),
+                          on: String(selectedItem.on || ''),
+                          on_intense: String(selectedItem.on_intense || '')
+                        });
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    {sysEditFeedback && <span className="prop-val highlight">{sysEditFeedback}</span>}
+                  </div>
                 )}
               </div>
             )}

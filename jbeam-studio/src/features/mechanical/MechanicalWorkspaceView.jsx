@@ -16,8 +16,10 @@
  */
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import CustomSelect from '../../components/CustomSelect.jsx';
+import { Button, CustomSelect, Input, RangeSlider } from '../../components/ui';
+import './mechanicalOverrides.css';
 import {
+  ChevronLeftIcon,
   PowertrainIcon,
   EngineIcon,
   ShaftIcon,
@@ -204,81 +206,6 @@ export function useMechanicalMetrics(overview, targetParts = null) {
   };
 }
 
-export function MechanicalWorkspaceHeader({
-  overview,
-  targetParts = null,
-  centerView = 'powertrain',
-  onChangeCenterView
-}) {
-  const { engineBundle, peakMetrics, gearboxInfo } = useMechanicalMetrics(overview, targetParts);
-  const issueCount = (overview?.powertrainIssues || []).filter(
-    (i) => i.severity === 'error'
-  ).length;
-  const activeView = centerView === 'suspension' ? 'suspension' : 'powertrain';
-
-  return (
-    <div className="ws-subbar mechanical-ws-subbar">
-      {/* Workbench Mode Switcher */}
-      <div className="mechanical-ws-mode-tabs">
-        <button
-          type="button"
-          className={`mechanical-ws-mode-btn ${activeView === 'powertrain' ? 'active' : ''}`}
-          onClick={() => onChangeCenterView?.('powertrain')}
-        >
-          <PowertrainIcon size={13} />
-          <span>Powertrain</span>
-        </button>
-        <button
-          type="button"
-          className={`mechanical-ws-mode-btn ${activeView === 'suspension' ? 'active' : ''}`}
-          onClick={() => onChangeCenterView?.('suspension')}
-        >
-          <ShaftIcon size={13} />
-          <span>Suspension</span>
-        </button>
-      </div>
-
-      {/* Live Engineering Telemetry Strip */}
-      <div className="mechanical-ws-telemetry">
-        <span className="ws-metric-chip">
-          Layout: <strong>{overview?.drivetrainLayout || 'None'}</strong>
-        </span>
-        <span className={`ws-metric-chip ${!engineBundle.isFallback ? 'highlight' : ''}`}>
-          {!engineBundle.isFallback ? (
-            <>
-              <strong>{peakMetrics.maxHp} HP</strong> @ {peakMetrics.peakHpRpm} ·{' '}
-              <strong>{peakMetrics.maxTorque} Nm</strong>
-            </>
-          ) : (
-            <span>No Engine Detected</span>
-          )}
-        </span>
-        {peakMetrics.peakBoostPsi > 0.1 && (
-          <span className="ws-metric-chip">
-            Boost: <strong>+{peakMetrics.peakBoostPsi} PSI</strong>
-          </span>
-        )}
-        <span className="ws-metric-chip">
-          {!gearboxInfo.isFallback ? (
-            <>
-              {gearboxInfo.ratios.length}G · Final{' '}
-              <strong>{gearboxInfo.finalDrive ? `${gearboxInfo.finalDrive}:1` : '—'}</strong>
-            </>
-          ) : (
-            <span>No Gearbox</span>
-          )}
-        </span>
-        {issueCount > 0 && (
-          <span className="ws-metric-chip warn" title="Broken powertrain connections">
-            <WarningIcon size={11} /> <strong>{issueCount}</strong> Link
-            {issueCount === 1 ? '' : 's'}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function MechanicalLeftPane({
   overview,
   selectedItemId,
@@ -290,10 +217,43 @@ export function MechanicalLeftPane({
   onCreateMechPart = null,
   onFocus3D,
   onJumpToCode,
-  onHoverItem
+  onHoverItem,
+  onCollapseSidebar = null
 }) {
   return (
     <div className="mechanical-ws-left-pane">
+      {onCollapseSidebar && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '4px 8px',
+            borderBottom: '1px solid var(--color-border-subtle)'
+          }}
+        >
+          <span
+            style={{
+              fontSize: '10.5px',
+              fontWeight: 700,
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase',
+              color: 'var(--color-text-muted)'
+            }}
+          >
+            Mechanical Tree
+          </span>
+          <button
+            type="button"
+            onClick={onCollapseSidebar}
+            className="sidebar-toggle-close-btn"
+            title="Collapse Mechanical Sidebar"
+            aria-label="Collapse Mechanical Sidebar"
+          >
+            <ChevronLeftIcon size={15} />
+          </button>
+        </div>
+      )}
       <MechanicalTree
         overview={overview}
         selectedItemId={selectedItemId}
@@ -488,11 +448,43 @@ export function MechanicalCenterCanvas({
   onAddMechanicalAnchor = null,
   onCreateMechPart = null,
   variantSlots = [],
+  activeConfigFile = '__default_slots__',
+  onSelectConfigFile = null,
   pickMode = null,
   onTogglePickMode = null,
   pickedNodeIds = []
 }) {
   const [showCreatePart, setShowCreatePart] = useState(false);
+  const createPartBtnRef = useRef(null);
+  const createPartDrawerRef = useRef(null);
+
+  useEffect(() => {
+    if (!showCreatePart) return;
+    const handlePointerDown = (e) => {
+      if (e.target.closest?.('.ui-select-dropdown')) return;
+      if (
+        createPartDrawerRef.current &&
+        !createPartDrawerRef.current.contains(e.target) &&
+        !(createPartBtnRef.current && createPartBtnRef.current.contains(e.target))
+      ) {
+        setShowCreatePart(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowCreatePart(false);
+        createPartBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [showCreatePart]);
   const [newKind, setNewKind] = useState('engine');
   const [newPartId, setNewPartId] = useState('custom_engine');
   const [newPartLabel, setNewPartLabel] = useState('Custom Engine');
@@ -573,9 +565,11 @@ export function MechanicalCenterCanvas({
     <div className="mechanical-ws-center-canvas">
       {/* Center Panel Sticky Workbench Switcher & Telemetry Strip */}
       <div className="mech-center-topbar">
-        <div className="mech-center-mode-tabs">
+        <div className="mech-center-mode-tabs" role="tablist" aria-label="Mechanical workbench">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeView === 'powertrain'}
             className={`mech-center-mode-btn ${activeView === 'powertrain' ? 'active' : ''}`}
             onClick={() => onChangeCenterView?.('powertrain')}
           >
@@ -584,6 +578,8 @@ export function MechanicalCenterCanvas({
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeView === 'suspension'}
             className={`mech-center-mode-btn ${activeView === 'suspension' ? 'active' : ''}`}
             onClick={() => onChangeCenterView?.('suspension')}
           >
@@ -592,10 +588,30 @@ export function MechanicalCenterCanvas({
           </button>
         </div>
 
-        <div className="mech-center-telemetry" style={{ position: 'relative' }}>
+        <div className="mech-center-telemetry">
+          {onSelectConfigFile && (
+            <div title="Select .pc vehicle configuration for Mechanical Workspace">
+              <CustomSelect
+                compact
+                value={activeConfigFile || '__default_slots__'}
+                onChange={(val) => onSelectConfigFile(val)}
+              >
+                <option value="__default_slots__">Default Root Slots</option>
+                {(workspaceIndex?.configurations || []).map((c) =>
+                  c?.fileName ? (
+                    <option key={c.fileName} value={c.fileName}>
+                      {c.configurationName ? `${c.configurationName} (${c.fileName})` : c.fileName}
+                    </option>
+                  ) : null
+                )}
+              </CustomSelect>
+            </div>
+          )}
           {onCreateMechPart && (
             <button
+              ref={createPartBtnRef}
               type="button"
+              aria-expanded={showCreatePart}
               className={`structure-chip-btn ${showCreatePart ? 'active' : ''}`}
               onClick={() => {
                 const defaultSlot = variantSlots.find((v) =>
@@ -647,22 +663,7 @@ export function MechanicalCenterCanvas({
             </span>
           )}
           {showCreatePart && onCreateMechPart && (
-            <div
-              className="mech-create-part-drawer"
-              style={{
-                position: 'absolute',
-                top: '100%',
-                right: 0,
-                marginTop: 8,
-                width: 280,
-                zIndex: 70,
-                background: '#161b22',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                borderRadius: 8,
-                padding: 10,
-                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.5)'
-              }}
-            >
+            <div ref={createPartDrawerRef} className="mech-create-part-drawer">
               <div className="mech-create-row">
                 <CustomSelect
                   style={{ width: '100%' }}
@@ -732,17 +733,21 @@ export function MechanicalCenterCanvas({
                 </datalist>
               </div>
               {newKind === 'engine' && (
-                <div className="mech-create-row" style={{ gap: 6 }}>
-                  <input
+                <div className="mech-create-row mech-create-row-gap">
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     className="mech-prop-input"
                     value={newPeakHp}
                     onChange={(e) => setNewPeakHp(e.target.value)}
                     placeholder="Peak HP"
                     title="Target Peak HP"
                   />
-                  <input
+                  <Input
                     type="number"
+                    size="sm"
+                    mono
                     className="mech-prop-input"
                     value={newRedline}
                     onChange={(e) => setNewRedline(e.target.value)}
@@ -751,17 +756,13 @@ export function MechanicalCenterCanvas({
                   />
                 </div>
               )}
-              <div className="mech-create-row" style={{ justifyContent: 'flex-end', gap: 6 }}>
-                <button
-                  type="button"
-                  className="ws-filter-chip"
-                  onClick={() => setShowCreatePart(false)}
-                >
+              <div className="mech-create-row mech-create-actions">
+                <Button variant="ghost" size="sm" onClick={() => setShowCreatePart(false)}>
                   Cancel
-                </button>
-                <button
-                  type="button"
-                  className="ws-action-btn primary"
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={async () => {
                     if (!newPartId.trim()) return;
                     const ok = await onCreateMechPart({
@@ -776,7 +777,7 @@ export function MechanicalCenterCanvas({
                   }}
                 >
                   Create .jbeam
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -869,14 +870,14 @@ export function MechanicalCenterCanvas({
                       },
                       {
                         label: 'Transfer Case',
-                        type: 'transfercase',
+                        type: 'splitShaft',
                         name: 'transfercase',
                         input: 'gearbox',
                         port: '1'
                       },
                       {
                         label: 'Clutch',
-                        type: 'clutch',
+                        type: 'frictionClutch',
                         name: 'clutch',
                         input: 'mainEngine',
                         port: '1'
@@ -911,13 +912,20 @@ export function MechanicalCenterCanvas({
                     <CustomSelect value={newDevType} onChange={(val) => setNewDevType(val)}>
                       <option value="combustionEngine">combustionEngine</option>
                       <option value="electricMotor">electricMotor</option>
-                      <option value="clutch">clutch</option>
+                      <option value="frictionClutch">frictionClutch</option>
+                      <option value="centrifugalClutch">centrifugalClutch</option>
+                      <option value="viscousClutch">viscousClutch</option>
                       <option value="torqueConverter">torqueConverter</option>
                       <option value="manualGearbox">manualGearbox</option>
                       <option value="automaticGearbox">automaticGearbox</option>
-                      <option value="dualClutchGearbox">dualClutchGearbox</option>
-                      <option value="transfercase">transfercase</option>
+                      <option value="dctGearbox">dctGearbox</option>
+                      <option value="sequentialGearbox">sequentialGearbox</option>
+                      <option value="cvtGearbox">cvtGearbox</option>
+                      <option value="rangeBox">rangeBox</option>
+                      <option value="splitShaft">splitShaft</option>
                       <option value="differential">differential</option>
+                      <option value="multiShaft">multiShaft</option>
+                      <option value="torsionReactor">torsionReactor</option>
                       <option value="shaft">shaft</option>
                     </CustomSelect>
                   </label>
@@ -1172,8 +1180,11 @@ export function MechanicalCenterCanvas({
               <div className="mech-flow-pipeline">
                 {flowStages.map((stage, sIdx) => (
                   <React.Fragment key={stage.category}>
-                    <div className="mech-flow-stage-card">
-                      <div className="flow-stage-title">{stage.title}</div>
+                    <div className={`mech-flow-stage-card cat-${stage.category}`}>
+                      <div className="flow-stage-header">
+                        <span className="flow-stage-title">{stage.title}</span>
+                        <span className="flow-stage-count">{stage.devices.length}</span>
+                      </div>
                       <div className="mech-flow-chips-grid">
                         {stage.devices.map((dev) => {
                           const isActive = selectedItem?.name === dev.name;
@@ -1181,11 +1192,16 @@ export function MechanicalCenterCanvas({
                             <button
                               key={dev.name}
                               type="button"
-                              className={`flow-device-chip ${isActive ? 'active' : ''}`}
+                              className={`flow-device-chip cat-${dev.category} ${isActive ? 'active' : ''}`}
                               onClick={() => onSelectDevice?.(dev)}
-                              title={`${dev.name} (${dev.type})${dev.inputName ? ` ← ${dev.inputName}` : ''}`}
+                              title={`${dev.name} (${dev.type})${dev.inputName ? ` ← ${dev.inputName}:${dev.inputIndex ?? 1}` : ''}`}
                             >
-                              <span className="flow-dev-name">{dev.name}</span>
+                              <div className="flow-dev-top">
+                                <span className="flow-dev-name">{dev.name}</span>
+                                {dev.inputIndex > 1 && (
+                                  <span className="flow-dev-port">P{dev.inputIndex}</span>
+                                )}
+                              </div>
                               <span className="flow-dev-meta">
                                 {dev.type}
                                 {dev.inputName ? ` ← ${dev.inputName}` : ''}
@@ -1197,7 +1213,18 @@ export function MechanicalCenterCanvas({
                     </div>
                     {sIdx < flowStages.length - 1 && (
                       <div className="mech-flow-connector" aria-hidden="true">
-                        →
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="9 18 15 12 9 6" />
+                        </svg>
                       </div>
                     )}
                   </React.Fragment>
@@ -1252,7 +1279,7 @@ export function MechanicalCenterCanvas({
                   {gearboxInfo.isFallback ? 'No Gearbox' : gearboxInfo.name})
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div className="mech-header-meta-group">
                 <span className="mechanical-ws-card-sub">
                   {gearboxInfo.finalDrive > 0 ? `Final ${gearboxInfo.finalDrive}:1` : 'Final —'} ·{' '}
                   {gearboxInfo.tireRadius > 0
@@ -1276,12 +1303,14 @@ export function MechanicalCenterCanvas({
             </div>
 
             {showRatioEditor && onUpdateGearboxRatios && (
-              <div className="mech-author-drawer" style={{ marginBottom: 10 }}>
+              <div className="mech-author-drawer mech-author-drawer-spaced">
                 <div className="mech-author-grid">
                   <label className="mech-author-field" style={{ flex: '2 1 220px' }}>
                     <span>Forward Gear Ratios (comma-separated)</span>
-                    <input
+                    <Input
                       type="text"
+                      size="sm"
+                      mono
                       className="mech-prop-input"
                       style={{ width: '100%', textAlign: 'left' }}
                       value={draftRatiosText}
@@ -1290,8 +1319,10 @@ export function MechanicalCenterCanvas({
                   </label>
                   <label className="mech-author-field">
                     <span>Final Drive</span>
-                    <input
+                    <Input
                       type="number"
+                      size="sm"
+                      mono
                       step="0.01"
                       className="mech-prop-input"
                       value={draftFinalDrive}
@@ -1300,9 +1331,9 @@ export function MechanicalCenterCanvas({
                   </label>
                 </div>
                 <div className="mech-author-actions">
-                  <button
-                    type="button"
-                    className="ws-action-btn primary"
+                  <Button
+                    variant="primary"
+                    size="sm"
                     onClick={async () => {
                       const ratios = draftRatiosText
                         .split(',')
@@ -1321,14 +1352,10 @@ export function MechanicalCenterCanvas({
                     }}
                   >
                     Apply Gearing
-                  </button>
-                  <button
-                    type="button"
-                    className="ws-action-btn"
-                    onClick={() => setShowRatioEditor(false)}
-                  >
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setShowRatioEditor(false)}>
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -1379,8 +1406,7 @@ export function MechanicalCenterCanvas({
             {gearMetrics.length > 0 && (
               <svg
                 viewBox="0 0 800 112"
-                className="sawtooth-svg-canvas"
-                style={{ height: 112, marginTop: 10 }}
+                className="sawtooth-svg-canvas mech-sawtooth-svg-spaced"
                 preserveAspectRatio="none"
               >
                 <line x1="30" y1="88" x2="780" y2="88" stroke="#303846" />
@@ -1495,6 +1521,16 @@ export function MechanicalCenterCanvas({
                 <div className="balance-card-value">
                   {balance.frontWeightPct ?? 50}% F / {balance.rearWeightPct ?? 50}% R
                 </div>
+                <div className="mech-split-bar" aria-hidden="true">
+                  <div
+                    className="mech-split-front"
+                    style={{ width: `${balance.frontWeightPct ?? 50}%` }}
+                  />
+                  <div
+                    className="mech-split-rear"
+                    style={{ width: `${balance.rearWeightPct ?? 50}%` }}
+                  />
+                </div>
                 <div className="balance-card-sub">
                   Total Node Mass: {balance.totalMassKg || 0} kg
                 </div>
@@ -1506,6 +1542,18 @@ export function MechanicalCenterCanvas({
                     ? `${balance.frontBrakePct}% F / ${balance.rearBrakePct}% R`
                     : 'No Brake Torque'}
                 </div>
+                {balance.frontBrakePct !== null && balance.frontBrakePct !== undefined && (
+                  <div className="mech-split-bar" aria-hidden="true">
+                    <div
+                      className="mech-split-front brake"
+                      style={{ width: `${balance.frontBrakePct}%` }}
+                    />
+                    <div
+                      className="mech-split-rear brake"
+                      style={{ width: `${balance.rearBrakePct}%` }}
+                    />
+                  </div>
+                )}
                 <div className="balance-card-sub">From pressureWheels brakeTorque</div>
               </div>
               <div className="balance-card">
@@ -1545,61 +1593,54 @@ export function MechanicalCenterCanvas({
                 <span>Suspension Kinematics Inspection</span>
               </div>
               <div className="mech-sim-controls">
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   className="hydro-center-btn"
                   onClick={() => handleKinematicsChange({ steering: 0, compression: 0, roll: 0 })}
                 >
                   Reset
-                </button>
+                </Button>
                 {!has3DXrayVisible && onOpenXrayCompanion && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     className="mech-cta-btn mech-cta-device"
                     onClick={onOpenXrayCompanion}
                   >
                     Open 3D &amp; Code
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
 
-            <div
-              className="hydro-slider-panel"
-              style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-            >
+            <div className="hydro-slider-panel">
               <div className="hydro-control-group">
                 <div className="hydro-control-head">
                   <span className="slider-label">Steering Lock</span>
                   <div className="hydro-control-head-right">
                     <span className="limit-tag">{(steeringVal * 100).toFixed(0)}%</span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       className="hydro-center-btn"
                       onClick={() => handleKinematicsChange({ steering: 0 })}
                     >
                       Center
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 <div className="hydro-slider-track">
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
-                    Left (-100%)
-                  </span>
-                  <input
-                    type="range"
-                    min="-1.0"
-                    max="1.0"
-                    step="0.02"
+                  <span className="limit-tag">Left (-100%)</span>
+                  <RangeSlider
+                    min={-1.0}
+                    max={1.0}
+                    step={0.02}
                     value={steeringVal}
-                    onChange={(e) =>
-                      handleKinematicsChange({ steering: parseFloat(e.target.value) })
-                    }
-                    className="hydro-range-input"
+                    onChange={(val) => handleKinematicsChange({ steering: val })}
+                    ariaLabel="Steering Lock"
                   />
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
-                    Right (+100%)
-                  </span>
+                  <span className="limit-tag">Right (+100%)</span>
                 </div>
               </div>
 
@@ -1609,23 +1650,16 @@ export function MechanicalCenterCanvas({
                   <span className="limit-tag">{(compressionVal * 100).toFixed(1)} cm</span>
                 </div>
                 <div className="hydro-slider-track">
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
-                    Droop (-12cm)
-                  </span>
-                  <input
-                    type="range"
-                    min="-0.12"
-                    max="0.12"
-                    step="0.005"
+                  <span className="limit-tag">Droop (-12cm)</span>
+                  <RangeSlider
+                    min={-0.12}
+                    max={0.12}
+                    step={0.005}
                     value={compressionVal}
-                    onChange={(e) =>
-                      handleKinematicsChange({ compression: parseFloat(e.target.value) })
-                    }
-                    className="hydro-range-input"
+                    onChange={(val) => handleKinematicsChange({ compression: val })}
+                    ariaLabel="Heave / Suspension Travel"
                   />
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
-                    Bump (+12cm)
-                  </span>
+                  <span className="limit-tag">Bump (+12cm)</span>
                 </div>
               </div>
 
@@ -1635,21 +1669,16 @@ export function MechanicalCenterCanvas({
                   <span className="limit-tag">{(rollVal * 100).toFixed(1)} cm</span>
                 </div>
                 <div className="hydro-slider-track">
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
-                    Left Roll (-8cm)
-                  </span>
-                  <input
-                    type="range"
-                    min="-0.08"
-                    max="0.08"
-                    step="0.004"
+                  <span className="limit-tag">Left Roll (-8cm)</span>
+                  <RangeSlider
+                    min={-0.08}
+                    max={0.08}
+                    step={0.004}
                     value={rollVal}
-                    onChange={(e) => handleKinematicsChange({ roll: parseFloat(e.target.value) })}
-                    className="hydro-range-input"
+                    onChange={(val) => handleKinematicsChange({ roll: val })}
+                    ariaLabel="Cornering Roll Angle"
                   />
-                  <span className="limit-tag" style={{ whiteSpace: 'nowrap' }}>
-                    Right Roll (+8cm)
-                  </span>
+                  <span className="limit-tag">Right Roll (+8cm)</span>
                 </div>
               </div>
             </div>
@@ -1685,24 +1714,14 @@ export function MechanicalCenterCanvas({
                 </button>
               </div>
               {!showAnchorCreator ? (
-                <div
-                  className="mech-flow-empty"
-                  style={{
-                    padding: '6px 2px',
-                    textAlign: 'left',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 10
-                  }}
-                >
+                <div className="mech-flow-empty mech-anchor-empty-row">
                   <span>
                     Anchor new <code>|HYDRO</code> steering cylinders, <code>|BOUNDED</code>{' '}
                     coilovers/shocks, or engine mounts directly between two 3D nodes.
                   </span>
                 </div>
               ) : (
-                <div className="mech-author-drawer" style={{ marginBottom: 0 }}>
+                <div className="mech-author-drawer mech-author-drawer-flush">
                   <div className="mech-drawer-head">
                     <span className="mech-drawer-title">Anchor Beam / Hydro Into Part</span>
                     <div className="mech-preset-pills">
@@ -1805,9 +1824,9 @@ export function MechanicalCenterCanvas({
                         {pickMode?.active ? 'Picking Nodes in 3D...' : 'Pick 2 Nodes in 3D'}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="ws-action-btn primary"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={async () => {
                         if (!anchorId1.trim() || !anchorId2.trim()) return;
                         const ok = await onAddMechanicalAnchor({
@@ -1825,7 +1844,7 @@ export function MechanicalCenterCanvas({
                       }}
                     >
                       Insert Into Part
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1849,9 +1868,11 @@ export function MechanicalCenterCanvas({
 export function MechanicalCompanionHeader({ companionTab = 'split', onChangeCompanionTab }) {
   return (
     <div className="mech-companion-header">
-      <div className="mech-companion-tabs">
+      <div className="mech-companion-tabs" role="tablist" aria-label="Mechanical companion dock">
         <button
           type="button"
+          role="tab"
+          aria-selected={companionTab === 'inspector'}
           className={`assembly-ws-studio-tab ${companionTab === 'inspector' ? 'active' : ''}`}
           onClick={() => onChangeCompanionTab?.('inspector')}
         >
@@ -1860,6 +1881,8 @@ export function MechanicalCompanionHeader({ companionTab = 'split', onChangeComp
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={companionTab === 'split'}
           className={`assembly-ws-studio-tab ${companionTab === 'split' ? 'active' : ''}`}
           onClick={() => onChangeCompanionTab?.('split')}
         >

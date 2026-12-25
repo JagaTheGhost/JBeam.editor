@@ -8,6 +8,7 @@ import {
   WarningIcon,
   SubdivideIcon
 } from '../../../components/Icons.jsx';
+import { Button } from '../../../components/ui/index.js';
 import { BatchRenamerSection } from './BatchRenamerSection.jsx';
 
 export function SurfaceInspector({
@@ -16,7 +17,9 @@ export function SurfaceInspector({
   symmetryEnabled,
   onFlipSurfaceNormal,
   onSelectNode,
-  onJumpToCode
+  onJumpToCode,
+  onDeleteSelected = null,
+  readOnly = false
 }) {
   const isQuad = selectedSurfaceInfo.type === 'quad';
   const nodes =
@@ -213,26 +216,24 @@ export function SurfaceInspector({
           Winding order controls aerodynamic lift/drag and physical collision normals in BeamNG.
         </div>
 
-        <button
-          onClick={() => onFlipSurfaceNormal && onFlipSurfaceNormal(selectedSurfaceInfo)}
-          className="btn-primary"
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6,
-            padding: '7px 10px'
-          }}
+        <Button
+          variant="primary"
+          size="md"
+          icon={<SubdivideIcon size={13} />}
+          className="inspector-full-btn"
+          disabled={readOnly}
+          onClick={() => !readOnly && onFlipSurfaceNormal && onFlipSurfaceNormal(selectedSurfaceInfo)}
           title="Flip surface normal (reverses vertex winding order)"
         >
-          <SubdivideIcon size={13} />
-          <span>Flip Normal ({isQuad ? '[1,2,3,4] ↔ [4,3,2,1]' : '[1,2,3] ↔ [3,2,1]'})</span>
-        </button>
+          Flip Normal ({isQuad ? '[1,2,3,4] ↔ [4,3,2,1]' : '[1,2,3] ↔ [3,2,1]'})
+        </Button>
       </div>
 
       {selectedSurfaceInfo.range && (
-        <button
+        <Button
+          variant="secondary"
+          size="md"
+          className="inspector-full-btn"
           onClick={() =>
             onJumpToCode &&
             onJumpToCode(selectedSurfaceInfo.range[0] + 1, {
@@ -243,11 +244,22 @@ export function SurfaceInspector({
               type: 'surface'
             })
           }
-          className="btn-secondary"
-          style={{ width: '100%', marginTop: 8 }}
         >
           Jump to Surface in Source (Ln {selectedSurfaceInfo.range[0] + 1})
-        </button>
+        </Button>
+      )}
+
+      {!readOnly && onDeleteSelected && selectedSurfaceInfo && nodes.length > 0 && (
+        <Button
+          variant="danger"
+          size="md"
+          className="inspector-full-btn"
+          aria-label={`Delete ${isQuad ? 'quad' : 'triangle'}`}
+          onClick={() => onDeleteSelected()}
+        >
+          <CloseIcon size={12} />
+          <span>Delete {isQuad ? 'Quad' : 'Triangle'}</span>
+        </Button>
       )}
     </div>
   );
@@ -275,7 +287,8 @@ export function SubmeshOrEmptyInspector({
   onUpdateBatchRenamePattern,
   onUpdateBatchRenameIndex,
   onResetBatchRenameIndex,
-  onToggleBatchRename
+  onToggleBatchRename,
+  readOnly = false
 }) {
   const flexbodyList = flexbodyAssociations?.flexbodies || [];
 
@@ -375,47 +388,41 @@ export function SubmeshOrEmptyInspector({
         )}
 
         <div className="mesh-actions-row">
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<MeshIcon size={12} />}
             onClick={() => onOpenDaeDialog && onOpenDaeDialog()}
-            className="btn-secondary"
-            style={{ flex: 1, fontSize: 11 }}
+            style={{ flex: 1 }}
           >
-            <MeshIcon size={12} />
-            <span>Load .dae Model</span>
-          </button>
+            Load .dae Model
+          </Button>
           {visualMeshName && onUnloadVisualMesh && (
-            <button
+            <Button
+              variant="destructive"
+              size="sm"
               onClick={onUnloadVisualMesh}
-              className="btn-secondary btn-danger"
-              style={{ fontSize: 11 }}
               title="Unload active visual mesh"
             >
               Unload
-            </button>
+            </Button>
           )}
         </div>
 
         {visualMeshName && (
           <div style={{ marginTop: 8 }}>
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              active={isolateMatchingMesh}
+              aria-pressed={isolateMatchingMesh}
+              icon={<FocusIcon size={12} />}
               onClick={onToggleIsolateMesh}
-              className={`btn-secondary ${isolateMatchingMesh ? 'btn-active' : ''}`}
-              style={{
-                width: '100%',
-                fontSize: 11,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '5px 8px'
-              }}
+              style={{ width: '100%' }}
               title="Filter .dae 3D overlay to show only submeshes matching the active .jbeam file"
             >
-              <FocusIcon size={12} />
-              <span>
-                {isolateMatchingMesh ? 'Matching Part Meshes (Active)' : 'Show All .dae Meshes'}
-              </span>
-            </button>
+              {isolateMatchingMesh ? 'Matching Part Meshes (Active)' : 'Show All .dae Meshes'}
+            </Button>
           </div>
         )}
       </div>
@@ -543,7 +550,7 @@ export function SubmeshOrEmptyInspector({
         </div>
       )}
 
-      {batchRenameActive && (
+      {!readOnly && batchRenameActive && (
         <BatchRenamerSection
           batchRenamePattern={batchRenamePattern}
           batchRenameIndex={batchRenameIndex}
@@ -551,6 +558,7 @@ export function SubmeshOrEmptyInspector({
           onUpdateBatchRenameIndex={onUpdateBatchRenameIndex}
           onResetBatchRenameIndex={onResetBatchRenameIndex}
           onToggleBatchRename={onToggleBatchRename}
+          readOnly={readOnly}
         />
       )}
 

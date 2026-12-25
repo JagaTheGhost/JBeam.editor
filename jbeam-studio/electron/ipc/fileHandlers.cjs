@@ -346,12 +346,29 @@ function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, get
         height: 850,
         minWidth: 700,
         minHeight: 500,
-        frame: true,
-        titleBarStyle: 'default',
+        frame: false,
+        titleBarStyle: 'hidden',
         autoHideMenuBar: true,
         title: 'JBeam.editor Documentation & Reference Manual',
         icon: resolveIcon('logo.ico') || resolveIcon('logo.png'),
-        backgroundColor: '#1A1A1A'
+        backgroundColor: '#141619',
+        webPreferences: {
+          preload: path.join(__dirname, '../preload.cjs'),
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: false,
+          webSecurity: true
+        }
+      });
+      docsWindow.on('maximize', () => {
+        if (docsWindow && !docsWindow.isDestroyed()) {
+          docsWindow.webContents.send('window-maximized-change', true);
+        }
+      });
+      docsWindow.on('unmaximize', () => {
+        if (docsWindow && !docsWindow.isDestroyed()) {
+          docsWindow.webContents.send('window-maximized-change', false);
+        }
       });
       docsWindow.on('closed', () => {
         docsWindow = null;
@@ -360,6 +377,85 @@ function registerFileHandlers({ ipcMain, dialog, BrowserWindow, resolveIcon, get
       return true;
     }
     return false;
+  });
+
+  let partsLibraryWindow = null;
+  let lastPartsLibraryQuery = '';
+
+  ipcMain.handle('app-open-parts-library', (_event, opts = {}) => {
+    const params = new URLSearchParams({ view: 'parts_library' });
+    if (opts?.workspacePath) params.set('workspacePath', String(opts.workspacePath));
+    if (opts?.beamngFolder) params.set('beamngFolder', String(opts.beamngFolder));
+    if (opts?.viewportBg) params.set('viewportBg', String(opts.viewportBg));
+    const queryStr = params.toString();
+
+    if (partsLibraryWindow && !partsLibraryWindow.isDestroyed()) {
+      if (partsLibraryWindow.isMinimized()) partsLibraryWindow.restore();
+      if (queryStr !== lastPartsLibraryQuery) {
+        lastPartsLibraryQuery = queryStr;
+        const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
+        const indexPath = path.join(__dirname, '../../dist/index.html');
+        const isPackaged = require('electron').app.isPackaged;
+        if (isPackaged && fs.existsSync(indexPath)) {
+          partsLibraryWindow.loadFile(indexPath, { search: queryStr });
+        } else {
+          partsLibraryWindow.loadURL(`${devServerUrl}/?${queryStr}`).catch(() => {});
+        }
+      }
+      partsLibraryWindow.show();
+      partsLibraryWindow.focus();
+      return true;
+    }
+
+    lastPartsLibraryQuery = queryStr;
+
+    partsLibraryWindow = new BrowserWindow({
+      width: 1280,
+      height: 820,
+      minWidth: 880,
+      minHeight: 560,
+      frame: false,
+      titleBarStyle: 'hidden',
+      autoHideMenuBar: true,
+      title: 'JBeam.editor — Parts Library',
+      icon: resolveIcon('logo.ico') || resolveIcon('logo.png'),
+      backgroundColor: '#141619',
+      webPreferences: {
+        preload: path.join(__dirname, '../preload.cjs'),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: false,
+        webSecurity: true
+      }
+    });
+
+    partsLibraryWindow.on('maximize', () => {
+      if (partsLibraryWindow && !partsLibraryWindow.isDestroyed()) {
+        partsLibraryWindow.webContents.send('window-maximized-change', true);
+      }
+    });
+    partsLibraryWindow.on('unmaximize', () => {
+      if (partsLibraryWindow && !partsLibraryWindow.isDestroyed()) {
+        partsLibraryWindow.webContents.send('window-maximized-change', false);
+      }
+    });
+    partsLibraryWindow.on('closed', () => {
+      partsLibraryWindow = null;
+    });
+
+    const devServerUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
+    const indexPath = path.join(__dirname, '../../dist/index.html');
+    const isPackaged = require('electron').app.isPackaged;
+    if (isPackaged && fs.existsSync(indexPath)) {
+      partsLibraryWindow.loadFile(indexPath, { search: queryStr });
+    } else {
+      partsLibraryWindow.loadURL(`${devServerUrl}/?${queryStr}`).catch(() => {
+        if (fs.existsSync(indexPath)) {
+          partsLibraryWindow.loadFile(indexPath, { search: queryStr });
+        }
+      });
+    }
+    return true;
   });
 }
 

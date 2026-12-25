@@ -4,9 +4,9 @@
  * quick-navigation actions, and two-way property editing for selected mechanical components.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { FocusIcon, CodeIcon, CubeIcon, EngineIcon, CloseIcon } from '../../components/Icons.jsx';
-import { CustomSelect } from '../../components/CustomSelect.jsx';
+import { Button, CustomSelect, EmptyState, IconButton, Input } from '../../components/ui';
 
 const DEVICE_PRIORITY_KEYS = [
   { key: 'idleRPM', label: 'Idle RPM', step: 50 },
@@ -16,14 +16,26 @@ const DEVICE_PRIORITY_KEYS = [
   { key: 'inertia', label: 'Inertia', step: 0.01 },
   { key: 'friction', label: 'Friction', step: 0.5 },
   { key: 'dynamicFriction', label: 'Dynamic Friction', step: 0.005 },
+  { key: 'torqueLossCoef', label: 'Torque Loss Coef', step: 0.005 },
   { key: 'maxTorque', label: 'Max Torque (Nm)', step: 5 },
+  { key: 'maximumWantedRegenTorque', label: 'Max Regen Torque (Nm)', step: 10 },
   { key: 'clutchTorque', label: 'Clutch Torque (Nm)', step: 10 },
+  { key: 'converterDiameter', label: 'Converter Diameter (m)', step: 0.01 },
+  { key: 'stallTorqueRatio', label: 'Stall Torque Ratio', step: 0.05 },
+  { key: 'couplingAVRatio', label: 'Coupling AV Ratio', step: 0.02 },
+  { key: 'lockupClutchTorque', label: 'Lockup Clutch (Nm)', step: 10 },
   { key: 'gearboxType', label: 'Gearbox Type', type: 'text' },
   { key: 'gearRatio', label: 'Final Drive Ratio', step: 0.05 },
   { key: 'diffType', label: 'Diff Type', type: 'diffType' },
+  { key: 'diffTorqueSplit', label: 'Diff Torque Split', step: 0.05 },
   { key: 'lsdPreload', label: 'LSD Preload (Nm)', step: 10 },
   { key: 'lsdLockCoef', label: 'LSD Lock Coef', step: 0.02 },
+  { key: 'lsdRevLockCoef', label: 'LSD Rev Lock Coef', step: 0.02 },
   { key: 'viscousCoef', label: 'Viscous Coef', step: 1 },
+  { key: 'lockTorque', label: 'Lock Torque (Nm)', step: 50 },
+  { key: 'lockSpring', label: 'Lock Spring', step: 50 },
+  { key: 'lockDampRatio', label: 'Lock Damp Ratio', step: 0.02 },
+  { key: 'activeLockTorque', label: 'Active Lock Torque (Nm)', step: 50 },
   { key: 'wastegateStart', label: 'Wastegate Start (PSI)', step: 0.5 },
   { key: 'wastegateLimit', label: 'Wastegate Limit (PSI)', step: 0.5 },
   { key: 'starterTorque', label: 'Starter Torque', step: 5 },
@@ -34,7 +46,12 @@ const DEVICE_PRIORITY_KEYS = [
 const BRAKE_FIELDS = [
   { key: 'brakeTorque', label: 'Brake Torque (Nm)', step: 50 },
   { key: 'parkingTorque', label: 'Parking Torque (Nm)', step: 50 },
+  { key: 'brakeType', label: 'Brake Type', type: 'text' },
+  { key: 'padMaterial', label: 'Pad Material', type: 'text' },
   { key: 'brakeDiameter', label: 'Rotor Diameter (m)', step: 0.01 },
+  { key: 'brakeInputSplit', label: 'Brake Input Split', step: 0.05 },
+  { key: 'brakeSplitCoef', label: 'Brake Split Coef', step: 0.05 },
+  { key: 'absSlipRatioTarget', label: 'ABS Slip Target', step: 0.01 },
   { key: 'radius', label: 'Tire Radius (m)', step: 0.005 },
   { key: 'tireWidth', label: 'Tire Width (m)', step: 0.01 },
   { key: 'pressurePSI', label: 'Tire Pressure (PSI)', step: 1 }
@@ -43,10 +60,12 @@ const BRAKE_FIELDS = [
 const ENERGY_FIELDS = [
   { key: 'energyType', label: 'Fuel / Energy Type', type: 'text' },
   { key: 'fuelCapacity', label: 'Fuel Capacity (L)', step: 1 },
-  { key: 'startingCapacity', label: 'Starting Fuel (L)', step: 1 },
-  { key: 'energyCapacity', label: 'Battery Capacity (kWh)', step: 1 },
-  { key: 'startingCharge', label: 'Starting Charge', step: 0.05 },
-  { key: 'fuelLiquidDensity', label: 'Fuel Density (kg/L)', step: 0.01 }
+  { key: 'startingFuelCapacity', label: 'Starting Fuel (L)', step: 1 },
+  { key: 'batteryCapacity', label: 'Battery Capacity (kWh)', step: 1 },
+  { key: 'startingCapacity', label: 'Starting Capacity', step: 1 },
+  { key: 'capacity', label: 'Tank Capacity (kg/m³)', step: 0.5 },
+  { key: 'fuelLiquidDensity', label: 'Fuel Density (kg/L)', step: 0.01 },
+  { key: 'energyDensity', label: 'Energy Density (J/kg)', step: 100000 }
 ];
 
 export function MechanicalInspector({
@@ -59,6 +78,7 @@ export function MechanicalInspector({
   onIsolateMesh,
   onUpdateBeamProperties = null,
   onCommitSectionProperty = null,
+  onUpdateGearboxRatios = null,
   onConnectDevice = null,
   onRemoveDevice = null,
   onDeselect
@@ -78,12 +98,34 @@ export function MechanicalInspector({
   const [editInputIndex, setEditInputIndex] = useState('1');
   const [sectionDraft, setSectionDraft] = useState({});
   const [saveFeedback, setSaveFeedback] = useState('');
+  const [ratioDrafts, setRatioDrafts] = useState([]);
+  const [ratioError, setRatioError] = useState('');
+  const [ratioFeedback, setRatioFeedback] = useState('');
+  const ratioInputRefs = useRef([]);
+  const activeSelectionKeyRef = useRef('');
+
+  const isGearboxWithRatios =
+    selectedCategory === 'device' &&
+    Boolean(selectedItem) &&
+    /gearbox/i.test(String(selectedItem.type || selectedItem.name || '')) &&
+    Array.isArray(selectedItem.deviceProps?.gearRatios);
 
   useEffect(() => {
+    activeSelectionKeyRef.current = selectedItem
+      ? `${selectedItem.partName || ''}::${selectedItem.name || ''}`
+      : '';
     setSaveFeedback('');
+    setRatioError('');
+    setRatioFeedback('');
     if (!selectedItem) {
       setSectionDraft({});
+      setRatioDrafts([]);
       return;
+    }
+    if (Array.isArray(selectedItem.deviceProps?.gearRatios)) {
+      setRatioDrafts(selectedItem.deviceProps.gearRatios.map((r) => String(r)));
+    } else {
+      setRatioDrafts([]);
     }
     setEditSpring(
       selectedItem.beamSpring !== undefined && selectedItem.beamSpring !== null
@@ -97,7 +139,9 @@ export function MechanicalInspector({
     );
     setEditStrength(
       selectedItem.beamStrength !== undefined && selectedItem.beamStrength !== null
-        ? String(selectedItem.beamStrength)
+        ? selectedItem.beamStrength === Infinity || selectedItem.beamStrength === 'Infinity'
+          ? ''
+          : String(selectedItem.beamStrength)
         : ''
     );
     setEditPrecomp(
@@ -177,14 +221,11 @@ export function MechanicalInspector({
   if (!selectedItem) {
     return (
       <div className="mechanical-inspector-empty">
-        <div className="inspector-empty-icon">
-          <EngineIcon size={24} />
-        </div>
-        <div className="inspector-empty-title">No Mechanical Part Selected</div>
-        <div className="inspector-empty-desc">
-          Hover any component in the tree to preview it in 3D, or click to inspect and edit its
-          parameters.
-        </div>
+        <EmptyState
+          icon={<EngineIcon size={24} />}
+          title="No Mechanical Part Selected"
+          description="Hover any component in the tree to preview it in 3D, or click to inspect and edit its parameters."
+        />
       </div>
     );
   }
@@ -349,56 +390,59 @@ export function MechanicalInspector({
           </span>
         </div>
         {onDeselect && (
-          <button
-            type="button"
+          <IconButton
+            size="sm"
             className="inspector-close-btn"
             onClick={onDeselect}
-            title="Deselect"
-          >
-            <CloseIcon size={12} />
-          </button>
+            tooltip="Deselect"
+            ariaLabel="Deselect"
+            icon={<CloseIcon size={12} />}
+          />
         )}
       </div>
 
       {/* Action Buttons Toolbar */}
       <div className="inspector-actions-bar">
         {onFocus3D && (
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
+            icon={<FocusIcon size={13} />}
             className="inspector-action-btn primary"
             onClick={() => onFocus3D(selectedCategory, selectedItem)}
             title="Focus camera on this part in 3D"
           >
-            <FocusIcon size={13} />
-            <span>Focus 3D</span>
-          </button>
+            Focus 3D
+          </Button>
         )}
 
         {isDevice &&
           selectedItem.boundMeshes &&
           selectedItem.boundMeshes.length > 0 &&
           onIsolateMesh && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<CubeIcon size={13} />}
               className="inspector-action-btn"
               onClick={() => onIsolateMesh(selectedItem.boundMeshes[0])}
               title={`Isolate 3D DAE submesh: ${selectedItem.boundMeshes[0]}`}
             >
-              <CubeIcon size={13} />
-              <span>Isolate Mesh</span>
-            </button>
+              Isolate Mesh
+            </Button>
           )}
 
         {onJumpToCode && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<CodeIcon size={13} />}
             className="inspector-action-btn"
             onClick={() => onJumpToCode(selectedCategory, selectedItem)}
             title="Jump to definition in JBeam code editor"
           >
-            <CodeIcon size={13} />
-            <span>Jump to Code</span>
-          </button>
+            Jump to Code
+          </Button>
         )}
       </div>
 
@@ -514,8 +558,9 @@ export function MechanicalInspector({
                 </div>
                 {onCommitSectionProperty && selectedItem.partName && (
                   <div className="prop-row" style={{ marginTop: 4 }}>
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       className="inspector-action-btn primary"
                       onClick={() =>
                         handleApplySectionEdits(
@@ -527,15 +572,15 @@ export function MechanicalInspector({
                       }
                     >
                       Apply Parameters
-                    </button>
+                    </Button>
                     {saveFeedback && <span className="prop-val highlight">{saveFeedback}</span>}
                   </div>
                 )}
               </div>
             )}
 
-            {/* Rewire / Remove Powertrain Device */}
-            {(onConnectDevice || onRemoveDevice) && (
+            {/* Gearbox gearRatios Array Editor */}
+            {isGearboxWithRatios && (
               <div
                 style={{
                   marginTop: 10,
@@ -546,9 +591,140 @@ export function MechanicalInspector({
                   gap: 6
                 }}
               >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 6
+                  }}
+                >
+                  <span className="inspector-section-label">Gear Ratios (gearRatios)</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setRatioError('');
+                      setRatioFeedback('');
+                      setRatioDrafts((prev) => {
+                        const next = [...prev, '1.0'];
+                        setTimeout(() => ratioInputRefs.current[next.length - 1]?.focus(), 0);
+                        return next;
+                      });
+                    }}
+                  >
+                    + Add Ratio
+                  </Button>
+                </div>
+
+                {ratioDrafts.length === 0 ? (
+                  <div className="prop-row">
+                    <span className="prop-name">No gear ratios defined</span>
+                  </div>
+                ) : (
+                  <div className="inspector-props-table">
+                    {ratioDrafts.map((ratioVal, idx) => (
+                      <div key={idx} className="prop-row" style={{ gap: 6 }}>
+                        <span className="prop-name" style={{ minWidth: 54 }}>
+                          Index {idx}
+                        </span>
+                        <input
+                          ref={(el) => {
+                            ratioInputRefs.current[idx] = el;
+                          }}
+                          type="text"
+                          inputMode="decimal"
+                          aria-label={`Gear ratio ${idx}`}
+                          value={ratioVal}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setRatioError('');
+                            setRatioFeedback('');
+                            setRatioDrafts((prev) => prev.map((r, i) => (i === idx ? val : r)));
+                          }}
+                          className="mech-inline-input"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={ratioDrafts.length <= 1}
+                          aria-label={`Remove gear ratio ${idx}`}
+                          title={
+                            ratioDrafts.length <= 1
+                              ? 'At least one gear ratio is required'
+                              : `Remove gear ratio ${idx}`
+                          }
+                          onClick={() => {
+                            setRatioError('');
+                            setRatioFeedback('');
+                            setRatioDrafts((prev) => {
+                              const next = prev.filter((_, i) => i !== idx);
+                              const focusIdx = Math.min(idx, next.length - 1);
+                              setTimeout(() => ratioInputRefs.current[focusIdx]?.focus(), 0);
+                              return next;
+                            });
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {ratioError && (
+                  <span className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)' }}>
+                    {ratioError}
+                  </span>
+                )}
+
+                {onUpdateGearboxRatios && selectedItem.partName && (
+                  <div className="prop-row" style={{ marginTop: 4 }}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="inspector-action-btn primary"
+                      disabled={ratioDrafts.length === 0}
+                      onClick={async () => {
+                        const parsed = [];
+                        for (const raw of ratioDrafts) {
+                          const trimmed = String(raw).trim();
+                          if (trimmed === '' || !Number.isFinite(Number(trimmed))) {
+                            setRatioError('Enter valid numbers for all gear ratios.');
+                            return;
+                          }
+                          parsed.push(Number(trimmed));
+                        }
+                        const expectedKey = activeSelectionKeyRef.current;
+                        const ok = await onUpdateGearboxRatios({
+                          gearboxName: selectedItem.name,
+                          partName: selectedItem.partName,
+                          ratios: parsed,
+                          finalDrive: null
+                        });
+                        if (activeSelectionKeyRef.current !== expectedKey) return;
+                        if (ok) {
+                          setRatioError('');
+                          setRatioFeedback('Saved');
+                        } else {
+                          setRatioError('Could not update gearRatios in source.');
+                        }
+                      }}
+                    >
+                      Apply Ratios
+                    </Button>
+                    {ratioFeedback && <span className="prop-val highlight">{ratioFeedback}</span>}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Rewire / Remove Powertrain Device */}
+            {(onConnectDevice || onRemoveDevice) && (
+              <div className="mech-inspector-wiring">
                 <div className="inspector-section-label">Powertrain Wiring</div>
                 {onConnectDevice && (
-                  <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="mech-wiring-row">
                     <CustomSelect
                       compact
                       style={{ flex: '1 1 130px' }}
@@ -562,8 +738,10 @@ export function MechanicalInspector({
                           .map((d) => ({ value: d.name, label: `${d.name} (${d.type})` }))
                       ]}
                     />
-                    <input
+                    <Input
                       type="number"
+                      size="sm"
+                      mono
                       className="dyno-input"
                       style={{ width: 46 }}
                       value={editInputIndex}
@@ -571,10 +749,11 @@ export function MechanicalInspector({
                       max={8}
                       onChange={(e) => setEditInputIndex(e.target.value)}
                       title="Input port index"
+                      aria-label="Input port index"
                     />
-                    <button
-                      type="button"
-                      className="ws-action-btn primary"
+                    <Button
+                      variant="primary"
+                      size="sm"
                       onClick={async () => {
                         const ok = await onConnectDevice(
                           selectedItem,
@@ -586,32 +765,22 @@ export function MechanicalInspector({
                       }}
                     >
                       Apply Link
-                    </button>
+                    </Button>
                   </div>
                 )}
                 {onRemoveDevice && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center'
-                    }}
-                  >
-                    {saveFeedback && (
-                      <span style={{ fontSize: 10.5, color: 'var(--accent-primary)' }}>
-                        {saveFeedback}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      className="ws-action-btn warn"
+                  <div className="mech-wiring-actions">
+                    {saveFeedback && <span className="mech-save-feedback">{saveFeedback}</span>}
+                    <Button
+                      variant="destructive"
+                      size="sm"
                       onClick={async () => {
                         const ok = await onRemoveDevice(selectedItem);
                         if (ok && onDeselect) onDeselect();
                       }}
                     >
                       Remove Device
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>

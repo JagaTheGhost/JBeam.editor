@@ -47,6 +47,8 @@ export class VisualMeshManager {
     this.totalVertices = 0;
     this.totalTriangles = 0;
     this.highlightedSubmesh = null;
+    this._focusBoxHelper = null;
+    this._focusedMeshNames = null;
     this._worker = null;
     this._workerReqId = 0;
   }
@@ -285,6 +287,10 @@ export class VisualMeshManager {
         worker.postMessage({ id, type: 'buildAll', text, local: false });
       });
 
+    if (!this._parsedDaeCache) this._parsedDaeCache = new Map();
+    const getDaeCacheKey = (fileName, content) =>
+      `${fileName}:${content.length}:${content.slice(0, 64)}:${content.slice(-64)}`;
+
     let loadedCount = 0;
     const errors = [];
     for (let i = 0; i < fileList.length; i++) {
@@ -295,8 +301,18 @@ export class VisualMeshManager {
       if (!content || typeof content !== 'string') continue;
 
       try {
-        const res = await parseInWorker(content);
-        this._ingestParsedDaeMeshes(res.meshes || [], fileName, {
+        const cacheKey = getDaeCacheKey(fileName, content);
+        let parsedMeshes = this._parsedDaeCache.get(cacheKey);
+        if (!parsedMeshes) {
+          const res = await parseInWorker(content);
+          parsedMeshes = res.meshes || [];
+          if (this._parsedDaeCache.size >= 48) {
+            const oldest = this._parsedDaeCache.keys().next().value;
+            this._parsedDaeCache.delete(oldest);
+          }
+          this._parsedDaeCache.set(cacheKey, parsedMeshes);
+        }
+        this._ingestParsedDaeMeshes(parsedMeshes, fileName, {
           ...options,
           fileName,
           append: true
@@ -410,7 +426,7 @@ export class VisualMeshManager {
    * @param {Map<string, Map<string, string>>|null} [materialOverrides]
    */
   setRenderMode(mode = 'ghost', shadingManager = null, materialOverrides = null) {
-    const nextMode = mode === 'shaded' ? 'shaded' : 'ghost';
+    const nextMode = mode === 'shaded' ? 'shaded' : mode === 'flat' ? 'flat' : 'ghost';
     this.renderMode = nextMode;
     if (shadingManager) this.shadingManager = shadingManager;
     if (materialOverrides instanceof Map) this.materialOverrides = materialOverrides;
@@ -440,12 +456,25 @@ export class VisualMeshManager {
           if (m && m.wireframe !== undefined) m.wireframe = this.isWireframe;
           mesh.material = m;
         }
+      } else if (nextMode === 'flat') {
+        mesh.material = ghostMat;
+        ghostMat.color.setHex(0x9aa4b2);
+        ghostMat.roughness = 0.9;
+        ghostMat.metalness = 0.04;
+        ghostMat.flatShading = true;
+        ghostMat.opacity = 1.0;
+        ghostMat.transparent = false;
+        ghostMat.depthWrite = true;
+        ghostMat.wireframe = this.isWireframe;
+        ghostMat.needsUpdate = true;
       } else {
         const isOpaque = this.opacity >= 0.99;
         mesh.material = ghostMat;
         ghostMat.color.setHex(0x8ea2b0);
         ghostMat.roughness = 0.4;
         ghostMat.metalness = 0.2;
+        ghostMat.flatShading = false;
+        ghostMat.needsUpdate = true;
         ghostMat.opacity = this.opacity;
         ghostMat.transparent = !isOpaque;
         ghostMat.depthWrite = isOpaque;
@@ -650,7 +679,47 @@ export class VisualMeshManager {
     };
 
     const flexList = [];
-    if (jbeamParts && typeof jbeamParts === 'object') {
+    // Prefer authoritative canonical VehicleIR flexbodies when present (zero disabled/leaked rows)
+    const ir = jbeamParts?.__ir;
+    if (ir && Array.isArray(ir.flexbodies)) {
+      const hiddenPaths = new Set();
+      if (jbeamParts && typeof jbeamParts === 'object') {
+        for (const [pKey, part] of Object.entries(jbeamParts)) {
+          if (pKey === '__meta' || !part?.__hidden) continue;
+          if (part.__partPath) hiddenPaths.add(part.__partPath);
+        }
+      }
+      for (const fb of ir.flexbodies) {
+        if (!fb || fb.disable === true || typeof fb.mesh !== 'string' || !fb.mesh.trim()) continue;
+        if (fb.partPath && hiddenPaths.has(fb.partPath)) continue;
+        const pos = readVec3(fb.pos, 0);
+        const rot = readVec3(fb.rot, 0);
+        const scale = readVec3(fb.scale, 1);
+        const meshName = fb.mesh.trim();
+        let ovMap = null;
+        let ovSig = '';
+        if (Array.isArray(fb.materialOverride) || (fb.materialOverride && typeof fb.materialOverride === 'object')) {
+          const pairs = Array.isArray(fb.materialOverride)
+            ? fb.materialOverride
+            : Object.values(fb.materialOverride);
+          const m = new Map();
+          const sigParts = [];
+          for (const pair of pairs) {
+            const src = Array.isArray(pair) ? pair[0] : pair?.[0];
+            const dst = Array.isArray(pair) ? pair[1] : pair?.[1];
+            if (typeof src === 'string' && typeof dst === 'string') {
+              m.set(src.toLowerCase(), dst);
+              sigParts.push(`${src.toLowerCase()}=${dst}`);
+            }
+          }
+          if (m.size > 0) {
+            ovMap = m;
+            ovSig = sigParts.sort().join(';');
+          }
+        }
+        flexList.push({ meshName, pos, rot, scale, ovMap, ovSig });
+      }
+    } else if (jbeamParts && typeof jbeamParts === 'object') {
       for (const [pKey, part] of Object.entries(jbeamParts)) {
         if (
           pKey === '__meta' ||
@@ -660,7 +729,13 @@ export class VisualMeshManager {
         )
           continue;
         for (const fb of Object.values(part.flexbodies)) {
-          if (!fb || typeof fb !== 'object' || typeof fb.mesh !== 'string' || !fb.mesh.trim())
+          if (
+            !fb ||
+            typeof fb !== 'object' ||
+            fb.disable === true ||
+            typeof fb.mesh !== 'string' ||
+            !fb.mesh.trim()
+          )
             continue;
           const pos = readVec3(fb.pos, 0);
           const rot = readVec3(fb.rot, 0);
@@ -692,6 +767,29 @@ export class VisualMeshManager {
           }
           flexList.push({ meshName, pos, rot, scale, ovMap, ovSig });
         }
+      }
+    }
+
+    const activeFlexNames = new Set(flexList.map((f) => normalizeSubmeshName(f.meshName)).filter(Boolean));
+    const hasAssemblyFlexFilter = Boolean(jbeamParts?.__ir || flexList.length > 0);
+    for (const m of this.allMeshes) {
+      if (!m || m.userData?.isHelperLine) continue;
+      if (!hasAssemblyFlexFilter) {
+        if (m.userData?.hiddenByAssembly) {
+          m.visible = true;
+          m.userData.hiddenByAssembly = false;
+        }
+        continue;
+      }
+      const norm = normalizeSubmeshName(m.name || '');
+      if (norm && activeFlexNames.has(norm)) {
+        if (m.userData?.hiddenByAssembly) {
+          m.visible = true;
+          m.userData.hiddenByAssembly = false;
+        }
+      } else {
+        m.visible = false;
+        m.userData.hiddenByAssembly = true;
       }
     }
 
@@ -760,10 +858,15 @@ export class VisualMeshManager {
 
     const findSourceMeshes = (meshName) => {
       const low = meshName.toLowerCase();
+      const normTarget = normalizeSubmeshName(meshName);
       const exact = this.submeshMap.get(meshName) || this.submeshMap.get(low);
-      const roots = exact
+      const exactMatches = exact
         ? [exact]
         : this.allMeshes.filter((m) => (m.name || '').trim().toLowerCase() === low);
+      const roots =
+        exactMatches.length > 0
+          ? exactMatches
+          : this.allMeshes.filter((m) => normalizeSubmeshName(m.name || '') === normTarget);
       const out = [];
       for (const r of roots) {
         if (!r) continue;
@@ -852,6 +955,16 @@ export class VisualMeshManager {
       if (clean) normalizedTargets.add(clean);
     }
 
+    const isStrictMeshSplit = (normName, target) => {
+      if (normName === target) return true;
+      if (normName.startsWith(target + '.')) return true;
+      if (normName.startsWith(target + '_')) {
+        const suffix = normName.slice(target.length + 1);
+        return suffix === 'mesh' || /^sub\d+$/.test(suffix) || /^\d+$/.test(suffix);
+      }
+      return false;
+    };
+
     const matches = [];
     for (const name of this.submeshNames) {
       const lowerName = name.trim().toLowerCase();
@@ -859,11 +972,7 @@ export class VisualMeshManager {
       let isMatch = normalizedTargets.has(lowerName) || normalizedTargets.has(normName);
       if (!isMatch) {
         for (const target of normalizedTargets) {
-          if (
-            normName === target ||
-            normName.startsWith(target + '_') ||
-            normName.startsWith(target + '.')
-          ) {
+          if (isStrictMeshSplit(normName, target)) {
             isMatch = true;
             break;
           }
@@ -922,12 +1031,24 @@ export class VisualMeshManager {
     const normSolo = soloMeshName ? normalize(soloMeshName) : null;
 
     let visibleCount = 0;
+    const hasFlexWheelInstances = this.flexInstanceMeshes.some((fm) =>
+      /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(fm.name || '')
+    );
     for (const mesh of [...this.allMeshes, ...this.flexInstanceMeshes]) {
       if (mesh.userData?.isHelperLine) {
         mesh.visible = false;
         continue;
       }
       if (!mesh.userData?.isFlexInstance && mesh.userData?.replacedByFlexInstances) {
+        mesh.visible = false;
+        continue;
+      }
+      if (
+        hasFlexWheelInstances &&
+        !mesh.userData?.isFlexInstance &&
+        /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(mesh.name || '') &&
+        !/(steeringwheel|flywheel|wheelwell|wheeldata)/i.test(mesh.name || '')
+      ) {
         mesh.visible = false;
         continue;
       }
@@ -949,26 +1070,29 @@ export class VisualMeshManager {
         p = p.parent;
       }
 
+      const isStrictMeshSplit = (n, t) => {
+        if (n === t) return true;
+        if (n.startsWith(t + '.')) return true;
+        if (n.startsWith(t + '_')) {
+          const suffix = n.slice(t.length + 1);
+          return suffix === 'mesh' || /^sub\d+$/.test(suffix) || /^\d+$/.test(suffix);
+        }
+        return false;
+      };
+
       const matchesTarget = (targetSetOrSingle) => {
         if (!targetSetOrSingle) return false;
         for (const raw of candidateNames) {
           const l = raw.trim().toLowerCase();
           const n = normalize(l);
           if (typeof targetSetOrSingle === 'string') {
-            if (
-              l === targetSetOrSingle ||
-              n === targetSetOrSingle ||
-              n.startsWith(targetSetOrSingle + '_') ||
-              n.startsWith(targetSetOrSingle + '.') ||
-              n.endsWith('_' + targetSetOrSingle)
-            ) {
+            if (l === targetSetOrSingle || isStrictMeshSplit(n, targetSetOrSingle)) {
               return true;
             }
           } else {
             if (targetSetOrSingle.has(l) || targetSetOrSingle.has(n)) return true;
             for (const t of targetSetOrSingle) {
-              if (n === t || n.startsWith(t + '_') || n.startsWith(t + '.') || n.endsWith('_' + t))
-                return true;
+              if (isStrictMeshSplit(n, t)) return true;
             }
           }
         }
@@ -1097,6 +1221,92 @@ export class VisualMeshManager {
         mesh.material.opacity = this.opacity;
         mesh.material.needsUpdate = true;
       }
+    }
+  }
+
+  /**
+   * BeamNG-style subtree focus: renders `focusedMeshNames` in full PBR (or solid)
+   * with an orange bounding box, while ghosting all other meshes as translucent silhouettes.
+   * Pass null/empty to clear focus and restore normal renderMode.
+   * @param {Iterable<string>|null} focusedMeshNames
+   */
+  setSubtreeFocus(focusedMeshNames = null) {
+    const cleanSet = new Set();
+    if (focusedMeshNames) {
+      for (const n of focusedMeshNames) {
+        const norm = normalizeSubmeshName(n);
+        if (norm) cleanSet.add(norm);
+      }
+    }
+
+    if (this._focusBoxHelper) {
+      this._focusBoxHelper.parent?.remove(this._focusBoxHelper);
+      this._focusBoxHelper.dispose?.();
+      this._focusBoxHelper = null;
+    }
+
+    if (cleanSet.size === 0) {
+      this._focusedMeshNames = null;
+      this.setRenderMode(this.renderMode, this.shadingManager, this.materialOverrides);
+      return;
+    }
+
+    this._focusedMeshNames = cleanSet;
+    const allRenderedMeshes = [...this.allMeshes, ...this.flexInstanceMeshes];
+    const focusBox = new THREE.Box3();
+    let hasBounds = false;
+
+    for (const mesh of allRenderedMeshes) {
+      if (!mesh || mesh.userData?.isHelperLine || !mesh.visible) continue;
+      const ghostMat = mesh.userData?.ghostMaterial;
+      if (!ghostMat) continue;
+
+      const normMesh = normalizeSubmeshName(mesh.name || '');
+      const isFocused = cleanSet.has(normMesh);
+
+      if (isFocused) {
+        if (this.shadingManager) {
+          const names = mesh.userData?.originalMaterialNames || [''];
+          const ov =
+            mesh.userData?.instanceMaterialOverride ||
+            this.materialOverrides?.get?.((mesh.name || '').trim().toLowerCase()) ||
+            null;
+          mesh.material =
+            names.length > 1
+              ? names.map((n) => this.shadingManager.getMaterial(n, ov))
+              : this.shadingManager.getMaterial(names[0], ov);
+        } else {
+          mesh.material = ghostMat;
+          ghostMat.color.setHex(0xcbd5e1);
+          ghostMat.opacity = 1.0;
+          ghostMat.transparent = false;
+          ghostMat.depthWrite = true;
+          ghostMat.wireframe = false;
+          ghostMat.needsUpdate = true;
+        }
+        mesh.updateWorldMatrix(true, false);
+        focusBox.expandByObject(mesh);
+        hasBounds = true;
+      } else {
+        mesh.material = ghostMat;
+        ghostMat.color.setHex(0x64748b);
+        ghostMat.roughness = 0.6;
+        ghostMat.metalness = 0.1;
+        ghostMat.opacity = 0.14;
+        ghostMat.transparent = true;
+        ghostMat.depthWrite = false;
+        ghostMat.wireframe = false;
+        ghostMat.needsUpdate = true;
+      }
+    }
+
+    if (hasBounds && !focusBox.isEmpty()) {
+      // Box3Helper expects world-space coords; attach to meshGroup's parent (scene) if available
+      const helper = new THREE.Box3Helper(focusBox, 0xff7b00);
+      helper.name = 'assembly_subtree_focus_box';
+      const targetParent = this.meshGroup.parent || this.meshGroup;
+      targetParent.add(helper);
+      this._focusBoxHelper = helper;
     }
   }
 

@@ -1,7 +1,15 @@
 const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
+const { app } = require('electron');
 const { resolveWorkspacePath, scanDirectoryTree } = require('./fileHandlers.cjs');
+const {
+  scanDonorCatalogAsync,
+  indexSingleVehiclePartsAsync,
+  indexAllDonorPartsAsync,
+  readDonorImageAsync,
+  loadDonorPartPayloadAsync
+} = require('./partsLibraryIndexer.cjs');
 const {
   decodeUtf8Clean,
   pathExists,
@@ -61,7 +69,12 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
       const maxDepth = allowDeepModScan ? 12 : 2;
       const isVehicleMetaFile = (name) => {
         const lower = name.toLowerCase();
-        return lower.endsWith('.jbeam') || lower.endsWith('.pc') || lower === 'info.json';
+        return (
+          lower.endsWith('.jbeam') ||
+          lower.endsWith('.pc') ||
+          lower.endsWith('.interaction.json') ||
+          lower === 'info.json'
+        );
       };
 
       const seen = new Set();
@@ -130,17 +143,21 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
       }
 
       if (resolved.kind === 'zip') {
-        const files = await readZipEntriesByPredicateAsync(resolved.sourcePath, (_name, low) =>
-          low.endsWith('.jbeam')
+        const files = await readZipEntriesByPredicateAsync(
+          resolved.sourcePath,
+          (_name, low) => low.endsWith('.jbeam') || low.endsWith('.interaction.json')
         );
         return { success: true, sourcePath: resolved.sourcePath, kind: 'zip', files };
       }
 
       const filePaths = await walkFilesAsync(
         resolved.sourcePath,
-        (name) => name.toLowerCase().endsWith('.jbeam'),
+        (name) => {
+          const low = name.toLowerCase();
+          return low.endsWith('.jbeam') || low.endsWith('.interaction.json');
+        },
         0,
-        4
+        10
       );
       const files = [];
       await Promise.all(
@@ -553,6 +570,281 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
       }
     }
   );
+
+  // Parts Library: Scan BeamNG donor vehicles, configs, and parts (disk-cached)
+  ipcMain.handle('parts-library-scan-catalog', async (_event, beamngFolder, options = {}) => {
+    try {
+      const targetFolder = beamngFolder || (await detectBeamngInstallAsync());
+      if (!targetFolder) {
+        return {
+          vehicles: [],
+          parts: [],
+          facets: { types: [], bodyStyles: [], categories: [] },
+          error: 'BeamNG installation folder not found'
+        };
+      }
+      const cacheDir = path.join(app.getPath('userData'), 'parts-library-cache');
+      const result = await scanDonorCatalogAsync(targetFolder, {
+        cacheDir,
+        forceRefresh: Boolean(options?.forceRefresh)
+      });
+      return { ...result, beamngFolder: targetFolder };
+    } catch (err) {
+      return {
+        vehicles: [],
+        parts: [],
+        facets: { types: [], bodyStyles: [], categories: [] },
+        error: err.message
+      };
+    }
+  });
+
+  // Parts Library: Lazily index .jbeam parts for a single vehicle
+  ipcMain.handle('parts-library-index-vehicle-parts', async (_event, { sourcePath, vehicleId }) => {
+    try {
+      const cacheDir = path.join(app.getPath('userData'), 'parts-library-cache');
+      return await indexSingleVehiclePartsAsync(sourcePath, vehicleId, cacheDir);
+    } catch (err) {
+      console.error('[PartsLibrary] index-vehicle-parts failed:', err);
+      return [];
+    }
+  });
+
+  // Parts Library: Index all donor vehicle parts (uses per-vehicle disk cache)
+  ipcMain.handle('parts-library-index-all-parts', async (_event, vehicles) => {
+    try {
+      const cacheDir = path.join(app.getPath('userData'), 'parts-library-cache');
+      return await indexAllDonorPartsAsync(vehicles, cacheDir);
+    } catch {
+      return [];
+    }
+  });
+
+  // Parts Library: Read vehicle/config preview image from donor archive
+  ipcMain.handle('parts-library-read-image', async (_event, { sourcePath, isZip, entryPath }) => {
+    try {
+      return await readDonorImageAsync(sourcePath, isZip, entryPath);
+    } catch {
+      return null;
+    }
+  });
+
+  // Parts Library: Load full part payload (.jbeam, .dae, materials.json)
+  ipcMain.handle('parts-library-load-part', async (_event, payload) => {
+    try {
+      return await loadDonorPartPayloadAsync(payload || {});
+    } catch (err) {
+      return { error: err.message };
+    }
+  });
+
+  // Parts Library: Disk cache for rendered 2D part snapshot thumbnails
+  ipcMain.handle('parts-library-get-thumbnail', async (_event, partId) => {
+    try {
+      if (!partId) return null;
+      const safeKey = String(partId).replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const thumbPath = path.join(
+        app.getPath('userData'),
+        'parts-library-cache',
+        'thumbs',
+        `${safeKey}.png`
+      );
+      if (!(await isFile(thumbPath))) return null;
+      const buf = await fsp.readFile(thumbPath);
+      return `data:image/png;base64,${buf.toString('base64')}`;
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle('parts-library-save-thumbnail', async (_event, partId, dataUrl) => {
+    try {
+      if (!partId || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
+        return false;
+      }
+      const safeKey = String(partId).replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const thumbDir = path.join(app.getPath('userData'), 'parts-library-cache', 'thumbs');
+      await fsp.mkdir(thumbDir, { recursive: true });
+      const base64 = dataUrl.slice('data:image/png;base64,'.length);
+      await fsp.writeFile(path.join(thumbDir, `${safeKey}.png`), Buffer.from(base64, 'base64'));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  // Parts Library: Save binary .dds/.png texture into user's mod folder
+  ipcMain.handle('parts-library-save-texture', async (_event, { targetPath, base64 }) => {
+    try {
+      if (!targetPath || !base64) return false;
+      await fsp.mkdir(path.dirname(targetPath), { recursive: true });
+      await fsp.writeFile(targetPath, Buffer.from(base64, 'base64'));
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  // Read BeamNG.drive's latest beamng.log directly from the user's game folder
+  ipcMain.handle('beamng-read-game-log', async () => {
+    try {
+      const candidates = [];
+      const addIfLog = async (filePath) => {
+        try {
+          if (!filePath || !(await isFile(filePath))) return;
+          const stat = await fsp.stat(filePath);
+          candidates.push({ path: filePath, mtimeMs: stat.mtimeMs, size: stat.size });
+        } catch {
+          /* ignore inaccessible path */
+        }
+      };
+
+      const scanUserRoot = async (rootDir) => {
+        if (!rootDir || !(await isDir(rootDir))) return;
+        await addIfLog(path.join(rootDir, 'beamng.log'));
+        await addIfLog(path.join(rootDir, 'latest', 'beamng.log'));
+        try {
+          const entries = await fsp.readdir(rootDir, { withFileTypes: true });
+          for (const e of entries) {
+            if (e.isDirectory() && e.name !== 'latest') {
+              await addIfLog(path.join(rootDir, e.name, 'beamng.log'));
+            }
+          }
+        } catch {
+          /* ignore unreadable directory */
+        }
+      };
+
+      try {
+        const detected = await detectBeamngInstallAsync();
+        if (detected?.userDir) {
+          await scanUserRoot(detected.userDir);
+        }
+      } catch {
+        /* ignore detection error */
+      }
+
+      const localAppData = process.env.LOCALAPPDATA;
+      if (localAppData) {
+        await scanUserRoot(path.join(localAppData, 'BeamNG.drive'));
+        await scanUserRoot(path.join(localAppData, 'BeamNG', 'BeamNG.drive'));
+      }
+
+      const unique = new Map();
+      for (const c of candidates) {
+        const key = path.normalize(c.path).toLowerCase();
+        if (!unique.has(key) || unique.get(key).mtimeMs < c.mtimeMs) {
+          unique.set(key, c);
+        }
+      }
+      const sorted = Array.from(unique.values()).sort((a, b) => b.mtimeMs - a.mtimeMs);
+      if (sorted.length === 0) {
+        return {
+          success: false,
+          error: 'Could not locate beamng.log in your BeamNG.drive user folder.'
+        };
+      }
+
+      const latest = sorted[0];
+      const MAX_BYTES = 2 * 1024 * 1024; // Read up to the latest 2 MB for fast parsing
+      let content = '';
+      if (latest.size <= MAX_BYTES) {
+        const buf = await fsp.readFile(latest.path);
+        content = decodeUtf8Clean(buf);
+      } else {
+        const fh = await fsp.open(latest.path, 'r');
+        try {
+          const offset = latest.size - MAX_BYTES;
+          const buf = Buffer.alloc(MAX_BYTES);
+          await fh.read(buf, 0, MAX_BYTES, offset);
+          content = decodeUtf8Clean(buf);
+          const firstNewline = content.indexOf('\n');
+          if (firstNewline >= 0) content = content.slice(firstNewline + 1);
+        } finally {
+          await fh.close();
+        }
+      }
+
+      return {
+        success: true,
+        path: latest.path,
+        mtimeMs: latest.mtimeMs,
+        size: latest.size,
+        content
+      };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('beamng-read-ui-icons', async (_event, payload = {}) => {
+    try {
+      let gamePath = payload?.gamePath || null;
+      if (!gamePath) {
+        const detected = await detectBeamngInstallAsync();
+        gamePath = detected?.gamePath || null;
+      }
+      if (!gamePath || !(await pathExists(gamePath))) {
+        return { found: false, icons: {} };
+      }
+
+      const tokens = Array.isArray(payload?.names) && payload.names.length > 0
+        ? payload.names.map((n) => String(n).toLowerCase())
+        : ['engine', 'turbo', 'transmission', 'transfercase', 'differential', 'wheel', 'shaft', 'clutch'];
+
+      const icons = {};
+      const candidateZips = [
+        path.join(gamePath, 'gameengine.zip'),
+        path.join(gamePath, 'content', 'ui.zip'),
+        path.join(gamePath, 'ui.zip'),
+        path.join(gamePath, 'art.zip')
+      ];
+
+      for (const zp of candidateZips) {
+        if (!(await isFile(zp))) continue;
+        const idx = await getZipIndexAsync(zp);
+        if (!idx?.entries) continue;
+
+        for (const tok of tokens) {
+          if (icons[tok]) continue;
+          const matches = [];
+          for (const normEntry of idx.entries.keys()) {
+            if (!/\.(svg|png)$/i.test(normEntry)) continue;
+            if (
+              normEntry.includes('/ui/') ||
+              normEntry.includes('/icons/') ||
+              normEntry.includes('/torque') ||
+              normEntry.includes('/editor/')
+            ) {
+              const base = path.posix.basename(normEntry, path.posix.extname(normEntry)).toLowerCase();
+              if (base === tok || base.includes(tok)) {
+                matches.push(normEntry);
+              }
+            }
+          }
+          if (matches.length > 0) {
+            // Prefer SVG over PNG and shorter exact names
+            matches.sort((a, b) => {
+              const aSvg = a.endsWith('.svg') ? 0 : 1;
+              const bSvg = b.endsWith('.svg') ? 0 : 1;
+              if (aSvg !== bSvg) return aSvg - bSvg;
+              return a.length - b.length;
+            });
+            const hit = await readSingleZipEntryBufferAsync(zp, [matches[0]]);
+            if (hit?.buf) {
+              const isSvg = hit.entryName.toLowerCase().endsWith('.svg');
+              const mime = isSvg ? 'image/svg+xml' : 'image/png';
+              icons[tok] = `data:${mime};base64,${hit.buf.toString('base64')}`;
+            }
+          }
+        }
+      }
+
+      return { found: Object.keys(icons).length > 0, gamePath, icons };
+    } catch (err) {
+      return { found: false, icons: {}, error: err.message };
+    }
+  });
 }
 
 module.exports = { registerBeamngHandlers };

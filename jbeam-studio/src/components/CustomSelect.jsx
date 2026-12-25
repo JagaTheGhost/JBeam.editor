@@ -62,6 +62,7 @@ export function CustomSelect({
   const isControlled = value !== undefined;
   const [internalVal, setInternalVal] = useState(String(defaultValue ?? ''));
   const [open, setOpen] = useState(false);
+  const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuPos, setMenuPos] = useState({ left: 0, top: 0, width: 180, flipUp: false });
   const containerRef = useRef(null);
@@ -122,9 +123,26 @@ export function CustomSelect({
     });
   }, [compact]);
 
+  const handleSelect = useCallback(
+    (opt) => {
+      if (!opt || opt.disabled) return;
+      if (!isControlled) setInternalVal(opt.value);
+      setOpen(false);
+      onChange?.(opt.value);
+    },
+    [isControlled, onChange]
+  );
+
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+    }
+  }, [disabled, open]);
+
   useEffect(() => {
     if (!open) {
       setSearchQuery('');
+      setHighlightedIdx(-1);
       return;
     }
     updatePosition();
@@ -137,8 +155,39 @@ export function CustomSelect({
     };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
+        return;
+      }
+      const enabledIndices = filteredItems
+        .map((it, idx) => (!it.disabled ? idx : -1))
+        .filter((idx) => idx !== -1);
+      if (enabledIndices.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const cur = enabledIndices.indexOf(highlightedIdx);
+        const next = enabledIndices[(cur + 1) % enabledIndices.length];
+        setHighlightedIdx(next);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const cur = enabledIndices.indexOf(highlightedIdx);
+        const prev = enabledIndices[(cur - 1 + enabledIndices.length) % enabledIndices.length];
+        setHighlightedIdx(prev);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setHighlightedIdx(enabledIndices[0]);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setHighlightedIdx(enabledIndices[enabledIndices.length - 1]);
+      } else if (e.key === 'Enter' && highlightedIdx >= 0) {
+        const opt = filteredItems[highlightedIdx];
+        if (opt && !opt.disabled) {
+          e.preventDefault();
+          handleSelect(opt);
+          triggerRef.current?.focus();
+        }
       }
     };
     const onReposition = () => updatePosition();
@@ -152,14 +201,7 @@ export function CustomSelect({
       window.removeEventListener('resize', onReposition);
       window.removeEventListener('scroll', onReposition, true);
     };
-  }, [open, updatePosition, showSearch]);
-
-  const handleSelect = (opt) => {
-    if (opt.disabled) return;
-    if (!isControlled) setInternalVal(opt.value);
-    setOpen(false);
-    onChange?.(opt.value);
-  };
+  }, [open, updatePosition, showSearch, filteredItems, highlightedIdx, handleSelect]);
 
   let lastGroup = null;
 
@@ -193,6 +235,7 @@ export function CustomSelect({
       </button>
 
       {open &&
+        !disabled &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
@@ -240,7 +283,8 @@ export function CustomSelect({
                       <div
                         role="option"
                         aria-selected={isSelected}
-                        className={`bng-custom-select-item ${isSelected ? 'active' : ''} ${opt.disabled ? 'is-disabled' : ''}`}
+                        className={`bng-custom-select-item ${isSelected ? 'active' : ''} ${highlightedIdx === idx ? 'is-highlighted' : ''} ${opt.disabled ? 'is-disabled' : ''}`}
+                        onMouseEnter={() => setHighlightedIdx(idx)}
                         onClick={() => handleSelect(opt)}
                       >
                         <div className="bng-custom-select-item-text">

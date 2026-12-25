@@ -1,0 +1,634 @@
+/**
+ * Mechanical & Suspension Workspace Overrides (Phase 4E)
+ * Scoped inside @layer workspaces to align Mechanical UI chrome with
+ * canonical tokens.css variables without altering Three.js or SVG chart semantics.
+ */
+
+@layer workspaces {
+  /* ── Shared Mechanical Drawers & Popovers ─────────────────────────── */
+  .mech-create-part-drawer {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: var(--space-2);
+    width: min(280px, calc(100vw - 24px));
+    z-index: 70;
+    background: var(--color-surface-elevated);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    padding: var(--space-2-5, 10px);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .mech-create-row-gap {
+    gap: var(--space-1-5, 6px);
+  }
+
+  .mech-create-actions {
+    justify-content: flex-end;
+    gap: var(--space-1-5, 6px);
+  }
+
+  .mech-domain-filter-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: var(--space-1);
+    z-index: 60;
+    min-width: 172px;
+    background: var(--color-surface-elevated);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    padding: var(--space-1);
+    box-shadow: var(--shadow-popover);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mech-domain-filter-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: var(--space-1-5, 5px) var(--space-2);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: var(--text-xs);
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--motion-fast) var(--motion-ease);
+  }
+
+  .mech-domain-filter-option:hover {
+    background: var(--color-interaction-hover);
+  }
+
+  .mech-domain-filter-option.active {
+    background: var(--color-accent-subtle);
+    color: var(--color-accent-primary);
+    font-weight: 600;
+  }
+
+  .mech-domain-filter-check {
+    font-size: 10px;
+    color: var(--color-accent-primary);
+  }
+
+  .mech-tree-warn-icon {
+    color: var(--color-state-error);
+    margin-left: var(--space-1);
+    flex-shrink: 0;
+  }
+
+  /* ── Mechanical Tree Search & Filter ──────────────────────────────── */
+  .mechanical-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .mechanical-search-box .ui-input-wrapper {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mech-filter-btn-active {
+    color: var(--color-accent-primary);
+    background: var(--color-accent-subtle);
+  }
+
+  /* ── Mechanical Inspector Wiring & Feedback ───────────────────────── */
+  .mech-inspector-wiring {
+    margin-top: var(--space-2-5, 10px);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5, 6px);
+  }
+
+  .mech-wiring-row {
+    display: flex;
+    gap: var(--space-1-5, 5px);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .mech-wiring-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .mech-save-feedback {
+    font-size: var(--text-xs);
+    color: var(--color-accent-primary);
+  }
+
+  /* ── Center Stage Utilities ───────────────────────────────────────── */
+  .mech-center-telemetry {
+    position: relative;
+  }
+
+  .mech-header-meta-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .mech-flow-issues-spaced {
+    margin-bottom: var(--space-2-5, 10px);
+  }
+
+  .mech-author-drawer-spaced {
+    margin-bottom: var(--space-2-5, 10px);
+  }
+
+  .mech-author-drawer-flush {
+    margin-bottom: 0;
+  }
+
+  .mech-sawtooth-svg-spaced {
+    height: 112px;
+    margin-top: var(--space-2-5, 10px);
+  }
+
+  .mech-anchor-empty-row {
+    padding: var(--space-1-5, 6px) 2px;
+    text-align: left;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2-5, 10px);
+  }
+
+  /* ── Hydro & Kinematics Sliders ───────────────────────────────────── */
+  .hydro-slider-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .hydro-slider-track .ui-slider-wrapper {
+    flex: 1;
+    min-width: 100px;
+  }
+
+  .hydro-slider-track .limit-tag {
+    white-space: nowrap;
+  }
+
+  /* ── Dyno Unit Switch & Legend ────────────────────────────────────── */
+  .dyno-unit-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .dyno-legend-readout {
+    color: var(--color-text-primary);
+  }
+
+  /* ── Suspension Kinematics Panel ──────────────────────────────────── */
+  .susp-kinematics-root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2-5, 10px);
+    padding: var(--space-2) var(--space-2-5, 10px);
+    font-size: var(--text-xs);
+    color: var(--color-text-primary);
+  }
+
+  .susp-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .susp-inputs-group {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .susp-field-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .susp-field-label-text {
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  .susp-stats-pills {
+    display: flex;
+    gap: var(--space-1-5, 6px);
+    flex-wrap: wrap;
+  }
+
+  .susp-axle-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .susp-axle-tabs {
+    display: flex;
+    gap: var(--space-1-5, 6px);
+    flex-wrap: wrap;
+  }
+
+  .susp-axle-meta {
+    color: var(--color-text-secondary);
+    font-size: 10px;
+  }
+
+  .susp-table-wrap {
+    overflow-x: auto;
+  }
+
+  .susp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-xs);
+  }
+
+  .susp-table thead tr {
+    border-bottom: 1px solid var(--color-border-default);
+    color: var(--color-text-secondary);
+    text-align: left;
+  }
+
+  .susp-table th,
+  .susp-table td {
+    padding: var(--space-1) var(--space-1-5, 6px);
+    white-space: nowrap;
+  }
+
+  .susp-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: var(--space-2);
+  }
+
+  .susp-mini-chart-card {
+    background: var(--color-surface-secondary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-1-5, 6px) var(--space-2);
+  }
+
+  .susp-mini-chart-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--color-text-primary);
+    margin-bottom: var(--space-1);
+  }
+
+  .susp-mini-chart-title {
+    font-weight: 600;
+  }
+
+  .susp-mini-chart-legend {
+    display: flex;
+    gap: var(--space-2);
+  }
+}
+
+/* ==========================================================================
+   Mechanical Studio — Unified #141619 / #1b1f25 / #5b9bdf Ground-Up Rework
+   Targets exact .is-mechanical-grid class to eliminate wasted top row,
+   snap collapsed code bar to bottom, and seamlessly merge center tabs.
+   ========================================================================== */
+
+/* Seamless #141619 shell with ZERO empty top row */
+.document-workspace-body.is-mechanical-grid {
+  background: #141619 !important;
+  grid-template-columns: minmax(min(220px, 100%), 1fr) 6px minmax(min(240px, 100%), var(--mech-right-w, 420px)) !important;
+  grid-template-rows: 1fr 1fr !important;
+  gap: 6px 0 !important;
+  padding: 0 6px 6px 6px !important;
+  box-sizing: border-box !important;
+}
+
+.document-workspace-body.is-mechanical-grid.is-mech-code-collapsed {
+  grid-template-rows: 1fr 36px !important;
+}
+
+.document-workspace-body.is-mechanical-grid.is-detached .document-code-pane.mech-pane-split {
+  grid-row: 1 / -1 !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-grid-center {
+  grid-column: 1 / 2 !important;
+  grid-row: 1 / -1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  background: #141619 !important;
+  overflow: hidden !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-grid-resizer {
+  grid-column: 2 / 3 !important;
+  grid-row: 1 / -1 !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-grid-resizer:hover {
+  background: rgba(91, 155, 223, 0.28) !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-grid-companion-header,
+.document-workspace-body.is-mechanical-grid .mech-grid-companion-inspector {
+  display: none !important;
+}
+
+/* Right 3D Viewport (row 1) — seamless edge-to-edge */
+.document-workspace-body.is-mechanical-grid .document-viewport-pane.mech-pane-split {
+  grid-column: 3 / 4 !important;
+  grid-row: 1 / 2 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  background: #141619 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-vp-canvas-host {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-vp-canvas-host canvas {
+  border-radius: 0 !important;
+  clip-path: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-viewport-toolbar,
+.document-workspace-body.is-mechanical-grid .mech-code-toolbar {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  background: #141619 !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.document-workspace-body.is-mechanical-grid .vp-layer-toggle,
+.document-workspace-body.is-mechanical-grid .vp-solo-btn,
+.document-workspace-body.is-mechanical-grid .mech-viewport-toolbar .custom-select-trigger,
+.document-workspace-body.is-mechanical-grid .mech-code-actions button {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 6px !important;
+  height: 26px !important;
+  padding: 0 8px !important;
+  color: #94a3b8 !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  transition: background 120ms ease, color 120ms ease !important;
+}
+
+.document-workspace-body.is-mechanical-grid .vp-layer-toggle:hover,
+.document-workspace-body.is-mechanical-grid .vp-solo-btn:hover,
+.document-workspace-body.is-mechanical-grid .mech-viewport-toolbar .custom-select-trigger:hover,
+.document-workspace-body.is-mechanical-grid .mech-code-actions button:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #f1f5f9 !important;
+}
+
+.document-workspace-body.is-mechanical-grid .vp-layer-toggle.is-on,
+.document-workspace-body.is-mechanical-grid .vp-solo-btn.is-active {
+  background: transparent !important;
+  border: none !important;
+  color: #60a5fa !important;
+}
+
+.document-workspace-body.is-mechanical-grid .blender-orientation-gizmo-wrapper {
+  top: 44px !important;
+  right: 10px !important;
+}
+
+/* Right Bottom Code Pane (row 2) — seamless flush */
+.document-workspace-body.is-mechanical-grid .document-code-pane.mech-pane-split {
+  grid-column: 3 / 4 !important;
+  grid-row: 2 / 3 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  background: #141619 !important;
+}
+
+.document-workspace-body.is-mechanical-grid .document-code-pane.mech-pane-split.is-collapsed {
+  height: 36px !important;
+  min-height: 36px !important;
+  background: #141619 !important;
+}
+
+.document-workspace-body.is-mechanical-grid .document-code-pane.mech-pane-split.is-collapsed .mech-code-toolbar {
+  border-bottom: none !important;
+  background: #141619 !important;
+}
+
+/* Seamless Center Workbench Header & Tabs */
+.document-workspace-body.is-mechanical-grid .ws-subbar.mechanical-ws-subbar {
+  background: #141619 !important;
+  border: none !important;
+  border-bottom: none !important;
+  padding: 4px 10px 0 !important;
+  min-height: 36px !important;
+  align-items: flex-end !important;
+  gap: 8px !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mechanical-ws-mode-tabs {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  gap: 4px !important;
+  display: inline-flex !important;
+  align-items: flex-end !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mechanical-ws-mode-btn {
+  height: 30px !important;
+  padding: 0 12px !important;
+  border-radius: 8px 8px 0 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: #828c9b !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: color 130ms ease, background 140ms ease !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mechanical-ws-mode-btn:hover {
+  color: #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mechanical-ws-mode-btn.active {
+  background: #181a1d !important;
+  color: #eef4fc !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .ws-metric-chip {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-radius: 999px !important;
+  color: #cbd5e1 !important;
+  font-size: 10.5px !important;
+  margin-bottom: 5px !important;
+}
+
+.document-workspace-body.is-mechanical-grid .ws-metric-chip.highlight {
+  background: rgba(91, 155, 223, 0.14) !important;
+  border-color: rgba(91, 155, 223, 0.34) !important;
+  color: #93c5fd !important;
+}
+
+/* Center Workbench Body — Seamless #141619 / #181a1d blended surface */
+.document-workspace-body.is-mechanical-grid .mechanical-ws-center-scroll,
+.document-workspace-body.is-mechanical-grid .mechanical-ws-center-body,
+.document-workspace-body.is-mechanical-grid .mechanical-ws-main {
+  background: #141619 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Seamless divider-separated sections instead of heavy boxed cards */
+.document-workspace-body.is-mechanical-grid .mech-section-card,
+.document-workspace-body.is-mechanical-grid .assembly-info-card,
+.document-workspace-body.is-mechanical-grid .mech-card,
+.document-workspace-body.is-mechanical-grid .susp-section-card,
+.document-workspace-body.is-mechanical-grid .dyno-card,
+.document-workspace-body.is-mechanical-grid .mech-flow-card {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-cta-btn,
+.document-workspace-body.is-mechanical-grid .mech-section-card button.ws-filter-chip,
+.document-workspace-body.is-mechanical-grid .susp-section-card button.ws-filter-chip {
+  height: 24px !important;
+  padding: 0 10px !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 5px !important;
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-cta-btn:hover,
+.document-workspace-body.is-mechanical-grid .mech-cta-btn.active {
+  background: rgba(91, 155, 223, 0.16) !important;
+  border-color: rgba(91, 155, 223, 0.45) !important;
+  color: #ffffff !important;
+}
+
+/* Calm Powertrain Topology Flow columns (remove loud neon top borders) */
+.document-workspace-body.is-mechanical-grid .mech-flow-stage-card {
+  background: rgba(255, 255, 255, 0.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-flow-node,
+.document-workspace-body.is-mechanical-grid .mech-flow-device-card {
+  background: rgba(0, 0, 0, 0.22) !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 8px !important;
+  transition: background 120ms ease, border-color 120ms ease !important;
+}
+
+.document-workspace-body.is-mechanical-grid .mech-flow-node:hover,
+.document-workspace-body.is-mechanical-grid .mech-flow-device-card:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(91, 155, 223, 0.4) !important;
+}
+
+/* Harmonize buttons, inputs, and sliders inside center workbench */
+.document-workspace-body.is-mechanical-grid .ui-btn-primary {
+  background: rgba(91, 155, 223, 0.22) !important;
+  border: 1px solid rgba(91, 155, 223, 0.48) !important;
+  color: #eef5ff !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+
+.document-workspace-body.is-mechanical-grid .ui-btn-primary:hover:not(:disabled) {
+  background: rgba(91, 155, 223, 0.34) !important;
+  border-color: rgba(91, 155, 223, 0.72) !important;
+  color: #ffffff !important;
+}
+
+.document-workspace-body.is-mechanical-grid .ui-btn-secondary {
+  background: rgba(255, 255, 255, 0.045) !important;
+  border: 1px solid rgba(255, 255, 255, 0.085) !important;
+  color: #d6dde7 !important;
+  border-radius: 7px !important;
+}
+
+.document-workspace-body.is-mechanical-grid input[type='range'] {
+  accent-color: #5b9bdf !important;
+}
+
+.document-workspace-body.is-mechanical-grid ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.document-workspace-body.is-mechanical-grid ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.document-workspace-body.is-mechanical-grid ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}
+
+/* Left sidebar tree row polish */
+.mechanical-tree-container .tree-item-row {
+  border-radius: 8px !important;
+  border: 1px solid transparent !important;
+  transition: background 110ms ease, border-color 110ms ease !important;
+}
+
+.mechanical-tree-container .tree-item-row:hover {
+  background: rgba(255, 255, 255, 0.05) !important;
+}
+
+.mechanical-tree-container .tree-item-row.selected {
+  background: rgba(91, 155, 223, 0.16) !important;
+  border-color: rgba(91, 155, 223, 0.36) !important;
+}

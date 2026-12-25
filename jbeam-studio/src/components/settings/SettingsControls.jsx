@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckIcon } from '../Icons.jsx';
+import { RangeSlider } from '../ui/index.js';
 
 export const CATEGORIES = [
   { id: 'viewport', label: '3D Viewport & Shapes' },
@@ -7,7 +8,8 @@ export const CATEGORIES = [
   { id: 'modeling', label: 'Modeling & Physics' },
   { id: 'accessibility', label: 'Accessibility' },
   { id: 'general', label: 'General & BeamNG' },
-  { id: 'sim', label: 'SimConnection' }
+  { id: 'sim', label: 'SimConnection' },
+  { id: 'privacy', label: 'Privacy & Diagnostics' }
 ];
 
 export const CATEGORY_KEYS = {
@@ -72,7 +74,12 @@ export const CATEGORY_KEYS = {
     'alwaysShowFocusRings',
     'largeHitTargets'
   ],
-  sim: ['simHost', 'simPort', 'autoReloadSimOnSave', 'simPollIntervalMs']
+  sim: ['simHost', 'simPort', 'autoReloadSimOnSave', 'simPollIntervalMs'],
+  privacy: [
+    'defaultAttachDiagnostics',
+    'diagnosticLogRetentionFiles',
+    'crashDumpRetentionCount'
+  ]
 };
 
 export function ToggleSwitch({ checked, onChange, ariaLabel }) {
@@ -92,11 +99,12 @@ export function ToggleSwitch({ checked, onChange, ariaLabel }) {
 
 export function SegmentedControl({ options, value, onChange }) {
   return (
-    <div className="settings-segmented">
+    <div className="settings-segmented" role="group">
       {options.map((opt) => (
         <button
           key={String(opt.value)}
           type="button"
+          aria-pressed={value === opt.value}
           onClick={() => onChange(opt.value)}
           className={`settings-seg-btn ${value === opt.value ? 'active' : ''}`}
           title={opt.title}
@@ -133,25 +141,16 @@ export function SliderControl({
   formatValue = null,
   onChange
 }) {
-  const numVal = Number(value);
-  const pct = Math.max(0, Math.min(100, ((numVal - min) / (max - min)) * 100));
-  const formatted = formatValue
-    ? formatValue(numVal)
-    : `${decimals > 0 ? numVal.toFixed(decimals) : String(numVal)}${suffix}`;
-
   return (
-    <div className="settings-slider-wrap">
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={numVal}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="settings-slider"
-        style={{ '--slider-pct': `${pct}%` }}
-      />
-      <span className="settings-slider-badge">{formatted}</span>
-    </div>
+    <RangeSlider
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      suffix={suffix}
+      decimals={decimals}
+      formatValue={formatValue}
+      onChange={onChange}
+    />
   );
 }

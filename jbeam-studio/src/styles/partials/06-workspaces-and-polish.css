@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    Mechanical Workspace Styles
    ========================================================================== */
 
@@ -82,11 +82,11 @@
 
 .layout-badge {
   font-size: 12px;
-  color: var(--text-primary);
+  color: var(--color-text-primary);
 }
 
 .layout-badge strong {
-  color: var(--accent-primary);
+  color: var(--color-accent-primary);
 }
 
 .count-badge {
@@ -944,7 +944,7 @@
 
 .balance-card-sub {
   font-size: 10px;
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
 }
 
 /* ==========================================================================
@@ -1196,7 +1196,7 @@
 .clash-popover-more {
   text-align: center;
   font-size: 10px;
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
   padding: 3px 0;
 }
 
@@ -1524,38 +1524,42 @@
 .tab-view-mode-switcher {
   display: inline-flex;
   align-items: center;
-  background: transparent;
-  border: none;
-  border-left: 1px solid var(--border-subtle);
-  padding: 0 0 0 4px;
+  background: var(--color-surface-input);
+  border: 1px solid var(--color-border-interactive);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  height: 26px;
   gap: 2px;
-  margin-left: 2px;
+  margin-left: 6px;
 }
 
 .tab-view-mode-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
+  height: 100%;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-secondary);
-  background: transparent;
+  background: var(--color-surface-secondary);
   transition:
     background-color 0.1s ease,
+    border-color 0.1s ease,
     color 0.1s ease;
 }
 
 .tab-view-mode-btn:hover:not(:disabled) {
   color: var(--text-primary);
-  background: var(--bg-hover);
+  background: var(--color-surface-elevated);
 }
 
 .tab-view-mode-btn.active {
-  color: var(--accent-primary);
-  background: var(--bg-active);
+  color: #ffffff;
+  background: rgba(91, 155, 223, 0.22);
+  border-color: var(--accent-border);
 }
 
 .tab-view-mode-btn:disabled {
@@ -1587,7 +1591,6 @@ input[type='range'].cad-range {
   background: var(--bg-main);
   border: 1px solid var(--border-subtle);
   border-radius: 2px;
-  outline: none;
   cursor: pointer;
 }
 
@@ -1745,32 +1748,38 @@ input[type='range'].cad-range {
   margin: 0;
 }
 
-/* Blend Physics, View, DAE triggers seamlessly into the viewport header */
+/* Header dropdown triggers use crisp uniform CAD pill button styling */
 .blender-viewport-header .header-right .overlays-dropdown-trigger,
-.blender-viewport-header .header-right .dae-dropdown-trigger {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-secondary);
+.blender-viewport-header .header-right .dae-dropdown-trigger,
+.blender-viewport-header .unified-hud-launcher-btn {
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-interactive);
+  border-radius: var(--radius-sm);
+  height: 26px;
+  padding: 0 8px;
+  color: var(--text-primary);
 }
 
 .blender-viewport-header .header-right .dae-dropdown-trigger.has-mesh:not(.active) {
-  background: transparent;
-  border-color: transparent;
+  background: var(--color-surface-secondary);
+  border-color: var(--color-border-interactive);
   color: var(--text-primary);
 }
 
 .blender-viewport-header .header-right .overlays-dropdown-trigger:hover,
-.blender-viewport-header .header-right .dae-dropdown-trigger:hover {
-  background: var(--bg-hover);
-  border-color: transparent;
-  color: var(--text-primary);
+.blender-viewport-header .header-right .dae-dropdown-trigger:hover,
+.blender-viewport-header .unified-hud-launcher-btn:hover {
+  background: var(--bg-elevated);
+  border-color: var(--color-border-strong);
+  color: #ffffff;
 }
 
 .blender-viewport-header .header-right .overlays-dropdown-trigger.active,
-.blender-viewport-header .header-right .dae-dropdown-trigger.active {
-  background: var(--bg-active);
-  border-color: var(--accent-border);
-  color: var(--accent-primary);
+.blender-viewport-header .header-right .dae-dropdown-trigger.active,
+.blender-viewport-header .unified-hud-launcher-btn.open {
+  background: rgba(91, 155, 223, 0.22);
+  border-color: var(--accent-primary);
+  color: #ffffff;
 }
 
 .dae-slider-header .dae-pill-action {
@@ -1787,69 +1796,82 @@ input[type='range'].cad-range {
 
 /* Collapsed View Modes HUD Bar Theme Alignment */
 .heatmap-legend-hud.collapsed {
-  background: rgba(23, 27, 34, 0.94);
+  background: rgba(24, 26, 29, 0.94);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-popover);
 }
 
 .hud-collapsed-mini-tab {
-  background: transparent;
-  border: 1px solid transparent;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-default);
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
+  padding: 3px 7px;
 }
 
 .hud-collapsed-mini-tab:hover {
-  background: var(--bg-hover);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-interactive);
   color: var(--text-primary);
 }
 
 .hud-collapsed-mini-tab.active {
-  background: var(--bg-active);
-  border-color: var(--accent-border);
-  color: var(--accent-primary);
+  background: rgba(91, 155, 223, 0.22);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.hud-collapsed-action-btn {
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-default);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 3px 7px;
+}
+
+.hud-collapsed-action-btn:hover {
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-interactive);
+  color: var(--text-primary);
 }
 
 .hud-collapsed-action-btn.hide-all {
-  background: transparent;
-  border: 1px solid var(--border-subtle);
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-default);
   color: var(--text-secondary);
 }
 
 .hud-collapsed-action-btn.hide-all:hover {
-  background: var(--bg-hover);
-  border-color: var(--border-default);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-interactive);
   color: var(--text-primary);
 }
 
-/* ==========================================================================
-   Seamless Header Blending (View Mode, DAE) & Unified Ghost Opacity Control
-   ========================================================================== */
+/* Header View Mode & DAE Pill Controls */
 .blender-viewport-header .view-mode-trigger-btn,
 .blender-viewport-header .dae-pill-group {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-interactive);
+  border-radius: var(--radius-sm);
+  height: 26px;
 }
 
 .blender-viewport-header .view-mode-trigger-btn {
-  color: var(--text-secondary);
-  padding: 0 var(--space-2);
-  height: var(--control-height);
-  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 0 8px;
 }
 
 .blender-viewport-header .view-mode-trigger-btn:hover {
-  background: var(--bg-hover);
-  border-color: transparent;
-  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border-color: var(--color-border-strong);
+  color: #ffffff;
 }
 
 .blender-viewport-header .view-mode-trigger-btn.active {
-  background: var(--bg-active);
-  border-color: var(--accent-border);
-  color: var(--accent-primary);
+  background: rgba(91, 155, 223, 0.22);
+  border-color: var(--accent-primary);
+  color: #ffffff;
 }
 
 .blender-viewport-header .view-mode-active-pill {
@@ -2030,23 +2052,40 @@ input[type='range'].cad-range {
 }
 
 .explorer-actions .action-btn {
-  background: transparent !important;
-  border: none !important;
-  color: var(--text-secondary) !important;
+  background: transparent;
+  border: none;
+  color: #e2e2e2;
+  cursor: pointer;
   width: 24px;
   height: 24px;
+  padding: 0;
   border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.explorer-actions .action-btn svg {
+  stroke: currentColor;
+  color: inherit;
+  opacity: 0.9;
 }
 
 .explorer-actions .action-btn:hover {
-  background: var(--bg-hover) !important;
-  border: none !important;
-  color: var(--text-primary) !important;
+  background: var(--bg-hover);
+  border: none;
+  color: #ffffff;
+}
+
+.explorer-actions .action-btn:hover svg {
+  opacity: 1;
+  stroke: #ffffff;
 }
 
 .explorer-actions .action-btn.close-folder-btn:hover {
-  background: rgba(224, 108, 117, 0.16) !important;
-  color: var(--status-danger) !important;
+  background: rgba(224, 108, 117, 0.16);
+  color: var(--status-danger);
 }
 
 .explorer-folder-row.selected-target {
@@ -2060,7 +2099,7 @@ input[type='range'].cad-range {
 }
 
 .explorer-file-row.active .item-name {
-  color: #ffffff !important;
+  color: #ffffff;
   font-weight: 600;
 }
 
@@ -2068,9 +2107,9 @@ input[type='range'].cad-range {
    Explorer Search Input Fix, Inline Rename & Context Menu States
    ========================================================================== */
 .explorer-search-input {
-  background: transparent !important;
-  border: none !important;
-  padding: 4px 20px 4px 6px !important;
+  background: transparent;
+  border: none;
+  padding: 4px 20px 4px 6px;
   height: 24px;
   font-size: var(--text-sm);
   color: var(--text-primary);
@@ -2128,11 +2167,11 @@ input[type='range'].cad-range {
   justify-content: center;
   height: 22px;
   padding: 0 9px;
-  background: transparent;
-  border: 1px solid transparent;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-default);
   border-radius: var(--radius-sm, 4px);
   color: var(--text-secondary, #94a3b8);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
@@ -2144,13 +2183,14 @@ input[type='range'].cad-range {
 }
 
 .titlebar-workspace-tab:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-interactive);
   color: var(--text-primary, #e2e8f0);
 }
 
 .titlebar-workspace-tab.active {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(91, 155, 223, 0.2);
+  border-color: var(--color-accent-primary);
   color: #ffffff;
   font-weight: 600;
 }
@@ -2159,10 +2199,10 @@ input[type='range'].cad-range {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
+  width: 22px;
   height: 22px;
-  background: transparent;
-  border: 1px solid transparent;
+  background: var(--color-surface-secondary);
+  border: 1px solid var(--color-border-default);
   border-radius: var(--radius-sm, 4px);
   color: var(--text-secondary, #94a3b8);
   font-size: 13px;
@@ -2234,7 +2274,7 @@ input[type='range'].cad-range {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
 }
 
 .workspace-planned-item {
@@ -2370,14 +2410,14 @@ input[type='range'].cad-range {
 }
 
 .assembly-pc-tab {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  flex-wrap: nowrap !important;
-  flex-shrink: 0 !important;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: 6px;
   height: 100%;
-  padding: 0 11px !important;
+  padding: 0 11px;
   border-radius: 0;
   background: transparent;
   border-top: 2px solid transparent;
@@ -2393,9 +2433,9 @@ input[type='range'].cad-range {
 }
 
 .assembly-pc-tab.active {
-  background: #1c222d !important;
-  border-top: 2px solid #38bdf8 !important;
-  color: #ffffff !important;
+  background: #1c222d;
+  border-top: 2px solid #38bdf8;
+  color: #ffffff;
   font-weight: 600;
 }
 
@@ -2441,7 +2481,10 @@ input[type='range'].cad-range {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .ws-action-btn {
@@ -2680,6 +2723,7 @@ input[type='range'].cad-range {
 
 .assembly-paint-row-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 8px;
@@ -2885,7 +2929,7 @@ input[type='range'].cad-range {
   display: inline-block;
   margin-left: 4px;
   font-size: 10px;
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
   font-family: var(--font-mono, monospace);
 }
 
@@ -2979,7 +3023,7 @@ input[type='range'].cad-range {
 }
 
 .diff-arrow {
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
   font-size: 10px;
 }
 
@@ -3210,8 +3254,8 @@ input[type='range'].cad-range {
 
 /* Unified Mechanical Workspace Grid (Center Workbench + Right Companion Dock) */
 .document-workspace-body.is-mechanical-grid {
-  display: grid !important;
-  grid-template-columns: minmax(280px, 1fr) 4px minmax(260px, var(--mech-right-w, 420px));
+  display: grid;
+  grid-template-columns: minmax(min(220px, 100%), 1fr) 4px minmax(min(220px, 100%), var(--mech-right-w, 420px));
   grid-template-rows: 34px 1fr 1fr;
   width: 100%;
   height: 100%;
@@ -3317,6 +3361,11 @@ input[type='range'].cad-range {
 .document-code-pane.mech-pane-split {
   grid-row: 3 / 4;
   border-top: 1px solid var(--border-subtle, #252b37);
+}
+
+.document-workspace-body.is-mechanical-grid.is-detached .document-code-pane.mech-pane-split {
+  grid-row: 2 / 4;
+  border-top: none;
 }
 
 /* Sleek Horizontal Powertrain Pipeline */
@@ -3540,6 +3589,7 @@ input[type='range'].cad-range {
 }
 
 .dyno-gears-scroll {
+  overflow-x: auto;
   overflow-y: auto;
   max-height: 175px;
 }
@@ -3552,7 +3602,7 @@ input[type='range'].cad-range {
 
 .dyno-table th {
   border-bottom: 1px solid var(--border-subtle, #2a3140);
-  color: #64748b;
+  color: var(--color-text-muted, #8a97a8);
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
@@ -3658,9 +3708,10 @@ input[type='range'].cad-range {
 
 .mech-prop-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   padding: 2px 0;
 }
 
@@ -4065,6 +4116,7 @@ input[type='range'].cad-range {
 
 .mech-center-mode-tabs {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   padding: 2px;
   gap: 2px;
@@ -4367,7 +4419,6 @@ input[type='range'].cad-range {
 .custom-select-trigger.is-open,
 .custom-select-trigger:focus-visible {
   border-color: var(--accent-primary);
-  outline: none;
 }
 
 .custom-select-trigger.is-disabled,
@@ -4500,7 +4551,7 @@ input[type='range'].cad-range {
 
 .view-mini-pill {
   flex: 1 1 auto;
-  padding: 3px 7px;
+  padding: 4px 8px;
   border-radius: 4px;
   border: 1px solid var(--border-default);
   background: var(--bg-input);
@@ -4512,14 +4563,15 @@ input[type='range'].cad-range {
 }
 
 .view-mini-pill:hover {
-  border-color: var(--accent-border);
+  border-color: var(--color-border-interactive);
+  background: var(--bg-elevated);
   color: var(--text-primary);
 }
 
 .view-mini-pill.active {
-  background: var(--accent-subtle);
-  border-color: var(--accent-border);
-  color: var(--accent-primary);
+  background: rgba(91, 155, 223, 0.2);
+  border-color: var(--accent-primary);
+  color: #ffffff;
 }
 
 .view-slider-stack {
@@ -4556,14 +4608,32 @@ input[type='range'].cad-range {
 
 /* Accessibility Preferences */
 .a11y-high-contrast {
-  --border-subtle: rgba(226, 232, 240, 0.35);
-  --text-secondary: #cbd5e1;
+  --color-border-subtle: rgba(226, 232, 240, 0.36);
+  --color-border-default: rgba(226, 232, 240, 0.48);
+  --color-border-interactive: rgba(226, 232, 240, 0.65);
+  --color-border-strong: rgba(241, 245, 249, 0.8);
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: #b8c4d4;
+  --border-subtle: var(--color-border-subtle);
+  --text-secondary: var(--color-text-secondary);
 }
 
 .a11y-high-contrast button,
 .a11y-high-contrast input,
 .a11y-high-contrast select {
-  border-color: rgba(226, 232, 240, 0.32);
+  border-color: var(--color-border-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .a11y-reduced-motion *,
@@ -4576,15 +4646,281 @@ input[type='range'].cad-range {
 }
 
 .a11y-focus-rings *:focus {
-  outline: 2px solid #38bdf8 !important;
-  outline-offset: 2px !important;
+  outline: var(--a11y-focus-width, 2px) solid var(--color-focus-ring, #5b9bdf) !important;
+  outline-offset: var(--a11y-focus-offset, 1px) !important;
 }
 
 .a11y-large-targets button,
 .a11y-large-targets .tree-item-row,
 .a11y-large-targets .ws-filter-chip,
-.a11y-large-targets .action-pill-btn {
-  min-height: 28px;
+.a11y-large-targets .action-pill-btn,
+.a11y-large-targets .ui-check-label,
+.a11y-large-targets .explorer-row,
+.a11y-large-targets .tree-item,
+.a11y-large-targets .tab-item,
+.a11y-large-targets .pl-part-row {
+  min-height: var(--a11y-target-large, 28px);
   padding-top: 5px;
   padding-bottom: 5px;
+}
+
+.a11y-large-targets .ui-input,
+.a11y-large-targets .ui-input--sm {
+  min-height: var(--a11y-target-large, 28px);
+  height: auto;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/* ==========================================================================
+   MECHANICAL WORKSPACE VISUAL REWORK
+   ========================================================================== */
+.mechanical-ws-subbar {
+  background: linear-gradient(180deg, rgba(24, 29, 40, 0.96) 0%, rgba(18, 22, 31, 0.98) 100%);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 6px 12px;
+  gap: 12px;
+}
+
+.mechanical-ws-mode-tabs {
+  background: rgba(10, 13, 20, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mechanical-ws-mode-btn {
+  border-radius: 5px;
+  padding: 5px 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.mechanical-ws-mode-btn.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(59, 130, 246, 0.16));
+  color: #f8fafc;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.42);
+}
+
+.mechanical-ws-telemetry {
+  gap: 6px;
+}
+
+.mechanical-ws-telemetry .ws-metric-chip {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mechanical-ws-telemetry .ws-metric-chip.highlight {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #e0f2fe;
+}
+
+.mechanical-ws-card {
+  background: linear-gradient(180deg, rgba(22, 27, 37, 0.92) 0%, rgba(16, 20, 29, 0.96) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 9px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  padding: 12px 14px;
+}
+
+.mechanical-ws-card-header {
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.mechanical-ws-card-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  color: #f1f5f9;
+}
+
+/* Category-coded Powertrain Flow Pipeline */
+.mech-flow-pipeline {
+  gap: 6px;
+  padding: 4px 0 6px 0;
+}
+
+.mech-flow-stage-card {
+  flex: 1 0 142px;
+  background: rgba(11, 15, 23, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-top: 2px solid rgba(148, 163, 184, 0.35);
+  border-radius: 7px;
+  padding: 8px 9px;
+  gap: 7px;
+}
+
+.mech-flow-stage-card.cat-engine {
+  border-top-color: #f97316;
+}
+.mech-flow-stage-card.cat-coupling {
+  border-top-color: #a855f7;
+}
+.mech-flow-stage-card.cat-gearbox {
+  border-top-color: #38bdf8;
+}
+.mech-flow-stage-card.cat-transfercase {
+  border-top-color: #14b8a6;
+}
+.mech-flow-stage-card.cat-differential {
+  border-top-color: #10b981;
+}
+.mech-flow-stage-card.cat-shaft {
+  border-top-color: #64748b;
+}
+.mech-flow-stage-card.cat-accessory {
+  border-top-color: #f43f5e;
+}
+
+.flow-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.flow-stage-count {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-device-chip {
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 6px;
+  padding: 6px 8px;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.12s ease;
+}
+
+.flow-device-chip:hover {
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.4);
+  transform: translateY(-1px);
+}
+
+.flow-device-chip.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(59, 130, 246, 0.14));
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+}
+
+.flow-dev-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.flow-dev-port {
+  font-size: 9px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.mech-flow-connector {
+  width: 18px;
+  color: rgba(56, 189, 248, 0.65);
+}
+
+/* KPI Strip */
+.mech-kpi-card {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(11, 15, 23, 0.85) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 7px;
+  padding: 10px 12px;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mech-kpi-val {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+/* Dyno & Balance Cards */
+.dyno-subcard {
+  background: rgba(10, 14, 22, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.balance-card {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.72) 0%, rgba(11, 15, 23, 0.85) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.mech-split-bar {
+  display: flex;
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.14);
+  margin: 6px 0 4px 0;
+  gap: 2px;
+}
+
+.mech-split-front {
+  background: linear-gradient(90deg, #38bdf8, #0284c7);
+  border-radius: 999px 0 0 999px;
+}
+
+.mech-split-rear {
+  background: linear-gradient(90deg, #f97316, #ea580c);
+  border-radius: 0 999px 999px 0;
+}
+
+.mech-split-front.brake {
+  background: linear-gradient(90deg, #f43f5e, #e11d48);
+}
+
+.mech-split-rear.brake {
+  background: linear-gradient(90deg, #64748b, #475569);
+}
+
+/* Section Boxes */
+.mech-section-box {
+  background: linear-gradient(180deg, rgba(20, 25, 35, 0.9) 0%, rgba(14, 18, 26, 0.95) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 11px 13px;
+}
+
+.mech-prop-row {
+  padding: 3px 5px;
+  border-radius: 4px;
+  transition: background 0.12s ease;
+}
+
+.mech-prop-row:hover {
+  background: rgba(148, 163, 184, 0.06);
 }

@@ -1,0 +1,27 @@
+/**
+ * NewVehicleModal Styles (Phase 5C.1 Stage B)
+ * Scoped inside @layer workspaces beneath .new-vehicle-modal using canonical tokens.css.
+ */
+
+@layer workspaces {
+  .new-vehicle-modal {
+    max-width: min(660px, 94vw);
+  }
+
+  .new-vehicle-modal .ui-modal-body {
+    padding: 12px var(--space-4, 16px);
+    max-height: 82vh;
+    overflow-y: auto;
+  }
+
+  .new-vehicle-modal .wizard-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2-5, 10px);
+  }
+
+  .new-vehicle-modal .folder-picker-row > div:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}

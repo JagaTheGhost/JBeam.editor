@@ -5,23 +5,23 @@
 export const JBEAM_LANGUAGE_ID = 'jbeam';
 
 export const BEAM_TYPE_COLORS = {
-  '|NORMAL': 0x22c55e, // Vivid Spring Green (structural skeleton / normal beams)
-  '|SUPPORT': 0xfbbf24, // Radiant Sun Gold (anti-inversion support lattice)
-  '|HYDRO': 0x00e5ff, // Electric Sky Cyan (steering & suspension actuators)
-  '|BOUNDED': 0xd946ef, // Electric Magenta / Fuchsia (bumpstops & travel limiters)
-  '|ANISOTROPIC': 0xff6b00, // Vibrant Flame Orange (directional stiffness & tire compliance)
-  '|PRESSURED': 0x818cf8, // Radiant Indigo (pneumatic cells & airbags)
-  '|LBEAM': 0x94a3b8, // Slate Gray (limit beams)
-  '|TIRESIDE': 0x84cc16, // Lime (tire carcass sidewalls)
-  '|BROKEN': 0xef4444, // Deep Red
-  '|VIRTUAL': 0xc084fc, // Bright Orchid Purple (cross-part chassis linkages)
-  DEFAULT: 0x22c55e
+  '|NORMAL': 0x34d399, // Emerald Mint (structural skeleton / normal beams)
+  '|SUPPORT': 0xfbbf24, // Warm Amber Gold (anti-inversion support lattice)
+  '|HYDRO': 0x38bdf8, // Sky Blue (steering & suspension actuators)
+  '|BOUNDED': 0xc084fc, // Soft Violet (bumpstops & travel limiters)
+  '|ANISOTROPIC': 0xf97316, // Tangerine Orange (directional stiffness)
+  '|PRESSURED': 0x818cf8, // Periwinkle Indigo (pneumatic cells & airbags)
+  '|LBEAM': 0x94a3b8, // Cool Slate (limit beams)
+  '|TIRESIDE': 0xa3e635, // Chartreuse Lime (tire carcass sidewalls)
+  '|BROKEN': 0xf43f5e, // Rose Red (broken beams)
+  '|VIRTUAL': 0xe879f9, // Orchid Pink (cross-part linkages)
+  DEFAULT: 0x34d399
 };
 
-export const SELECTION_COLOR = 0xffeb3b; // Bright yellow
-export const HOVER_COLOR = 0x00e5ff; // Cyan
-export const NODE_DEFAULT_COLOR = 0xf8fafc; // Clean Diamond White / Platinum
-export const NODE_FIXED_COLOR = 0xff5252; // Red
+export const SELECTION_COLOR = 0xfef08a; // Crisp Soft Yellow
+export const HOVER_COLOR = 0x22d3ee; // Bright Cyan
+export const NODE_DEFAULT_COLOR = 0xf1f5f9; // Crisp Ice White
+export const NODE_FIXED_COLOR = 0xef4444; // Alert Crimson
 
 export const BEAM_PRESETS = {
   standard: {

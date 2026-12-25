@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CubeIcon,
   AssemblyIcon,
@@ -28,6 +29,8 @@ import {
 } from '../../../components/Icons.jsx';
 import { VIEWPORT_BG_PRESETS } from '../viewportConstants.js';
 import { BEAM_PRESETS } from '../../../domain/jbeam/constants.js';
+import { Checkbox, RangeSlider } from '../../../components/ui/index.js';
+import './viewportHeaderOverrides.css';
 
 export function ViewportHeaderBar({
   isAssemblyWorkspace = false,
@@ -174,300 +177,115 @@ export function ViewportHeaderBar({
   setShowOverflowMenu,
   onDetachViewport
 }) {
-  return (
-    <div
-      className={`blender-viewport-header ${isCompactHeader ? 'is-compact' : ''} ${isNarrowHeader ? 'is-narrow' : ''}`}
-    >
-      {/* Header Left: Tool Settings & Controls */}
-      <div className="header-left">
-        {/* 3D View Mode Dropdown Button (static badge when locked to 3D Meshes or Assembly) */}
-        {onChangeViewportSource &&
-          (() => {
-            const isViewModeLocked = Boolean(isMeshesTabActive || viewportSource === 'assembly');
-            return (
-              <div
-                className="viewport-dropdown-container view-mode-dropdown-container"
-                ref={viewModeMenuRef}
-              >
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    if (isViewModeLocked) return;
-                    e.stopPropagation();
-                    toggleHeaderMenu('viewMode');
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  className={`header-pill-btn view-mode-trigger-btn ${!isViewModeLocked && showViewModeDropdown ? 'active' : ''} ${isViewModeLocked ? 'is-static' : ''}`}
-                  title={
-                    isMeshesTabActive
-                      ? '3D Meshes Preview Mode'
-                      : viewportSource === 'assembly'
-                        ? 'Vehicle Assembly 3D Mode'
-                        : 'Switch 3D Viewport Mode: Single Part or Multi-Part Linkage'
-                  }
-                >
-                  {isMeshesTabActive ? (
-                    <CubeIcon size={13} />
-                  ) : viewportSource === 'assembly' ? (
-                    <AssemblyIcon size={13} />
-                  ) : viewportSource === 'openTabs' ? (
-                    <LinkIcon size={13} />
-                  ) : isMechanicalTabActive ? (
-                    <MechanicalIcon size={13} />
-                  ) : (
-                    <FileIcon size={13} />
-                  )}
-                  <span className="view-mode-active-pill">
-                    {isMeshesTabActive
-                      ? '3D Meshes'
-                      : viewportSource === 'assembly'
-                        ? 'Assembly'
-                        : viewportSource === 'openTabs'
-                          ? 'Multi-Part'
-                          : isMechanicalTabActive
-                            ? 'Mechanical'
-                            : 'Part'}
-                  </span>
-                  {!isViewModeLocked && (
-                    <ChevronDownIcon
-                      size={10}
-                      className={`dropdown-chevron ${showViewModeDropdown ? 'rotate-180' : ''}`}
-                    />
-                  )}
-                </button>
+  const [portalTargets, setPortalTargets] = useState({ left: null, right: null });
 
-                {!isViewModeLocked && showViewModeDropdown && (
-                  <div
-                    className="viewport-dropdown-menu view-mode-menu"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="dropdown-section-title">Viewport View Mode</div>
+  useEffect(() => {
+    const syncTargets = () => {
+      const left = document.getElementById('viewport-top-left-slot');
+      const right = document.getElementById('viewport-top-right-slot');
+      setPortalTargets((prev) => {
+        if (prev.left === left && prev.right === right) return prev;
+        return { left, right };
+      });
+    };
+    syncTargets();
+    const id = requestAnimationFrame(syncTargets);
+    const observer = new MutationObserver(syncTargets);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(id);
+      observer.disconnect();
+    };
+  }, []);
 
-                    <div
-                      className={`dropdown-menu-action-item view-mode-option ${viewportSource === 'activeDocument' || !viewportSource || viewportSource === 'default' ? 'active' : ''}`}
-                      onClick={() => {
-                        onChangeViewportSource('activeDocument');
-                        setShowViewModeDropdown(false);
-                      }}
-                    >
-                      <div className="view-mode-option-icon">
-                        <FileIcon size={14} />
-                      </div>
-                      <div className="view-mode-option-text">
-                        <div className="view-mode-option-title">Part (Single Component)</div>
-                        <div className="view-mode-option-desc">
-                          Focused editing of active JBeam document
-                        </div>
-                      </div>
-                      {(viewportSource === 'activeDocument' ||
-                        !viewportSource ||
-                        viewportSource === 'default') && (
-                        <span className="view-mode-option-check">
-                          <CheckIcon size={12} />
-                        </span>
-                      )}
-                    </div>
+  const liveLeft = portalTargets.left?.isConnected
+    ? portalTargets.left
+    : typeof document !== 'undefined'
+      ? document.getElementById('viewport-top-left-slot')
+      : null;
+  const liveRight = portalTargets.right?.isConnected
+    ? portalTargets.right
+    : typeof document !== 'undefined'
+      ? document.getElementById('viewport-top-right-slot')
+      : null;
 
-                    <div
-                      className={`dropdown-menu-action-item view-mode-option ${viewportSource === 'openTabs' ? 'active' : ''}`}
-                      onClick={() => {
-                        onChangeViewportSource('openTabs');
-                        setShowViewModeDropdown(false);
-                      }}
-                    >
-                      <div className="view-mode-option-icon">
-                        <LinkIcon size={14} />
-                      </div>
-                      <div className="view-mode-option-text">
-                        <div className="view-mode-option-title">Multi-Part Linkage</div>
-                        <div className="view-mode-option-desc">
-                          Multi-tab CAD wireframe, mount nodes & links
-                        </div>
-                      </div>
-                      {viewportSource === 'openTabs' && (
-                        <span className="view-mode-option-check">
-                          <CheckIcon size={12} />
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-        {/* Undo & Redo Controls */}
-        {(onUndo || onRedo) && (
-          <div className="header-pill-group undo-redo-group">
-            <button
-              type="button"
-              onClick={onUndo}
-              className="header-icon-action-btn"
-              title="Undo last change in 3D or Code Editor (Ctrl+Z)"
-            >
-              <UndoIcon size={13} />
-            </button>
-            <button
-              type="button"
-              onClick={onRedo}
-              className="header-icon-action-btn"
-              title="Redo change in 3D or Code Editor (Ctrl+Y)"
-            >
-              <RedoIcon size={13} />
-            </button>
+  const partToggleButton =
+    onChangeViewportSource &&
+    (() => {
+      const isViewModeLocked = Boolean(isMeshesTabActive || viewportSource === 'assembly');
+      if (isViewModeLocked) {
+        if (viewportSource === 'assembly' && !isMeshesTabActive) {
+          return null;
+        }
+        return (
+          <div className="vm-scope-static" title="3D Meshes Preview Mode">
+            <CubeIcon size={12} />
+            <span>Meshes</span>
           </div>
-        )}
+        );
+      }
 
-        {!isAssemblyWorkspace && (
-          <>
-            <div className="header-divider" />
-
-            {/* Combined Snap Mode & Value Pill Group */}
-            <div className="header-pill-group snap-pill-group">
-              <button
-                type="button"
-                onClick={handleToggleSnapMode}
-                className="header-pill-btn snap-mode-btn"
-                title={`Snap Mode: ${snapMode === 'grid' ? 'Grid Snap' : 'DAE Mesh Snap'}. Click to switch to ${snapMode === 'grid' ? 'DAE Snap' : 'Grid Snap'}.`}
-              >
-                <SnapIcon
-                  size={12}
-                  active={
-                    (snapMode === 'grid' && internalGridSnap > 0) ||
-                    (snapMode === 'dae' && snapToMeshVertex)
-                  }
-                />
-                <span className="snap-mode-label">{snapMode === 'grid' ? 'Grid' : 'DAE'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={snapMode === 'grid' ? cycleGridSnap : handleToggleDaeSnapValue}
-                className={`header-pill-btn snap-value-pill ${
-                  (snapMode === 'grid' && internalGridSnap > 0) ||
-                  (snapMode === 'dae' && snapToMeshVertex)
-                    ? 'active'
-                    : ''
-                }`}
-                title={
-                  snapMode === 'grid'
-                    ? 'Grid Snap: Free, 0.05m, 0.1m, 0.25m, 0.5m. Click to cycle. [G]'
-                    : `DAE Mesh Snapping: ${snapToMeshVertex ? 'ON' : 'OFF'}. Click to toggle.`
-                }
-              >
-                <span>
-                  {snapMode === 'grid'
-                    ? internalGridSnap > 0
-                      ? `${internalGridSnap}m`
-                      : 'Free'
-                    : snapToMeshVertex
-                      ? 'ON'
-                      : 'OFF'}
-                </span>
-              </button>
-            </div>
-
-            {/* Bilateral Symmetry (X-Mirror) */}
-            <div className="header-pill-group symmetry-pill-group">
-              <button
-                type="button"
-                onClick={() => onToggleSymmetry && onToggleSymmetry()}
-                className={`header-pill-btn ${symmetryEnabled ? 'active' : ''}`}
-                title={`Bilateral Left/Right Symmetry Mirroring (X-Axis): ${symmetryEnabled ? 'ON' : 'OFF'}`}
-              >
-                <SymmetryIcon size={13} active={Boolean(symmetryEnabled)} />
-                {!isCompactHeader && <span className="symmetry-label">X-Mirror</span>}
-              </button>
-            </div>
-          </>
-        )}
-
-        {/* Beam Physics Preset Dropdown (when adding beams) */}
-        {currentTool === 'addBeam' && <div className="header-divider" />}
-
-        {/* Mirror Plane Detection Feedback Toast */}
-        {mirrorPlaneFeedback && (
-          <div className="header-pill-group">
-            <span className="header-pill-btn active" style={{ color: '#38bdf8' }}>
-              {mirrorPlaneFeedback}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Header Center: Single Unified View Modes Button */}
-      <div className="header-center">
-        <button
-          type="button"
-          className={`header-pill-btn unified-hud-launcher-btn ${isHudOpen ? 'open' : ''} ${!isNormalClean ? 'has-active-modes' : ''}`}
-          onClick={() => {
-            if (!isHudOpen) {
-              setIsHudOpen(true);
-              setIsColorHudCollapsed(false);
-            } else if (isColorHudCollapsed) {
-              setIsColorHudCollapsed(false);
-            } else {
-              setIsHudOpen(false);
-            }
-          }}
-          title="Toggle View Modes Panel (Parts & Flexbodies, Type Filters, Crash Zones, Heatmaps)"
+      const isMulti = viewportSource === 'openTabs';
+      return (
+        <div
+          className={`vm-scope-switch ${isMulti ? 'is-multi' : 'is-part'}`}
+          role="group"
+          aria-label="Viewport Scope"
+          onPointerDown={(e) => e.stopPropagation()}
         >
-          <SlidersIcon size={13} />
-          <span>View Modes</span>
-          {(() => {
-            const activeBadges = [];
-            if (hasActiveIsolation) activeBadges.push('Isolated');
-            if (hasActiveTypeFilter || colorMode === 'type') activeBadges.push('Type');
-            if (activeCrashGroup || colorMode === 'crashZones') activeBadges.push('Crash');
-            if (activeHeatmap)
-              activeBadges.push(activeHeatmap[0].toUpperCase() + activeHeatmap.slice(1));
-            if (activeBadges.length > 0) {
-              return (
-                <span className="hud-launcher-active-summary">{activeBadges.join(' + ')}</span>
-              );
-            }
-            return (
-              <span className="segmented-mode-badge">
-                {partsAndFlexbodiesData.parts.length || 0}
-              </span>
-            );
-          })()}
-        </button>
-      </div>
+          <span className="vm-scope-thumb" aria-hidden="true" />
+          <button
+            type="button"
+            className={`vm-scope-option ${!isMulti ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChangeViewportSource('activeDocument');
+            }}
+            title="Single Part View — focus on active JBeam file"
+            aria-pressed={!isMulti}
+          >
+            <FileIcon size={11} />
+            <span>Part</span>
+          </button>
+          <button
+            type="button"
+            className={`vm-scope-option ${isMulti ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChangeViewportSource('openTabs');
+            }}
+            title="Multi-Part Linkage View — show all open JBeam tabs together"
+            aria-pressed={isMulti}
+          >
+            <LinkIcon size={11} />
+            <span>Multi</span>
+          </button>
+        </div>
+      );
+    })();
 
-      {/* Header Right: Primary Geometry, Physics & Viewport Menus */}
-      <div className="header-right">
-        {/* Primary Geometry Visibility */}
-        {!isNarrowHeader && (
-          <div className="header-pill-group">
-            <button
-              type="button"
-              onClick={() => setVisibility((v) => ({ ...v, nodes: !v.nodes }))}
-              className={`header-pill-btn ${visibility.nodes ? 'active' : ''}`}
-              title="Toggle Nodes Visibility"
-            >
-              {isCompactHeader ? 'N' : 'Nodes'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setVisibility((v) => ({ ...v, beams: !v.beams }))}
-              className={`header-pill-btn ${visibility.beams ? 'active' : ''}`}
-              title="Toggle Beams Visibility"
-            >
-              {isCompactHeader ? 'B' : 'Beams'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setVisibility((v) => ({ ...v, triangles: !v.triangles }))}
-              className={`header-pill-btn ${visibility.triangles ? 'active' : ''}`}
-              title="Toggle Triangles Visibility"
-            >
-              {isCompactHeader ? 'T' : 'Tris'}
-            </button>
-          </div>
-        )}
+  const viewModesButton = (
+    <button
+      type="button"
+      className={`header-pill-btn unified-hud-launcher-btn vm-trigger-btn ${isHudOpen ? 'open' : ''} ${!isNormalClean ? 'has-active-modes' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        setIsColorHudCollapsed(false);
+        setIsHudOpen((prev) => !prev);
+      }}
+      title="Toggle View Modes Panel (Parts & Flexbodies, Type Filters, Crash Zones, Heatmaps)"
+    >
+      <SlidersIcon size={13} />
+      <span>View Modes</span>
+      <ChevronDownIcon size={11} className={`vm-trigger-chevron ${isHudOpen ? 'is-open' : ''}`} />
+    </button>
+  );
 
+  // If portal slots exist in EditorTabs, render directly into the single top bar
+  const useTopBarPortal = Boolean(liveLeft && liveRight);
+
+  const headerRightControls = (
+    <>
         {/* Focused Physics Diagnostics Popover */}
         <div className="viewport-dropdown-container" ref={physicsMenuRef}>
           {!isNarrowHeader && (
@@ -499,233 +317,130 @@ export function ViewportHeaderBar({
             >
               <div className="dropdown-section-title">Physics Diagnostics</div>
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Render soft-body tire carcass, rim spokes, and pressure surfaces"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showPressureWheels}
                   onChange={() => setShowPressureWheels((w) => !w)}
+                  label={<span className="dropdown-item-label">PressureWheels Skeleton</span>}
                 />
-                <span className="dropdown-item-label">PressureWheels Skeleton</span>
                 {detectedPhysics.wheelCount > 0 && (
                   <span className="dropdown-item-badge">{detectedPhysics.wheelCount}</span>
                 )}
-              </label>
+              </div>
 
               {showPressureWheels && (
-                <label
+                <div
                   className="dropdown-menu-item"
                   style={{ paddingLeft: 28 }}
                   title="Render parametric 3D tire and rim geometry overlay"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={showGhostWheels}
                     onChange={() => setShowGhostWheels((w) => !w)}
+                    label={<span className="dropdown-item-label">Ghost Wheels &amp; Tires</span>}
                   />
-                  <span className="dropdown-item-label">Ghost Wheels & Tires</span>
-                </label>
+                </div>
               )}
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Render anti-roll / swaybar torsion axis cylinders and lever arms"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showTorsionBars}
                   onChange={() => setShowTorsionBars((t) => !t)}
+                  label={<span className="dropdown-item-label">Torsion Bars / Swaybars</span>}
                 />
-                <span className="dropdown-item-label">Torsion Bars / Swaybars</span>
                 {detectedPhysics.torsionBarCount > 0 && (
                   <span className="dropdown-item-badge">{detectedPhysics.torsionBarCount}</span>
                 )}
-              </label>
+              </div>
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Render guide rails, end caps, and sliding collar nodes"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showSlideNodes}
                   onChange={() => setShowSlideNodes((s) => !s)}
+                  label={<span className="dropdown-item-label">Rails &amp; SlideNodes</span>}
                 />
-                <span className="dropdown-item-label">Rails & SlideNodes</span>
                 {detectedPhysics.hasRailsOrSlideNodes && (
                   <span className="dropdown-item-badge">Active</span>
                 )}
-              </label>
+              </div>
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Display total center of mass marker in 3D space"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showCogMarker}
                   onChange={() => setShowCogMarker((c) => !c)}
+                  label={<span className="dropdown-item-label">Center of Gravity</span>}
                 />
-                <span className="dropdown-item-label">Center of Gravity</span>
                 <span className="dropdown-item-badge">{massStats.totalMassKg} kg</span>
-              </label>
+              </div>
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Visualize aerodynamic surface Center of Pressure (CoP) & frontal projected area"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showAeroCoP}
                   onChange={() => setShowAeroCoP((a) => !a)}
+                  label={<span className="dropdown-item-label">Aerodynamics &amp; CoP</span>}
                 />
-                <span className="dropdown-item-label">Aerodynamics & CoP</span>
                 {aeroStats?.valid && (
                   <span className="dropdown-item-badge">
                     {aeroStats.frontalAreaM2.toFixed(2)} m²
                   </span>
                 )}
-              </label>
+              </div>
 
               {showAeroCoP && (
-                <label
+                <div
                   className="dropdown-menu-item"
                   style={{ paddingLeft: 28 }}
                   title="Show 3D aerodynamic airflow normal vectors on surfaces"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={showAeroVectors}
                     onChange={() => setShowAeroVectors((v) => !v)}
+                    label={<span className="dropdown-item-label">Surface Flow Vectors</span>}
                   />
-                  <span className="dropdown-item-label">Surface Flow Vectors</span>
-                </label>
+                </div>
               )}
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Vehicle coordinate reference frame triad (refNodes: ref, back, left, up)"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showRefNodes}
                   onChange={() => setShowRefNodes((r) => !r)}
+                  label={<span className="dropdown-item-label">Frame Triad (refNodes)</span>}
                 />
-                <span className="dropdown-item-label">Frame Triad (refNodes)</span>
                 {refNodesData?.valid && (
                   <span className="dropdown-item-badge">[{refNodesData.refNode}]</span>
                 )}
-              </label>
+              </div>
 
-              <label
+              <div
                 className="dropdown-menu-item"
                 title="Driver / cockpit internal camera view frustums (camerasInternal)"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showCamerasInternal}
                   onChange={() => setShowCamerasInternal((c) => !c)}
+                  label={<span className="dropdown-item-label">Cockpit Cameras</span>}
                 />
-                <span className="dropdown-item-label">Cockpit Cameras</span>
                 {camerasData?.length > 0 && (
                   <span className="dropdown-item-badge">{camerasData.length}</span>
                 )}
-              </label>
-
-              {declaredVariables.length > 0 && (
-                <>
-                  <div className="dropdown-menu-divider" />
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '2px 8px'
-                    }}
-                  >
-                    <span className="dropdown-section-title" style={{ margin: 0, padding: 0 }}>
-                      Live $Variables Tuning
-                    </span>
-                    {Object.keys(varOverrides).length > 0 && (
-                      <button
-                        type="button"
-                        className="type-action-btn"
-                        onClick={() => setVarOverrides({})}
-                        title="Reset all tuned variables to defaults"
-                      >
-                        Reset
-                      </button>
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      maxHeight: 170,
-                      overflowY: 'auto',
-                      padding: '4px 8px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 6
-                    }}
-                  >
-                    {declaredVariables.map((v) => {
-                      const cur =
-                        varOverrides[v.name] !== undefined ? varOverrides[v.name] : v.defaultVal;
-                      const pct =
-                        v.max > v.min
-                          ? Math.max(0, Math.min(100, ((cur - v.min) / (v.max - v.min)) * 100))
-                          : 0;
-                      return (
-                        <div
-                          key={v.name}
-                          style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              fontSize: 11,
-                              color: '#cbd5e1'
-                            }}
-                          >
-                            <span title={v.title}>{v.name}</span>
-                            <span style={{ fontFamily: 'monospace', color: '#38bdf8' }}>
-                              {Number(cur).toFixed(3)}
-                              {v.unit ? ` ${v.unit}` : ''}
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            className="cad-range"
-                            min={v.min}
-                            max={v.max}
-                            step={v.step}
-                            value={cur}
-                            style={{ '--range-pct': `${pct}%` }}
-                            onChange={(e) => {
-                              const val = Number(e.target.value);
-                              setVarOverrides((prev) => ({ ...prev, [v.name]: val }));
-                            }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-
-              <div className="dropdown-menu-divider" />
-              <div
-                className="dropdown-menu-action-item"
-                onClick={() => {
-                  handleDetectPlanes();
-                  setShowPhysicsMenu(false);
-                }}
-                title="Detect model symmetry plane via Principal Component Analysis (PCA)"
-              >
-                <SymmetryIcon size={12} />
-                <span>Analyze PCA Symmetry Planes</span>
               </div>
             </div>
           )}
@@ -762,95 +477,92 @@ export function ViewportHeaderBar({
             >
               <div className="dropdown-section-title">Display &amp; Helpers</div>
               <div className="view-popover-grid">
-                <label
+                <div
                   className="dropdown-menu-item compact-check"
                   title="Show vehicle forward (-Y) direction arrow"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(showFrontIndicator)}
                     onChange={() => setShowFrontIndicator((v) => !v)}
+                    label={<span className="dropdown-item-label">Forward (-Y)</span>}
                   />
-                  <span className="dropdown-item-label">Forward (-Y)</span>
-                </label>
+                </div>
 
-                <label
+                <div
                   className="dropdown-menu-item compact-check"
                   title="Render JBeam nodes & beams through solid meshes and surfaces"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(xrayMode)}
                     onChange={() => setXrayMode && setXrayMode((x) => !x)}
+                    label={<span className="dropdown-item-label">X-Ray</span>}
                   />
-                  <span className="dropdown-item-label">X-Ray</span>
-                </label>
+                </div>
 
-                <label
+                <div
                   className="dropdown-menu-item compact-check"
                   title="Display surface normal direction arrows"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(showNormals)}
                     onChange={() => setShowNormals((v) => !v)}
+                    label={<span className="dropdown-item-label">Tri Normals</span>}
                   />
-                  <span className="dropdown-item-label">Tri Normals</span>
-                </label>
+                </div>
 
-                <label
+                <div
                   className="dropdown-menu-item compact-check"
                   title="Color front faces blue and back-facing winding red"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(faceOrientation)}
                     onChange={() => setFaceOrientation((v) => !v)}
+                    label={<span className="dropdown-item-label">Face Orient.</span>}
                   />
-                  <span className="dropdown-item-label">Face Orient.</span>
-                </label>
+                </div>
 
                 {onUpdateAppSettings && (
-                  <label
+                  <div
                     className="dropdown-menu-item compact-check"
                     title="Show metric ground grid on Z=0"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={appSettings?.showGrid !== false}
-                      onChange={(e) =>
-                        onUpdateAppSettings({ ...appSettings, showGrid: e.target.checked })
+                      onChange={(checked) =>
+                        onUpdateAppSettings({ ...appSettings, showGrid: checked })
                       }
+                      label={<span className="dropdown-item-label">Grid</span>}
                     />
-                    <span className="dropdown-item-label">Grid</span>
-                  </label>
+                  </div>
                 )}
 
                 {setShowAxes && (
-                  <label
+                  <div
                     className="dropdown-menu-item compact-check"
                     title="Show world origin XYZ axes triad"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={Boolean(showAxes)}
                       onChange={() => setShowAxes((a) => !a)}
+                      label={<span className="dropdown-item-label">Origin Axes</span>}
                     />
-                    <span className="dropdown-item-label">Origin Axes</span>
-                  </label>
+                  </div>
                 )}
 
-                <label
+                <div
                   className="dropdown-menu-item compact-check view-grid-span2"
                   title="Highlight directly connected beams & neighbor nodes, dimming unconnected geometry (Alt+F)"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(focusConnectedTopology)}
                     onChange={() => setFocusConnectedTopology((v) => !v)}
+                    label={
+                      <span className="dropdown-item-label">
+                        Focus Connected Topology (Alt+F)
+                      </span>
+                    }
                   />
-                  <span className="dropdown-item-label">Focus Connected Topology (Alt+F)</span>
-                </label>
+                </div>
               </div>
 
               {selectableFilter && setSelectableFilter && (
@@ -893,17 +605,17 @@ export function ViewportHeaderBar({
                         <span>Node Size</span>
                         <span>{Number(appSettings?.nodeScale ?? 1.0).toFixed(2)}x</span>
                       </div>
-                      <input
-                        type="range"
-                        className="cad-range"
-                        min="0.4"
-                        max="2.5"
-                        step="0.05"
+                      <RangeSlider
+                        min={0.4}
+                        max={2.5}
+                        step={0.05}
                         value={appSettings?.nodeScale ?? 1.0}
-                        onChange={(e) =>
+                        showValue={false}
+                        ariaLabel="Node Size"
+                        onChange={(val) =>
                           onUpdateAppSettings({
                             ...appSettings,
-                            nodeScale: parseFloat(e.target.value)
+                            nodeScale: val
                           })
                         }
                       />
@@ -914,17 +626,17 @@ export function ViewportHeaderBar({
                         <span>Beam Width</span>
                         <span>{Number(appSettings?.beamThickness ?? 1.0).toFixed(2)}x</span>
                       </div>
-                      <input
-                        type="range"
-                        className="cad-range"
-                        min="0.5"
-                        max="3.0"
-                        step="0.1"
+                      <RangeSlider
+                        min={0.5}
+                        max={3.0}
+                        step={0.1}
                         value={appSettings?.beamThickness ?? 1.0}
-                        onChange={(e) =>
+                        showValue={false}
+                        ariaLabel="Beam Width"
+                        onChange={(val) =>
                           onUpdateAppSettings({
                             ...appSettings,
-                            beamThickness: parseFloat(e.target.value)
+                            beamThickness: val
                           })
                         }
                       />
@@ -938,14 +650,14 @@ export function ViewportHeaderBar({
                       <span>Triangle Opacity</span>
                       <span>{Math.round((Number(triangleOpacity) || 0.32) * 100)}%</span>
                     </div>
-                    <input
-                      type="range"
-                      className="cad-range"
-                      min="0.04"
-                      max="0.9"
-                      step="0.02"
+                    <RangeSlider
+                      min={0.04}
+                      max={0.9}
+                      step={0.02}
                       value={triangleOpacity}
-                      onChange={(e) => setTriangleOpacity(parseFloat(e.target.value))}
+                      showValue={false}
+                      ariaLabel="Triangle Opacity"
+                      onChange={(val) => setTriangleOpacity(val)}
                     />
                   </div>
                 )}
@@ -956,15 +668,15 @@ export function ViewportHeaderBar({
                       <span>Mesh Opacity</span>
                       <span>{Math.round((Number(meshOpacity) ?? 0.45) * 100)}%</span>
                     </div>
-                    <input
-                      type="range"
-                      className="cad-range"
-                      min="0.05"
-                      max="1.0"
-                      step="0.05"
+                    <RangeSlider
+                      min={0.05}
+                      max={1.0}
+                      step={0.05}
                       value={meshOpacity}
-                      onChange={(e) => {
-                        setMeshOpacity(parseFloat(e.target.value));
+                      showValue={false}
+                      ariaLabel="Mesh Opacity"
+                      onChange={(val) => {
+                        setMeshOpacity(val);
                         if (!meshVisible && setMeshVisible) setMeshVisible(true);
                       }}
                     />
@@ -977,14 +689,14 @@ export function ViewportHeaderBar({
                       <span>Scene Light</span>
                       <span>{Math.round((Number(lightIntensity) || 1.0) * 100)}%</span>
                     </div>
-                    <input
-                      type="range"
-                      className="cad-range"
-                      min="0.4"
-                      max="2.0"
-                      step="0.05"
+                    <RangeSlider
+                      min={0.4}
+                      max={2.0}
+                      step={0.05}
                       value={lightIntensity}
-                      onChange={(e) => setLightIntensity(parseFloat(e.target.value))}
+                      showValue={false}
+                      ariaLabel="Scene Light"
+                      onChange={(val) => setLightIntensity(val)}
                     />
                   </div>
                 )}
@@ -1203,31 +915,30 @@ export function ViewportHeaderBar({
                             {meshVisible ? `${Math.round(meshOpacity * 100)}%` : 'Hidden'}
                           </span>
                         </div>
-                        <input
-                          type="range"
-                          min="0.05"
-                          max="1"
-                          step="0.05"
-                          disabled={!meshVisible}
-                          value={meshOpacity}
-                          onChange={(e) => {
-                            setMeshOpacity(parseFloat(e.target.value));
-                            if (!meshVisible) setMeshVisible(true);
-                            if (setMeshRenderMode && meshRenderMode !== 'ghost')
-                              setMeshRenderMode('ghost');
-                          }}
-                          className="cad-range dae-menu-opacity-slider"
-                          style={{
-                            '--range-pct': `${Math.max(0, Math.min(100, ((meshOpacity - 0.05) / 0.95) * 100))}%`,
-                            opacity: meshVisible ? (meshRenderMode === 'shaded' ? 0.55 : 1) : 0.35,
-                            cursor: meshVisible ? 'pointer' : 'not-allowed'
-                          }}
+                        <div
                           title={
                             meshVisible
                               ? `Adjust Ghost Opacity (${Math.round(meshOpacity * 100)}% — 100% = solid)`
                               : 'Click Ghost Mesh to enable and adjust opacity'
                           }
-                        />
+                        >
+                          <RangeSlider
+                            min={0.05}
+                            max={1}
+                            step={0.05}
+                            disabled={!meshVisible}
+                            value={meshOpacity}
+                            showValue={false}
+                            ariaLabel="Ghost Opacity"
+                            onChange={(val) => {
+                              setMeshOpacity(val);
+                              if (!meshVisible) setMeshVisible(true);
+                              if (setMeshRenderMode && meshRenderMode !== 'ghost')
+                                setMeshRenderMode('ghost');
+                            }}
+                            className="dae-menu-opacity-slider"
+                          />
+                        </div>
                       </div>
 
                       <div className="dropdown-menu-divider" />
@@ -1497,7 +1208,31 @@ export function ViewportHeaderBar({
             </button>
           </div>
         )}
-      </div>
+    </>
+  );
+
+  if (useTopBarPortal) {
+    return (
+      <>
+        {createPortal(viewModesButton, liveLeft)}
+        {createPortal(
+          <div className="tb-viewport-controls">
+            {headerRightControls}
+            {partToggleButton}
+          </div>,
+          liveRight
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div
+      className={`blender-viewport-header ${isCompactHeader ? 'is-compact' : ''} ${isNarrowHeader ? 'is-narrow' : ''}`}
+    >
+      <div className="header-left">{partToggleButton}</div>
+      <div className="header-center">{viewModesButton}</div>
+      <div className="header-right">{headerRightControls}</div>
     </div>
   );
 }

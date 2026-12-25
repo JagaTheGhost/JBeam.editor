@@ -1,4 +1,6 @@
 import React from 'react';
+import { WarningIcon } from '../../../components/Icons.jsx';
+import { EmptyState } from '../../../components/ui/index.js';
 
 export class AssemblyErrorBoundary extends React.Component {
   constructor(props) {
@@ -17,18 +19,13 @@ export class AssemblyErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="assembly-empty">
-          <p>Unable to display complete vehicle slot hierarchy.</p>
-          <p className="subtext">
-            A part contains complex metadata. Try selecting another configuration.
-          </p>
-        </div>
+        <EmptyState
+          icon={<WarningIcon size={22} />}
+          title="Unable to display complete vehicle slot hierarchy"
+          description="A part contains complex metadata. Try selecting another configuration."
+        />
       );
     }
     return this.props.children;
   }
 }
-
-/**
- * Recursive tree node rendering a slot and its assigned child part.
- */

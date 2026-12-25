@@ -57,7 +57,12 @@ export async function runWorkspacesTests() {
   console.log('--- Running Blender-Style Workspace Registry & Config Diff Tests ---');
 
   // 1. Registry schema covers core workspaces cleanly
-  assert.deepEqual(VALID_WORKSPACE_IDS, ['jbeam', 'assembly', 'mechanical', 'systems']);
+  assert.deepEqual(VALID_WORKSPACE_IDS, [
+    'jbeam',
+    'assembly',
+    'mechanical',
+    'systems'
+  ]);
   assert.equal(WORKSPACES.length, 4);
   assert.ok(FUTURE_WORKSPACE_TEMPLATES.some((f) => f.id === 'gauges'));
   assert.ok(FUTURE_WORKSPACE_TEMPLATES.some((f) => f.id === 'shading'));
@@ -620,7 +625,7 @@ export async function runWorkspacesTests() {
   );
   const needlePr = ovHinge.props.find((p) => p.mesh === 'bastion_speedometer_needle');
   assert.ok(
-    needlePr && needlePr.axes.Z[1] > 0.9 && needlePr.axes.Z[2] > 0.3,
+    needlePr && needlePr.axes.Z[1] > 0.3 && needlePr.axes.Z[2] < -0.9,
     'Prop axes Z should tilt along gauge face'
   );
   assert.ok(

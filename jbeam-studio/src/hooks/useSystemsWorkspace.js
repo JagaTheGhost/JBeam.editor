@@ -6,7 +6,9 @@ import {
   insertBulbSlotLossless,
   insertCameraLossless,
   updateSystemItemInText,
-  deleteSystemItemInText
+  deleteSystemItemInText,
+  insertGlowMapLossless,
+  insertMirrorLossless
 } from '../features/systems/systemsAstUpdater.js';
 import { selectNodesInSim } from '../features/sim/simConnection.js';
 
@@ -79,20 +81,16 @@ export function useSystemsWorkspace({
   const [sysCodeRevealTarget, setSysCodeRevealTarget] = useState(null);
 
   useEffect(() => {
-    const anyBlinking =
-      sysLightSwitches.signal_L || sysLightSwitches.signal_R || sysLightSwitches.hazard;
+    const anyBlinking = Object.entries(sysLightSwitches || {}).some(
+      ([k, v]) => v && /signal|hazard/i.test(k)
+    );
     if (activeWorkspace !== 'systems' || !anyBlinking) {
       setSysBlinkOn(true);
       return;
     }
     const id = setInterval(() => setSysBlinkOn((prev) => !prev), 500);
     return () => clearInterval(id);
-  }, [
-    activeWorkspace,
-    sysLightSwitches.signal_L,
-    sysLightSwitches.signal_R,
-    sysLightSwitches.hazard
-  ]);
+  }, [activeWorkspace, sysLightSwitches]);
 
   const effectiveSysLightSwitches = useMemo(
     () => ({ ...sysLightSwitches, blinkOn: sysBlinkOn }),
@@ -129,7 +127,11 @@ export function useSystemsWorkspace({
             v.mirrors ||
             v.glowMap ||
             v.spotLights ||
-            v.pointLights)
+            v.pointLights ||
+            v.hydros ||
+            v.couplers ||
+            v.slots2 ||
+            v.slots)
         ) {
           filtered[k] = v;
         }
@@ -181,7 +183,10 @@ export function useSystemsWorkspace({
       ...(systemsOverview.props || []),
       ...(systemsOverview.cameras || []),
       ...(systemsOverview.mirrors || []),
-      ...(systemsOverview.glowMaps || [])
+      ...(systemsOverview.glowMaps || []),
+      ...(systemsOverview.hydros || []),
+      ...(systemsOverview.couplers || []),
+      ...(systemsOverview.occupants || [])
     ];
     return all.find((x) => x.uid === sysSelectedItem.uid) || sysSelectedItem;
   }, [sysSelectedItem, systemsOverview]);
@@ -366,6 +371,13 @@ export function useSystemsWorkspace({
         astUpdates.origin = updates.absBng;
       } else if (updates.absBng && item.kind === 'camera') {
         astUpdates.pos = updates.absBng;
+      } else if (updates.deltaBng && item.kind === 'mirror') {
+        const curT = item.refBaseTranslation || [0, 0, 0];
+        astUpdates.refBaseTranslation = [
+          curT[0] + updates.deltaBng[0],
+          curT[1] + updates.deltaBng[1],
+          curT[2] + updates.deltaBng[2]
+        ];
       }
 
       if (
@@ -373,16 +385,19 @@ export function useSystemsWorkspace({
         (item.kind === 'light' ||
           item.kind === 'prop' ||
           item.kind === 'trigger' ||
-          item.kind === 'bulb')
+          item.kind === 'bulb' ||
+          item.kind === 'mirror')
       ) {
-        const curRot = item.rot || item.baseRotationGlobal || item.baseRotation || [0, 0, 0];
+        const curRot =
+          item.rot || item.rotGlobal || item.baseRotationGlobal || item.baseRotation || [0, 0, 0];
         const nextRot = [
           curRot[0] + updates.rotDeltaDeg[0],
           curRot[1] + updates.rotDeltaDeg[1],
           curRot[2] + updates.rotDeltaDeg[2]
         ];
         if (item.kind === 'bulb') astUpdates.rot = nextRot;
-        else if (item.baseRotationGlobal) astUpdates.baseRotationGlobal = nextRot;
+        else if (item.kind === 'mirror' || item.baseRotationGlobal)
+          astUpdates.baseRotationGlobal = nextRot;
         else astUpdates.baseRotation = nextRot;
       }
 
@@ -397,7 +412,19 @@ export function useSystemsWorkspace({
   );
 
   const handleSysPlaceNewItem = useCallback(
-    async ({ toolMode, posBng, nearestNodes, ownerPart, immediate = false }) => {
+    async ({
+      toolMode,
+      posBng,
+      nearestNodes,
+      ownerPart,
+      id,
+      shape,
+      action,
+      electric,
+      bulbType,
+      lightKind,
+      immediate = false
+    }) => {
       const defaultPart =
         ownerPart ||
         systemsOverview.partNames.find((n) => /body|cab|dash|headlight|main/i.test(n)) ||
@@ -415,31 +442,50 @@ export function useSystemsWorkspace({
 
       if (toolMode === 'place_trigger') {
         const uidNum = (systemsOverview.triggers?.length || 0) + 1;
-        searchToken = `custom_trigger_${uidNum}`;
+        searchToken = (id || '').trim() || `custom_trigger_${uidNum}`;
+        const trigType = shape === 'sphere' ? 'sphere' : 'box';
         res = insertTriggerLossless(tab.content || '', defaultPart, {
           id: searchToken,
           idRef: refs[0],
           idX: refs[1],
           idY: refs[2],
-          type: 'box',
+          type: trigType,
+          action: action || undefined,
           pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
-          size: { x: 0.14, y: 0.04, z: 0.09 }
+          size: trigType === 'sphere' ? { x: 0.08, y: 0.08, z: 0.08 } : { x: 0.14, y: 0.04, z: 0.09 }
         });
       } else if (toolMode === 'place_light') {
-        searchToken = 'SPOTLIGHT';
-        res = insertPropLossless(tab.content || '', defaultPart, {
-          mesh: 'SPOTLIGHT',
-          func: 'lowhighbeam',
-          idRef: refs[0],
-          idX: refs[1],
-          idY: refs[2],
-          pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
-          rot: { x: 0, y: 0, z: posBng[1] > 0 ? 0 : 180 },
-          outerAngle: 55,
-          range: 65
-        });
+        if (lightKind === 'bulb') {
+          searchToken = (id || '').trim() || `custom_bulb_${(systemsOverview.lights?.length || 0) + 1}`;
+          res = insertBulbSlotLossless(tab.content || '', defaultPart, {
+            slotName: searchToken,
+            bulb: bulbType || 'headlightBulb_halogen_55W',
+            description: searchToken,
+            electric: electric || 'lowbeam',
+            nodeRef: refs[0],
+            nodeX: refs[1],
+            nodeY: refs[2],
+            deformGroup: '',
+            pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
+            rot: { x: 0, y: 0, z: posBng[1] > 0 ? 0 : 180 },
+            shadow: true
+          });
+        } else {
+          searchToken = 'SPOTLIGHT';
+          res = insertPropLossless(tab.content || '', defaultPart, {
+            mesh: 'SPOTLIGHT',
+            func: electric || 'lowhighbeam',
+            idRef: refs[0],
+            idX: refs[1],
+            idY: refs[2],
+            pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
+            rot: { x: 0, y: 0, z: posBng[1] > 0 ? 0 : 180 },
+            outerAngle: 55,
+            range: 65
+          });
+        }
       } else if (toolMode === 'place_prop') {
-        searchToken = 'custom_prop';
+        searchToken = (id || '').trim() || 'custom_prop';
         res = insertPropLossless(tab.content || '', defaultPart, {
           mesh: searchToken,
           func: 'steering',
@@ -449,7 +495,7 @@ export function useSystemsWorkspace({
           pos: { x: posBng[0], y: posBng[1], z: posBng[2] }
         });
       } else if (toolMode === 'place_camera') {
-        searchToken = `cam_${(systemsOverview.cameras?.length || 0) + 1}`;
+        searchToken = (id || '').trim() || `cam_${(systemsOverview.cameras?.length || 0) + 1}`;
         res = insertCameraLossless(tab.content || '', defaultPart, {
           camType: searchToken,
           x: posBng[0],
@@ -506,14 +552,16 @@ export function useSystemsWorkspace({
       const r2 = nodeKeys[2] || r1;
       let res = null;
       if (def.kind === 'trigger') {
+        const trigType = def.shape === 'sphere' ? 'sphere' : 'box';
         res = insertTriggerLossless(tab.content || '', partName, {
           id: def.id,
           idRef: r0,
           idX: r1,
           idY: r2,
+          type: trigType,
           action: def.action,
           pos: { x: posArr[0], y: posArr[1], z: posArr[2] },
-          size: { x: 0.14, y: 0.04, z: 0.08 }
+          size: trigType === 'sphere' ? { x: 0.08, y: 0.08, z: 0.08 } : { x: 0.14, y: 0.04, z: 0.08 }
         });
       } else if (def.kind === 'spotlight' || def.kind === 'prop') {
         res = insertPropLossless(tab.content || '', partName, {
@@ -579,7 +627,39 @@ export function useSystemsWorkspace({
     [resolveOrOpenTabForPart, applyEditToTab]
   );
 
+  const handleSysInsertGlowMap = useCallback(
+    async (partName, glowDef) => {
+      if (!partName || !glowDef?.materialKey) return { ok: false, error: 'Missing material key or part' };
+      const tab = await resolveOrOpenTabForPart(partName);
+      if (!tab) return { ok: false, error: 'Could not resolve source file tab' };
+      const res = insertGlowMapLossless(tab.content || '', partName, glowDef);
+      if (res && !res.error && res.updatedText !== tab.content) {
+        applyEditToTab(tab.id, res.updatedText, 'sys-insert-glowmap');
+        return { ok: true, error: null };
+      }
+      return { ok: false, error: res?.error || 'Failed to insert GlowMap' };
+    },
+    [resolveOrOpenTabForPart, applyEditToTab]
+  );
+
+  const handleSysInsertMirror = useCallback(
+    async (partName, mirrorDef) => {
+      if (!partName || !mirrorDef?.mesh) return { ok: false, error: 'Missing mesh name or part' };
+      const tab = await resolveOrOpenTabForPart(partName);
+      if (!tab) return { ok: false, error: 'Could not resolve source file tab' };
+      const res = insertMirrorLossless(tab.content || '', partName, mirrorDef);
+      if (res && !res.error && res.updatedText !== tab.content) {
+        applyEditToTab(tab.id, res.updatedText, 'sys-insert-mirror');
+        return { ok: true, error: null };
+      }
+      return { ok: false, error: res?.error || 'Failed to insert Mirror' };
+    },
+    [resolveOrOpenTabForPart, applyEditToTab]
+  );
+
   return {
+    handleSysInsertGlowMap,
+    handleSysInsertMirror,
     sysSelectedItem,
     setSysSelectedItem,
     sysToolMode,

@@ -1,6 +1,6 @@
 import React from 'react';
-import NumberStepper from '../../../components/NumberStepper.jsx';
 import { TagIcon } from '../../../components/Icons.jsx';
+import { Button, Input, NumberInput } from '../../../components/ui/index.js';
 import { formatBatchNodeName } from '../../jbeam/batchRenamer.js';
 
 export function BatchRenamerSection({
@@ -9,66 +9,75 @@ export function BatchRenamerSection({
   onUpdateBatchRenamePattern,
   onUpdateBatchRenameIndex,
   onResetBatchRenameIndex,
-  onToggleBatchRename
+  onToggleBatchRename,
+  readOnly = false
 }) {
   return (
     <div className="inspector-section">
-      <div
-        className="inspector-section-title"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-      >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div className="inspector-section-title inspector-section-title--row">
+        <span className="inspector-section-title-group">
           <TagIcon size={13} />
-          Batch Node Renamer
+          <span>Batch Node Renamer</span>
         </span>
         {onToggleBatchRename && (
-          <button
-            onClick={onToggleBatchRename}
-            className="batch-start-toggle-btn active"
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={readOnly}
+            onClick={() => !readOnly && onToggleBatchRename()}
             title="Stop sequential batch node renaming (R or Esc)"
           >
             Done
-          </button>
+          </Button>
         )}
       </div>
       <div className="prop-row">
-        <span className="prop-label">Pattern</span>
-        <input
-          type="text"
-          className="inspector-mini-input"
-          value={batchRenamePattern}
-          onChange={(e) => onUpdateBatchRenamePattern && onUpdateBatchRenamePattern(e.target.value)}
-          placeholder="#fl"
-          title="Naming pattern with '#' placeholder (e.g. #fl -> 1fl, 2fl)"
-        />
+        <label htmlFor="batch-rename-pattern" className="prop-label">
+          Pattern
+        </label>
+        <div style={{ width: 96 }}>
+          <Input
+            id="batch-rename-pattern"
+            type="text"
+            size="sm"
+            mono
+            value={batchRenamePattern}
+            disabled={readOnly}
+            onChange={(e) =>
+              !readOnly && onUpdateBatchRenamePattern && onUpdateBatchRenamePattern(e.target.value)
+            }
+            placeholder="#fl"
+            title="Naming pattern with '#' placeholder (e.g. #fl -> 1fl, 2fl)"
+          />
+        </div>
       </div>
       <div className="prop-row">
         <span className="prop-label">Node Index</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <NumberStepper
+        <div className="inspector-inline-row">
+          <NumberInput
             min={1}
             value={batchRenameIndex}
-            onChange={(val) => onUpdateBatchRenameIndex && onUpdateBatchRenameIndex(val)}
+            disabled={readOnly}
+            onChange={(val) => !readOnly && onUpdateBatchRenameIndex && onUpdateBatchRenameIndex(val)}
             width={64}
             title="Next sequential index number"
           />
           {onResetBatchRenameIndex && (
-            <button
-              onClick={onResetBatchRenameIndex}
-              className="inspector-mini-btn"
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={readOnly}
+              onClick={() => !readOnly && onResetBatchRenameIndex()}
               title="Reset index to 1"
             >
               Reset
-            </button>
+            </Button>
           )}
         </div>
       </div>
       <div className="prop-row">
         <span className="prop-label">Next ID</span>
-        <span
-          className="prop-value"
-          style={{ fontFamily: 'monospace', fontWeight: 600, color: '#fff' }}
-        >
+        <span className="prop-value inspector-val-strong">
           {formatBatchNodeName(batchRenamePattern, batchRenameIndex)}
         </span>
       </div>

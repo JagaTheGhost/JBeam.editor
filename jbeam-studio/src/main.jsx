@@ -1,6 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import PartsLibraryWindow from './features/partsLibrary/PartsLibraryWindow.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
+import { installRendererErrorHandlers } from './infrastructure/diagnosticsLogger.js';
 import './styles/tokens.css';
 import './styles/app.css';
 
@@ -30,8 +33,14 @@ window.addEventListener('error', (e) => {
   }
 });
 
+installRendererErrorHandlers();
+
+const activeView = new URLSearchParams(window.location.search).get('view');
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary title="Application Error">
+      {activeView === 'parts_library' ? <PartsLibraryWindow /> : <App />}
+    </ErrorBoundary>
   </React.StrictMode>
 );

@@ -21,7 +21,7 @@ const AXES_DEF = [
   {
     id: 'x-pos',
     label: 'X',
-    color: '#ea384c',
+    color: '#e06c75',
     vec: new THREE.Vector3(1, 0, 0),
     preset: 'side-right',
     title: 'Right Side View (+X Passenger)',
@@ -30,7 +30,7 @@ const AXES_DEF = [
   {
     id: 'x-neg',
     label: '-X',
-    color: '#ea384c',
+    color: '#e06c75',
     vec: new THREE.Vector3(-1, 0, 0),
     preset: 'side',
     title: 'Left Side View (-X Driver)',
@@ -39,7 +39,7 @@ const AXES_DEF = [
   {
     id: 'z-pos',
     label: 'Z',
-    color: '#388bfd',
+    color: '#6aa8e8',
     vec: new THREE.Vector3(0, 1, 0),
     preset: 'top',
     title: 'Top View (+Z Vertical)',
@@ -48,7 +48,7 @@ const AXES_DEF = [
   {
     id: 'z-neg',
     label: '-Z',
-    color: '#388bfd',
+    color: '#6aa8e8',
     vec: new THREE.Vector3(0, -1, 0),
     preset: 'bottom',
     title: 'Bottom View (-Z Vertical)',
@@ -57,7 +57,7 @@ const AXES_DEF = [
   {
     id: 'y-front',
     label: 'Y',
-    color: '#38d39f',
+    color: '#5ec28f',
     vec: new THREE.Vector3(0, 0, -1),
     preset: 'front',
     title: 'Front View (-Y Forward)',
@@ -394,40 +394,39 @@ export function BlenderOrientationGizmo({
           viewBox="0 0 100 100"
           className="blender-gizmo-svg"
         >
-          {/* Authentic 3D Radial Gradients for Spheres */}
+          {/* Matte Charcoal-Harmonized Gradients for Axis Bubbles */}
           <defs>
             <radialGradient id={gradXId} cx="35%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#ff7b89" />
-              <stop offset="55%" stopColor="#ea384c" />
-              <stop offset="100%" stopColor="#991b1b" />
+              <stop offset="0%" stopColor="#e88a92" />
+              <stop offset="60%" stopColor="#c95862" />
+              <stop offset="100%" stopColor="#8d3740" />
             </radialGradient>
             <radialGradient id={gradYId} cx="35%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#6ee7b7" />
-              <stop offset="55%" stopColor="#10b981" />
-              <stop offset="100%" stopColor="#047857" />
+              <stop offset="0%" stopColor="#7ed4a6" />
+              <stop offset="60%" stopColor="#46a374" />
+              <stop offset="100%" stopColor="#2c6f4e" />
             </radialGradient>
             <radialGradient id={gradZId} cx="35%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#93c5fd" />
-              <stop offset="55%" stopColor="#3b82f6" />
-              <stop offset="100%" stopColor="#1d4ed8" />
+              <stop offset="0%" stopColor="#85baf0" />
+              <stop offset="60%" stopColor="#5b9bdf" />
+              <stop offset="100%" stopColor="#32649a" />
             </radialGradient>
           </defs>
 
-          {/* Guidance Disc - Flat CAD Glass */}
+          {/* Guidance Disc - Neutral Charcoal Matte */}
           <circle
             cx={center}
             cy={center}
             r="43"
-            fill="rgba(24, 30, 39, 0.78)"
-            stroke="rgba(220, 227, 236, 0.1)"
-            strokeWidth="1"
+            fill="transparent"
+            stroke="none"
           />
           <circle
             cx={center}
             cy={center}
             r="24"
             fill="none"
-            stroke="rgba(220, 227, 236, 0.05)"
+            stroke="rgba(255, 255, 255, 0.05)"
             strokeWidth="1"
             strokeDasharray="2 3"
           />
@@ -581,12 +580,13 @@ export function BlenderOrientationGizmo({
         )}
       </div>
 
-      {/* CAD Camera Navigation Controls (Zoom, Pan | Iso, Frame Fit) */}
-      <div className="blender-gizmo-nav-column">
-        {/* Zoom Button */}
+      {/* Curved Arc Camera Controls merged into the left perimeter of the Gizmo */}
+      <div className="gizmo-arc-controls" aria-label="Camera Controls">
+        {/* Zoom Button (top of arc: 135°) */}
         <button
           type="button"
-          className="gizmo-nav-btn"
+          className="gizmo-nav-btn gizmo-arc-btn"
+          style={{ left: 62.5, top: 21.5 }}
           title="Zoom View (Click to zoom, Drag to scrub)"
           onClick={() => handleZoomClick(1)}
           onPointerDown={(e) => handlePointerDownGizmo(e, 'zoom')}
@@ -595,12 +595,12 @@ export function BlenderOrientationGizmo({
           onPointerCancel={handlePointerUpGizmo}
         >
           <svg
-            width="14"
-            height="14"
+            width="13"
+            height="13"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.85"
+            strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -611,10 +611,11 @@ export function BlenderOrientationGizmo({
           </svg>
         </button>
 
-        {/* Pan / Move Toggle Button */}
+        {/* Pan / Move Toggle Button (upper-mid of arc: 165°) */}
         <button
           type="button"
-          className={`gizmo-nav-btn ${isPanMode ? 'active' : ''}`}
+          className={`gizmo-nav-btn gizmo-arc-btn ${isPanMode ? 'active' : ''}`}
+          style={{ left: 48.8, top: 45.3 }}
           title={
             isPanMode
               ? 'Pan Mode: ACTIVE (Click to return to Orbit, or press Esc)'
@@ -630,12 +631,12 @@ export function BlenderOrientationGizmo({
           onPointerCancel={handlePointerUpGizmo}
         >
           <svg
-            width="14"
-            height="14"
+            width="13"
+            height="13"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.85"
+            strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -648,22 +649,21 @@ export function BlenderOrientationGizmo({
           </svg>
         </button>
 
-        <div className="gizmo-nav-divider" />
-
-        {/* Isometric Snap Button */}
+        {/* Isometric Snap Button (lower-mid of arc: 195°) */}
         <button
           type="button"
-          className={`gizmo-nav-btn ${viewPreset === 'iso' ? 'active' : ''}`}
+          className={`gizmo-nav-btn gizmo-arc-btn ${viewPreset === 'iso' ? 'active' : ''}`}
+          style={{ left: 48.8, top: 72.7 }}
           title="Isometric 3D Perspective View (Iso)"
           onClick={() => onSetPreset && onSetPreset('iso')}
         >
           <svg
-            width="14"
-            height="14"
+            width="13"
+            height="13"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.85"
+            strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
@@ -673,20 +673,21 @@ export function BlenderOrientationGizmo({
           </svg>
         </button>
 
-        {/* Frame / Fit Button */}
+        {/* Frame / Fit Button (bottom of arc: 225°) */}
         <button
           type="button"
-          className="gizmo-nav-btn"
+          className="gizmo-nav-btn gizmo-arc-btn"
+          style={{ left: 62.5, top: 96.5 }}
           title="Frame / Fit Entire Vehicle into View (. or Home)"
           onClick={() => onFit && onFit()}
         >
           <svg
-            width="14"
-            height="14"
+            width="13"
+            height="13"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.85"
+            strokeWidth="1.9"
             strokeLinecap="round"
             strokeLinejoin="round"
           >

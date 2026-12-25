@@ -253,8 +253,27 @@ export function resolveSlotVariables(slotVars = {}, baseVariables = {}, maxIters
   return resolved;
 }
 
+function resolveComponentRedirect(str, variables) {
+  if (typeof str !== 'string' || !str.startsWith('$>>')) return str;
+  const pathStr = str.slice(3);
+  const parts = pathStr.split('.').filter(Boolean);
+  if (parts[0] !== 'components') return str;
+  const root = variables?.$components;
+  if (!root || typeof root !== 'object') return str;
+  let cur = root;
+  for (let i = 1; i < parts.length; i++) {
+    if (cur && typeof cur === 'object' && parts[i] in cur) {
+      cur = cur[parts[i]];
+    } else {
+      return str;
+    }
+  }
+  return cur;
+}
+
 /**
- * Deep walks a data structure and resolves all "$=" expressions and simple "$var" substitutions.
+ * Deep walks a data structure and resolves all "$=" expressions, "$>>components.*" redirects,
+ * "$." prefix/suffix expansions, and simple "$var" substitutions (on both values and keys).
  * Preserves the original formula in __meta.unresolved where appropriate.
  *
  * @param {any} data - JBeam table or object
@@ -265,6 +284,9 @@ export function applyVariablesToData(data, variables = {}) {
   if (data === null || data === undefined) return data;
 
   if (typeof data === 'string') {
+    if (data.startsWith('$>>')) {
+      return resolveComponentRedirect(data, variables);
+    }
     return evaluateJBeamValue(data, variables);
   }
 
@@ -279,7 +301,22 @@ export function applyVariablesToData(data, variables = {}) {
         // Do not alter the declared variables table schema or recurse into cyclic __meta pointers
         result[k] = v;
       } else {
-        result[k] = applyVariablesToData(v, variables);
+        let finalKey = k;
+        if (
+          typeof k === 'string' &&
+          k.startsWith('$') &&
+          !k.startsWith('$>>') &&
+          k[1] !== '+' &&
+          k[1] !== '*' &&
+          k[1] !== '<' &&
+          k[1] !== '>'
+        ) {
+          const evalKey = evaluateJBeamValue(k, variables);
+          if (typeof evalKey === 'string' && evalKey !== '' && evalKey !== k) {
+            finalKey = evalKey;
+          }
+        }
+        result[finalKey] = applyVariablesToData(v, variables);
       }
     }
     return result;

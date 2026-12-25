@@ -205,10 +205,11 @@ export function computeSubmeshIsolationConfig({
     };
   }
 
-  // In "Active Only" mode: if the loaded JBeam defines flexbodies/props (or resolved matches),
-  // restrict the DAE viewport strictly to those matching submeshes.
+  // In "Active Only" mode: strictly scope the DAE viewport to matching submeshes.
+  // If no JBeam file is open or the active file defines no flexbodies, show 0 meshes
+  // instead of flooding the viewport with every submesh from the DAE.
   const activeSet = toLowerSet(activeMatchingMeshNames);
-  if (effectiveIsolateMesh && (jbeamDefinesFlexbodies || activeSet.size > 0)) {
+  if (effectiveIsolateMesh) {
     return {
       allowedMeshNames: activeSet,
       forceExplicit: true

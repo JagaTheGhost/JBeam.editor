@@ -81,7 +81,7 @@ export function runLayoutPersistenceTests() {
   assert.equal(clamped.rightTab, 'inspector');
   assert.equal(clamped.leftSidebarOpen, true);
   assert.equal(clamped.rightSidebarOpen, false);
-  assert.equal(clamped.leftSidebarWidth, 180);
+  assert.equal(clamped.leftSidebarWidth, 300);
   assert.equal(clamped.rightSidebarWidth, 520);
   assert.equal(clamped.bottomPanelHeight, 170);
   assert.equal(clamped.layoutMode, 'hybrid');

@@ -1,0 +1,99 @@
+/**
+ * BlueprintOverlayModal Styles (Phase 5B Stage 2C)
+ * Scoped inside @layer workspaces beneath .bp-overlay-modal using canonical tokens.css.
+ * Avoids nested scrollbars by delegating scroll solely to .blueprint-modal-body.
+ */
+
+@layer workspaces {
+  .bp-overlay-modal {
+    max-width: min(840px, 95vw);
+    max-height: 88vh;
+  }
+
+  .bp-overlay-modal .ui-modal-body {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .bp-overlay-modal .bp-plane-tabs {
+    padding: 0 var(--space-4, 16px);
+    background: var(--color-surface-primary);
+    border-bottom: 1px solid var(--color-border-default);
+    flex-shrink: 0;
+  }
+
+  .bp-overlay-modal .bp-plane-tabs .ui-tab-btn {
+    padding: var(--space-2) var(--space-3, 12px);
+  }
+
+  .bp-overlay-modal .blueprint-modal-body {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .bp-overlay-modal .bp-empty-icon {
+    opacity: 0.35;
+    color: var(--color-text-muted);
+  }
+
+  .bp-overlay-modal .bp-empty-text {
+    margin: var(--space-1) 0 var(--space-2) 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+
+  .bp-overlay-modal .bp-control-row-padded {
+    padding: 0 2px;
+  }
+
+  .bp-overlay-modal .bp-opacity-value {
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  .bp-overlay-modal .ui-slider-wrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .bp-overlay-modal .bp-label-row-spaced {
+    margin-top: var(--space-2-5, 10px);
+  }
+
+  .bp-overlay-modal .bp-num-unit-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .bp-overlay-modal .bp-num-input-fixed {
+    width: 80px;
+  }
+
+  .bp-overlay-modal .bp-unit-label {
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+  }
+
+  .bp-overlay-modal .bp-calib-btn {
+    margin-top: var(--space-2-5, 10px);
+    width: 100%;
+  }
+
+  .bp-overlay-modal .bp-offset-grid-spaced {
+    margin-top: var(--space-2-5, 10px);
+  }
+
+  .bp-overlay-modal .bp-flip-row {
+    display: flex;
+    gap: var(--space-4, 16px);
+    margin-top: var(--space-3, 12px);
+    flex-wrap: wrap;
+  }
+}

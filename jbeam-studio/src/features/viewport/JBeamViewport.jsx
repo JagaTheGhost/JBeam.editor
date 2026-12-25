@@ -30,6 +30,10 @@ import { extractCrashZones } from '../jbeam/crashZonesParser.js';
 import BlenderOrientationGizmo from './BlenderOrientationGizmo.jsx';
 import { extractSymmetricBaseName, computeSubmeshIsolationConfig } from './componentFamilyUtils.js';
 import { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS } from '../../domain/jbeam/constants.js';
+import {
+  resolveNextNodeId,
+  sanitizeNodeBaseName
+} from '../jbeam/nodePlacementUtils.js';
 
 export { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS };
 
@@ -83,6 +87,8 @@ export function JBeamViewport({
   onDeleteSelected,
   codeHoveredElement = null,
   codeSelectedElements = null,
+  cursorNodeContext = null,
+  commentSections = [],
   nonActiveViewType = 'ghost',
   onChangeNonActiveViewType = null,
   multiSelectedNodes: propMultiSelectedNodes = null,
@@ -96,6 +102,7 @@ export function JBeamViewport({
   onSelectProjectDae = null,
   onOpenDaeDialog = null,
   highlightedSubmesh = null,
+  focusedSubtreeMeshes = null,
   onHighlightSubmesh = null,
   onUpdateSubmeshNames = null,
   onUpdateSubmeshDetails = null,
@@ -141,7 +148,9 @@ export function JBeamViewport({
   workspacePath = null,
   beamngFolder = null,
   activeConfigPaints = null,
-  onDetachViewport = null
+  onDetachViewport = null,
+  initialCameraState = null,
+  onCameraStateChange = null
 }) {
   const containerRef = useRef(null);
   const sceneRef = useRef(null);
@@ -332,6 +341,13 @@ export function JBeamViewport({
   const beamPresetRef = useRef('standard');
   const [nodePreset, setNodePreset] = useState('inherit');
   const nodePresetRef = useRef('inherit');
+  const [nodeNamePrefix, setNodeNamePrefix] = useState('');
+  const [nodeGroup, setNodeGroup] = useState('');
+  const [nodeComment, setNodeComment] = useState('');
+  const nodeNameTouchedRef = useRef(false);
+  const nodeGroupTouchedRef = useRef(false);
+  const nodeCommentTouchedRef = useRef(false);
+  const nodePlacementOptionsRef = useRef({ namePrefix: '', group: '', comment: '' });
   const [surfacePreset, setSurfacePreset] = useState('inherit');
   const surfacePresetRef = useRef('inherit');
 
@@ -427,40 +443,36 @@ export function JBeamViewport({
   }, [snapMode]);
 
   const handleToggleSnapMode = useCallback(() => {
-    setSnapMode((prev) => {
-      const next = prev === 'grid' ? 'dae' : 'grid';
-      snapModeRef.current = next;
-      if (next === 'dae') {
-        // Activate DAE snap and disable grid snap
-        setSnapToMeshVertex(true);
-        snapToMeshVertexRef.current = true;
-        setInternalGridSnap(0);
-        gridSnapRef.current = 0;
-        if (onGridSnapChange) onGridSnapChange(0);
-      } else {
-        // Activate Grid snap (restore 0.1m) and disable DAE snap
-        setSnapToMeshVertex(false);
-        snapToMeshVertexRef.current = false;
-        const restored = 0.1;
-        setInternalGridSnap(restored);
-        gridSnapRef.current = restored;
-        if (onGridSnapChange) onGridSnapChange(restored);
-      }
-      return next;
-    });
+    const next = snapModeRef.current === 'grid' ? 'dae' : 'grid';
+    snapModeRef.current = next;
+    setSnapMode(next);
+    if (next === 'dae') {
+      // Activate DAE snap and disable grid snap
+      setSnapToMeshVertex(true);
+      snapToMeshVertexRef.current = true;
+      setInternalGridSnap(0);
+      gridSnapRef.current = 0;
+      if (onGridSnapChange) onGridSnapChange(0);
+    } else {
+      // Activate Grid snap (restore 0.1m) and disable DAE snap
+      setSnapToMeshVertex(false);
+      snapToMeshVertexRef.current = false;
+      const restored = 0.1;
+      setInternalGridSnap(restored);
+      gridSnapRef.current = restored;
+      if (onGridSnapChange) onGridSnapChange(restored);
+    }
   }, [onGridSnapChange]);
 
   const handleToggleDaeSnapValue = useCallback(() => {
-    setSnapToMeshVertex((prev) => {
-      const next = !prev;
-      snapToMeshVertexRef.current = next;
-      if (next) {
-        setInternalGridSnap(0);
-        gridSnapRef.current = 0;
-        if (onGridSnapChange) onGridSnapChange(0);
-      }
-      return next;
-    });
+    const next = !snapToMeshVertexRef.current;
+    snapToMeshVertexRef.current = next;
+    setSnapToMeshVertex(next);
+    if (next) {
+      setInternalGridSnap(0);
+      gridSnapRef.current = 0;
+      if (onGridSnapChange) onGridSnapChange(0);
+    }
   }, [onGridSnapChange]);
 
   const handleToggleDaeSnap = handleToggleDaeSnapValue;
@@ -642,6 +654,9 @@ export function JBeamViewport({
     if (containerRef.current) {
       containerRef.current.style.backgroundColor = preset.hex;
     }
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--active-viewport-bg', preset.hex);
+    }
     try {
       localStorage.setItem('jbeam_viewport_bg', viewportBg);
     } catch {
@@ -792,6 +807,110 @@ export function JBeamViewport({
   useEffect(() => {
     nodePresetRef.current = nodePreset;
   }, [nodePreset]);
+
+  useEffect(() => {
+    nodePlacementOptionsRef.current = {
+      namePrefix: nodeNamePrefix,
+      group: nodeGroup,
+      comment: nodeComment
+    };
+  }, [nodeNamePrefix, nodeGroup, nodeComment]);
+
+  const lastCursorSigRef = useRef('');
+
+  useEffect(() => {
+    if (!cursorNodeContext?.inNodesSection) {
+      lastCursorSigRef.current = '';
+      return;
+    }
+    const sig = `${cursorNodeContext.partName || ''}|${cursorNodeContext.activeComment || ''}|${cursorNodeContext.activeGroup || ''}|${cursorNodeContext.detectedBaseName || ''}`;
+    if (sig !== lastCursorSigRef.current) {
+      lastCursorSigRef.current = sig;
+      nodeNameTouchedRef.current = false;
+      nodeGroupTouchedRef.current = false;
+      nodeCommentTouchedRef.current = false;
+      setNodeNamePrefix(cursorNodeContext.detectedBaseName || '');
+      setNodeGroup(cursorNodeContext.activeGroup || '');
+      setNodeComment(cursorNodeContext.activeComment || '');
+    }
+  }, [cursorNodeContext]);
+
+  const availableSectionBaseNames = useMemo(() => {
+    const clean = typeof nodeComment === 'string' ? nodeComment.trim() : '';
+    if (clean && Array.isArray(commentSections)) {
+      const match = commentSections.find((s) => s.comment === clean);
+      if (match && match.baseNames.length > 0) {
+        return match.baseNames;
+      }
+    }
+    const allBases = new Set();
+    if (Array.isArray(commentSections)) {
+      for (const s of commentSections) {
+        for (const b of s.baseNames || []) allBases.add(b);
+      }
+    }
+    return Array.from(allBases);
+  }, [commentSections, nodeComment]);
+
+  const availableNodeGroups = useMemo(() => {
+    const groups = new Set();
+    if (!jbeamParts || typeof jbeamParts !== 'object') return [];
+    for (const pk of Object.keys(jbeamParts).filter((k) => k !== '__meta')) {
+      const part = jbeamParts[pk];
+      if (part?.nodes && typeof part.nodes === 'object') {
+        for (const nk of Object.keys(part.nodes).filter((k) => k !== '__meta')) {
+          const g = part.nodes[nk]?.group;
+          if (typeof g === 'string' && g.trim()) groups.add(g.trim());
+          else if (Array.isArray(g)) {
+            g.forEach((item) => typeof item === 'string' && item.trim() && groups.add(item.trim()));
+          }
+        }
+      }
+      if (Array.isArray(part?.flexbodies)) {
+        for (const fb of part.flexbodies) {
+          const fg = fb?.group || fb?.['[group]:'];
+          if (typeof fg === 'string' && fg.trim()) groups.add(fg.trim());
+          else if (Array.isArray(fg)) {
+            fg.forEach((item) => typeof item === 'string' && item.trim() && groups.add(item.trim()));
+          }
+        }
+      }
+    }
+    return Array.from(groups).sort();
+  }, [jbeamParts]);
+
+  const previewNodeId = useMemo(() => {
+    const existingIds = new Set();
+    if (jbeamParts && typeof jbeamParts === 'object') {
+      for (const pk of Object.keys(jbeamParts).filter((k) => k !== '__meta')) {
+        const nodes = jbeamParts[pk]?.nodes;
+        if (nodes && typeof nodes === 'object') {
+          for (const nk of Object.keys(nodes).filter((k) => k !== '__meta')) {
+            existingIds.add(nk);
+          }
+        }
+      }
+    }
+    const base =
+      nodeNamePrefix.trim() ||
+      (cursorNodeContext?.inNodesSection ? cursorNodeContext.detectedBaseName : '') ||
+      '';
+    const xVal = cursorCoords?.[0] ?? -0.5;
+    const isSym = symmetryEnabled && Math.abs(xVal) > 0.005;
+    const primary = resolveNextNodeId({
+      baseName: base,
+      existingNodeIds: existingIds,
+      isSymmetric: isSym,
+      xCoord: xVal
+    });
+    if (!isSym) return primary;
+    const pair = primary.endsWith('r')
+      ? `${primary.slice(0, -1)}l`
+      : primary.endsWith('l')
+        ? `${primary.slice(0, -1)}r`
+        : `${primary}l`;
+    return `${primary} / ${pair}`;
+  }, [jbeamParts, nodeNamePrefix, cursorNodeContext, cursorCoords, symmetryEnabled]);
 
   useEffect(() => {
     surfacePresetRef.current = surfacePreset;
@@ -982,6 +1101,28 @@ export function JBeamViewport({
   });
 
   const fitToStructureRef = useRef(null);
+  const initialCameraStateRef = useRef(initialCameraState);
+  const onCameraStateChangeRef = useRef(onCameraStateChange);
+  const appliedInitialCameraRef = useRef(Boolean(initialCameraState?.position && initialCameraState?.target));
+  initialCameraStateRef.current = initialCameraState;
+  onCameraStateChangeRef.current = onCameraStateChange;
+
+  useEffect(() => {
+    if (
+      appliedInitialCameraRef.current ||
+      !initialCameraState?.position ||
+      !initialCameraState?.target ||
+      !cameraRef.current ||
+      !orbitControlsRef.current
+    ) {
+      return;
+    }
+    cameraRef.current.position.fromArray(initialCameraState.position);
+    orbitControlsRef.current.target.fromArray(initialCameraState.target);
+    orbitControlsRef.current.update();
+    appliedInitialCameraRef.current = true;
+    requestRenderRef.current?.();
+  }, [initialCameraState]);
 
   useViewportScene({
     containerRef,
@@ -1025,6 +1166,7 @@ export function JBeamViewport({
     isReadOnlyModeRef,
     beamPresetRef,
     nodePresetRef,
+    nodePlacementOptionsRef,
     surfacePresetRef,
     setPendingBeamStart,
     pendingBeamStartRef,
@@ -1084,7 +1226,9 @@ export function JBeamViewport({
     selectedNodeId,
     onMultiSelectChange,
     jbeamParts,
-    fitToStructureRef
+    fitToStructureRef,
+    initialCameraStateRef,
+    onCameraStateChangeRef
   });
   // Update Blueprint 3D reference planes
   useEffect(() => {
@@ -1998,13 +2142,16 @@ export function JBeamViewport({
     const vmm = visualMeshManagerRef.current;
     if (!vmm) return;
     if (!visualMeshDaeText) {
-      vmm.clear();
-      setMeshStats(null);
-      if (onUpdateSubmeshDetails) {
-        onUpdateSubmeshDetails({});
-      }
-      if (onUpdateSubmeshNames) {
-        onUpdateSubmeshNames([]);
+      if (vmm._lastDaeSig !== '') {
+        vmm._lastDaeSig = '';
+        vmm.clear();
+        setMeshStats(null);
+        if (onUpdateSubmeshDetails) {
+          onUpdateSubmeshDetails({});
+        }
+        if (onUpdateSubmeshNames) {
+          onUpdateSubmeshNames([]);
+        }
       }
       return;
     }
@@ -2014,6 +2161,33 @@ export function JBeamViewport({
       ? visualMeshDaeText
       : [{ fileName: visualMeshName || 'model.dae', content: visualMeshDaeText }];
 
+    const daeSig = list
+      .map((m) => {
+        const name = typeof m === 'object' ? m?.fileName || m?.name || '' : '';
+        const txt = typeof m === 'string' ? m : m?.content || '';
+        return `${name}:${txt.length}`;
+      })
+      .join('|');
+
+    if (vmm._lastDaeSig === daeSig && vmm.submeshNames?.length > 0) {
+      const activeParts = tunedJbeamParts || jbeamParts;
+      vmm.syncFlexbodyInstances(activeParts);
+      if (isMeshesTabActive && spawnedMeshNames && (spawnedMeshNames.size > 0 || (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))) {
+        vmm.filterSubmeshes(spawnedMeshNames, true);
+      } else {
+        applySubmeshIsolationRef.current();
+      }
+      if (meshRenderMode === 'shaded' && shadingManagerRef.current) {
+        const { materialOverrides } = extractShadingContext(activeParts);
+        vmm.setRenderMode('shaded', shadingManagerRef.current, materialOverrides);
+      } else if (shouldColorSubmeshesRef.current) {
+        vmm.applyPartFlexbodyColors(partsAndFlexbodiesData.meshColorMap);
+      }
+      requestRenderRef.current?.();
+      return;
+    }
+
+    vmm._lastDaeSig = daeSig;
     vmm
       .loadMultipleAsync(list, '', {
         opacity: meshOpacity,
@@ -2036,14 +2210,8 @@ export function JBeamViewport({
         if (onUpdateSubmeshDetails) {
           onUpdateSubmeshDetails(res.submeshDetails || {});
         }
-        if (isMeshesTabActive) {
-          const effectiveSpawned =
-            spawnedMeshNames &&
-            (spawnedMeshNames.size > 0 ||
-              (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))
-              ? spawnedMeshNames
-              : new Set(res.submeshNames || []);
-          vmm.filterSubmeshes(effectiveSpawned, true);
+        if (isMeshesTabActive && spawnedMeshNames && (spawnedMeshNames.size > 0 || (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))) {
+          vmm.filterSubmeshes(spawnedMeshNames, true);
         } else {
           applySubmeshIsolationRef.current();
         }
@@ -2220,8 +2388,13 @@ export function JBeamViewport({
     }
   }, [highlightedSubmesh]);
 
-  const shouldColorSubmeshes =
-    colorMode === 'part' || (isHudOpen && hudActiveTab === 'parts') || hasActiveIsolation;
+  useEffect(() => {
+    if (visualMeshManagerRef.current) {
+      visualMeshManagerRef.current.setSubtreeFocus(focusedSubtreeMeshes);
+    }
+  }, [focusedSubtreeMeshes]);
+
+  const shouldColorSubmeshes = colorMode === 'part';
   const shouldColorSubmeshesRef = useRef(shouldColorSubmeshes);
   shouldColorSubmeshesRef.current = shouldColorSubmeshes;
 
@@ -2629,8 +2802,11 @@ export function JBeamViewport({
   }, [autoMountPreview, viewportSource]);
 
   const currentTool = activeTool || internalTool;
-  const isCompactHeader = viewportWidth < 960;
-  const isNarrowHeader = viewportWidth < 660;
+  const hasTopBarPortal =
+    typeof document !== 'undefined' && Boolean(document.getElementById('viewport-top-right-slot'));
+  const headerRefWidth = hasTopBarPortal && typeof window !== 'undefined' ? window.innerWidth : viewportWidth;
+  const isCompactHeader = headerRefWidth < 980;
+  const isNarrowHeader = headerRefWidth < 660;
 
   return (
     <div
@@ -2824,7 +3000,9 @@ export function JBeamViewport({
         onDeleteSelected={onDeleteSelected}
         handleDeleteClick={handleDeleteClick}
         selectedSurfaceInfo={selectedSurfaceInfo}
+        isAssemblyWorkspace={activeWorkspace === 'assembly'}
         symmetryEnabled={symmetryEnabled}
+        onToggleSymmetry={onToggleSymmetry}
         onBatchRenameNode={onBatchRenameNode}
         nodePreset={nodePreset}
         setNodePreset={setNodePreset}
@@ -2855,8 +3033,52 @@ export function JBeamViewport({
         handleSetTool={handleSetTool}
         cursorCoords={cursorCoords}
         symmetryEnabled={symmetryEnabled}
+        isAssemblyWorkspace={activeWorkspace === 'assembly'}
+        snapMode={snapMode}
+        handleToggleSnapMode={handleToggleSnapMode}
+        snapToMeshVertex={snapToMeshVertex}
+        handleToggleDaeSnapValue={handleToggleDaeSnapValue}
+        internalGridSnap={internalGridSnap}
+        cycleGridSnap={cycleGridSnap}
         nodePreset={nodePreset}
         setNodePreset={setNodePreset}
+        nodeNamePrefix={nodeNamePrefix}
+        onChangeNodeNamePrefix={(val) => {
+          const sanitized = sanitizeNodeBaseName(val);
+          nodeNameTouchedRef.current = sanitized.trim() !== '';
+          setNodeNamePrefix(sanitized);
+        }}
+        nodeGroup={nodeGroup}
+        onChangeNodeGroup={(val) => {
+          nodeGroupTouchedRef.current = true;
+          setNodeGroup(val);
+        }}
+        nodeComment={nodeComment}
+        onChangeNodeComment={(val) => {
+          nodeCommentTouchedRef.current = val.trim() !== '';
+          setNodeComment(val);
+        }}
+        onSelectCommentSection={(section, val) => {
+          nodeCommentTouchedRef.current = Boolean(val);
+          setNodeComment(val || '');
+          if (section) {
+            if (section.group !== undefined) {
+              nodeGroupTouchedRef.current = true;
+              setNodeGroup(section.group || '');
+            }
+            if (section.baseNames?.length > 0) {
+              if (!section.baseNames.includes(nodeNamePrefix)) {
+                nodeNameTouchedRef.current = true;
+                setNodeNamePrefix(section.baseNames[0]);
+              }
+            }
+          }
+        }}
+        availableNodeGroups={availableNodeGroups}
+        availableSectionBaseNames={availableSectionBaseNames}
+        commentSections={commentSections}
+        previewNodeId={previewNodeId}
+        cursorNodeContext={cursorNodeContext}
         pendingBeamStart={pendingBeamStart}
         setPendingBeamStart={setPendingBeamStart}
         hoveredNodeInfo={hoveredNodeInfo}
@@ -2955,6 +3177,8 @@ export function JBeamViewport({
         highlightedSubmesh={highlightedSubmesh}
         onHighlightSubmesh={onHighlightSubmesh}
         visualMeshManagerRef={visualMeshManagerRef}
+        visibility={visibility}
+        setVisibility={setVisibility}
       />
     </div>
   );
