@@ -42,7 +42,10 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
 }
 
 .dp-tab:hover {
@@ -105,7 +108,11 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 110ms ease, color 110ms ease, border-color 110ms ease, opacity 110ms ease;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease,
+    opacity 110ms ease;
 }
 
 .dp-sev-pill:not(.active) {
@@ -146,7 +153,9 @@
   border-radius: 7px;
   background: rgba(0, 0, 0, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: border-color 130ms ease, box-shadow 130ms ease;
+  transition:
+    border-color 130ms ease,
+    box-shadow 130ms ease;
 }
 
 .dp-search-wrap:focus-within {
@@ -202,7 +211,9 @@
   color: #8b94a3;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 110ms ease, color 110ms ease;
+  transition:
+    background 110ms ease,
+    color 110ms ease;
 }
 
 .dp-icon-btn:hover:not(:disabled) {

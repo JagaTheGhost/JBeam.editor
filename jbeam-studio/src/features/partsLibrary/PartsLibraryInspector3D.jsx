@@ -20,12 +20,7 @@ import { loadAppSettings } from '../../utils/appSettings.js';
 import { buildPartPreviewGroup } from './partSnapshotter.js';
 import { Button, EmptyState, Spinner } from '../../components/ui';
 import BlenderOrientationGizmo from '../viewport/BlenderOrientationGizmo.jsx';
-import {
-  CompassIcon,
-  EyeOffIcon,
-  ReloadIcon,
-  SnapIcon
-} from '../../components/Icons.jsx';
+import { CompassIcon, EyeOffIcon, ReloadIcon, SnapIcon } from '../../components/Icons.jsx';
 
 function MoveToolIcon({ size = 14 }) {
   return (
@@ -128,11 +123,7 @@ export function PartsLibraryInspector3D({
     box.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z, 0.4);
     orbit.target.copy(center);
-    camera.position.set(
-      center.x + maxDim * 1.6,
-      center.y + maxDim * 1.1,
-      center.z + maxDim * 1.6
-    );
+    camera.position.set(center.x + maxDim * 1.6, center.y + maxDim * 1.1, center.z + maxDim * 1.6);
     orbit.update();
   }, []);
 
@@ -435,7 +426,9 @@ export function PartsLibraryInspector3D({
     }
 
     if (Object.keys(nodesDict).length > 0) {
-      jbeamGroup.add(buildNodesGroup(nodesDict, null, 'type', null, null, 'ghost', null, { nodeScale: 0.75 }));
+      jbeamGroup.add(
+        buildNodesGroup(nodesDict, null, 'type', null, null, 'ghost', null, { nodeScale: 0.75 })
+      );
       if (Object.keys(beamsDict).length > 0) {
         const vpW = containerRef.current?.clientWidth || 640;
         const vpH = containerRef.current?.clientHeight || 420;
@@ -595,7 +588,12 @@ export function PartsLibraryInspector3D({
     <div className="pl-inspector-3d-wrap">
       {/* Merged Top Bar: Shading & Overlays */}
       <div className="pl-vp-topbar" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="pl-tool-group" role="group" aria-label="Mesh shading mode" title="Mesh Shading Mode">
+        <div
+          className="pl-tool-group"
+          role="group"
+          aria-label="Mesh shading mode"
+          title="Mesh Shading Mode"
+        >
           {[
             { id: 'pbr', label: 'PBR' },
             { id: 'flat', label: 'Flat' },
@@ -663,7 +661,11 @@ export function PartsLibraryInspector3D({
                 description={`3D GPU context blocked or unavailable (${webglError}).`}
                 action={
                   window.jbeamAPI?.relaunchApp ? (
-                    <Button variant="primary" size="sm" onClick={() => window.jbeamAPI.relaunchApp()}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => window.jbeamAPI.relaunchApp()}
+                    >
                       Restart App
                     </Button>
                   ) : null

@@ -87,8 +87,18 @@ export function irToCompositeParts(ir, partVisibility = {}) {
   const keyByPath = new Map();
   const composite = {};
   const palette = [
-    '#00e5ff', '#ff9100', '#00e676', '#d500f9', '#ffd600', '#2979ff',
-    '#ff1744', '#76ff03', '#b388ff', '#1de9b6', '#ff6d00', '#00b0ff'
+    '#00e5ff',
+    '#ff9100',
+    '#00e676',
+    '#d500f9',
+    '#ffd600',
+    '#2979ff',
+    '#ff1744',
+    '#76ff03',
+    '#b388ff',
+    '#1de9b6',
+    '#ff6d00',
+    '#00b0ff'
   ];
   const colorOf = (name, depth = 0) => {
     let h = 0;
@@ -110,8 +120,7 @@ export function irToCompositeParts(ir, partVisibility = {}) {
       keyByPath.set(partPath, key);
     }
     if (!composite[key]) {
-      const visKey =
-        partPath && partVisibility[partPath] !== undefined ? partPath : partName;
+      const visKey = partPath && partVisibility[partPath] !== undefined ? partPath : partName;
       composite[key] = {
         __partName: partName,
         __partPath: partPath || null,
@@ -245,7 +254,7 @@ export function irToCompositeParts(ir, partVisibility = {}) {
   }
   if (ir.refNodes && ir.refNodes.partPath) {
     const p = ensurePart(ir.refNodes.partPath, ir.refNodes.partOrigin, ir.refNodes.filePath);
-    p.refNodes = { '0': ir.refNodes };
+    p.refNodes = { 0: ir.refNodes };
   }
   if (ir.glowMap && Object.keys(ir.glowMap).length > 0) {
     const rootKey = Object.keys(composite)[0];

@@ -98,9 +98,7 @@ function parseWindowsDisplayRegistry(stdout) {
       if (descMatch) {
         driverDesc = descMatch[1].trim();
       }
-      const memMatch = line.match(
-        /^\s*HardwareInformation\.qwMemorySize\s+(REG_\w+)\s+(.+)$/i
-      );
+      const memMatch = line.match(/^\s*HardwareInformation\.qwMemorySize\s+(REG_\w+)\s+(.+)$/i);
       if (memMatch) {
         qwMemorySize = parseRegQwordOrBinary(memMatch[1].toUpperCase(), memMatch[2]);
       }

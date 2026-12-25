@@ -259,7 +259,9 @@ describe('Centralized Diagnostic Logger (Phase 2)', () => {
   });
 
   it('redacts non-profile Windows drive, UNC, network share, Unix, and nested paths while preserving filenames and HTTPS URLs', () => {
-    const drive = redactSensitiveString('Failed reading D:\\Projects\\SecretMod\\vehicles\\car.jbeam');
+    const drive = redactSensitiveString(
+      'Failed reading D:\\Projects\\SecretMod\\vehicles\\car.jbeam'
+    );
     expect(drive).toContain('D:\\<PATH>\\car.jbeam');
     expect(drive).not.toContain('SecretMod');
 
@@ -272,7 +274,9 @@ describe('Centralized Diagnostic Logger (Phase 2)', () => {
     expect(netShare).toContain('smb://<HOST>/<PATH>/body.dae');
     expect(netShare).not.toContain('fileserver');
 
-    const unix = redactSensitiveString('Loaded /mnt/fast-nvme/alice-mods/frame.jbeam and /home/bob/dev/app.js');
+    const unix = redactSensitiveString(
+      'Loaded /mnt/fast-nvme/alice-mods/frame.jbeam and /home/bob/dev/app.js'
+    );
     expect(unix).toContain('/<PATH>/frame.jbeam');
     expect(unix).toContain('/home/<USER>/dev/app.js');
     expect(unix).not.toContain('alice-mods');

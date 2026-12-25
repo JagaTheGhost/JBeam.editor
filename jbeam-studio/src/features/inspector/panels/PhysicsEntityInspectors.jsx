@@ -13,7 +13,10 @@ export function WheelInspector({ selectedWheelInfo, onJumpToCode, onSelectNode, 
       <div className="inspector-header">
         <span
           className="badge"
-          style={{ backgroundColor: 'var(--color-accent-fill)', color: 'var(--color-text-inverse)' }}
+          style={{
+            backgroundColor: 'var(--color-accent-fill)',
+            color: 'var(--color-text-inverse)'
+          }}
         >
           PRESSURE WHEEL
         </span>

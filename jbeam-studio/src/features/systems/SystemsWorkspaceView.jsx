@@ -15,7 +15,14 @@ import {
   InspectorIcon,
   TrashIcon
 } from '../../components/Icons.jsx';
-import { Button, Checkbox, CustomSelect, IconButton, Input, RangeSlider } from '../../components/ui';
+import {
+  Button,
+  Checkbox,
+  CustomSelect,
+  IconButton,
+  Input,
+  RangeSlider
+} from '../../components/ui';
 import './systemsOverrides.css';
 import {
   TRIGGER_ACTIONS,
@@ -638,7 +645,10 @@ export function SystemsLeftPane({
                 )}
               </div>
               {showNewMirror && !readOnly && onInsertMirror && (
-                <div className="mech-create-part-drawer" style={{ position: 'static', width: '100%', margin: '4px 0' }}>
+                <div
+                  className="mech-create-part-drawer"
+                  style={{ position: 'static', width: '100%', margin: '4px 0' }}
+                >
                   <div className="mech-create-row">
                     <input
                       type="text"
@@ -663,7 +673,10 @@ export function SystemsLeftPane({
                     />
                   </div>
                   {newMirrorError && (
-                    <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginTop: 4 }}>
+                    <div
+                      className="prop-val"
+                      style={{ color: 'var(--color-state-error, #ef4444)', marginTop: 4 }}
+                    >
                       {newMirrorError}
                     </div>
                   )}
@@ -792,7 +805,10 @@ export function SystemsLeftPane({
                 )}
               </div>
               {showNewGlowMap && !readOnly && onInsertGlowMap && (
-                <div className="mech-create-part-drawer" style={{ position: 'static', width: '100%', margin: '4px 0' }}>
+                <div
+                  className="mech-create-part-drawer"
+                  style={{ position: 'static', width: '100%', margin: '4px 0' }}
+                >
                   <div className="mech-create-row" style={{ flexDirection: 'column', gap: 4 }}>
                     <input
                       type="text"
@@ -835,7 +851,10 @@ export function SystemsLeftPane({
                     </div>
                   </div>
                   {newGlowError && (
-                    <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginTop: 4 }}>
+                    <div
+                      className="prop-val"
+                      style={{ color: 'var(--color-state-error, #ef4444)', marginTop: 4 }}
+                    >
                       {newGlowError}
                     </div>
                   )}
@@ -1082,7 +1101,12 @@ export function SystemsRightInspector({
     selectedItem?.baseRotationGlobal ||
     selectedItem?.baseRotation || [0, 0, 0];
 
-  const [glowDraft, setGlowDraft] = useState({ simpleFunction: '', off: '', on: '', on_intense: '' });
+  const [glowDraft, setGlowDraft] = useState({
+    simpleFunction: '',
+    off: '',
+    on: '',
+    on_intense: ''
+  });
   const [mirrorMeshDraft, setMirrorMeshDraft] = useState('');
   const [sysEditError, setSysEditError] = useState('');
   const [sysEditFeedback, setSysEditFeedback] = useState('');
@@ -1198,7 +1222,8 @@ export function SystemsRightInspector({
                     <ChevronRightIcon size={12} />
                   )}
                   <div className="assembly-tuning-group-title sys-card-header-title">
-                    LIGHT &amp; GLOWMAP ELECTRICS ({overview?.electricsCatalog?.lightChannels?.length || 0})
+                    LIGHT &amp; GLOWMAP ELECTRICS (
+                    {overview?.electricsCatalog?.lightChannels?.length || 0})
                   </div>
                 </div>
                 <Button
@@ -1253,7 +1278,8 @@ export function SystemsRightInspector({
                     <ChevronRightIcon size={12} />
                   )}
                   <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
-                    PROP &amp; HYDRO ELECTRICS ({overview?.electricsCatalog?.propChannels?.length || 0})
+                    PROP &amp; HYDRO ELECTRICS (
+                    {overview?.electricsCatalog?.propChannels?.length || 0})
                   </div>
                 </div>
                 <Button
@@ -1318,7 +1344,8 @@ export function SystemsRightInspector({
                     <ChevronRightIcon size={12} />
                   )}
                   <div className="assembly-tuning-group-title" style={{ marginBottom: 0 }}>
-                    CONTROLLERS &amp; OPENABLES ({(overview?.controllers?.length || 0) + (overview?.openables?.length || 0)})
+                    CONTROLLERS &amp; OPENABLES (
+                    {(overview?.controllers?.length || 0) + (overview?.openables?.length || 0)})
                   </div>
                 </div>
                 {(overview?.openables?.length || 0) > 0 && (
@@ -1363,7 +1390,9 @@ export function SystemsRightInspector({
                         </span>
                       </div>
                       <span className="limit-tag">
-                        {ctrl.couplerNodesCount > 0 ? `${ctrl.couplerNodesCount} nodes` : ctrl.partName}
+                        {ctrl.couplerNodesCount > 0
+                          ? `${ctrl.couplerNodesCount} nodes`
+                          : ctrl.partName}
                       </span>
                     </div>
                   ))}
@@ -2038,7 +2067,10 @@ export function SystemsRightInspector({
                   />
                 </label>
                 {sysEditError && (
-                  <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginBottom: 6 }}>
+                  <div
+                    className="prop-val"
+                    style={{ color: 'var(--color-state-error, #ef4444)', marginBottom: 6 }}
+                  >
                     {sysEditError}
                   </div>
                 )}
@@ -2075,7 +2107,9 @@ export function SystemsRightInspector({
                     >
                       Cancel
                     </Button>
-                    {sysEditFeedback && <span className="prop-val highlight">{sysEditFeedback}</span>}
+                    {sysEditFeedback && (
+                      <span className="prop-val highlight">{sysEditFeedback}</span>
+                    )}
                   </div>
                 )}
               </div>
@@ -2143,7 +2177,10 @@ export function SystemsRightInspector({
                   </label>
                 </div>
                 {sysEditError && (
-                  <div className="prop-val" style={{ color: 'var(--color-state-error, #ef4444)', marginBottom: 6 }}>
+                  <div
+                    className="prop-val"
+                    style={{ color: 'var(--color-state-error, #ef4444)', marginBottom: 6 }}
+                  >
                     {sysEditError}
                   </div>
                 )}
@@ -2194,7 +2231,9 @@ export function SystemsRightInspector({
                     >
                       Cancel
                     </Button>
-                    {sysEditFeedback && <span className="prop-val highlight">{sysEditFeedback}</span>}
+                    {sysEditFeedback && (
+                      <span className="prop-val highlight">{sysEditFeedback}</span>
+                    )}
                   </div>
                 )}
               </div>

@@ -6,7 +6,14 @@
 import { useEffect, useState } from 'react';
 import { compileVehicleAsync } from '../domain/compiler/index.js';
 
-export function useVehicleIr({ files = null, config = null, model = '', daePaths = [], cacheKey = null, enabled = true } = {}) {
+export function useVehicleIr({
+  files = null,
+  config = null,
+  model = '',
+  daePaths = [],
+  cacheKey = null,
+  enabled = true
+} = {}) {
   const [state, setState] = useState({
     ir: null,
     requiredMeshes: [],
@@ -17,13 +24,17 @@ export function useVehicleIr({ files = null, config = null, model = '', daePaths
 
   useEffect(() => {
     if (!enabled || !Array.isArray(files) || files.length === 0) {
-      setState((prev) => (prev.ir === null && !prev.isCompiling ? prev : {
-        ir: null,
-        requiredMeshes: [],
-        daeResolution: null,
-        isCompiling: false,
-        error: null
-      }));
+      setState((prev) =>
+        prev.ir === null && !prev.isCompiling
+          ? prev
+          : {
+              ir: null,
+              requiredMeshes: [],
+              daeResolution: null,
+              isCompiling: false,
+              error: null
+            }
+      );
       return;
     }
 

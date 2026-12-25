@@ -260,10 +260,7 @@ export function ViewportStatusBanners({
                   {activeTool === 'addNode' && (
                     <>
                       {previewNodeId && (
-                        <span
-                          className="utb-preview-pill"
-                          title="Next node ID that will be placed"
-                        >
+                        <span className="utb-preview-pill" title="Next node ID that will be placed">
                           → {previewNodeId}
                         </span>
                       )}
@@ -454,7 +451,9 @@ export function ViewportStatusBanners({
                 type="button"
                 onClick={handleCloseTool}
                 className="utb-close-btn"
-                title={activeTool === 'batchRename' ? 'Exit Batch Renamer (Esc)' : 'Close Tool (Esc)'}
+                title={
+                  activeTool === 'batchRename' ? 'Exit Batch Renamer (Esc)' : 'Close Tool (Esc)'
+                }
               >
                 <CloseIcon size={10} />
                 <span>{activeTool === 'batchRename' ? 'Done' : 'Esc'}</span>

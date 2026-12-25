@@ -31,11 +31,7 @@ import {
 describe('Shared UI Primitives (Phase 2)', () => {
   it('renders Button variants, sizes, loading, and disabled states', () => {
     const html = renderToStaticMarkup(
-      React.createElement(
-        Button,
-        { variant: 'primary', size: 'lg', loading: true },
-        'Save'
-      )
+      React.createElement(Button, { variant: 'primary', size: 'lg', loading: true }, 'Save')
     );
     expect(html).toContain('ui-btn--primary');
     expect(html).toContain('ui-btn--lg');

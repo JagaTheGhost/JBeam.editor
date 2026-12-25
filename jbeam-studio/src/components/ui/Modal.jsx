@@ -43,7 +43,11 @@ export function Modal({
     }
 
     const handleKeyDown = (e) => {
-      if (dialogRef.current && typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      if (
+        dialogRef.current &&
+        typeof document !== 'undefined' &&
+        typeof document.querySelectorAll === 'function'
+      ) {
         const allModals = document.querySelectorAll('.ui-modal');
         if (allModals.length > 0 && allModals[allModals.length - 1] !== dialogRef.current) {
           return;
@@ -87,10 +91,7 @@ export function Modal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="ui-modal-backdrop"
-      onClick={closeOnBackdrop ? () => onClose?.() : undefined}
-    >
+    <div className="ui-modal-backdrop" onClick={closeOnBackdrop ? () => onClose?.() : undefined}>
       <div
         ref={dialogRef}
         role={role}

@@ -101,7 +101,9 @@
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 110ms ease, color 110ms ease;
+  transition:
+    background 110ms ease,
+    color 110ms ease;
 }
 
 .utb-snap-val-btn {
@@ -265,7 +267,10 @@
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .utb-close-btn:hover {
@@ -311,7 +316,9 @@
   background: var(--color-surface-input, #16181c);
   border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.12));
   border-radius: 6px;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .utb-combo:focus-within {

@@ -57,11 +57,7 @@ export function DuplicateMatchPanel({
 
               <div className="fb-dup-card-meta">
                 <span className="fb-dup-reason">{cand.reason}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onOpenIssueUrl?.(cand.issueUrl)}
-                >
+                <Button variant="ghost" size="sm" onClick={() => onOpenIssueUrl?.(cand.issueUrl)}>
                   Open on GitHub
                 </Button>
               </div>
@@ -73,8 +69,8 @@ export function DuplicateMatchPanel({
       {selectedCandidate?.isClosed && (
         <div className="fb-regression-box">
           <ValidationBanner severity="warning">
-            Issue #{selectedCandidate.issueNumber} is currently <strong>closed</strong>. Attaching
-            a comment will not automatically reopen it.
+            Issue #{selectedCandidate.issueNumber} is currently <strong>closed</strong>. Attaching a
+            comment will not automatically reopen it.
           </ValidationBanner>
           <Checkbox
             id="fb-regression-check"

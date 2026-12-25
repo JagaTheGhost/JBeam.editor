@@ -262,9 +262,7 @@ export function MechanicalTree({
           className="structure-mini-btn"
           onClick={() => setAllExpanded(!isAnyExpanded)}
           tooltip={
-            isAnyExpanded
-              ? 'Collapse all mechanical sections'
-              : 'Expand all mechanical sections'
+            isAnyExpanded ? 'Collapse all mechanical sections' : 'Expand all mechanical sections'
           }
           ariaLabel={isAnyExpanded ? 'Collapse all sections' : 'Expand all sections'}
           icon={<span>{isAnyExpanded ? '−' : '+'}</span>}

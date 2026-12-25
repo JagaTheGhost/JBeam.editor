@@ -167,7 +167,6 @@ export function SlotTreeNode({
           style={{ paddingLeft: `${Math.min(depth * 14, 84)}px` }}
           title={`${cleanLocalizationString(sDesc) || sSlotName} [${sSlotName}]${coreSlot ? ' • CORE' : ''}${isMissingPart ? ' • External/Missing' : ''}`}
         >
-
           <button
             type="button"
             className="slot-expand-arrow"
@@ -251,7 +250,9 @@ export function SlotTreeNode({
               onClick={() => onToggleVisibility(child.partName)}
               className={`slot-vis-btn ${isVisible ? 'active' : 'hidden'}`}
               title={isVisible ? `Hide ${child.partName} in 3D` : `Show ${child.partName} in 3D`}
-              aria-label={isVisible ? `Hide ${child.partName} in 3D` : `Show ${child.partName} in 3D`}
+              aria-label={
+                isVisible ? `Hide ${child.partName} in 3D` : `Show ${child.partName} in 3D`
+              }
               aria-pressed={isVisible}
             >
               {isVisible ? <EyeIcon size={13} /> : <EyeOffIcon size={13} />}

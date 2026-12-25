@@ -555,7 +555,10 @@ export function BeamInspector({
 
         {/* Crash & Detachment Zones Section */}
         <div className="inspector-sub-divider">
-          <div className="inspector-section-title inspector-section-title--row" style={{ marginBottom: 6 }}>
+          <div
+            className="inspector-section-title inspector-section-title--row"
+            style={{ marginBottom: 6 }}
+          >
             <span className="inspector-sub-label" style={{ marginBottom: 0 }}>
               Crash &amp; Detachment Zones
             </span>

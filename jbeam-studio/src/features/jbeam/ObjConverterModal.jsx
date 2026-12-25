@@ -154,9 +154,7 @@ export function ObjConverterModal({ isOpen, onClose, activePartData, onImportJBe
                 />
               </label>
               {importStatus && (
-                <ValidationBanner
-                  severity={importStatus.startsWith('Error:') ? 'error' : 'info'}
-                >
+                <ValidationBanner severity={importStatus.startsWith('Error:') ? 'error' : 'info'}>
                   {importStatus}
                 </ValidationBanner>
               )}

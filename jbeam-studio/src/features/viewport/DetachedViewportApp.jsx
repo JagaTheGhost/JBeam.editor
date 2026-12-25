@@ -7,12 +7,7 @@ import { PartsLibraryInspector3D } from '../partsLibrary/PartsLibraryInspector3D
 import ErrorBoundary from '../../components/ErrorBoundary.jsx';
 import GlobalTooltip from '../../components/GlobalTooltip.jsx';
 import './detachedViewportOverrides.css';
-import {
-  RestoreIcon,
-  DockIcon,
-  MinimizeIcon,
-  MaximizeIcon
-} from '../../components/Icons.jsx';
+import { RestoreIcon, DockIcon, MinimizeIcon, MaximizeIcon } from '../../components/Icons.jsx';
 import { useDetachedViewportSync } from './hooks/useDetachedViewportSync.js';
 
 const WORKSPACE_LABELS = {
@@ -131,8 +126,7 @@ export function DetachedViewportApp() {
   }, [partVisibility]);
 
   const workspaceLabel = WORKSPACE_LABELS[activeWorkspace] || '3D';
-  const isReadOnlyViewport =
-    activeWorkspace !== 'jbeam' || viewportSource === 'assembly';
+  const isReadOnlyViewport = activeWorkspace !== 'jbeam' || viewportSource === 'assembly';
 
   const a11yClasses = [
     'detached-window-root',

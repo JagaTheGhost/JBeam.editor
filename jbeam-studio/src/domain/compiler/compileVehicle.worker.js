@@ -14,9 +14,10 @@ self.onmessage = (event) => {
     if (type === 'compile') {
       const ir = compileVehicle(payload || {});
       const requiredMeshes = collectRequiredMeshNames(ir);
-      const daeResolution = Array.isArray(payload?.daeEntries) && payload.daeEntries.length > 0
-        ? resolveDaeSourcesForIr(ir, payload.daeEntries)
-        : null;
+      const daeResolution =
+        Array.isArray(payload?.daeEntries) && payload.daeEntries.length > 0
+          ? resolveDaeSourcesForIr(ir, payload.daeEntries)
+          : null;
       self.postMessage({
         id,
         ok: true,

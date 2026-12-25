@@ -698,7 +698,10 @@ export class VisualMeshManager {
         const meshName = fb.mesh.trim();
         let ovMap = null;
         let ovSig = '';
-        if (Array.isArray(fb.materialOverride) || (fb.materialOverride && typeof fb.materialOverride === 'object')) {
+        if (
+          Array.isArray(fb.materialOverride) ||
+          (fb.materialOverride && typeof fb.materialOverride === 'object')
+        ) {
           const pairs = Array.isArray(fb.materialOverride)
             ? fb.materialOverride
             : Object.values(fb.materialOverride);
@@ -770,7 +773,9 @@ export class VisualMeshManager {
       }
     }
 
-    const activeFlexNames = new Set(flexList.map((f) => normalizeSubmeshName(f.meshName)).filter(Boolean));
+    const activeFlexNames = new Set(
+      flexList.map((f) => normalizeSubmeshName(f.meshName)).filter(Boolean)
+    );
     const hasAssemblyFlexFilter = Boolean(jbeamParts?.__ir || flexList.length > 0);
     for (const m of this.allMeshes) {
       if (!m || m.userData?.isHelperLine) continue;

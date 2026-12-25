@@ -1,10 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import { Modal, Button } from '../../components/ui/index.js';
-import {
-  LEGAL_DOCUMENTS,
-  LEGAL_DOCUMENT_ORDER,
-  getLegalDocument
-} from './legalDocuments.js';
+import { LEGAL_DOCUMENTS, LEGAL_DOCUMENT_ORDER, getLegalDocument } from './legalDocuments.js';
 import './legalModals.css';
 
 function slugifyHeading(text) {
@@ -363,7 +359,9 @@ export function LegalDocumentModal({ docId, isOpen, onClose, onSelectDoc = null 
           aria-label={`${doc.title} content`}
           tabIndex={0}
         >
-          <div className="legal-doc-prose">{renderMarkdownBlocks(doc.content, handleSwitchDoc)}</div>
+          <div className="legal-doc-prose">
+            {renderMarkdownBlocks(doc.content, handleSwitchDoc)}
+          </div>
         </div>
       </div>
     </Modal>

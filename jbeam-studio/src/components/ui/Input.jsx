@@ -25,7 +25,9 @@ export const Input = React.forwardRef(function Input(
 ) {
   const isSearch = type === 'search';
   const resolvedLeftIcon = leftIcon ?? (isSearch ? <SearchIcon size={12} /> : null);
-  const showClear = Boolean(onClear && value !== undefined && value !== null && String(value) !== '');
+  const showClear = Boolean(
+    onClear && value !== undefined && value !== null && String(value) !== ''
+  );
 
   const inputClasses = [
     'ui-input',

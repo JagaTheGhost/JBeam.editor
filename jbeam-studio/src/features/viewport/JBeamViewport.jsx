@@ -30,10 +30,7 @@ import { extractCrashZones } from '../jbeam/crashZonesParser.js';
 import BlenderOrientationGizmo from './BlenderOrientationGizmo.jsx';
 import { extractSymmetricBaseName, computeSubmeshIsolationConfig } from './componentFamilyUtils.js';
 import { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS } from '../../domain/jbeam/constants.js';
-import {
-  resolveNextNodeId,
-  sanitizeNodeBaseName
-} from '../jbeam/nodePlacementUtils.js';
+import { resolveNextNodeId, sanitizeNodeBaseName } from '../jbeam/nodePlacementUtils.js';
 
 export { BEAM_PRESETS, NODE_PRESETS, SURFACE_PRESETS };
 
@@ -871,7 +868,9 @@ export function JBeamViewport({
           const fg = fb?.group || fb?.['[group]:'];
           if (typeof fg === 'string' && fg.trim()) groups.add(fg.trim());
           else if (Array.isArray(fg)) {
-            fg.forEach((item) => typeof item === 'string' && item.trim() && groups.add(item.trim()));
+            fg.forEach(
+              (item) => typeof item === 'string' && item.trim() && groups.add(item.trim())
+            );
           }
         }
       }
@@ -1103,7 +1102,9 @@ export function JBeamViewport({
   const fitToStructureRef = useRef(null);
   const initialCameraStateRef = useRef(initialCameraState);
   const onCameraStateChangeRef = useRef(onCameraStateChange);
-  const appliedInitialCameraRef = useRef(Boolean(initialCameraState?.position && initialCameraState?.target));
+  const appliedInitialCameraRef = useRef(
+    Boolean(initialCameraState?.position && initialCameraState?.target)
+  );
   initialCameraStateRef.current = initialCameraState;
   onCameraStateChangeRef.current = onCameraStateChange;
 
@@ -2172,7 +2173,12 @@ export function JBeamViewport({
     if (vmm._lastDaeSig === daeSig && vmm.submeshNames?.length > 0) {
       const activeParts = tunedJbeamParts || jbeamParts;
       vmm.syncFlexbodyInstances(activeParts);
-      if (isMeshesTabActive && spawnedMeshNames && (spawnedMeshNames.size > 0 || (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))) {
+      if (
+        isMeshesTabActive &&
+        spawnedMeshNames &&
+        (spawnedMeshNames.size > 0 ||
+          (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))
+      ) {
         vmm.filterSubmeshes(spawnedMeshNames, true);
       } else {
         applySubmeshIsolationRef.current();
@@ -2210,7 +2216,12 @@ export function JBeamViewport({
         if (onUpdateSubmeshDetails) {
           onUpdateSubmeshDetails(res.submeshDetails || {});
         }
-        if (isMeshesTabActive && spawnedMeshNames && (spawnedMeshNames.size > 0 || (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))) {
+        if (
+          isMeshesTabActive &&
+          spawnedMeshNames &&
+          (spawnedMeshNames.size > 0 ||
+            (Array.isArray(spawnedMeshNames) && spawnedMeshNames.length > 0))
+        ) {
           vmm.filterSubmeshes(spawnedMeshNames, true);
         } else {
           applySubmeshIsolationRef.current();
@@ -2804,7 +2815,8 @@ export function JBeamViewport({
   const currentTool = activeTool || internalTool;
   const hasTopBarPortal =
     typeof document !== 'undefined' && Boolean(document.getElementById('viewport-top-right-slot'));
-  const headerRefWidth = hasTopBarPortal && typeof window !== 'undefined' ? window.innerWidth : viewportWidth;
+  const headerRefWidth =
+    hasTopBarPortal && typeof window !== 'undefined' ? window.innerWidth : viewportWidth;
   const isCompactHeader = headerRefWidth < 980;
   const isNarrowHeader = headerRefWidth < 660;
 

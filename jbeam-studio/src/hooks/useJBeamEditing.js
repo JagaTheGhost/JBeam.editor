@@ -506,9 +506,8 @@ export function useJBeamEditing({
             ? cursorCtx.activeGroup
             : '';
 
-      const resolvedComment = typeof placementOptions.comment === 'string'
-        ? placementOptions.comment.trim()
-        : '';
+      const resolvedComment =
+        typeof placementOptions.comment === 'string' ? placementOptions.comment.trim() : '';
 
       // Determine insertion line: cursor position if inside matching section, else end of selected comment section
       let targetInsertAfterLine = cursorCtx.inNodesSection ? cursorCtx.insertAfterLine : null;

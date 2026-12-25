@@ -268,25 +268,25 @@ export function SettingsCategoryPanels({
             />
           )}
 
-          {matches('active gpu graphics adapter dedicated') && (() => {
-            // Shorten verbose "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 ... Direct3D11 ...)" to the clean GPU name
-            const cleanGpuMatch = activeGpuLabel.match(/^ANGLE\s*\([^,]+,\s*([^()]+?)(?:\s*\(0x[0-9a-fA-F]+\))?(?:\s+Direct3D.*)?\)$/);
-            const displayGpu = cleanGpuMatch ? cleanGpuMatch[1].trim() : activeGpuLabel;
-            return (
-              <SettingRow
-                title="Active 3D Graphics Adapter"
-                description="Windows High-Performance GPU preference is automatically applied for Electron."
-                control={
-                  <span
-                    className="settings-hint-pill settings-gpu-pill"
-                    title={activeGpuLabel}
-                  >
-                    {displayGpu}
-                  </span>
-                }
-              />
-            );
-          })()}
+          {matches('active gpu graphics adapter dedicated') &&
+            (() => {
+              // Shorten verbose "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 ... Direct3D11 ...)" to the clean GPU name
+              const cleanGpuMatch = activeGpuLabel.match(
+                /^ANGLE\s*\([^,]+,\s*([^()]+?)(?:\s*\(0x[0-9a-fA-F]+\))?(?:\s+Direct3D.*)?\)$/
+              );
+              const displayGpu = cleanGpuMatch ? cleanGpuMatch[1].trim() : activeGpuLabel;
+              return (
+                <SettingRow
+                  title="Active 3D Graphics Adapter"
+                  description="Windows High-Performance GPU preference is automatically applied for Electron."
+                  control={
+                    <span className="settings-hint-pill settings-gpu-pill" title={activeGpuLabel}>
+                      {displayGpu}
+                    </span>
+                  }
+                />
+              );
+            })()}
 
           {matches('render pixel ratio dpr performance') && (
             <SettingRow
@@ -1204,7 +1204,9 @@ export function SettingsCategoryPanels({
           </div>
 
           {cleanupNotice && (
-            <ValidationBanner severity={cleanupNotice.type}>{cleanupNotice.message}</ValidationBanner>
+            <ValidationBanner severity={cleanupNotice.type}>
+              {cleanupNotice.message}
+            </ValidationBanner>
           )}
 
           {matches('default attach diagnostics feedback report') && (
@@ -1230,8 +1232,7 @@ export function SettingsCategoryPanels({
               title="Diagnostic Log Retention"
               description="Maximum rotated JSONL log files kept locally under userData/logs."
               modified={
-                s.diagnosticLogRetentionFiles !==
-                DEFAULT_APP_SETTINGS.diagnosticLogRetentionFiles
+                s.diagnosticLogRetentionFiles !== DEFAULT_APP_SETTINGS.diagnosticLogRetentionFiles
               }
               control={
                 <SegmentedControl
@@ -1254,9 +1255,7 @@ export function SettingsCategoryPanels({
             <SettingRow
               title="Local Crash Dump Retention"
               description="Maximum native crash dumps kept locally (never uploaded)."
-              modified={
-                s.crashDumpRetentionCount !== DEFAULT_APP_SETTINGS.crashDumpRetentionCount
-              }
+              modified={s.crashDumpRetentionCount !== DEFAULT_APP_SETTINGS.crashDumpRetentionCount}
               control={
                 <SegmentedControl
                   value={s.crashDumpRetentionCount}
@@ -1342,8 +1341,7 @@ export function SettingsCategoryPanels({
                         type: 'incidents',
                         title: 'Clear Crash & Hang Incidents',
                         message: 'Delete acknowledged crash and hang incident metadata?',
-                        subtext:
-                          'Active-session recovery state and diagnostic logs are preserved.'
+                        subtext: 'Active-session recovery state and diagnostic logs are preserved.'
                       })
                     }
                   >
@@ -1371,7 +1369,8 @@ export function SettingsCategoryPanels({
                           storageStats?.pendingReports > 0
                             ? `Clear submitted reports? ${storageStats.pendingReports} pending/unsent report(s) will be preserved.`
                             : 'Clear all locally saved feedback history?',
-                        subtext: 'Pending/failed reports are preserved unless you confirm deleting all.'
+                        subtext:
+                          'Pending/failed reports are preserved unless you confirm deleting all.'
                       })
                     }
                   >
@@ -1394,74 +1393,89 @@ export function SettingsCategoryPanels({
             />
           )}
 
-          {onOpenLegalDoc && matches('terms of use privacy policy third party notices mit license legal about beta acceptance status') && (
-            <>
-              <SettingRow
-                title="Legal Documents & Beta Info"
-                description="JBeam.editor Beta — Early Development. Read the Terms of Use, Privacy Policy, Third-Party Notices, and MIT License."
-                control={
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('terms')}>
-                      Terms of Use
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('privacy')}>
-                      Privacy Policy
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('notices')}>
-                      Third-Party Notices
-                    </Button>
-                    <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('license')}>
-                      MIT License
-                    </Button>
-                    {onOpenAbout && (
-                      <Button variant="secondary" size="sm" onClick={onOpenAbout}>
-                        About
-                      </Button>
-                    )}
-                  </div>
-                }
-              />
-
-              {legalStatus && (
+          {onOpenLegalDoc &&
+            matches(
+              'terms of use privacy policy third party notices mit license legal about beta acceptance status'
+            ) && (
+              <>
                 <SettingRow
-                  title="Legal Acceptance Status"
-                  description={
-                    <div>
-                      <div>
-                        Separate from optional diagnostics consent. Reflects the latest stored
-                        acceptance record.
-                      </div>
-                      <div className="legal-status-summary">
-                        <span>
-                          <strong>Terms of Use:</strong> Current v
-                          {legalStatus.currentTermsVersion || '1.0'} · Accepted{' '}
-                          {legalStatus.record?.termsVersion
-                            ? `v${legalStatus.record.termsVersion}`
-                            : 'None'}
-                          {legalStatus.requiresTerms ? ' (Renewal required)' : ' (Up to date)'}
-                        </span>
-                        <span>
-                          <strong>Privacy Policy:</strong> Current v
-                          {legalStatus.currentPrivacyVersion || '1.0'} · Acknowledged{' '}
-                          {legalStatus.record?.privacyVersion
-                            ? `v${legalStatus.record.privacyVersion}`
-                            : 'None'}
-                          {legalStatus.requiresPrivacy ? ' (Renewal required)' : ' (Up to date)'}
-                        </span>
-                        <span>
-                          <strong>Accepted At:</strong>{' '}
-                          {legalStatus.record?.acceptedAt
-                            ? new Date(legalStatus.record.acceptedAt).toLocaleString()
-                            : 'Not yet accepted'}
-                        </span>
-                      </div>
+                  title="Legal Documents & Beta Info"
+                  description="JBeam.editor Beta — Early Development. Read the Terms of Use, Privacy Policy, Third-Party Notices, and MIT License."
+                  control={
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      <Button variant="secondary" size="sm" onClick={() => onOpenLegalDoc('terms')}>
+                        Terms of Use
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onOpenLegalDoc('privacy')}
+                      >
+                        Privacy Policy
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onOpenLegalDoc('notices')}
+                      >
+                        Third-Party Notices
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onOpenLegalDoc('license')}
+                      >
+                        MIT License
+                      </Button>
+                      {onOpenAbout && (
+                        <Button variant="secondary" size="sm" onClick={onOpenAbout}>
+                          About
+                        </Button>
+                      )}
                     </div>
                   }
-                  control={null}
                 />
-              )}
-            </>
-          )}
+
+                {legalStatus && (
+                  <SettingRow
+                    title="Legal Acceptance Status"
+                    description={
+                      <div>
+                        <div>
+                          Separate from optional diagnostics consent. Reflects the latest stored
+                          acceptance record.
+                        </div>
+                        <div className="legal-status-summary">
+                          <span>
+                            <strong>Terms of Use:</strong> Current v
+                            {legalStatus.currentTermsVersion || '1.0'} · Accepted{' '}
+                            {legalStatus.record?.termsVersion
+                              ? `v${legalStatus.record.termsVersion}`
+                              : 'None'}
+                            {legalStatus.requiresTerms ? ' (Renewal required)' : ' (Up to date)'}
+                          </span>
+                          <span>
+                            <strong>Privacy Policy:</strong> Current v
+                            {legalStatus.currentPrivacyVersion || '1.0'} · Acknowledged{' '}
+                            {legalStatus.record?.privacyVersion
+                              ? `v${legalStatus.record.privacyVersion}`
+                              : 'None'}
+                            {legalStatus.requiresPrivacy ? ' (Renewal required)' : ' (Up to date)'}
+                          </span>
+                          <span>
+                            <strong>Accepted At:</strong>{' '}
+                            {legalStatus.record?.acceptedAt
+                              ? new Date(legalStatus.record.acceptedAt).toLocaleString()
+                              : 'Not yet accepted'}
+                          </span>
+                        </div>
+                      </div>
+                    }
+                    control={null}
+                  />
+                )}
+              </>
+            )}
 
           <ConfirmDialog
             isOpen={Boolean(confirmAction)}
@@ -1484,7 +1498,10 @@ export function SettingsCategoryPanels({
                       ? `Cleared ${res.deletedCount || 0} diagnostic log file(s).`
                       : res?.error || 'Could not clear all log files.'
                   });
-                } else if (action.type === 'dumps' && window.jbeamAPI?.diagnostics?.clearCrashDumps) {
+                } else if (
+                  action.type === 'dumps' &&
+                  window.jbeamAPI?.diagnostics?.clearCrashDumps
+                ) {
                   const res = await window.jbeamAPI.diagnostics.clearCrashDumps();
                   setCleanupNotice({
                     type: res?.ok ? 'success' : 'error',
@@ -1492,7 +1509,10 @@ export function SettingsCategoryPanels({
                       ? `Cleared ${res.deletedCount || 0} crash dump file(s).`
                       : res?.error || 'Could not clear all crash dumps.'
                   });
-                } else if (action.type === 'incidents' && window.jbeamAPI?.diagnostics?.clearIncidents) {
+                } else if (
+                  action.type === 'incidents' &&
+                  window.jbeamAPI?.diagnostics?.clearIncidents
+                ) {
                   const res = await window.jbeamAPI.diagnostics.clearIncidents({
                     includePending: false
                   });
@@ -1503,7 +1523,9 @@ export function SettingsCategoryPanels({
                       : res?.error || 'Could not clear incident records.'
                   });
                 } else if (action.type === 'reports' && window.jbeamAPI?.feedback?.clearReports) {
-                  const res = await window.jbeamAPI.feedback.clearReports({ includePending: false });
+                  const res = await window.jbeamAPI.feedback.clearReports({
+                    includePending: false
+                  });
                   setCleanupNotice({
                     type: res?.ok ? 'success' : 'error',
                     message: res?.ok

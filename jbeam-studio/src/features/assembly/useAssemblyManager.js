@@ -175,7 +175,8 @@ export function useAssemblyManager({
       const prevComposite = lastCompositeRef.current;
       const hiddenByKey = new Map();
       for (const item of activeParts) {
-        if (item.partPath) hiddenByKey.set(`${item.partName}@${item.partPath}`, Boolean(item.hidden));
+        if (item.partPath)
+          hiddenByKey.set(`${item.partName}@${item.partPath}`, Boolean(item.hidden));
         if (!hiddenByKey.has(item.partName)) hiddenByKey.set(item.partName, Boolean(item.hidden));
       }
       const nextComposite = {};
@@ -259,7 +260,10 @@ export function useAssemblyManager({
             }
           }
         } catch (compilerErr) {
-          console.warn('[AssemblyManager] Canonical compiler fallback to legacy resolver:', compilerErr);
+          console.warn(
+            '[AssemblyManager] Canonical compiler fallback to legacy resolver:',
+            compilerErr
+          );
         }
 
         if (!composite) {

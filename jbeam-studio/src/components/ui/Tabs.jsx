@@ -12,12 +12,7 @@ export function Tabs({
   className = ''
 }) {
   const handleKeyDown = (e, idx) => {
-    if (
-      e.key !== 'ArrowRight' &&
-      e.key !== 'ArrowLeft' &&
-      e.key !== 'Home' &&
-      e.key !== 'End'
-    ) {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') {
       return;
     }
     e.preventDefault();

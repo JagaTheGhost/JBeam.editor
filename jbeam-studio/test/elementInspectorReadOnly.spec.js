@@ -341,7 +341,9 @@ describe('ElementInspector Read-Only Integrity (UX-02)', () => {
     flipBtn.props.onClick();
     expect(onFlipSurfaceNormal).not.toHaveBeenCalled();
 
-    const jumpBtn = surfElements.find((el) => el.props?.children?.[0] === 'Jump to Surface in Source (Ln ');
+    const jumpBtn = surfElements.find(
+      (el) => el.props?.children?.[0] === 'Jump to Surface in Source (Ln '
+    );
     expect(jumpBtn.props.disabled).toBeUndefined();
     jumpBtn.props.onClick();
     expect(onJumpToCode).toHaveBeenCalled();

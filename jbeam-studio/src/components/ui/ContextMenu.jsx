@@ -69,7 +69,8 @@ export function ContextMenu({ isOpen, position, items = [], onClose, ariaLabel =
       } else if (e.key === 'ArrowUp' && actionableIndices.length > 0) {
         e.preventDefault();
         const cur = actionableIndices.indexOf(focusedIdx);
-        const prev = actionableIndices[(cur - 1 + actionableIndices.length) % actionableIndices.length];
+        const prev =
+          actionableIndices[(cur - 1 + actionableIndices.length) % actionableIndices.length];
         focusItemAt(prev);
       } else if (e.key === 'Home' && actionableIndices.length > 0) {
         e.preventDefault();

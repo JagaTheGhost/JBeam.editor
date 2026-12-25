@@ -27,22 +27,28 @@ function applyScaleAndRotationToPoint(x, y, z, cx, cy, cz, rotDeg, scale) {
   const rz = ((Number(rotDeg?.z) || 0) * Math.PI) / 180;
 
   if (rx !== 0) {
-    const c = Math.cos(rx), s = Math.sin(rx);
+    const c = Math.cos(rx),
+      s = Math.sin(rx);
     const ny = py * c - pz * s;
     const nz = py * s + pz * c;
-    py = ny; pz = nz;
+    py = ny;
+    pz = nz;
   }
   if (ry !== 0) {
-    const c = Math.cos(ry), s = Math.sin(ry);
+    const c = Math.cos(ry),
+      s = Math.sin(ry);
     const nx = px * c + pz * s;
     const nz = -px * s + pz * c;
-    px = nx; pz = nz;
+    px = nx;
+    pz = nz;
   }
   if (rz !== 0) {
-    const c = Math.cos(rz), s = Math.sin(rz);
+    const c = Math.cos(rz),
+      s = Math.sin(rz);
     const nx = px * c - py * s;
     const ny = px * s + py * c;
-    px = nx; py = ny;
+    px = nx;
+    py = ny;
   }
 
   return [px + cx, py + cy, pz + cz];
@@ -70,9 +76,11 @@ export function tailorPartJbeam({
   const dx = Number(offset?.x) || 0;
   const dy = Number(offset?.y) || 0;
   const dz = Number(offset?.z) || 0;
-  const hasRot = Boolean((Number(rotation?.x) || 0) || (Number(rotation?.y) || 0) || (Number(rotation?.z) || 0));
+  const hasRot = Boolean(
+    Number(rotation?.x) || 0 || Number(rotation?.y) || 0 || Number(rotation?.z) || 0
+  );
   const hasScale = Boolean(
-    (Number(scale?.x ?? 1) !== 1) || (Number(scale?.y ?? 1) !== 1) || (Number(scale?.z ?? 1) !== 1)
+    Number(scale?.x ?? 1) !== 1 || Number(scale?.y ?? 1) !== 1 || Number(scale?.z ?? 1) !== 1
   );
   const prefix = String(nodePrefix || '');
 
@@ -81,18 +89,30 @@ export function tailorPartJbeam({
   }
 
   // Compute node centroid when rotation or scale is non-identity
-  let cx = 0, cy = 0, cz = 0;
+  let cx = 0,
+    cy = 0,
+    cz = 0;
   if ((hasRot || hasScale) && Array.isArray(tailored.nodes) && tailored.nodes.length > 1) {
     let count = 0;
     for (let i = 1; i < tailored.nodes.length; i++) {
       const row = tailored.nodes[i];
-      if (Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'number' && typeof row[2] === 'number' && typeof row[3] === 'number') {
-        cx += row[1]; cy += row[2]; cz += row[3];
+      if (
+        Array.isArray(row) &&
+        typeof row[0] === 'string' &&
+        typeof row[1] === 'number' &&
+        typeof row[2] === 'number' &&
+        typeof row[3] === 'number'
+      ) {
+        cx += row[1];
+        cy += row[2];
+        cz += row[3];
         count++;
       }
     }
     if (count > 0) {
-      cx /= count; cy /= count; cz /= count;
+      cx /= count;
+      cy /= count;
+      cz /= count;
     }
   }
 
@@ -247,13 +267,9 @@ export function tailorSubtreeJbeam({
   const dx = Number(offset?.x) || 0;
   const dy = Number(offset?.y) || 0;
   const dz = Number(offset?.z) || 0;
-  const hasRot = Boolean(
-    Number(rotation?.x) || Number(rotation?.y) || Number(rotation?.z)
-  );
+  const hasRot = Boolean(Number(rotation?.x) || Number(rotation?.y) || Number(rotation?.z));
   const hasScale = Boolean(
-    Number(scale?.x ?? 1) !== 1 ||
-      Number(scale?.y ?? 1) !== 1 ||
-      Number(scale?.z ?? 1) !== 1
+    Number(scale?.x ?? 1) !== 1 || Number(scale?.y ?? 1) !== 1 || Number(scale?.z ?? 1) !== 1
   );
 
   // Shared centroid across all included parts in the subtree
@@ -347,7 +363,9 @@ export function tailorSubtreeJbeam({
           row[0] = slotTypeMap.get(row[0].trim());
         }
         if (Array.isArray(row[1])) {
-          row[1] = row[1].map((t) => (typeof t === 'string' && slotTypeMap.has(t.trim()) ? slotTypeMap.get(t.trim()) : t));
+          row[1] = row[1].map((t) =>
+            typeof t === 'string' && slotTypeMap.has(t.trim()) ? slotTypeMap.get(t.trim()) : t
+          );
         }
         if (typeof row[3] === 'string') {
           const defKey = row[3].trim();
@@ -363,7 +381,11 @@ export function tailorSubtreeJbeam({
         const row = tailored.nodes[i];
         if (!Array.isArray(row) || typeof row[0] !== 'string') continue;
         row[0] = `${prefix}${row[0]}`;
-        if (typeof row[1] === 'number' && typeof row[2] === 'number' && typeof row[3] === 'number') {
+        if (
+          typeof row[1] === 'number' &&
+          typeof row[2] === 'number' &&
+          typeof row[3] === 'number'
+        ) {
           let [nx, ny, nz] = [row[1], row[2], row[3]];
           if (hasRot || hasScale) {
             [nx, ny, nz] = applyScaleAndRotationToPoint(nx, ny, nz, cx, cy, cz, rotation, scale);
@@ -720,7 +742,11 @@ export function mergeSubmeshesIntoConsolidatedDae(
  * Generate a headless Blender Python script to append the extracted .dae part
  * into an existing .blend file under a clean Parts_Library collection.
  */
-export function generateBlenderSyncScript({ daePath, blendPath, collectionName = 'Parts_Library' }) {
+export function generateBlenderSyncScript({
+  daePath,
+  blendPath,
+  collectionName = 'Parts_Library'
+}) {
   const safeDae = String(daePath || '').replace(/\\/g, '/');
   const safeBlend = String(blendPath || '').replace(/\\/g, '/');
   return `# Run headless: blender -b "${safeBlend}" --python sync_part.py

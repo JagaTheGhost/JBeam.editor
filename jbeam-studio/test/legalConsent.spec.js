@@ -77,7 +77,10 @@ describe('Phase L3: Versioned Legal Acceptance & In-App Legal Integration', () =
     const onlyTerms = await acceptLegalTerms({ termsAccepted: true, privacyAccepted: false }, api);
     expect(onlyTerms.ok).toBe(false);
 
-    const onlyPrivacy = await acceptLegalTerms({ termsAccepted: false, privacyAccepted: true }, api);
+    const onlyPrivacy = await acceptLegalTerms(
+      { termsAccepted: false, privacyAccepted: true },
+      api
+    );
     expect(onlyPrivacy.ok).toBe(false);
 
     const both = await acceptLegalTerms({ termsAccepted: true, privacyAccepted: true }, api);

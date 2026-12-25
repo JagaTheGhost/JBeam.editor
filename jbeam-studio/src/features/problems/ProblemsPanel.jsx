@@ -125,12 +125,7 @@ export function ProblemsPanel({
   const infoCount = problems.filter((p) => p.severity === 'info').length;
 
   const handleSubtabKeyDown = (e) => {
-    if (
-      e.key === 'ArrowRight' ||
-      e.key === 'ArrowLeft' ||
-      e.key === 'Home' ||
-      e.key === 'End'
-    ) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') {
       e.preventDefault();
       const next =
         e.key === 'Home'

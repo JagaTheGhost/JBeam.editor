@@ -327,10 +327,7 @@ export function DaeMeshPanel({
               </Button>
             )}
 
-            <label
-              className="ui-btn ui-btn--secondary ui-btn--sm"
-              title="Upload .DAE from browser"
-            >
+            <label className="ui-btn ui-btn--secondary ui-btn--sm" title="Upload .DAE from browser">
               <span>Upload</span>
               <input
                 type="file"

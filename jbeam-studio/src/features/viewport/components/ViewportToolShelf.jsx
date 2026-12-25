@@ -227,9 +227,7 @@ export function ViewportToolShelf({
               label="Extrude"
               shortcut="E"
               disabled={!canExtrude}
-              title={
-                canExtrude ? 'Extrude Selected Node(s) (E)' : 'Select node(s) to extrude (E)'
-              }
+              title={canExtrude ? 'Extrude Selected Node(s) (E)' : 'Select node(s) to extrude (E)'}
               onClick={() => handleExtrude([0, -0.3, 0])}
             />
             <ToolRailButton
@@ -433,11 +431,9 @@ export function ViewportToolShelf({
                             <code className="clash-node-id">{c.id}</code>
                             <span
                               className="clash-tab-list"
-                              title={(
-                                c.tabs ||
-                                c.counterparts?.map((m) => m.tabTitle) ||
-                                []
-                              ).join(', ')}
+                              title={(c.tabs || c.counterparts?.map((m) => m.tabTitle) || []).join(
+                                ', '
+                              )}
                             >
                               {(c.tabs || c.counterparts?.map((m) => m.tabTitle) || []).join(', ')}
                             </span>

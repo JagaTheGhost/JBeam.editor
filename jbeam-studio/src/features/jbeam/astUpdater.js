@@ -292,9 +292,7 @@ export function insertRowsIntoSectionLossless(
 
     const requestedAfter = options?.insertAfterLine;
     const useCursorInsert =
-      typeof requestedAfter === 'number' &&
-      requestedAfter >= startLine &&
-      requestedAfter < endLine;
+      typeof requestedAfter === 'number' && requestedAfter >= startLine && requestedAfter < endLine;
     const insertIdx = useCursorInsert ? requestedAfter + 1 : endLine;
 
     // Ensure previous non-empty, non-comment line has trailing comma BEFORE any inline comment

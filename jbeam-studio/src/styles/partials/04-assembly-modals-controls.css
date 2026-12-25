@@ -353,7 +353,8 @@
   padding: 3px 6px;
 }
 
-.bng-custom-select-container.slot-part-custom-select .bng-custom-select-trigger:hover:not(:disabled) {
+.bng-custom-select-container.slot-part-custom-select
+  .bng-custom-select-trigger:hover:not(:disabled) {
   background: var(--bg-hover, rgba(220, 227, 236, 0.06));
   border-color: var(--border-strong, rgba(220, 227, 236, 0.24));
   color: var(--text-primary, #dce3ec);
@@ -419,7 +420,10 @@
   padding: 1px 6px;
   border-radius: var(--radius-sm, 3px);
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .action-pill-btn:hover {

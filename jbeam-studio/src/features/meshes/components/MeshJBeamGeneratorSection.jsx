@@ -40,9 +40,7 @@ export function MeshJBeamGeneratorSection({
       {creationSuccessMsg && (
         <ValidationBanner severity="success">{creationSuccessMsg}</ValidationBanner>
       )}
-      {creationErrorMsg && (
-        <ValidationBanner severity="error">{creationErrorMsg}</ValidationBanner>
-      )}
+      {creationErrorMsg && <ValidationBanner severity="error">{creationErrorMsg}</ValidationBanner>}
 
       {/* Quick Actions Row */}
       <div className="dae-section-header">

@@ -181,7 +181,13 @@ export function SubmeshTreeList({
               {allSpawned || someSpawned ? <EyeIcon size={12} /> : <EyeOffIcon size={12} />}
             </button>
 
-            <span style={{ display: 'inline-flex', color: 'var(--color-accent-primary)', flexShrink: 0 }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                color: 'var(--color-accent-primary)',
+                flexShrink: 0
+              }}
+            >
               <FolderIcon size={12} />
             </span>
 

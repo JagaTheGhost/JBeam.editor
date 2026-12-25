@@ -362,7 +362,8 @@ export function useDetachedViewportSync() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       const targetTag = e.target?.tagName?.toLowerCase();
-      const isTyping = targetTag === 'input' || targetTag === 'textarea' || e.target?.isContentEditable;
+      const isTyping =
+        targetTag === 'input' || targetTag === 'textarea' || e.target?.isContentEditable;
       if (isTyping) return;
 
       const key = e.key.toLowerCase();
@@ -432,10 +433,7 @@ export function useDetachedViewportSync() {
   );
 
   // Editing Action Forwarders
-  const handleAddNode = useCallback(
-    (pos) => sendMessage({ type: 'ADD_NODE', pos }),
-    [sendMessage]
-  );
+  const handleAddNode = useCallback((pos) => sendMessage({ type: 'ADD_NODE', pos }), [sendMessage]);
   const handleAddBeam = useCallback(
     (id1, id2, presetProps, isCrossPart = false, options = {}) => {
       sendMessage({ type: 'ADD_BEAM', id1, id2, presetProps, isCrossPart, options });

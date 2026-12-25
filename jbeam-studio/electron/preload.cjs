@@ -76,8 +76,7 @@ contextBridge.exposeInMainWorld('jbeamAPI', {
   getPartsLibraryThumbnail: (partId) => ipcRenderer.invoke('parts-library-get-thumbnail', partId),
   savePartsLibraryThumbnail: (partId, dataUrl) =>
     ipcRenderer.invoke('parts-library-save-thumbnail', partId, dataUrl),
-  savePartsLibraryTexture: (payload) =>
-    ipcRenderer.invoke('parts-library-save-texture', payload),
+  savePartsLibraryTexture: (payload) => ipcRenderer.invoke('parts-library-save-texture', payload),
   readBeamngUiIcons: (payload) => ipcRenderer.invoke('beamng-read-ui-icons', payload),
 
   // BeamNG Live Simulation Socket Bridge

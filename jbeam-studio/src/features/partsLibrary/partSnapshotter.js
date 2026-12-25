@@ -67,10 +67,17 @@ function decodePayloadTexture(texPath, texturesDict, renderer, srgb = false, cac
       threeTex = parseDds(bytes.buffer, renderer, srgb);
     } else if (
       typeof Image !== 'undefined' &&
-      (texInfo.ext === '.png' || texInfo.ext === '.jpg' || texInfo.ext === '.jpeg' || texInfo.ext === '.webp')
+      (texInfo.ext === '.png' ||
+        texInfo.ext === '.jpg' ||
+        texInfo.ext === '.jpeg' ||
+        texInfo.ext === '.webp')
     ) {
       const mime =
-        texInfo.ext === '.png' ? 'image/png' : texInfo.ext === '.webp' ? 'image/webp' : 'image/jpeg';
+        texInfo.ext === '.png'
+          ? 'image/png'
+          : texInfo.ext === '.webp'
+            ? 'image/webp'
+            : 'image/jpeg';
       const img = new Image();
       const tex = new THREE.Texture(img);
       tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -142,10 +149,22 @@ function createMaterialForName(
         normalMap = decodePayloadTexture(sp.normalMap, texturesDict, renderer, false, texCache);
       }
       if (sp.roughnessMap) {
-        roughnessMap = decodePayloadTexture(sp.roughnessMap, texturesDict, renderer, false, texCache);
+        roughnessMap = decodePayloadTexture(
+          sp.roughnessMap,
+          texturesDict,
+          renderer,
+          false,
+          texCache
+        );
       }
       if (sp.metallicMap) {
-        metalnessMap = decodePayloadTexture(sp.metallicMap, texturesDict, renderer, false, texCache);
+        metalnessMap = decodePayloadTexture(
+          sp.metallicMap,
+          texturesDict,
+          renderer,
+          false,
+          texCache
+        );
       }
       if (sp.aoMap) {
         aoMap = decodePayloadTexture(sp.aoMap, texturesDict, renderer, false, texCache);
@@ -334,10 +353,7 @@ export function buildPartPreviewGroup(payload, targetMeshNames = [], options = {
     if (linePositions.length > 0) {
       const geom = new THREE.BufferGeometry();
       geom.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
-      const lines = new THREE.LineSegments(
-        geom,
-        new THREE.LineBasicMaterial({ color: 0x3b82f6 })
-      );
+      const lines = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: 0x3b82f6 }));
       root.add(lines);
     }
   }

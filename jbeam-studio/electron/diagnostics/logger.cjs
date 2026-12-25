@@ -66,7 +66,10 @@ function redactSensitiveString(input, extraUsername = '') {
   );
 
   // GitHub / Bearer / generic secret tokens
-  out = out.replace(/\b(gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{10,})\b/g, '<REDACTED_TOKEN>');
+  out = out.replace(
+    /\b(gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{10,})\b/g,
+    '<REDACTED_TOKEN>'
+  );
   out = out.replace(/\b(Bearer\s+)[A-Za-z0-9\-._~+/]+=*/gi, '$1<REDACTED_TOKEN>');
 
   // Email addresses
@@ -226,8 +229,14 @@ class DiagnosticLogger {
       const record = {
         ts: entry.ts || new Date().toISOString(),
         level,
-        subsystem: redactSensitiveString(String(entry.subsystem || 'app').slice(0, 64), this.username),
-        category: redactSensitiveString(String(entry.category || 'general').slice(0, 64), this.username),
+        subsystem: redactSensitiveString(
+          String(entry.subsystem || 'app').slice(0, 64),
+          this.username
+        ),
+        category: redactSensitiveString(
+          String(entry.category || 'general').slice(0, 64),
+          this.username
+        ),
         message: redactSensitiveString(String(entry.message || ''), this.username),
         appVersion: this.appVersion,
         channel: this.distributionChannel

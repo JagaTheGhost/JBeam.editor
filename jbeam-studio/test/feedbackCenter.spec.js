@@ -93,7 +93,8 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
   });
 
   it('sanitizes diagnostic preview entries and text', () => {
-    const dirty = 'Error at C:\\Users\\JaneDoe\\mod.jbeam for jane@test.com token ghp_abcdefghij123456';
+    const dirty =
+      'Error at C:\\Users\\JaneDoe\\mod.jbeam for jane@test.com token ghp_abcdefghij123456';
     const clean = sanitizeDiagnosticText(dirty);
     expect(clean).not.toContain('JaneDoe');
     expect(clean).not.toContain('jane@test.com');
@@ -117,7 +118,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     const mockIpcMain = {
       handle: (channel, fn) => handlers.set(channel, fn)
     };
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.5.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.5.0'
+    });
     logger.init();
     logger.error('viewport', 'Shader warning in C:\\Users\\Tester\\file.jbeam');
 
@@ -195,7 +199,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     expect(history[0].id).toBe(saved.report.id);
 
     // Explicit clearDraft works
-    await saveFeedbackDraft({ category: 'general', title: 'Temp', description: 'Temp desc 123' }, mockApi);
+    await saveFeedbackDraft(
+      { category: 'general', title: 'Temp', description: 'Temp desc 123' },
+      mockApi
+    );
     await clearFeedbackDraft(mockApi);
     expect(await loadFeedbackDraft(mockApi)).toBeNull();
   });
@@ -228,7 +235,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     const mockIpcMain = {
       handle: (channel, fn) => handlers.set(channel, fn)
     };
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.5.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.5.0'
+    });
     logger.init();
     const feedbackStore = new FeedbackStore();
     feedbackStore.init({ storeDir: path.join(tempDir, 'feedback') });
@@ -334,7 +344,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
       { backendUrl: 'https://feedback.example.test' },
       {
         feedback: {
-          saveReport: async (r) => ({ ok: true, report: { ...r, id: 'local-offline-1', status: 'saved-locally' } }),
+          saveReport: async (r) => ({
+            ok: true,
+            report: { ...r, id: 'local-offline-1', status: 'saved-locally' }
+          }),
           submitReport: async () => {
             backendCalled = true;
             return { ok: true };
@@ -359,7 +372,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     const mockIpcMain = {
       handle: (channel, fn) => handlers.set(channel, fn)
     };
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.5.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.5.0'
+    });
     logger.init();
     const feedbackStore = new FeedbackStore();
     feedbackStore.init({ storeDir: path.join(tempDir, 'feedback') });
@@ -368,7 +384,11 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     const mockFetch = async (url, init) => {
       if (url.endsWith('/preflight')) {
         if (preflightFail) {
-          return { ok: false, status: 502, json: async () => ({ ok: false, error: 'Search down' }) };
+          return {
+            ok: false,
+            status: 502,
+            json: async () => ({ ok: false, error: 'Search down' })
+          };
         }
         return {
           ok: true,
@@ -473,7 +493,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     const mockIpcMain = {
       handle: (channel, fn) => handlers.set(channel, fn)
     };
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.6.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.6.0'
+    });
     logger.init();
     const feedbackStore = new FeedbackStore();
     feedbackStore.init({ storeDir: path.join(tempDir, 'feedback') });
@@ -629,7 +652,10 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
 
     const handlers = new Map();
     const mockIpcMain = { handle: (channel, fn) => handlers.set(channel, fn) };
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.6.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.6.0'
+    });
     logger.init();
     const feedbackStore = new FeedbackStore();
     feedbackStore.init({ storeDir: path.join(tempDir, 'feedback') });
@@ -722,7 +748,12 @@ describe('Feedback & Diagnostics Center (Phase 3)', () => {
     );
     expect(sentBodies[2].url).toMatch(/\/submit$/);
     expect(sentBodies[2].body.includeHardwareSpecs).toBe(true);
-    expect(Object.keys(sentBodies[2].body.hardwareSpecs).sort()).toEqual(['cpu', 'gpu', 'ram', 'vram']);
+    expect(Object.keys(sentBodies[2].body.hardwareSpecs).sort()).toEqual([
+      'cpu',
+      'gpu',
+      'ram',
+      'vram'
+    ]);
   });
 
   it('guards Electron deleteReport and clearReports against silent localStorage fallback when IPC is incomplete', async () => {

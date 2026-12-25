@@ -238,7 +238,11 @@ export function NewVehicleModal({ isOpen, onClose, currentWorkspacePath, onVehic
         {/* Section 2: Archetype Preset */}
         <div className="wizard-section">
           <div className="wizard-section-label">ARCHETYPE PRESET</div>
-          <div className="archetype-selector archetype-grid" role="group" aria-label="Vehicle archetype preset">
+          <div
+            className="archetype-selector archetype-grid"
+            role="group"
+            aria-label="Vehicle archetype preset"
+          >
             {Object.values(VEHICLE_ARCHETYPES).map((preset) => {
               const selected = archetype === preset.id;
               const badgeText =

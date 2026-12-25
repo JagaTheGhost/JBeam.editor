@@ -99,8 +99,8 @@ describe('Assembly Part Matching & Triggers Parity', () => {
 
   it('appends triggers2 into triggers without overwriting existing rows', () => {
     const partData = {
-      triggers: { '0': { id: 'legacy_trig' } },
-      triggers2: { '0': { id: 'modern_trig' } }
+      triggers: { 0: { id: 'legacy_trig' } },
+      triggers2: { 0: { id: 'modern_trig' } }
     };
     mergeCompatibilitySections(partData);
     expect(partData.triggers2).toBeUndefined();
@@ -185,7 +185,9 @@ describe('Assembly Part Matching & Triggers Parity', () => {
     expect(ir.beams[0].cid2).toBe(1);
     expect(ir.beams[1].cid2).toBeNull();
     expect(ir.triangles[0].cid3).toBe(2);
-    expect(ir.diagnostics.some((d) => d.stage === 'links' && d.message.includes('missing_node'))).toBe(true);
+    expect(
+      ir.diagnostics.some((d) => d.stage === 'links' && d.message.includes('missing_node'))
+    ).toBe(true);
   });
 
   it('enforces coreSlot, seeds vehicle.options defaults, and preserves nested slotOptions', () => {

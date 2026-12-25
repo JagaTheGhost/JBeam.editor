@@ -20,7 +20,13 @@ export function Spinner({ size = 'md', label = null, className = '' }) {
 /**
  * Standardized EmptyState panel placeholder.
  */
-export function EmptyState({ icon = null, title, description = null, action = null, className = '' }) {
+export function EmptyState({
+  icon = null,
+  title,
+  description = null,
+  action = null,
+  className = ''
+}) {
   return (
     <div className={`ui-empty-state ${className}`}>
       {icon && <div className="ui-empty-icon">{icon}</div>}

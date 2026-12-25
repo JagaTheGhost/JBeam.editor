@@ -63,10 +63,15 @@ function validateLogPayload(payload) {
   };
 }
 
-const DEFAULT_FEEDBACK_BACKEND_URL = 'https://jbeam-editor-feedback-backend.jagadeeswarancoc.workers.dev';
+const DEFAULT_FEEDBACK_BACKEND_URL =
+  'https://jbeam-editor-feedback-backend.jagadeeswarancoc.workers.dev';
 
 function resolveBackendUrl(overrideUrl) {
-  const candidate = (overrideUrl || process.env.JBEAM_FEEDBACK_API_URL || DEFAULT_FEEDBACK_BACKEND_URL).trim();
+  const candidate = (
+    overrideUrl ||
+    process.env.JBEAM_FEEDBACK_API_URL ||
+    DEFAULT_FEEDBACK_BACKEND_URL
+  ).trim();
   try {
     const parsed = new URL(candidate);
     const isLocalDev =
@@ -382,7 +387,7 @@ function registerDiagnosticsHandlers({
         const errMsg =
           res.status === 429
             ? data?.error ||
-            `Rate limit reached. Please wait${Number.isFinite(retryAfterSec) ? ` ${retryAfterSec}s` : ''} and retry.`
+              `Rate limit reached. Please wait${Number.isFinite(retryAfterSec) ? ` ${retryAfterSec}s` : ''} and retry.`
             : data?.error || `Backend returned status ${res.status}.`;
         const failUpdate = feedbackStore.updateReportStatus(localReport.id, {
           status: 'submission-failed',

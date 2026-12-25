@@ -35,10 +35,7 @@ import { AssemblyTuningPanel } from './components/AssemblyTuningPanel.jsx';
 import { AssemblyInfoPanel } from './components/AssemblyInfoPanel.jsx';
 import { computeConfigDiff } from '../workspaces/workspaceRegistry.js';
 import { buildCompiledVehicleComposite } from '../../domain/compiler/compileVehicleComposite.js';
-import {
-  resolveAssemblyTree,
-  getActiveAssembledParts
-} from './assemblyResolver.js';
+import { resolveAssemblyTree, getActiveAssembledParts } from './assemblyResolver.js';
 import { calculateMassProperties } from '../viewport/cogCalculator.js';
 import {
   resolveMechanicalEngineBundle,
@@ -435,7 +432,8 @@ export function AssemblySlotsPane({
               <div className="assembly-raw-pc-toolbar">
                 <div className="assembly-raw-pc-meta">
                   <span className="assembly-raw-pc-filename">
-                    {activeAssemblyTab.configFileName || `${activeAssemblyTab.title || 'config'}.pc`}
+                    {activeAssemblyTab.configFileName ||
+                      `${activeAssemblyTab.title || 'config'}.pc`}
                   </span>
                   <span className="assembly-raw-pc-lines-badge">
                     {(rawPcText || '{}').split('\n').length} lines

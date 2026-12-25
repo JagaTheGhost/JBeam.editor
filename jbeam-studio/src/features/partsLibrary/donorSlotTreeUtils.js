@@ -125,7 +125,9 @@ export function buildDonorSlotTree({
     for (const slotDef of partObj.slotDefs || []) {
       totalSlots++;
       const sName = slotDef.slotName;
-      const availableParts = isConfigOnly ? [] : getCompatiblePartsForSlot(slotDef, partsBySlotType);
+      const availableParts = isConfigOnly
+        ? []
+        : getCompatiblePartsForSlot(slotDef, partsBySlotType);
 
       let chosenKey = '';
       if (isConfigOnly) {
@@ -185,7 +187,11 @@ export function donorSlotMatchesSearch(slotRow, searchLower) {
   if (sName.includes(searchLower) || sDesc.includes(searchLower) || pName.includes(searchLower)) {
     return true;
   }
-  if (slotRow.availableParts?.some((ap) => (ap.name || ap.partKey).toLowerCase().includes(searchLower))) {
+  if (
+    slotRow.availableParts?.some((ap) =>
+      (ap.name || ap.partKey).toLowerCase().includes(searchLower)
+    )
+  ) {
     return true;
   }
   for (const childSlot of slotRow.childNode?.slots || []) {

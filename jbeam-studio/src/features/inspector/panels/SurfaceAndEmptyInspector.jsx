@@ -222,7 +222,9 @@ export function SurfaceInspector({
           icon={<SubdivideIcon size={13} />}
           className="inspector-full-btn"
           disabled={readOnly}
-          onClick={() => !readOnly && onFlipSurfaceNormal && onFlipSurfaceNormal(selectedSurfaceInfo)}
+          onClick={() =>
+            !readOnly && onFlipSurfaceNormal && onFlipSurfaceNormal(selectedSurfaceInfo)
+          }
           title="Flip surface normal (reverses vertex winding order)"
         >
           Flip Normal ({isQuad ? '[1,2,3,4] ↔ [4,3,2,1]' : '[1,2,3] ↔ [3,2,1]'})

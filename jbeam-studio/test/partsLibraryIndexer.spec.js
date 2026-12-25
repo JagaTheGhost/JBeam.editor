@@ -138,7 +138,11 @@ describe('partsLibraryIndexer', () => {
     const parsed = await parseJbeamSjsonAsync(sample);
     expect(parsed).toBeTruthy();
     expect(Array.isArray(parsed.bastion_body.slotType)).toBe(true);
-    const extracted = extractPartsFromJbeamObj(parsed, 'bastion', 'vehicles/bastion/bastion_body.jbeam');
+    const extracted = extractPartsFromJbeamObj(
+      parsed,
+      'bastion',
+      'vehicles/bastion/bastion_body.jbeam'
+    );
     expect(extracted).toHaveLength(1);
     expect(extracted[0].hasFlexbody).toBe(true);
     expect(extracted[0].category).toBe('body');
@@ -146,18 +150,29 @@ describe('partsLibraryIndexer', () => {
 
   it('categorizes parts accurately across vehicle subsystems', () => {
     expect(categorizePart('etk_engine_v8', { slotType: 'etk_engine' })).toBe('engine');
-    expect(categorizePart('hatch_suspension_F', { slotType: 'hatch_suspension_F' })).toBe('suspension');
+    expect(categorizePart('hatch_suspension_F', { slotType: 'hatch_suspension_F' })).toBe(
+      'suspension'
+    );
     expect(
-      categorizePart('bastion_suspension_F', { slotType: 'bastion_suspension_F', pressureWheels: [['w']] })
+      categorizePart('bastion_suspension_F', {
+        slotType: 'bastion_suspension_F',
+        pressureWheels: [['w']]
+      })
     ).toBe('suspension');
     expect(
       categorizePart('bastion_brake_F', { slotType: 'bastion_brake_F', pressureWheels: [['w']] })
     ).toBe('suspension');
     expect(categorizePart('wheel_01a_17x8', { slotType: 'wheel_F_5' })).toBe('wheels');
     expect(categorizePart('barstow_bumper_F', { slotType: 'barstow_bumper_F' })).toBe('body');
-    expect(categorizePart('bastion_fenderflare_RL', { slotType: 'bastion_fenderflare_RL' })).toBe('body');
-    expect(categorizePart('bastion_doorpanel_FR', { slotType: 'bastion_doorpanel_FR' })).toBe('body');
-    expect(categorizePart('covet_transmission_5M', { slotType: 'covet_transmission' })).toBe('drivetrain');
+    expect(categorizePart('bastion_fenderflare_RL', { slotType: 'bastion_fenderflare_RL' })).toBe(
+      'body'
+    );
+    expect(categorizePart('bastion_doorpanel_FR', { slotType: 'bastion_doorpanel_FR' })).toBe(
+      'body'
+    );
+    expect(categorizePart('covet_transmission_5M', { slotType: 'covet_transmission' })).toBe(
+      'drivetrain'
+    );
   });
 
   it('extracts part metadata and stats from parsed JBeam object', () => {

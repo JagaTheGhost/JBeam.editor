@@ -237,7 +237,13 @@ describe('3. SJSON *.interaction.json (v2) Loader', () => {
     expect(catalog.actions.door.icon).toBe('door_icon');
 
     const merged = mergeTriggerActionGroups(catalog.groupedActions, [
-      { group: 'Fallback', actions: [{ id: 'door', label: 'Dup' }, { id: 'hood', label: 'Hood' }] }
+      {
+        group: 'Fallback',
+        actions: [
+          { id: 'door', label: 'Dup' },
+          { id: 'hood', label: 'Hood' }
+        ]
+      }
     ]);
     expect(merged[1].actions.map((a) => a.id)).toEqual(['hood']);
   });
@@ -269,7 +275,11 @@ describe('4. Live BeamNG Bridge Adapter & Parity Diff', () => {
             mesh: 'SPOTLIGHT',
             partOrigin: 'car',
             partPath: '/car/',
-            editorTransform: { pos: { x: 1, y: 2, z: 3 }, rot: { x: 0, y: 0, z: 0 }, rotationRadians: true }
+            editorTransform: {
+              pos: { x: 1, y: 2, z: 3 },
+              rot: { x: 0, y: 0, z: 0 },
+              rotationRadians: true
+            }
           }
         ]
       },

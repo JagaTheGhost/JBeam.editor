@@ -34,9 +34,7 @@ function DonorSlotRow({
   );
   const subtreeActive = isSelected || inSelectedSubtree;
 
-  const displayPartName = slotRow.isEmpty
-    ? 'Empty'
-    : slotRow.chosenPart?.name || slotRow.chosenKey;
+  const displayPartName = slotRow.isEmpty ? 'Empty' : slotRow.chosenPart?.name || slotRow.chosenKey;
 
   const isForceExpanded = Boolean(searchLower);
   const showChildren = hasChildren && (isForceExpanded || expanded);
@@ -93,14 +91,23 @@ function DonorSlotRow({
           ) : (
             <span className="pl-bng-chevron-spacer" aria-hidden="true" />
           )}
-          <span className="pl-bng-slot-label" title={`${slotRow.description} (${slotRow.slotName})`}>
+          <span
+            className="pl-bng-slot-label"
+            title={`${slotRow.description} (${slotRow.slotName})`}
+          >
             {slotRow.description}
           </span>
         </div>
 
-        <div className="pl-bng-part-col" onClick={(e) => isConfigOnly ? null : e.stopPropagation()}>
+        <div
+          className="pl-bng-part-col"
+          onClick={(e) => (isConfigOnly ? null : e.stopPropagation())}
+        >
           {isConfigOnly ? (
-            <div className={`pl-bng-part-pill ${slotRow.isEmpty ? 'is-empty' : ''}`} title={slotRow.chosenKey || 'Empty'}>
+            <div
+              className={`pl-bng-part-pill ${slotRow.isEmpty ? 'is-empty' : ''}`}
+              title={slotRow.chosenKey || 'Empty'}
+            >
               <span className="pl-bng-part-arrow">›</span>
               <span className="pl-bng-part-name">{displayPartName}</span>
             </div>
@@ -126,7 +133,10 @@ function DonorSlotRow({
                   </option>
                 ))}
               </select>
-              <span className="pl-bng-opt-count" title={`${slotRow.availableParts.length} compatible parts`}>
+              <span
+                className="pl-bng-opt-count"
+                title={`${slotRow.availableParts.length} compatible parts`}
+              >
                 {slotRow.availableParts.length}
               </span>
             </div>
@@ -199,7 +209,8 @@ export function DonorSlotTree({
   if (!tree) {
     return (
       <div className="pl-bng-empty">
-        No slot hierarchy found for this vehicle. Try clicking <strong>Refresh Index</strong> to rebuild the part slot cache.
+        No slot hierarchy found for this vehicle. Try clicking <strong>Refresh Index</strong> to
+        rebuild the part slot cache.
       </div>
     );
   }

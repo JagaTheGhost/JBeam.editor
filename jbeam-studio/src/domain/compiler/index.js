@@ -19,4 +19,8 @@ export {
   irToCompositeParts
 } from './irAdapters.js';
 export { OnDemandMeshIndex } from './meshIndex.js';
-export { compileVehicleAsync, clearCompilerCache, disposeCompilerWorker } from './compileVehicleClient.js';
+export {
+  compileVehicleAsync,
+  clearCompilerCache,
+  disposeCompilerWorker
+} from './compileVehicleClient.js';

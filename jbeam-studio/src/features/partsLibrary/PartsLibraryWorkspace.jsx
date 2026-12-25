@@ -112,9 +112,7 @@ function MultiSelectFilter({
 
   const toggleValue = (val) => {
     const exists = selectedValues.includes(val);
-    const next = exists
-      ? selectedValues.filter((v) => v !== val)
-      : [...selectedValues, val];
+    const next = exists ? selectedValues.filter((v) => v !== val) : [...selectedValues, val];
     onChange(next);
   };
 
@@ -130,11 +128,7 @@ function MultiSelectFilter({
       <div className="pl-field-head">
         <label>{label}</label>
         {selectedValues.length > 0 && (
-          <button
-            type="button"
-            className="pl-clear-filters-btn"
-            onClick={() => onChange([])}
-          >
+          <button type="button" className="pl-clear-filters-btn" onClick={() => onChange([])}>
             Clear ({selectedValues.length})
           </button>
         )}
@@ -166,11 +160,7 @@ function MultiSelectFilter({
                     onClick={() => toggleValue(opt)}
                   >
                     <span className="pl-multiselect-check-wrap" aria-hidden="true">
-                      <Checkbox
-                        checked={isChecked}
-                        onChange={() => {}}
-                        label={opt}
-                      />
+                      <Checkbox checked={isChecked} onChange={() => {}} label={opt} />
                     </span>
                   </div>
                 );
@@ -287,32 +277,34 @@ export function PartsLibraryWorkspace({
   const [importSubtree, setImportSubtree] = useState(true);
   const [selectedSubtreeKeys, setSelectedSubtreeKeys] = useState([]);
 
-  const scanCatalog = useCallback(async (folderOverride = null, forceRefresh = false) => {
-    if (!window.jbeamAPI?.scanPartsLibraryCatalog) return;
-    setScanning(true);
-    setScanError('');
-    if (forceRefresh) {
-      setPartsByVehicle({});
-      setAllCatalogParts(null);
-    }
-    try {
-      const res = await window.jbeamAPI.scanPartsLibraryCatalog(
-        folderOverride ?? beamngFolder,
-        { forceRefresh }
-      );
-      if (res?.beamngFolder) setBeamngFolder(res.beamngFolder);
-      if (res?.error) setScanError(res.error);
-      setCatalog({
-        vehicles: res?.vehicles || [],
-        parts: res?.parts || [],
-        facets: res?.facets || { types: [], bodyStyles: [], categories: [] }
-      });
-    } catch (err) {
-      setScanError(err?.message || 'Failed to scan BeamNG catalog');
-    } finally {
-      setScanning(false);
-    }
-  }, [beamngFolder]);
+  const scanCatalog = useCallback(
+    async (folderOverride = null, forceRefresh = false) => {
+      if (!window.jbeamAPI?.scanPartsLibraryCatalog) return;
+      setScanning(true);
+      setScanError('');
+      if (forceRefresh) {
+        setPartsByVehicle({});
+        setAllCatalogParts(null);
+      }
+      try {
+        const res = await window.jbeamAPI.scanPartsLibraryCatalog(folderOverride ?? beamngFolder, {
+          forceRefresh
+        });
+        if (res?.beamngFolder) setBeamngFolder(res.beamngFolder);
+        if (res?.error) setScanError(res.error);
+        setCatalog({
+          vehicles: res?.vehicles || [],
+          parts: res?.parts || [],
+          facets: res?.facets || { types: [], bodyStyles: [], categories: [] }
+        });
+      } catch (err) {
+        setScanError(err?.message || 'Failed to scan BeamNG catalog');
+      } finally {
+        setScanning(false);
+      }
+    },
+    [beamngFolder]
+  );
 
   useEffect(() => {
     scanCatalog(propBeamngFolder || null, false);
@@ -358,7 +350,9 @@ export function PartsLibraryWorkspace({
 
     const commonVeh = vehiclesById.get('common');
     const needVeh = !partsByVehicle[selectedVehicle.id];
-    const needCommon = Boolean(commonVeh && selectedVehicle.id !== 'common' && !partsByVehicle.common);
+    const needCommon = Boolean(
+      commonVeh && selectedVehicle.id !== 'common' && !partsByVehicle.common
+    );
     if (!needVeh && !needCommon) return undefined;
 
     if (needVeh) setLoadingVehicleParts(true);
@@ -469,7 +463,7 @@ export function PartsLibraryWorkspace({
       }
     });
 
-  return () => {
+    return () => {
       active = false;
     };
   }, [browseMode, allCatalogParts, catalog.vehicles]);
@@ -521,8 +515,7 @@ export function PartsLibraryWorkspace({
       selectedVehicleId: browseMode === 'vehicles' ? selectedVehicleId : null,
       equippedPartKeys:
         browseMode === 'vehicles' && selectedConfig ? selectedConfig.equippedPartKeys : null,
-      vehicleConfigPartKeys:
-        browseMode === 'vehicles' ? selectedVehicleConfigPartKeys : null,
+      vehicleConfigPartKeys: browseMode === 'vehicles' ? selectedVehicleConfigPartKeys : null,
       donorVehicleId: browseMode === 'parts' ? filters.donorVehicleId : 'all',
       category: filters.category,
       subType: filters.subType,
@@ -546,7 +539,10 @@ export function PartsLibraryWorkspace({
     groupByCategory
   ]);
 
-  const pagedVehicles = useMemo(() => paginateItems(filteredVehicles, page, 24), [filteredVehicles, page]);
+  const pagedVehicles = useMemo(
+    () => paginateItems(filteredVehicles, page, 24),
+    [filteredVehicles, page]
+  );
   const pagedParts = useMemo(
     () => paginateItems(filteredParts, page, partsPageSize),
     [filteredParts, page, partsPageSize]
@@ -622,10 +618,7 @@ export function PartsLibraryWorkspace({
   const handleSavePreset = () => {
     const name = newPresetName.trim();
     if (!name) return;
-    const next = [
-      ...customPresets,
-      { id: `preset_${Date.now()}`, name, filters: { ...filters } }
-    ];
+    const next = [...customPresets, { id: `preset_${Date.now()}`, name, filters: { ...filters } }];
     setCustomPresets(next);
     saveCustomFilterPresets(next);
     setNewPresetName('');
@@ -789,15 +782,15 @@ export function PartsLibraryWorkspace({
 
   const hasActiveFilters = Boolean(
     filters.search.trim() ||
-      filters.vehicleType !== 'all' ||
-      filters.vehicleTypes?.length > 0 ||
-      filters.bodyStyle !== 'all' ||
-      filters.bodyStyles?.length > 0 ||
-      filters.donorVehicleId !== 'all' ||
-      filters.category !== 'all' ||
-      filters.subType !== 'all' ||
-      filters.onlyWithMesh ||
-      filters.includeMetaSlots
+    filters.vehicleType !== 'all' ||
+    filters.vehicleTypes?.length > 0 ||
+    filters.bodyStyle !== 'all' ||
+    filters.bodyStyles?.length > 0 ||
+    filters.donorVehicleId !== 'all' ||
+    filters.category !== 'all' ||
+    filters.subType !== 'all' ||
+    filters.onlyWithMesh ||
+    filters.includeMetaSlots
   );
 
   const handleStartResizeRight = useCallback(
@@ -826,270 +819,272 @@ export function PartsLibraryWorkspace({
       {/* Left Sidebar: Mode + Faceted Filters + Saved Custom Presets (Collapsible) */}
       {!leftCollapsed && (
         <aside className="pl-sidebar" style={{ width: `${leftWidth}px` }}>
-        <Tabs
-          className="pl-mode-tabs"
-          ariaLabel="Parts library browse mode"
-          activeTab={browseMode}
-          onChange={setBrowseMode}
-          tabs={[
-            { id: 'vehicles', label: 'Vehicles' },
-            { id: 'parts', label: 'All Parts' }
-          ]}
-        />
+          <Tabs
+            className="pl-mode-tabs"
+            ariaLabel="Parts library browse mode"
+            activeTab={browseMode}
+            onChange={setBrowseMode}
+            tabs={[
+              { id: 'vehicles', label: 'Vehicles' },
+              { id: 'parts', label: 'All Parts' }
+            ]}
+          />
 
-        <div className="pl-sidebar-body">
-          <div className="pl-sidebar-section">
-            <div className="pl-field">
-              <label htmlFor="pl-beamng-folder">BeamNG Game Folder</label>
-              <div className="pl-inline-row pl-inline-row--grow">
-                <Input
-                  id="pl-beamng-folder"
-                  size="sm"
-                  mono
-                  value={beamngFolder}
-                  title={beamngFolder || 'BeamNG.drive folder not detected'}
-                  readOnly
-                  placeholder="Not detected..."
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handlePickBeamngDir}
-                  title="Pick BeamNG.drive installation folder"
-                  aria-label="Pick BeamNG.drive folder"
-                >
-                  <FolderIcon size={13} />
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={scanning}
-                  disabled={scanning}
-                  onClick={() => scanCatalog(beamngFolder, true)}
-                  title="Refresh Parts Library index"
-                  aria-label="Refresh Parts Library index"
-                >
-                  {!scanning && <ReloadIcon size={13} />}
-                </Button>
-              </div>
-              {scanError && <ValidationBanner severity="error">{scanError}</ValidationBanner>}
-            </div>
-          </div>
-
-          <div className="pl-sidebar-section">
-            <div className="pl-field">
-              <div className="pl-field-head">
-                <label htmlFor="pl-search-input">
-                  {browseMode === 'parts' ? 'Search All Parts' : 'Search Vehicles / Parts'}
-                </label>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    className="pl-clear-filters-btn"
-                    onClick={() => setFilters({ ...DEFAULT_FILTER_STATE })}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
-              <Input
-                id="pl-search-input"
-                type="search"
-                size="sm"
-                value={filters.search}
-                onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
-                onClear={() => setFilters((f) => ({ ...f, search: '' }))}
-                placeholder={
-                  browseMode === 'parts' ? 'V8, coilover, bumper, slotType...' : 'Sedan, Pigeon, rally...'
-                }
-              />
-            </div>
-
-        {browseMode === 'parts' ? (
-          <>
-            <div className="pl-field">
-              <label>Category Pages</label>
-              <div className="pl-stack-xs" role="group" aria-label="Part categories">
-                {PART_CATEGORIES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={filters.category === c.id}
-                    className={`pl-cat-jump-btn ${filters.category === c.id ? 'is-active' : ''}`}
-                    onClick={() =>
-                      setFilters((f) => ({ ...f, category: c.id, subType: 'all' }))
-                    }
-                  >
-                    <span>{c.label}</span>
-                    <span className="pl-badge">{categoryCounts[c.id] ?? 0}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="pl-field">
-              <label>Donor Vehicle</label>
-              <CustomSelect
-                compact
-                value={filters.donorVehicleId}
-                onChange={(val) => setFilters((f) => ({ ...f, donorVehicleId: val }))}
-                options={[
-                  { value: 'all', label: 'All Donor Vehicles' },
-                  ...catalog.vehicles.map((v) => ({ value: v.id, label: v.name }))
-                ]}
-              />
-            </div>
-
-            <div className="pl-field">
-              <label>Sort By</label>
-              <CustomSelect
-                compact
-                value={filters.sortBy}
-                onChange={(val) => setFilters((f) => ({ ...f, sortBy: val }))}
-                options={[
-                  { value: 'name', label: 'Part Name (A–Z)' },
-                  { value: 'vehicle', label: 'Donor Vehicle (A–Z)' },
-                  { value: 'nodes', label: 'Complexity (Most Nodes)' }
-                ]}
-              />
-            </div>
-
-            <div className="pl-field">
-              <label>Parts Per Page</label>
-              <CustomSelect
-                compact
-                value={String(partsPageSize)}
-                onChange={(val) => setPartsPageSize(Number(val) || 50)}
-                options={[
-                  { value: '25', label: '25 per page' },
-                  { value: '50', label: '50 per page' },
-                  { value: '100', label: '100 per page' }
-                ]}
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            <MultiSelectFilter
-              label="Vehicle Type"
-              allLabel="All Types"
-              options={catalog.facets.types}
-              selectedValues={filters.vehicleTypes || []}
-              onChange={(vals) =>
-                setFilters((f) => ({ ...f, vehicleTypes: vals, vehicleType: 'all' }))
-              }
-            />
-
-            <MultiSelectFilter
-              label="Body Style"
-              allLabel="All Body Styles"
-              options={catalog.facets.bodyStyles}
-              selectedValues={filters.bodyStyles || []}
-              onChange={(vals) =>
-                setFilters((f) => ({ ...f, bodyStyles: vals, bodyStyle: 'all' }))
-              }
-            />
-
-            {selectedVehicle && (
+          <div className="pl-sidebar-body">
+            <div className="pl-sidebar-section">
               <div className="pl-field">
-                <label>Part Category</label>
-                <CustomSelect
-                  compact
-                  value={filters.category}
-                  onChange={(val) => setFilters((f) => ({ ...f, category: val }))}
-                  options={PART_CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
-                />
+                <label htmlFor="pl-beamng-folder">BeamNG Game Folder</label>
+                <div className="pl-inline-row pl-inline-row--grow">
+                  <Input
+                    id="pl-beamng-folder"
+                    size="sm"
+                    mono
+                    value={beamngFolder}
+                    title={beamngFolder || 'BeamNG.drive folder not detected'}
+                    readOnly
+                    placeholder="Not detected..."
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handlePickBeamngDir}
+                    title="Pick BeamNG.drive installation folder"
+                    aria-label="Pick BeamNG.drive folder"
+                  >
+                    <FolderIcon size={13} />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={scanning}
+                    disabled={scanning}
+                    onClick={() => scanCatalog(beamngFolder, true)}
+                    title="Refresh Parts Library index"
+                    aria-label="Refresh Parts Library index"
+                  >
+                    {!scanning && <ReloadIcon size={13} />}
+                  </Button>
+                </div>
+                {scanError && <ValidationBanner severity="error">{scanError}</ValidationBanner>}
               </div>
-            )}
+            </div>
 
-            {!selectedVehicle && (
+            <div className="pl-sidebar-section">
               <div className="pl-field">
-                <label>Sort Vehicles</label>
-                <CustomSelect
-                  compact
-                  value={filters.vehicleSortBy}
-                  onChange={(val) => setFilters((f) => ({ ...f, vehicleSortBy: val }))}
-                  options={[
-                    { value: 'name', label: 'Name (A–Z)' },
-                    { value: 'configs', label: 'Most Configs' },
-                    { value: 'type', label: 'Vehicle Type' }
-                  ]}
-                />
-              </div>
-            )}
-
-            <Checkbox
-              checked={filters.hideProps}
-              onChange={(checked) => setFilters((f) => ({ ...f, hideProps: checked }))}
-              label="Hide props & obstacles"
-            />
-          </>
-        )}
-
-        <Checkbox
-          checked={filters.onlyWithMesh}
-          onChange={(checked) => setFilters((f) => ({ ...f, onlyWithMesh: checked }))}
-          label="Only parts with 3D flexbody"
-        />
-
-            <Checkbox
-              checked={filters.includeMetaSlots}
-              onChange={(checked) => setFilters((f) => ({ ...f, includeMetaSlots: checked }))}
-              label="Include skins & empty slots"
-            />
-          </div>
-
-          <div className="pl-sidebar-section">
-            <div className="pl-field">
-              <div className="pl-section-title">Custom Filter Presets</div>
-              <div className="pl-inline-row pl-inline-row--grow">
-                <Input
-                  size="sm"
-                  value={newPresetName}
-                  onChange={(e) => setNewPresetName(e.target.value)}
-                  placeholder="Save filter name..."
-                  aria-label="Custom filter preset name"
-                />
-                <Button variant="secondary" size="sm" onClick={handleSavePreset}>
-                  Save
-                </Button>
-              </div>
-              {customPresets.length > 0 && (
-                <div className="pl-preset-list">
-                  {customPresets.map((p) => (
-                    <span
-                      key={p.id}
-                      role="button"
-                      tabIndex={0}
-                      className="pl-preset-pill"
-                      onClick={() => setFilters({ ...DEFAULT_FILTER_STATE, ...p.filters })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setFilters({ ...DEFAULT_FILTER_STATE, ...p.filters });
-                        }
-                      }}
+                <div className="pl-field-head">
+                  <label htmlFor="pl-search-input">
+                    {browseMode === 'parts' ? 'Search All Parts' : 'Search Vehicles / Parts'}
+                  </label>
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      className="pl-clear-filters-btn"
+                      onClick={() => setFilters({ ...DEFAULT_FILTER_STATE })}
                     >
-                      <span>{p.name}</span>
-                      <button
-                        type="button"
-                        className="pl-preset-del-btn"
-                        aria-label={`Delete preset ${p.name}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeletePreset(p.id);
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+                <Input
+                  id="pl-search-input"
+                  type="search"
+                  size="sm"
+                  value={filters.search}
+                  onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+                  onClear={() => setFilters((f) => ({ ...f, search: '' }))}
+                  placeholder={
+                    browseMode === 'parts'
+                      ? 'V8, coilover, bumper, slotType...'
+                      : 'Sedan, Pigeon, rally...'
+                  }
+                />
+              </div>
+
+              {browseMode === 'parts' ? (
+                <>
+                  <div className="pl-field">
+                    <label>Category Pages</label>
+                    <div className="pl-stack-xs" role="group" aria-label="Part categories">
+                      {PART_CATEGORIES.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={filters.category === c.id}
+                          className={`pl-cat-jump-btn ${filters.category === c.id ? 'is-active' : ''}`}
+                          onClick={() =>
+                            setFilters((f) => ({ ...f, category: c.id, subType: 'all' }))
+                          }
+                        >
+                          <span>{c.label}</span>
+                          <span className="pl-badge">{categoryCounts[c.id] ?? 0}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pl-field">
+                    <label>Donor Vehicle</label>
+                    <CustomSelect
+                      compact
+                      value={filters.donorVehicleId}
+                      onChange={(val) => setFilters((f) => ({ ...f, donorVehicleId: val }))}
+                      options={[
+                        { value: 'all', label: 'All Donor Vehicles' },
+                        ...catalog.vehicles.map((v) => ({ value: v.id, label: v.name }))
+                      ]}
+                    />
+                  </div>
+
+                  <div className="pl-field">
+                    <label>Sort By</label>
+                    <CustomSelect
+                      compact
+                      value={filters.sortBy}
+                      onChange={(val) => setFilters((f) => ({ ...f, sortBy: val }))}
+                      options={[
+                        { value: 'name', label: 'Part Name (A–Z)' },
+                        { value: 'vehicle', label: 'Donor Vehicle (A–Z)' },
+                        { value: 'nodes', label: 'Complexity (Most Nodes)' }
+                      ]}
+                    />
+                  </div>
+
+                  <div className="pl-field">
+                    <label>Parts Per Page</label>
+                    <CustomSelect
+                      compact
+                      value={String(partsPageSize)}
+                      onChange={(val) => setPartsPageSize(Number(val) || 50)}
+                      options={[
+                        { value: '25', label: '25 per page' },
+                        { value: '50', label: '50 per page' },
+                        { value: '100', label: '100 per page' }
+                      ]}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <MultiSelectFilter
+                    label="Vehicle Type"
+                    allLabel="All Types"
+                    options={catalog.facets.types}
+                    selectedValues={filters.vehicleTypes || []}
+                    onChange={(vals) =>
+                      setFilters((f) => ({ ...f, vehicleTypes: vals, vehicleType: 'all' }))
+                    }
+                  />
+
+                  <MultiSelectFilter
+                    label="Body Style"
+                    allLabel="All Body Styles"
+                    options={catalog.facets.bodyStyles}
+                    selectedValues={filters.bodyStyles || []}
+                    onChange={(vals) =>
+                      setFilters((f) => ({ ...f, bodyStyles: vals, bodyStyle: 'all' }))
+                    }
+                  />
+
+                  {selectedVehicle && (
+                    <div className="pl-field">
+                      <label>Part Category</label>
+                      <CustomSelect
+                        compact
+                        value={filters.category}
+                        onChange={(val) => setFilters((f) => ({ ...f, category: val }))}
+                        options={PART_CATEGORIES.map((c) => ({ value: c.id, label: c.label }))}
+                      />
+                    </div>
+                  )}
+
+                  {!selectedVehicle && (
+                    <div className="pl-field">
+                      <label>Sort Vehicles</label>
+                      <CustomSelect
+                        compact
+                        value={filters.vehicleSortBy}
+                        onChange={(val) => setFilters((f) => ({ ...f, vehicleSortBy: val }))}
+                        options={[
+                          { value: 'name', label: 'Name (A–Z)' },
+                          { value: 'configs', label: 'Most Configs' },
+                          { value: 'type', label: 'Vehicle Type' }
+                        ]}
+                      />
+                    </div>
+                  )}
+
+                  <Checkbox
+                    checked={filters.hideProps}
+                    onChange={(checked) => setFilters((f) => ({ ...f, hideProps: checked }))}
+                    label="Hide props & obstacles"
+                  />
+                </>
+              )}
+
+              <Checkbox
+                checked={filters.onlyWithMesh}
+                onChange={(checked) => setFilters((f) => ({ ...f, onlyWithMesh: checked }))}
+                label="Only parts with 3D flexbody"
+              />
+
+              <Checkbox
+                checked={filters.includeMetaSlots}
+                onChange={(checked) => setFilters((f) => ({ ...f, includeMetaSlots: checked }))}
+                label="Include skins & empty slots"
+              />
+            </div>
+
+            <div className="pl-sidebar-section">
+              <div className="pl-field">
+                <div className="pl-section-title">Custom Filter Presets</div>
+                <div className="pl-inline-row pl-inline-row--grow">
+                  <Input
+                    size="sm"
+                    value={newPresetName}
+                    onChange={(e) => setNewPresetName(e.target.value)}
+                    placeholder="Save filter name..."
+                    aria-label="Custom filter preset name"
+                  />
+                  <Button variant="secondary" size="sm" onClick={handleSavePreset}>
+                    Save
+                  </Button>
+                </div>
+                {customPresets.length > 0 && (
+                  <div className="pl-preset-list">
+                    {customPresets.map((p) => (
+                      <span
+                        key={p.id}
+                        role="button"
+                        tabIndex={0}
+                        className="pl-preset-pill"
+                        onClick={() => setFilters({ ...DEFAULT_FILTER_STATE, ...p.filters })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setFilters({ ...DEFAULT_FILTER_STATE, ...p.filters });
+                          }
                         }}
                       >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
+                        <span>{p.name}</span>
+                        <button
+                          type="button"
+                          className="pl-preset-del-btn"
+                          aria-label={`Delete preset ${p.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeletePreset(p.id);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </aside>
+        </aside>
       )}
 
       {/* Center Browser */}
@@ -1169,7 +1164,12 @@ export function PartsLibraryWorkspace({
             )}
           </div>
           {browseMode === 'vehicles' && !selectedVehicle && (
-            <div className="pl-tool-group" role="group" aria-label="Vehicle card size" title="Vehicle Card Size">
+            <div
+              className="pl-tool-group"
+              role="group"
+              aria-label="Vehicle card size"
+              title="Vehicle Card Size"
+            >
               {[
                 { id: 'sm', label: 'S' },
                 { id: 'md', label: 'M' },
@@ -1407,7 +1407,10 @@ export function PartsLibraryWorkspace({
                               <div className="pl-part-row-name" title={`${p.name} (${p.partKey})`}>
                                 {p.name}
                               </div>
-                              <div className="pl-part-row-sub" title={`${p.slotType || '—'} • ${p.partKey}`}>
+                              <div
+                                className="pl-part-row-sub"
+                                title={`${p.slotType || '—'} • ${p.partKey}`}
+                              >
                                 {p.slotType || p.partKey}
                               </div>
                             </div>
@@ -1435,60 +1438,60 @@ export function PartsLibraryWorkspace({
         </div>
 
         {!(browseMode === 'vehicles' && selectedVehicle) && (
-        <div className="pl-pagination">
-          {(() => {
-            const isVehGrid = browseMode === 'vehicles' && !selectedVehicle;
-            const activePager = isVehGrid ? pagedVehicles : pagedParts;
-            const nums = getPageNumbers(activePager.currentPage, activePager.totalPages);
-            const total = activePager.totalItems || 0;
-            const pageSizeVal = isVehGrid ? 24 : partsPageSize;
-            const startIdx = total === 0 ? 0 : (activePager.currentPage - 1) * pageSizeVal + 1;
-            const endIdx = Math.min(total, activePager.currentPage * pageSizeVal);
-            return (
-              <>
-                <span className="pl-pagination-info">
-                  {total === 0 ? '0 items' : `${startIdx}–${endIdx} of ${total}`}
-                </span>
-                <div className="pl-pagination-pages">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={activePager.currentPage <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Prev
-                  </Button>
-                  {nums.map((n, idx) =>
-                    n === '...' ? (
-                      <span key={`el_${idx}`} className="pl-page-ellipsis">
-                        …
-                      </span>
-                    ) : (
-                      <Button
-                        key={n}
-                        variant={n === activePager.currentPage ? 'primary' : 'secondary'}
-                        size="sm"
-                        active={n === activePager.currentPage}
-                        aria-current={n === activePager.currentPage ? 'page' : undefined}
-                        onClick={() => setPage(n)}
-                      >
-                        {n}
-                      </Button>
-                    )
-                  )}
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={activePager.currentPage >= activePager.totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </>
-            );
-          })()}
-        </div>
+          <div className="pl-pagination">
+            {(() => {
+              const isVehGrid = browseMode === 'vehicles' && !selectedVehicle;
+              const activePager = isVehGrid ? pagedVehicles : pagedParts;
+              const nums = getPageNumbers(activePager.currentPage, activePager.totalPages);
+              const total = activePager.totalItems || 0;
+              const pageSizeVal = isVehGrid ? 24 : partsPageSize;
+              const startIdx = total === 0 ? 0 : (activePager.currentPage - 1) * pageSizeVal + 1;
+              const endIdx = Math.min(total, activePager.currentPage * pageSizeVal);
+              return (
+                <>
+                  <span className="pl-pagination-info">
+                    {total === 0 ? '0 items' : `${startIdx}–${endIdx} of ${total}`}
+                  </span>
+                  <div className="pl-pagination-pages">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={activePager.currentPage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Prev
+                    </Button>
+                    {nums.map((n, idx) =>
+                      n === '...' ? (
+                        <span key={`el_${idx}`} className="pl-page-ellipsis">
+                          …
+                        </span>
+                      ) : (
+                        <Button
+                          key={n}
+                          variant={n === activePager.currentPage ? 'primary' : 'secondary'}
+                          size="sm"
+                          active={n === activePager.currentPage}
+                          aria-current={n === activePager.currentPage ? 'page' : undefined}
+                          onClick={() => setPage(n)}
+                        >
+                          {n}
+                        </Button>
+                      )
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={activePager.currentPage >= activePager.totalPages}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
         )}
       </main>
 
@@ -1511,11 +1514,7 @@ export function PartsLibraryWorkspace({
               <span>3D Viewport is detached to secondary window</span>
             </span>
             {onReattachViewport && (
-              <button
-                type="button"
-                className="detached-banner-btn"
-                onClick={onReattachViewport}
-              >
+              <button type="button" className="detached-banner-btn" onClick={onReattachViewport}>
                 Reattach Viewport
               </button>
             )}
@@ -1547,7 +1546,8 @@ export function PartsLibraryWorkspace({
                 <div className="pl-inspector-title-wrap">
                   <div className="pl-inspector-title">{selectedPart.name}</div>
                   <div className="pl-inspector-sub">
-                    {selectedPart.vehicleId} • {selectedPart.stats.nodes}n / {selectedPart.stats.beams}b
+                    {selectedPart.vehicleId} • {selectedPart.stats.nodes}n /{' '}
+                    {selectedPart.stats.beams}b
                     {partPayload?.resolvedFlexbodyMeshes?.length > 1
                       ? ` • ${partPayload.resolvedFlexbodyMeshes.length} meshes`
                       : ''}
@@ -1626,7 +1626,7 @@ export function PartsLibraryWorkspace({
               {showTailorOptions && (
                 <div className="pl-tailor-panel">
                   <div className="pl-offset-grid">
-                    {(['x', 'y', 'z']).map((axis) => (
+                    {['x', 'y', 'z'].map((axis) => (
                       <div key={axis} className="pl-field">
                         <label>{axis.toUpperCase()} Offset (m)</label>
                         <Input

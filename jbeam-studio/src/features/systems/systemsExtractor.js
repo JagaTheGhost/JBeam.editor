@@ -1232,15 +1232,20 @@ export function extractSystemsOverview(jbeamParts) {
         if (!fileName || fileName === 'fileName') continue;
         const opts = arr ? arr.find((c) => c && typeof c === 'object' && !toRowArray(c)) : row;
         const ctrlName = String(opts?.name || fileName);
-        const cfg = ctrlName && part[ctrlName] && typeof part[ctrlName] === 'object' ? part[ctrlName] : null;
+        const cfg =
+          ctrlName && part[ctrlName] && typeof part[ctrlName] === 'object' ? part[ctrlName] : null;
         controllers.push({
           uid: `ctrl:${partKey}:${ctrlName}:${controllers.length}`,
           kind: 'controller',
           fileName: String(fileName),
           name: ctrlName,
           groupType: cfg?.groupType ? String(cfg.groupType) : null,
-          couplerNodesCount: Array.isArray(cfg?.couplerNodes) ? Math.max(0, cfg.couplerNodes.length - 1) : 0,
-          openForceConditions: Array.isArray(cfg?.openForceConditions) ? cfg.openForceConditions.slice(1) : [],
+          couplerNodesCount: Array.isArray(cfg?.couplerNodes)
+            ? Math.max(0, cfg.couplerNodes.length - 1)
+            : 0,
+          openForceConditions: Array.isArray(cfg?.openForceConditions)
+            ? cfg.openForceConditions.slice(1)
+            : [],
           partName: partKey,
           filePath,
           __meta: row.__meta || null
@@ -1304,8 +1309,7 @@ export function extractSystemsOverview(jbeamParts) {
   const partSummaries = Array.from(summaryMap.values())
     .map((s) => ({
       ...s,
-      systemCount:
-        s.triggers + s.lights + s.props + s.cameras + s.hydros + s.couplers + s.occupants
+      systemCount: s.triggers + s.lights + s.props + s.cameras + s.hydros + s.couplers + s.occupants
     }))
     .filter((s) => s.systemCount > 0 || s.flexCount > 0)
     .sort(
@@ -1331,7 +1335,10 @@ export function extractSystemsOverview(jbeamParts) {
     addLightChannel(lt.func || lt.electric, 'light');
   }
   for (const gm of glowMaps) {
-    const fns = typeof gm.simpleFunction === 'string' ? [gm.simpleFunction] : Object.keys(gm.simpleFunction || {});
+    const fns =
+      typeof gm.simpleFunction === 'string'
+        ? [gm.simpleFunction]
+        : Object.keys(gm.simpleFunction || {});
     for (const fn of fns) addLightChannel(fn, 'glow');
   }
 

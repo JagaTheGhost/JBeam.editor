@@ -136,7 +136,9 @@
   color: #e6edf3;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 
 .legal-doc-card-btn:hover {

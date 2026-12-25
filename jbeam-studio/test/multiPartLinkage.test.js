@@ -280,7 +280,10 @@ export function runMultiPartLinkageTests() {
     frame2Mesh && frame2Mesh.material.opacity < 0.25 && frame2Mesh.scale.x < 0.7,
     'Non-target background node in Joints mode must be dimmed and shrunk'
   );
-  assert.ok(clashMesh && clashMesh.scale.x >= 1.25, 'Clash-highlighted node must stand out clearly');
+  assert.ok(
+    clashMesh && clashMesh.scale.x >= 1.25,
+    'Clash-highlighted node must stand out clearly'
+  );
   console.log(
     '✓ Test 10: Distinct Multi-Part modes (Joints, Cross-Beams, Clash highlights) verified.'
   );

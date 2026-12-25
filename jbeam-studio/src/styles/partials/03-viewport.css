@@ -1590,7 +1590,10 @@
   align-items: center !important;
   justify-content: center !important;
   padding: 0 !important;
-  transition: background 110ms ease, color 110ms ease, border-color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease !important;
 }
 
 .gizmo-arc-btn:hover {

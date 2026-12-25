@@ -388,8 +388,10 @@ export function useSystemsWorkspace({
           item.kind === 'bulb' ||
           item.kind === 'mirror')
       ) {
-        const curRot =
-          item.rot || item.rotGlobal || item.baseRotationGlobal || item.baseRotation || [0, 0, 0];
+        const curRot = item.rot ||
+          item.rotGlobal ||
+          item.baseRotationGlobal ||
+          item.baseRotation || [0, 0, 0];
         const nextRot = [
           curRot[0] + updates.rotDeltaDeg[0],
           curRot[1] + updates.rotDeltaDeg[1],
@@ -452,11 +454,13 @@ export function useSystemsWorkspace({
           type: trigType,
           action: action || undefined,
           pos: { x: posBng[0], y: posBng[1], z: posBng[2] },
-          size: trigType === 'sphere' ? { x: 0.08, y: 0.08, z: 0.08 } : { x: 0.14, y: 0.04, z: 0.09 }
+          size:
+            trigType === 'sphere' ? { x: 0.08, y: 0.08, z: 0.08 } : { x: 0.14, y: 0.04, z: 0.09 }
         });
       } else if (toolMode === 'place_light') {
         if (lightKind === 'bulb') {
-          searchToken = (id || '').trim() || `custom_bulb_${(systemsOverview.lights?.length || 0) + 1}`;
+          searchToken =
+            (id || '').trim() || `custom_bulb_${(systemsOverview.lights?.length || 0) + 1}`;
           res = insertBulbSlotLossless(tab.content || '', defaultPart, {
             slotName: searchToken,
             bulb: bulbType || 'headlightBulb_halogen_55W',
@@ -561,7 +565,8 @@ export function useSystemsWorkspace({
           type: trigType,
           action: def.action,
           pos: { x: posArr[0], y: posArr[1], z: posArr[2] },
-          size: trigType === 'sphere' ? { x: 0.08, y: 0.08, z: 0.08 } : { x: 0.14, y: 0.04, z: 0.08 }
+          size:
+            trigType === 'sphere' ? { x: 0.08, y: 0.08, z: 0.08 } : { x: 0.14, y: 0.04, z: 0.08 }
         });
       } else if (def.kind === 'spotlight' || def.kind === 'prop') {
         res = insertPropLossless(tab.content || '', partName, {
@@ -629,7 +634,8 @@ export function useSystemsWorkspace({
 
   const handleSysInsertGlowMap = useCallback(
     async (partName, glowDef) => {
-      if (!partName || !glowDef?.materialKey) return { ok: false, error: 'Missing material key or part' };
+      if (!partName || !glowDef?.materialKey)
+        return { ok: false, error: 'Missing material key or part' };
       const tab = await resolveOrOpenTabForPart(partName);
       if (!tab) return { ok: false, error: 'Could not resolve source file tab' };
       const res = insertGlowMapLossless(tab.content || '', partName, glowDef);

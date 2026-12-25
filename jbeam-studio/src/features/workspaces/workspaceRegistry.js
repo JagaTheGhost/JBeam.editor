@@ -276,7 +276,12 @@ export function sanitizeWorkspacePrefs(raw) {
       browseMode: validBrowseModes.includes(rawPartsLib.browseMode)
         ? rawPartsLib.browseMode
         : DEFAULT_WORKSPACE_PREFS.parts_library.browseMode,
-      pageSize: clampNumber(rawPartsLib.pageSize, 12, 60, DEFAULT_WORKSPACE_PREFS.parts_library.pageSize)
+      pageSize: clampNumber(
+        rawPartsLib.pageSize,
+        12,
+        60,
+        DEFAULT_WORKSPACE_PREFS.parts_library.pageSize
+      )
     }
   };
 }

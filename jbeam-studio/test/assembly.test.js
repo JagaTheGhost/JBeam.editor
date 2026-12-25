@@ -278,16 +278,36 @@ export function runAssemblyTests() {
           slotType: 'main',
           slots2: [
             ['name', 'allowTypes', 'denyTypes', 'default', 'description'],
-            ['bulb_L', ['common_bulb'], [], 'common_bulb', 'Left Bulb', { variables: { $px: 0.7 } }],
-            ['bulb_R', ['common_bulb'], [], 'common_bulb', 'Right Bulb', { variables: { $px: -0.7 } }]
+            [
+              'bulb_L',
+              ['common_bulb'],
+              [],
+              'common_bulb',
+              'Left Bulb',
+              { variables: { $px: 0.7 } }
+            ],
+            [
+              'bulb_R',
+              ['common_bulb'],
+              [],
+              'common_bulb',
+              'Right Bulb',
+              { variables: { $px: -0.7 } }
+            ]
           ],
-          nodes: [['id', 'posX', 'posY', 'posZ'], ['b0', 0, 0, 0]]
+          nodes: [
+            ['id', 'posX', 'posY', 'posZ'],
+            ['b0', 0, 0, 0]
+          ]
         }
       }),
       'common_bulb.jbeam': JSON.stringify({
         common_bulb: {
           slotType: 'common_bulb',
-          nodes: [['id', 'posX', 'posY', 'posZ'], ['n1', '$px', -1.8, 0.7]]
+          nodes: [
+            ['id', 'posX', 'posY', 'posZ'],
+            ['n1', '$px', -1.8, 0.7]
+          ]
         }
       })
     };
@@ -300,12 +320,12 @@ export function runAssemblyTests() {
     const leftEntry = dupWithVis.find((p) => p.partPath === '/bulb_L/');
     const rightEntry = dupWithVis.find((p) => p.partPath === '/bulb_R/');
     assert.ok(leftEntry && leftEntry.hidden === false, 'Left bulb instance should be visible');
-    assert.ok(rightEntry && rightEntry.hidden === true, 'Right bulb instance should be hidden by partPath');
-
-    const dupComposite = await buildCompositeVehicleData(
-      dupWithVis,
-      async (fp) => dupFiles[fp]
+    assert.ok(
+      rightEntry && rightEntry.hidden === true,
+      'Right bulb instance should be hidden by partPath'
     );
+
+    const dupComposite = await buildCompositeVehicleData(dupWithVis, async (fp) => dupFiles[fp]);
     const bulbKeys = Object.keys(dupComposite).filter(
       (k) => dupComposite[k]?.__partName === 'common_bulb'
     );

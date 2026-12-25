@@ -57,7 +57,10 @@ describe('Privacy, Offline Handling & Local Cleanup (Phase 7)', () => {
 
   it('strips diagnostics when consent is revoked and handles timeout, 429, 5xx, and reconciliation', async () => {
     const handlers = new Map();
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.5.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.5.0'
+    });
     logger.init();
     const feedbackStore = new FeedbackStore();
     feedbackStore.init({ storeDir: path.join(tempDir, 'feedback') });
@@ -172,7 +175,10 @@ describe('Privacy, Offline Handling & Local Cleanup (Phase 7)', () => {
     const unrelatedFile = path.join(tempDir, 'unrelated-settings.json');
     fs.writeFileSync(unrelatedFile, JSON.stringify({ theme: 'dark' }), 'utf8');
 
-    const logger = new DiagnosticLogger({ logDir: path.join(tempDir, 'logs'), appVersion: '0.5.0' });
+    const logger = new DiagnosticLogger({
+      logDir: path.join(tempDir, 'logs'),
+      appVersion: '0.5.0'
+    });
     logger.init();
     logger.info('main', 'Log entry 1');
 
@@ -224,7 +230,10 @@ describe('Privacy, Offline Handling & Local Cleanup (Phase 7)', () => {
     expect(clearDumpsRes.deletedCount).toBe(1);
 
     // Clear reports with includePending=false -> preserves pending report
-    const clearReportsRes = await handlers.get('feedback-clear-reports')({}, { includePending: false });
+    const clearReportsRes = await handlers.get('feedback-clear-reports')(
+      {},
+      { includePending: false }
+    );
     expect(clearReportsRes.ok).toBe(true);
     expect(clearReportsRes.deletedCount).toBe(1);
     expect(clearReportsRes.preservedPendingCount).toBe(1);
@@ -239,7 +248,10 @@ describe('Privacy, Offline Handling & Local Cleanup (Phase 7)', () => {
     expect(fs.existsSync(unrelatedFile)).toBe(true);
 
     // Explicit includePending=true deletes remaining pending reports
-    const forceClearRes = await handlers.get('feedback-clear-reports')({}, { includePending: true });
+    const forceClearRes = await handlers.get('feedback-clear-reports')(
+      {},
+      { includePending: true }
+    );
     expect(forceClearRes.ok).toBe(true);
     expect(forceClearRes.deletedCount).toBe(1);
     expect(feedbackStore.getReports().length).toBe(0);
@@ -319,7 +331,10 @@ describe('Privacy, Offline Handling & Local Cleanup (Phase 7)', () => {
     const statsBefore = await handlers.get('diagnostics-get-storage-stats')();
     expect(statsBefore.stats.incidents).toBe(2);
 
-    const clearRes = await handlers.get('diagnostics-clear-incidents')({}, { includePending: false });
+    const clearRes = await handlers.get('diagnostics-clear-incidents')(
+      {},
+      { includePending: false }
+    );
     expect(clearRes.ok).toBe(true);
     expect(clearRes.deletedCount).toBe(1);
     expect(clearRes.preservedPendingCount).toBe(1);
@@ -327,7 +342,9 @@ describe('Privacy, Offline Handling & Local Cleanup (Phase 7)', () => {
     expect(crashMonitor.getPendingRecoveryIncident()?.id).toBe(pending.id);
 
     const { isApprovedExternalUrl } = require('../electron/updater.cjs');
-    expect(isApprovedExternalUrl('https://github.com/JagaTheGhost/JBeam.editor/issues/1')).toBe(true);
+    expect(isApprovedExternalUrl('https://github.com/JagaTheGhost/JBeam.editor/issues/1')).toBe(
+      true
+    );
     expect(isApprovedExternalUrl('https://apps.microsoft.com/detail/9pcd44k9gsbq')).toBe(true);
     expect(isApprovedExternalUrl('https://documentation.beamng.com/modding/')).toBe(true);
     expect(isApprovedExternalUrl('http://github.com/JagaTheGhost/JBeam.editor')).toBe(false);

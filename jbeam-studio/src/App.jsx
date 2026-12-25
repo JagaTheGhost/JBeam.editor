@@ -6,10 +6,7 @@ import {
   matchAppShortcut,
   matchSettingsShortcut
 } from './utils/shortcutMatchers.js';
-import {
-  getSidebarPaneA11yProps,
-  getSidebarStripA11yProps
-} from './utils/sidebarAccessibility.js';
+import { getSidebarPaneA11yProps, getSidebarStripA11yProps } from './utils/sidebarAccessibility.js';
 
 // Configure Monaco Environment for local web worker support
 if (typeof window !== 'undefined') {
@@ -149,10 +146,7 @@ import { useDaeMeshManager } from './hooks/useDaeMeshManager.js';
 import { useSystemsWorkspace } from './hooks/useSystemsWorkspace.js';
 import { useMechanicalWorkspace } from './hooks/useMechanicalWorkspace.js';
 import { HistoryManager } from './features/jbeam/historyManager.js';
-import {
-  loadSavedWorkspacePath,
-  saveWorkspacePath
-} from './infrastructure/sessionStorage.js';
+import { loadSavedWorkspacePath, saveWorkspacePath } from './infrastructure/sessionStorage.js';
 import {
   getLegalConsentStatus,
   acceptLegalTerms,
@@ -359,13 +353,14 @@ function App() {
   }, [sysRootPart, workspaceIndex, sysConfigParts, sysConfigVars]);
   const mechActiveConfig = useMemo(() => {
     if (!mechConfigFile || mechConfigFile === '__default_slots__') return null;
-    return (
-      (workspaceIndex.configurations || []).find((c) => c.fileName === mechConfigFile) || null
-    );
+    return (workspaceIndex.configurations || []).find((c) => c.fileName === mechConfigFile) || null;
   }, [mechConfigFile, workspaceIndex.configurations]);
 
   const mechRootPart = useMemo(() => {
-    if (mechActiveConfig?.mainPartName && workspaceIndex.partsMap?.[mechActiveConfig.mainPartName]) {
+    if (
+      mechActiveConfig?.mainPartName &&
+      workspaceIndex.partsMap?.[mechActiveConfig.mainPartName]
+    ) {
       return mechActiveConfig.mainPartName;
     }
     return workspaceIndex.rootParts?.[0]?.partName || '';
@@ -829,8 +824,7 @@ function App() {
   }, [activeTab?.content, scrollTopInfo.line]);
   const cursorNodeContext = activeTool === 'addNode' ? editorNodeContext : null;
   const commentSections = useMemo(
-    () =>
-      activeTool === 'addNode' ? extractNodeCommentSections(activeTab?.content || '') : [],
+    () => (activeTool === 'addNode' ? extractNodeCommentSections(activeTab?.content || '') : []),
     [activeTool, activeTab?.content]
   );
 
@@ -3788,8 +3782,7 @@ function App() {
       handleSysSelectItem,
       setSysToolMode,
       setSysGizmoMode,
-      handleSysToggleLayerVis: (k) =>
-        setSysLayerVis((prev) => ({ ...prev, [k]: !prev[k] })),
+      handleSysToggleLayerVis: (k) => setSysLayerVis((prev) => ({ ...prev, [k]: !prev[k] })),
       setSysMeshRenderMode,
       handleSysToggleLightSwitch: (k) =>
         setSysLightSwitches((prev) => ({ ...prev, [k]: !prev[k] })),
@@ -3801,8 +3794,8 @@ function App() {
       handleSysUpdateItemTransform,
       handleSysPlaceNewItem,
       handleSysCreateFromForm,
-    handleSysInsertGlowMap,
-    handleSysInsertMirror,
+      handleSysInsertGlowMap,
+      handleSysInsertMirror,
       handleSysClearPendingPlacement: () => setSysPendingPlacement(null),
       handleSysDeleteItem,
       handleSysSelectConfigFile: (cfgFile) => {
@@ -3893,7 +3886,11 @@ function App() {
       >
         <PaneLoadingOverlay
           isLoading={isOpeningFile || (Boolean(activeTab) && !isMonacoMounted)}
-          title={isOpeningFile ? `Loading ${openingFileName || 'file'}...` : 'Initializing code editor...'}
+          title={
+            isOpeningFile
+              ? `Loading ${openingFileName || 'file'}...`
+              : 'Initializing code editor...'
+          }
           detail="Parsing JBeam syntax & AST"
         />
         {activeTab &&
@@ -3909,7 +3906,9 @@ function App() {
                 kind: 'group',
                 line: stickyNodeContext.activeGroupLine,
                 indent: stickyNodeContext.activeGroupIndent,
-                text: stickyNodeContext.activeGroupText || `{"group":"${stickyNodeContext.activeGroup}"}`
+                text:
+                  stickyNodeContext.activeGroupText ||
+                  `{"group":"${stickyNodeContext.activeGroup}"}`
               });
             }
             if (
@@ -4342,9 +4341,7 @@ function App() {
         onToggleSimConnection={toggleSimConnection}
         simStatus={simStatus}
         viewportSource={viewportSource}
-        readOnly={
-          viewportSource === 'assembly' || activeTab?.tabType === 'meshes'
-        }
+        readOnly={viewportSource === 'assembly' || activeTab?.tabType === 'meshes'}
         onChangeViewportSource={(src) => {
           setViewportSource(src);
           setIsolateMatchingMesh(true);
@@ -4628,13 +4625,13 @@ function App() {
                 onGrantBeamngCommonAccess={handleGrantBeamngCommonAccess}
                 onDenyBeamngCommonAccess={handleDenyBeamngCommonAccess}
                 onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenFeedback={() => {
-          setFeedbackInitialIncident(null);
-          setIsFeedbackOpen(true);
-        }}
-        onOpenPrivacyPolicy={() => setIsPrivacyPolicyOpen(true)}
-        onOpenLegalDoc={(docId) => setActiveLegalDoc(docId)}
-        onOpenAbout={() => setIsAboutOpen(true)}
+                onOpenFeedback={() => {
+                  setFeedbackInitialIncident(null);
+                  setIsFeedbackOpen(true);
+                }}
+                onOpenPrivacyPolicy={() => setIsPrivacyPolicyOpen(true)}
+                onOpenLegalDoc={(docId) => setActiveLegalDoc(docId)}
+                onOpenAbout={() => setIsAboutOpen(true)}
                 onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
                 isAssembling={isAssembling}
                 rawPcText={activeAssemblyTab ? serializeAssemblyTabToPc(activeAssemblyTab) : ''}
@@ -4653,19 +4650,21 @@ function App() {
         )}
 
         {/* Mechanical Workspace: Left System Tree (collapsible + kept alive after first visit) */}
-        {mountedWorkspaces.has('mechanical') && activeWorkspace === 'mechanical' && !mechLeftOpen && (
-          <div className="sys-collapsed-strip left-collapsed-strip">
-            <button
-              type="button"
-              className="collapsed-strip-expand-btn collapsed-strip-grip-btn"
-              onClick={() => setMechLeftOpen(true)}
-              title="Expand Mechanical Sidebar"
-              aria-label="Expand Mechanical Sidebar"
-            >
-              <span className="collapsed-grip-pill" aria-hidden="true" />
-            </button>
-          </div>
-        )}
+        {mountedWorkspaces.has('mechanical') &&
+          activeWorkspace === 'mechanical' &&
+          !mechLeftOpen && (
+            <div className="sys-collapsed-strip left-collapsed-strip">
+              <button
+                type="button"
+                className="collapsed-strip-expand-btn collapsed-strip-grip-btn"
+                onClick={() => setMechLeftOpen(true)}
+                title="Expand Mechanical Sidebar"
+                aria-label="Expand Mechanical Sidebar"
+              >
+                <span className="collapsed-grip-pill" aria-hidden="true" />
+              </button>
+            </div>
+          )}
         {mountedWorkspaces.has('mechanical') && (
           <>
             <div
@@ -4790,521 +4789,519 @@ function App() {
             }}
           >
             {(() => {
-                  const is3DOnlyTab = Boolean(
-                    activeTab &&
-                    (activeTab.tabType === 'assembly' || activeTab.tabType === 'meshes')
-                  );
-                  const isNonGeometryTab = Boolean(
-                    activeTab &&
-                    !is3DOnlyTab &&
-                    !(activeTab.filePath || activeTab.title || '').toLowerCase().endsWith('.jbeam')
-                  );
-                  const effectiveLayoutMode = is3DOnlyTab
-                    ? 'viewport'
-                    : isNonGeometryTab
-                      ? 'code'
-                      : layoutMode;
-                  const mechCompanionTab = 'split';
-                  const showCodePane =
-                    activeWorkspace === 'jbeam' &&
-                    (isViewportDetached || effectiveLayoutMode !== 'viewport');
-                  const showViewportPane =
-                    activeWorkspace === 'assembly' ||
-                    (!isViewportDetached &&
-                      activeWorkspace === 'jbeam' &&
-                      effectiveLayoutMode !== 'code');
-                  const showMech3D =
-                    activeWorkspace === 'mechanical' &&
-                    mechCompanionTab === 'split' &&
-                    !isViewportDetached;
-                  const showMechCode =
-                    activeWorkspace === 'mechanical' && mechCompanionTab === 'split';
+              const is3DOnlyTab = Boolean(
+                activeTab && (activeTab.tabType === 'assembly' || activeTab.tabType === 'meshes')
+              );
+              const isNonGeometryTab = Boolean(
+                activeTab &&
+                !is3DOnlyTab &&
+                !(activeTab.filePath || activeTab.title || '').toLowerCase().endsWith('.jbeam')
+              );
+              const effectiveLayoutMode = is3DOnlyTab
+                ? 'viewport'
+                : isNonGeometryTab
+                  ? 'code'
+                  : layoutMode;
+              const mechCompanionTab = 'split';
+              const showCodePane =
+                activeWorkspace === 'jbeam' &&
+                (isViewportDetached || effectiveLayoutMode !== 'viewport');
+              const showViewportPane =
+                activeWorkspace === 'assembly' ||
+                (!isViewportDetached &&
+                  activeWorkspace === 'jbeam' &&
+                  effectiveLayoutMode !== 'code');
+              const showMech3D =
+                activeWorkspace === 'mechanical' &&
+                mechCompanionTab === 'split' &&
+                !isViewportDetached;
+              const showMechCode = activeWorkspace === 'mechanical' && mechCompanionTab === 'split';
 
-                  return (
-                    <>
-                      {activeWorkspace === 'assembly' && (
-                        <AssemblyWorkspaceHeader
-                          configurations={workspaceIndex.configurations}
-                          assemblyTabs={assemblyTabs}
-                          activeAssemblyTab={activeAssemblyTab}
-                          onSelectAssemblyTab={handleSelectAssemblyTab}
-                          onCloseAssemblyTab={handleCloseAssemblyTab}
-                          onCreateNewAssemblyTab={handleCreateNewAssemblyTab}
-                          onDuplicateAssemblyTab={handleDuplicateAssemblyTab}
-                          onRevertAssemblyTab={handleRevertAssemblyTab}
-                          onSaveAssemblyTab={handleSaveAssemblyTab}
-                          onSaveAllAssemblyTabs={handleSaveAllAssemblyTabs}
-                          onPruneDefaultSlots={handlePruneDefaultSlots}
-                          onSelectConfiguration={handleSelectConfiguration}
-                          onOpenAllConfigurations={handleOpenAllConfigurations}
-                          onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
-                          onOpenPartInEditor={handleOpenPartInEditor}
-                          compositeVehicleParts={compositeVehicleParts}
-                          totalAssembledStats={{
-                            parts: compositeVehicleParts
-                              ? Object.keys(compositeVehicleParts).length
-                              : 0,
-                            nodes: nodeCount,
-                            beams: beamCount
-                          }}
-                          onSwitchToJBeamWorkspace={() => handleSelectWorkspace('jbeam')}
-                        />
-                      )}
-                      {activeWorkspace === 'jbeam' && (
-                        <EditorTabs
-                          tabs={tabs}
-                          activeTabId={activeTabId}
-                          onSelectTab={handleSelectDocumentTab}
-                          onCloseTab={handleCloseTab}
-                          onCloseOtherTabs={handleCloseOtherTabs}
-                          onCloseAllTabs={handleCloseAllTabs}
-                          layoutMode={layoutMode}
-                          onChangeLayoutMode={setLayoutMode}
-                          isNonGeometryTab={isNonGeometryTab}
-                          is3DOnlyTab={is3DOnlyTab}
-                          onTogglePinTab={handleTogglePinTab}
-                          onDoubleClickTab={handleDoubleClickDocumentTab}
-                        />
-                      )}
+              return (
+                <>
+                  {activeWorkspace === 'assembly' && (
+                    <AssemblyWorkspaceHeader
+                      configurations={workspaceIndex.configurations}
+                      assemblyTabs={assemblyTabs}
+                      activeAssemblyTab={activeAssemblyTab}
+                      onSelectAssemblyTab={handleSelectAssemblyTab}
+                      onCloseAssemblyTab={handleCloseAssemblyTab}
+                      onCreateNewAssemblyTab={handleCreateNewAssemblyTab}
+                      onDuplicateAssemblyTab={handleDuplicateAssemblyTab}
+                      onRevertAssemblyTab={handleRevertAssemblyTab}
+                      onSaveAssemblyTab={handleSaveAssemblyTab}
+                      onSaveAllAssemblyTabs={handleSaveAllAssemblyTabs}
+                      onPruneDefaultSlots={handlePruneDefaultSlots}
+                      onSelectConfiguration={handleSelectConfiguration}
+                      onOpenAllConfigurations={handleOpenAllConfigurations}
+                      onUpdateAssemblyTabMeta={handleUpdateAssemblyTabMeta}
+                      onOpenPartInEditor={handleOpenPartInEditor}
+                      compositeVehicleParts={compositeVehicleParts}
+                      totalAssembledStats={{
+                        parts: compositeVehicleParts
+                          ? Object.keys(compositeVehicleParts).length
+                          : 0,
+                        nodes: nodeCount,
+                        beams: beamCount
+                      }}
+                      onSwitchToJBeamWorkspace={() => handleSelectWorkspace('jbeam')}
+                    />
+                  )}
+                  {activeWorkspace === 'jbeam' && (
+                    <EditorTabs
+                      tabs={tabs}
+                      activeTabId={activeTabId}
+                      onSelectTab={handleSelectDocumentTab}
+                      onCloseTab={handleCloseTab}
+                      onCloseOtherTabs={handleCloseOtherTabs}
+                      onCloseAllTabs={handleCloseAllTabs}
+                      layoutMode={layoutMode}
+                      onChangeLayoutMode={setLayoutMode}
+                      isNonGeometryTab={isNonGeometryTab}
+                      is3DOnlyTab={is3DOnlyTab}
+                      onTogglePinTab={handleTogglePinTab}
+                      onDoubleClickTab={handleDoubleClickDocumentTab}
+                    />
+                  )}
+                  <div
+                    className={`document-workspace-body ${activeWorkspace === 'mechanical' ? `is-mechanical-grid companion-${mechCompanionTab}${mechCodeCollapsed ? ' is-mech-code-collapsed' : ''}` : ''} ${isViewportDetached ? 'is-detached' : ''}`}
+                    style={
+                      activeWorkspace === 'mechanical'
+                        ? { '--mech-right-w': `${workspacePrefs.mechanical.rightWidth}px` }
+                        : undefined
+                    }
+                  >
+                    {/* Mechanical Center Workbench (kept alive after first visit) */}
+                    {mountedWorkspaces.has('mechanical') && (
                       <div
-                        className={`document-workspace-body ${activeWorkspace === 'mechanical' ? `is-mechanical-grid companion-${mechCompanionTab}${mechCodeCollapsed ? ' is-mech-code-collapsed' : ''}` : ''} ${isViewportDetached ? 'is-detached' : ''}`}
-                        style={
-                          activeWorkspace === 'mechanical'
-                            ? { '--mech-right-w': `${workspacePrefs.mechanical.rightWidth}px` }
-                            : undefined
-                        }
+                        className="mech-grid-center"
+                        style={{
+                          display: activeWorkspace === 'mechanical' ? undefined : 'none'
+                        }}
                       >
-                        {/* Mechanical Center Workbench (kept alive after first visit) */}
-                        {mountedWorkspaces.has('mechanical') && (
-                          <div
-                            className="mech-grid-center"
-                            style={{
-                              display: activeWorkspace === 'mechanical' ? undefined : 'none'
-                            }}
-                          >
-                            <MechanicalCenterCanvas
-                              overview={mechWorkspaceOverview}
-                              targetParts={mechWorkspaceTargetParts}
-                              centerView={workspacePrefs.mechanical.centerView}
-                              onChangeCenterView={(view) =>
-                                setWorkspacePrefs((prev) => ({
-                                  ...prev,
-                                  mechanical: { ...prev.mechanical, centerView: view }
-                                }))
-                              }
-                              selectedItem={mechSelectedItemData}
-                              onSelectDevice={(dev) =>
-                                handleMechSelectItem('device', `device:${dev.name}`, dev)
-                              }
-                              kinematicsPreview={mechanicalKinematicsPreview}
-                              onPreviewKinematics={setMechanicalKinematicsPreview}
-                              onCommitTorquePoint={handleCommitTorquePoint}
-                              onScaleTorqueLayer={handleScaleTorqueLayer}
-                              onCommitSectionProperty={handleCommitMechanicalSectionProp}
-                              onRevealPartInCode={handleMechRevealPartInCode}
-                              companionTab={mechCompanionTab}
-                              onOpenXrayCompanion={() =>
-                                setWorkspacePrefs((prev) => ({
-                                  ...prev,
-                                  mechanical: { ...prev.mechanical, companionTab: 'split' }
-                                }))
-                              }
-                              assemblyTabs={assemblyTabs}
-                              activeAssemblyTabId={activeAssemblyTab?.id || null}
-                              workspaceIndex={workspaceIndex}
-                              commonPartsMap={commonCatalogRef.current?.partsMap || null}
-                              readPartFileContent={readPartFileContent}
-                              onSelectAssemblyTab={handleSelectAssemblyTab}
-                              onOpenAllConfigurations={handleOpenAllConfigurations}
-                              onAddPowertrainDevice={handleMechAddDevice}
-                              onGeneratePowertrainPack={handleMechGeneratePowertrainPack}
-                              onUpdateGearboxRatios={handleMechUpdateGearboxRatios}
-                              onAddMechanicalAnchor={handleMechAddAnchor}
-                              onCreateMechPart={handleMechCreatePart}
-                              variantSlots={mechVariantSlots}
-                              activeConfigFile={mechConfigFile}
-                              onSelectConfigFile={(cfgFile) => {
-                                setMechConfigFile(cfgFile || '__default_slots__');
-                                setMechSlotOverrides({});
-                              }}
-                              pickMode={{ active: mechPickMode }}
-                              onTogglePickMode={(active) => {
-                                setMechPickMode(Boolean(active));
-                                setMechPickedNodes([]);
-                                if (active) {
-                                  setWorkspacePrefs((prev) => ({
-                                    ...prev,
-                                    mechanical: {
-                                      ...prev.mechanical,
-                                      companionTab: 'split'
-                                    }
-                                  }));
+                        <MechanicalCenterCanvas
+                          overview={mechWorkspaceOverview}
+                          targetParts={mechWorkspaceTargetParts}
+                          centerView={workspacePrefs.mechanical.centerView}
+                          onChangeCenterView={(view) =>
+                            setWorkspacePrefs((prev) => ({
+                              ...prev,
+                              mechanical: { ...prev.mechanical, centerView: view }
+                            }))
+                          }
+                          selectedItem={mechSelectedItemData}
+                          onSelectDevice={(dev) =>
+                            handleMechSelectItem('device', `device:${dev.name}`, dev)
+                          }
+                          kinematicsPreview={mechanicalKinematicsPreview}
+                          onPreviewKinematics={setMechanicalKinematicsPreview}
+                          onCommitTorquePoint={handleCommitTorquePoint}
+                          onScaleTorqueLayer={handleScaleTorqueLayer}
+                          onCommitSectionProperty={handleCommitMechanicalSectionProp}
+                          onRevealPartInCode={handleMechRevealPartInCode}
+                          companionTab={mechCompanionTab}
+                          onOpenXrayCompanion={() =>
+                            setWorkspacePrefs((prev) => ({
+                              ...prev,
+                              mechanical: { ...prev.mechanical, companionTab: 'split' }
+                            }))
+                          }
+                          assemblyTabs={assemblyTabs}
+                          activeAssemblyTabId={activeAssemblyTab?.id || null}
+                          workspaceIndex={workspaceIndex}
+                          commonPartsMap={commonCatalogRef.current?.partsMap || null}
+                          readPartFileContent={readPartFileContent}
+                          onSelectAssemblyTab={handleSelectAssemblyTab}
+                          onOpenAllConfigurations={handleOpenAllConfigurations}
+                          onAddPowertrainDevice={handleMechAddDevice}
+                          onGeneratePowertrainPack={handleMechGeneratePowertrainPack}
+                          onUpdateGearboxRatios={handleMechUpdateGearboxRatios}
+                          onAddMechanicalAnchor={handleMechAddAnchor}
+                          onCreateMechPart={handleMechCreatePart}
+                          variantSlots={mechVariantSlots}
+                          activeConfigFile={mechConfigFile}
+                          onSelectConfigFile={(cfgFile) => {
+                            setMechConfigFile(cfgFile || '__default_slots__');
+                            setMechSlotOverrides({});
+                          }}
+                          pickMode={{ active: mechPickMode }}
+                          onTogglePickMode={(active) => {
+                            setMechPickMode(Boolean(active));
+                            setMechPickedNodes([]);
+                            if (active) {
+                              setWorkspacePrefs((prev) => ({
+                                ...prev,
+                                mechanical: {
+                                  ...prev.mechanical,
+                                  companionTab: 'split'
                                 }
-                              }}
-                              pickedNodeIds={mechPickedNodes}
-                            />
+                              }));
+                            }
+                          }}
+                          pickedNodeIds={mechPickedNodes}
+                        />
+                      </div>
+                    )}
+
+                    {/* Mechanical Companion Resizer + Header + Inspector */}
+                    {mountedWorkspaces.has('mechanical') && (
+                      <>
+                        <div
+                          className="resizer-col is-open mech-grid-resizer"
+                          style={{
+                            display: activeWorkspace === 'mechanical' ? undefined : 'none'
+                          }}
+                          onPointerDown={(e) => handleStartResize('ws-mechanical-right', e)}
+                          title="Drag to resize 3D & Code panel"
+                        />
+                      </>
+                    )}
+
+                    {/* Dedicated Mechanical 3D Hardware & Kinematics Viewport (unmounted when detached or inactive) */}
+                    {showMech3D && (
+                      <div
+                        className={`mech-companion-pane document-viewport-pane mech-pane-${mechCompanionTab}`}
+                        style={{
+                          display: 'flex',
+                          minWidth: 0,
+                          minHeight: 0,
+                          height: '100%'
+                        }}
+                      >
+                        <MechanicalViewport3D
+                          viewportBg={appSettings?.viewportBg || 'editorGray'}
+                          targetParts={mechWorkspaceTargetParts}
+                          overview={mechWorkspaceOverview}
+                          selectedCategory={mechSelectedCategory}
+                          selectedItem={mechSelectedItemData}
+                          kinematicsPreview={mechanicalKinematicsPreview}
+                          focusTrigger={mechFocusTrigger}
+                          visualMeshDaeText={effectiveVisualMeshDaeText}
+                          visualMeshName={visualMeshName}
+                          workspacePath={workspacePath}
+                          beamngFolder={appSettings?.beamngGamePath || ''}
+                          activeConfigPaints={activeAssemblyTab?.paints || null}
+                          suggestedLayer={
+                            workspacePrefs.mechanical.centerView === 'suspension'
+                              ? 'suspension'
+                              : workspacePrefs.mechanical.centerView === 'powertrain'
+                                ? 'all'
+                                : null
+                          }
+                          pickMode={{
+                            active: mechPickMode,
+                            label: 'Click 2 nodes in 3D to anchor hydro / shock / mount'
+                          }}
+                          pickedNodeIds={mechPickedNodes}
+                          onNodeClicked={(nid) => {
+                            if (mechPickMode) {
+                              setMechPickedNodes((prev) =>
+                                prev.length >= 2 ? [prev[1], nid] : [...prev, nid]
+                              );
+                            }
+                          }}
+                          onClearSelection={() => {
+                            if (!mechPickMode) setMechFocusTrigger(null);
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Independent Mechanical JBeam Code Viewer (decoupled from JBeam tabs) */}
+                    {mountedWorkspaces.has('mechanical') && (
+                      <div
+                        className={`mech-companion-pane document-code-pane mech-pane-${mechCompanionTab} ${mechCodeCollapsed ? 'is-collapsed' : ''}`}
+                        style={{
+                          display: showMechCode ? 'flex' : 'none',
+                          flexDirection: 'column',
+                          minWidth: 0,
+                          minHeight: 0,
+                          height: '100%'
+                        }}
+                      >
+                        {isViewportDetached && (
+                          <div className="detached-banner">
+                            <span className="detached-banner-text">
+                              <img
+                                src="./icons/detached-logo.png"
+                                alt="3D Viewport Detached"
+                                className="detached-banner-logo-img"
+                              />
+                              <span>3D Viewport is detached to secondary window</span>
+                            </span>
+                            <button
+                              type="button"
+                              className="detached-banner-btn"
+                              onClick={handleReattachViewport}
+                              title="Dock 3D Viewport back into main window"
+                            >
+                              Reattach Viewport
+                            </button>
                           </div>
                         )}
+                        <MechanicalCodeViewer
+                          overview={mechWorkspaceOverview}
+                          targetParts={mechWorkspaceTargetParts}
+                          selectedFilePath={mechCodeFilePath}
+                          onSelectFilePath={setMechCodeFilePath}
+                          revealTarget={mechCodeRevealTarget}
+                          tabs={tabs}
+                          readPartFileContent={readPartFileContent}
+                          onChangeFileText={handleMechChangeFileText}
+                          onSaveFilePath={handleMechSaveFilePath}
+                          onBeforeMount={handleEditorWillMount}
+                          collapsed={mechCodeCollapsed}
+                          onToggleCollapse={() => setMechCodeCollapsed((c) => !c)}
+                        />
+                      </div>
+                    )}
 
-                        {/* Mechanical Companion Resizer + Header + Inspector */}
-                        {mountedWorkspaces.has('mechanical') && (
-                          <>
-                            <div
-                              className="resizer-col is-open mech-grid-resizer"
-                              style={{
-                                display: activeWorkspace === 'mechanical' ? undefined : 'none'
-                              }}
-                              onPointerDown={(e) => handleStartResize('ws-mechanical-right', e)}
-                              title="Drag to resize 3D & Code panel"
-                            />
-                          </>
-                        )}
-
-                        {/* Dedicated Mechanical 3D Hardware & Kinematics Viewport (unmounted when detached or inactive) */}
-                        {showMech3D && (
-                          <div
-                            className={`mech-companion-pane document-viewport-pane mech-pane-${mechCompanionTab}`}
-                            style={{
-                              display: 'flex',
-                              minWidth: 0,
-                              minHeight: 0,
-                              height: '100%'
-                            }}
-                          >
-                            <MechanicalViewport3D
+                    {/* Dedicated Systems Workspace Center Stage (3D & Code Split) */}
+                    {mountedWorkspaces.has('systems') && (
+                      <div
+                        className="systems-split-wrap"
+                        style={{
+                          display: activeWorkspace === 'systems' ? 'flex' : 'none'
+                        }}
+                      >
+                        {isViewportDetached ? (
+                          <div className="detached-banner">
+                            <span className="detached-banner-text">
+                              <img
+                                src="./icons/detached-logo.png"
+                                alt="3D Viewport Detached"
+                                className="detached-banner-logo-img"
+                              />
+                              <span>3D Viewport is detached to secondary window</span>
+                            </span>
+                            <button
+                              type="button"
+                              className="detached-banner-btn"
+                              onClick={handleReattachViewport}
+                              title="Dock 3D Viewport back into main window"
+                            >
+                              Reattach Viewport
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="systems-split-top">
+                            <SystemsViewport3D
                               viewportBg={appSettings?.viewportBg || 'editorGray'}
-                              targetParts={mechWorkspaceTargetParts}
-                              overview={mechWorkspaceOverview}
-                              selectedCategory={mechSelectedCategory}
-                              selectedItem={mechSelectedItemData}
-                              kinematicsPreview={mechanicalKinematicsPreview}
-                              focusTrigger={mechFocusTrigger}
+                              targetParts={systemsTargetParts}
+                              overview={systemsOverview}
+                              selectedItem={activeSysSelectedItem}
+                              onSelectItem={handleSysSelectItem}
+                              toolMode={sysToolMode}
+                              onChangeToolMode={setSysToolMode}
+                              gizmoMode={sysGizmoMode}
+                              onChangeGizmoMode={setSysGizmoMode}
+                              layerVis={sysLayerVis}
+                              onToggleLayerVis={(k) =>
+                                setSysLayerVis((prev) => ({ ...prev, [k]: !prev[k] }))
+                              }
+                              meshRenderMode={sysMeshRenderMode}
+                              onChangeMeshRenderMode={setSysMeshRenderMode}
+                              lightSwitches={effectiveSysLightSwitches}
+                              onToggleLightSwitch={(k) =>
+                                setSysLightSwitches((prev) => ({ ...prev, [k]: !prev[k] }))
+                              }
+                              openablesProgress={sysOpenablesProgress}
+                              onToggleOpenable={handleSysToggleOpenable}
+                              propSim={sysPropSim}
+                              suspensionSim={sysSuspensionSim}
+                              pendingPlacement={sysPendingPlacement}
+                              visiblePartsSet={sysVisiblePartsSet}
+                              soloSelectedPart={Boolean(sysSoloPart)}
+                              onToggleSoloSelectedPart={() => {
+                                if (sysSoloPart) setSysSoloPart(null);
+                                else if (activeSysSelectedItem?.partName)
+                                  setSysSoloPart(activeSysSelectedItem.partName);
+                              }}
+                              focusTrigger={sysFocusTrigger}
                               visualMeshDaeText={effectiveVisualMeshDaeText}
                               visualMeshName={visualMeshName}
                               workspacePath={workspacePath}
                               beamngFolder={appSettings?.beamngGamePath || ''}
-                              activeConfigPaints={activeAssemblyTab?.paints || null}
-                              suggestedLayer={
-                                workspacePrefs.mechanical.centerView === 'suspension'
-                                  ? 'suspension'
-                                  : workspacePrefs.mechanical.centerView === 'powertrain'
-                                    ? 'all'
-                                    : null
-                              }
-                              pickMode={{
-                                active: mechPickMode,
-                                label: 'Click 2 nodes in 3D to anchor hydro / shock / mount'
-                              }}
-                              pickedNodeIds={mechPickedNodes}
-                              onNodeClicked={(nid) => {
-                                if (mechPickMode) {
-                                  setMechPickedNodes((prev) =>
-                                    prev.length >= 2 ? [prev[1], nid] : [...prev, nid]
-                                  );
-                                }
-                              }}
-                              onClearSelection={() => {
-                                if (!mechPickMode) setMechFocusTrigger(null);
+                              activeConfigPaints={sysConfigPaints}
+                              onUpdateItemTransform={handleSysUpdateItemTransform}
+                              onPlaceNewItem={handleSysPlaceNewItem}
+                              onCreateSystemItem={handleSysCreateFromForm}
+                              onClearPendingPlacement={() => setSysPendingPlacement(null)}
+                              onDeleteItem={handleSysDeleteItem}
+                              onOpenSystemPlacerModal={() => setSystemPlacerModalOpen(true)}
+                              onInsertPlacerSections={handleInsertPlacerSections}
+                              configurations={workspaceIndex.configurations || []}
+                              activeConfigFile={sysResolvedConfigFile}
+                              onSelectConfigFile={(cfgFile) => {
+                                setSysConfigFile(cfgFile);
+                                setSysSoloPart(null);
+                                setSysHiddenParts(new Set());
                               }}
                             />
                           </div>
                         )}
-
-                        {/* Independent Mechanical JBeam Code Viewer (decoupled from JBeam tabs) */}
-                        {mountedWorkspaces.has('mechanical') && (
+                        {!sysCodeCollapsed && (
                           <div
-                            className={`mech-companion-pane document-code-pane mech-pane-${mechCompanionTab} ${mechCodeCollapsed ? 'is-collapsed' : ''}`}
-                            style={{
-                              display: showMechCode ? 'flex' : 'none',
-                              flexDirection: 'column',
-                              minWidth: 0,
-                              minHeight: 0,
-                              height: '100%'
+                            className="resizer-row systems-split-resizer"
+                            title="Drag to resize code editor"
+                            onPointerDown={(e) => {
+                              e.preventDefault();
+                              setSysCodeResizing(true);
+                              const startY = e.clientY;
+                              const startH = sysCodeHeight;
+                              const onMove = (mv) => {
+                                const next = Math.max(
+                                  110,
+                                  Math.min(520, startH + (startY - mv.clientY))
+                                );
+                                setSysCodeHeight(next);
+                              };
+                              const onUp = () => {
+                                setSysCodeResizing(false);
+                                window.removeEventListener('pointermove', onMove);
+                                window.removeEventListener('pointerup', onUp);
+                              };
+                              window.addEventListener('pointermove', onMove);
+                              window.addEventListener('pointerup', onUp);
                             }}
-                          >
-                            {isViewportDetached && (
-                              <div className="detached-banner">
-                                <span className="detached-banner-text">
-                                  <img
-                                    src="./icons/detached-logo.png"
-                                    alt="3D Viewport Detached"
-                                    className="detached-banner-logo-img"
-                                  />
-                                  <span>3D Viewport is detached to secondary window</span>
-                                </span>
-                                <button
-                                  type="button"
-                                  className="detached-banner-btn"
-                                  onClick={handleReattachViewport}
-                                  title="Dock 3D Viewport back into main window"
-                                >
-                                  Reattach Viewport
-                                </button>
-                              </div>
-                            )}
-                            <MechanicalCodeViewer
-                              overview={mechWorkspaceOverview}
-                              targetParts={mechWorkspaceTargetParts}
-                              selectedFilePath={mechCodeFilePath}
-                              onSelectFilePath={setMechCodeFilePath}
-                              revealTarget={mechCodeRevealTarget}
-                              tabs={tabs}
-                              readPartFileContent={readPartFileContent}
-                              onChangeFileText={handleMechChangeFileText}
-                              onSaveFilePath={handleMechSaveFilePath}
-                              onBeforeMount={handleEditorWillMount}
-                              collapsed={mechCodeCollapsed}
-                              onToggleCollapse={() => setMechCodeCollapsed((c) => !c)}
-                            />
-                          </div>
-                        )}
-
-                        {/* Dedicated Systems Workspace Center Stage (3D & Code Split) */}
-                        {mountedWorkspaces.has('systems') && (
-                          <div
-                            className="systems-split-wrap"
-                            style={{
-                              display: activeWorkspace === 'systems' ? 'flex' : 'none'
-                            }}
-                          >
-                            {isViewportDetached ? (
-                              <div className="detached-banner">
-                                <span className="detached-banner-text">
-                                  <img
-                                    src="./icons/detached-logo.png"
-                                    alt="3D Viewport Detached"
-                                    className="detached-banner-logo-img"
-                                  />
-                                  <span>3D Viewport is detached to secondary window</span>
-                                </span>
-                                <button
-                                  type="button"
-                                  className="detached-banner-btn"
-                                  onClick={handleReattachViewport}
-                                  title="Dock 3D Viewport back into main window"
-                                >
-                                  Reattach Viewport
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="systems-split-top">
-                                <SystemsViewport3D
-                                  viewportBg={appSettings?.viewportBg || 'editorGray'}
-                                    targetParts={systemsTargetParts}
-                                    overview={systemsOverview}
-                                    selectedItem={activeSysSelectedItem}
-                                    onSelectItem={handleSysSelectItem}
-                                    toolMode={sysToolMode}
-                                    onChangeToolMode={setSysToolMode}
-                                    gizmoMode={sysGizmoMode}
-                                    onChangeGizmoMode={setSysGizmoMode}
-                                    layerVis={sysLayerVis}
-                                    onToggleLayerVis={(k) =>
-                                      setSysLayerVis((prev) => ({ ...prev, [k]: !prev[k] }))
-                                    }
-                                    meshRenderMode={sysMeshRenderMode}
-                                    onChangeMeshRenderMode={setSysMeshRenderMode}
-                                    lightSwitches={effectiveSysLightSwitches}
-                                    onToggleLightSwitch={(k) =>
-                                      setSysLightSwitches((prev) => ({ ...prev, [k]: !prev[k] }))
-                                    }
-                                    openablesProgress={sysOpenablesProgress}
-                                    onToggleOpenable={handleSysToggleOpenable}
-                                    propSim={sysPropSim}
-                                    suspensionSim={sysSuspensionSim}
-                                    pendingPlacement={sysPendingPlacement}
-                                    visiblePartsSet={sysVisiblePartsSet}
-                                    soloSelectedPart={Boolean(sysSoloPart)}
-                                    onToggleSoloSelectedPart={() => {
-                                      if (sysSoloPart) setSysSoloPart(null);
-                                      else if (activeSysSelectedItem?.partName)
-                                        setSysSoloPart(activeSysSelectedItem.partName);
-                                    }}
-                                    focusTrigger={sysFocusTrigger}
-                                    visualMeshDaeText={effectiveVisualMeshDaeText}
-                                    visualMeshName={visualMeshName}
-                                    workspacePath={workspacePath}
-                                    beamngFolder={appSettings?.beamngGamePath || ''}
-                                    activeConfigPaints={sysConfigPaints}
-                                    onUpdateItemTransform={handleSysUpdateItemTransform}
-                                    onPlaceNewItem={handleSysPlaceNewItem}
-                                    onCreateSystemItem={handleSysCreateFromForm}
-                                    onClearPendingPlacement={() => setSysPendingPlacement(null)}
-                                    onDeleteItem={handleSysDeleteItem}
-                                    onOpenSystemPlacerModal={() => setSystemPlacerModalOpen(true)}
-                                    onInsertPlacerSections={handleInsertPlacerSections}
-                                    configurations={workspaceIndex.configurations || []}
-                                    activeConfigFile={sysResolvedConfigFile}
-                                    onSelectConfigFile={(cfgFile) => {
-                                      setSysConfigFile(cfgFile);
-                                      setSysSoloPart(null);
-                                      setSysHiddenParts(new Set());
-                                    }}
-                                  />
-                              </div>
-                            )}
-                            {!sysCodeCollapsed && (
-                              <div
-                                className="resizer-row systems-split-resizer"
-                                title="Drag to resize code editor"
-                                onPointerDown={(e) => {
-                                  e.preventDefault();
-                                  setSysCodeResizing(true);
-                                  const startY = e.clientY;
-                                  const startH = sysCodeHeight;
-                                  const onMove = (mv) => {
-                                    const next = Math.max(
-                                      110,
-                                      Math.min(520, startH + (startY - mv.clientY))
-                                    );
-                                    setSysCodeHeight(next);
-                                  };
-                                  const onUp = () => {
-                                    setSysCodeResizing(false);
-                                    window.removeEventListener('pointermove', onMove);
-                                    window.removeEventListener('pointerup', onUp);
-                                  };
-                                  window.addEventListener('pointermove', onMove);
-                                  window.addEventListener('pointerup', onUp);
-                                }}
-                              />
-                            )}
-                            <div
-                              className={`systems-split-bottom ${sysCodeCollapsed ? 'is-collapsed' : ''} ${sysCodeResizing ? 'is-resizing' : ''}`}
-                              style={
-                                sysCodeCollapsed
-                                  ? { flex: '0 0 36px', height: '36px' }
-                                  : { flex: `0 0 ${sysCodeHeight}px`, height: `${sysCodeHeight}px` }
-                              }
-                            >
-                              <MechanicalCodeViewer
-                                overview={systemsOverview}
-                                targetParts={systemsTargetParts}
-                                selectedFilePath={sysCodeFilePath}
-                                onSelectFilePath={setSysCodeFilePath}
-                                revealTarget={sysCodeRevealTarget}
-                                tabs={tabs}
-                                readPartFileContent={readPartFileContent}
-                                onChangeFileText={handleMechChangeFileText}
-                                onSaveFilePath={handleMechSaveFilePath}
-                                onBeforeMount={handleEditorWillMount}
-                                collapsed={sysCodeCollapsed}
-                                onToggleCollapse={() => setSysCodeCollapsed((c) => !c)}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Dedicated Parts Library Workspace (unmounted when inactive to free WebGL context) */}
-                        {activeWorkspace === 'parts_library' && (
-                          <div
-                            style={{
-                              display: 'flex',
-                              flex: 1,
-                              minWidth: 0,
-                              minHeight: 0,
-                              height: '100%'
-                            }}
-                          >
-                            <PartsLibraryWorkspace
-                              isActive={activeWorkspace === 'parts_library'}
-                              isViewportDetached={isViewportDetached}
-                              onReattachViewport={handleReattachViewport}
-                              onPartsLibraryStateChange={setPartsLibrarySyncState}
-                              remoteTransform={partsLibraryRemoteTransform}
-                              workspacePath={workspacePath}
-                              beamngFolder={appSettings?.beamngGamePath || ''}
-                              viewportBg={appSettings?.viewportBg || 'editorGray'}
-                              leftWidth={workspacePrefs.parts_library?.leftWidth || 270}
-                              rightWidth={workspacePrefs.parts_library?.rightWidth || 420}
-                              activeVehicleRef={partsLibraryVehicleRef}
-                              onImportedFile={(filePath) => {
-                                handleRefreshWorkspace?.();
-                                if (filePath) {
-                                  handleOpenFile?.(filePath);
-                                }
-                              }}
-                            />
-                          </div>
-                        )}
-
-                        {/* Code Editor Document Pane (JBeam Workspace keep-alive) */}
-                        <div
-                          className="document-code-pane"
-                          style={{
-                            display: showCodePane ? 'flex' : 'none',
-                            flex:
-                              effectiveLayoutMode === 'hybrid' && !isViewportDetached
-                                ? `0 0 ${splitRatio}%`
-                                : '1 1 0%',
-                            minWidth: 0,
-                            minHeight: 0,
-                            height: '100%'
-                          }}
-                        >
-                          {renderCodeEditorPanel(true, false)}
-                        </div>
-
-                        {/* Resizable Split Divider (JBeam Split Mode) */}
-                        {activeWorkspace === 'jbeam' &&
-                          !isViewportDetached &&
-                          effectiveLayoutMode === 'hybrid' && (
-                          <div
-                            className="resizer-col split-resizer"
-                            onPointerDown={(e) => handleStartResize('split-pane', e)}
-                            title="Drag to resize Code / 3D Viewport split"
                           />
                         )}
+                        <div
+                          className={`systems-split-bottom ${sysCodeCollapsed ? 'is-collapsed' : ''} ${sysCodeResizing ? 'is-resizing' : ''}`}
+                          style={
+                            sysCodeCollapsed
+                              ? { flex: '0 0 36px', height: '36px' }
+                              : { flex: `0 0 ${sysCodeHeight}px`, height: `${sysCodeHeight}px` }
+                          }
+                        >
+                          <MechanicalCodeViewer
+                            overview={systemsOverview}
+                            targetParts={systemsTargetParts}
+                            selectedFilePath={sysCodeFilePath}
+                            onSelectFilePath={setSysCodeFilePath}
+                            revealTarget={sysCodeRevealTarget}
+                            tabs={tabs}
+                            readPartFileContent={readPartFileContent}
+                            onChangeFileText={handleMechChangeFileText}
+                            onSaveFilePath={handleMechSaveFilePath}
+                            onBeforeMount={handleEditorWillMount}
+                            collapsed={sysCodeCollapsed}
+                            onToggleCollapse={() => setSysCodeCollapsed((c) => !c)}
+                          />
+                        </div>
+                      </div>
+                    )}
 
-                        {/* Unified JBeam / Assembly 3D Viewport (unmounted when detached or inactive) */}
-                        {showViewportPane && (
-                          <div
-                            className="viewport-container document-viewport-pane"
-                            style={{
-                              position: 'relative',
-                              display: 'flex',
-                              flex: '1 1 0%',
-                              minWidth: 0,
-                              minHeight: 0,
-                              height: '100%'
-                            }}
-                          >
-                            <PaneLoadingOverlay
-                              isLoading={isLoadingMesh}
-                              title={
-                                loadingMeshName
-                                  ? `Loading 3D mesh (${loadingMeshName})...`
-                                  : 'Loading 3D mesh...'
-                              }
-                              detail="Building Three.js geometry and materials"
-                            />
-                            {isViewportDetached ? (
-                              <div className="detached-viewport-placeholder">
-                                <div className="detached-viewport-placeholder-card">
-                                  <div className="detached-viewport-placeholder-title">
-                                    3D Viewport Detached
-                                  </div>
-                                  <div className="detached-viewport-placeholder-desc">
-                                    The 3D viewport is currently open in a separate window.
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="detached-banner-btn"
-                                    onClick={handleReattachViewport}
-                                  >
-                                    Reattach Viewport
-                                  </button>
-                                </div>
+                    {/* Dedicated Parts Library Workspace (unmounted when inactive to free WebGL context) */}
+                    {activeWorkspace === 'parts_library' && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flex: 1,
+                          minWidth: 0,
+                          minHeight: 0,
+                          height: '100%'
+                        }}
+                      >
+                        <PartsLibraryWorkspace
+                          isActive={activeWorkspace === 'parts_library'}
+                          isViewportDetached={isViewportDetached}
+                          onReattachViewport={handleReattachViewport}
+                          onPartsLibraryStateChange={setPartsLibrarySyncState}
+                          remoteTransform={partsLibraryRemoteTransform}
+                          workspacePath={workspacePath}
+                          beamngFolder={appSettings?.beamngGamePath || ''}
+                          viewportBg={appSettings?.viewportBg || 'editorGray'}
+                          leftWidth={workspacePrefs.parts_library?.leftWidth || 270}
+                          rightWidth={workspacePrefs.parts_library?.rightWidth || 420}
+                          activeVehicleRef={partsLibraryVehicleRef}
+                          onImportedFile={(filePath) => {
+                            handleRefreshWorkspace?.();
+                            if (filePath) {
+                              handleOpenFile?.(filePath);
+                            }
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Code Editor Document Pane (JBeam Workspace keep-alive) */}
+                    <div
+                      className="document-code-pane"
+                      style={{
+                        display: showCodePane ? 'flex' : 'none',
+                        flex:
+                          effectiveLayoutMode === 'hybrid' && !isViewportDetached
+                            ? `0 0 ${splitRatio}%`
+                            : '1 1 0%',
+                        minWidth: 0,
+                        minHeight: 0,
+                        height: '100%'
+                      }}
+                    >
+                      {renderCodeEditorPanel(true, false)}
+                    </div>
+
+                    {/* Resizable Split Divider (JBeam Split Mode) */}
+                    {activeWorkspace === 'jbeam' &&
+                      !isViewportDetached &&
+                      effectiveLayoutMode === 'hybrid' && (
+                        <div
+                          className="resizer-col split-resizer"
+                          onPointerDown={(e) => handleStartResize('split-pane', e)}
+                          title="Drag to resize Code / 3D Viewport split"
+                        />
+                      )}
+
+                    {/* Unified JBeam / Assembly 3D Viewport (unmounted when detached or inactive) */}
+                    {showViewportPane && (
+                      <div
+                        className="viewport-container document-viewport-pane"
+                        style={{
+                          position: 'relative',
+                          display: 'flex',
+                          flex: '1 1 0%',
+                          minWidth: 0,
+                          minHeight: 0,
+                          height: '100%'
+                        }}
+                      >
+                        <PaneLoadingOverlay
+                          isLoading={isLoadingMesh}
+                          title={
+                            loadingMeshName
+                              ? `Loading 3D mesh (${loadingMeshName})...`
+                              : 'Loading 3D mesh...'
+                          }
+                          detail="Building Three.js geometry and materials"
+                        />
+                        {isViewportDetached ? (
+                          <div className="detached-viewport-placeholder">
+                            <div className="detached-viewport-placeholder-card">
+                              <div className="detached-viewport-placeholder-title">
+                                3D Viewport Detached
                               </div>
-                            ) : (
-                              renderViewportContent()
-                            )}
+                              <div className="detached-viewport-placeholder-desc">
+                                The 3D viewport is currently open in a separate window.
+                              </div>
+                              <button
+                                type="button"
+                                className="detached-banner-btn"
+                                onClick={handleReattachViewport}
+                              >
+                                Reattach Viewport
+                              </button>
+                            </div>
                           </div>
+                        ) : (
+                          renderViewportContent()
                         )}
                       </div>
-                    </>
-                  );
-                })()}
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Bottom Panel Resizer Handle (JBeam Workspace) */}

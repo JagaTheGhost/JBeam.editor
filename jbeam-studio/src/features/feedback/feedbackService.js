@@ -11,20 +11,34 @@ export const REPORTS_STORAGE_KEY = 'jbeam_feedback_reports_v1';
 export const REPORT_CATEGORIES = [
   { value: 'bug', label: 'Bug', description: 'Incorrect editor, parser, or 3D viewport behavior' },
   { value: 'crash', label: 'Crash', description: 'Unexpected application or renderer termination' },
-  { value: 'hang', label: 'Hang / Freeze', description: 'Prolonged UI unresponsiveness or deadlock' },
-  { value: 'runtime-error', label: 'Runtime Error', description: 'Uncaught exception or subsystem failure' },
-  { value: 'ux', label: 'Usability Difficulty', description: 'Confusing workflow, layout, or control behavior' },
-  { value: 'feature-request', label: 'Feature Request', description: 'Suggestion for a new capability or enhancement' },
-  { value: 'general', label: 'General Feedback', description: 'Other comments or impressions about JBeam.editor' }
+  {
+    value: 'hang',
+    label: 'Hang / Freeze',
+    description: 'Prolonged UI unresponsiveness or deadlock'
+  },
+  {
+    value: 'runtime-error',
+    label: 'Runtime Error',
+    description: 'Uncaught exception or subsystem failure'
+  },
+  {
+    value: 'ux',
+    label: 'Usability Difficulty',
+    description: 'Confusing workflow, layout, or control behavior'
+  },
+  {
+    value: 'feature-request',
+    label: 'Feature Request',
+    description: 'Suggestion for a new capability or enhancement'
+  },
+  {
+    value: 'general',
+    label: 'General Feedback',
+    description: 'Other comments or impressions about JBeam.editor'
+  }
 ];
 
-export const TECHNICAL_DETAIL_CATEGORIES = new Set([
-  'bug',
-  'crash',
-  'hang',
-  'runtime-error',
-  'ux'
-]);
+export const TECHNICAL_DETAIL_CATEGORIES = new Set(['bug', 'crash', 'hang', 'runtime-error', 'ux']);
 
 export function categorySupportsTechnicalDetails(category) {
   return TECHNICAL_DETAIL_CATEGORIES.has(category);
@@ -64,8 +78,11 @@ export function sanitizeHardwareSpecs(raw) {
   }
   const cleanField = (val, maxLen = 120) => {
     if (typeof val !== 'string') return 'Unknown';
-    // eslint-disable-next-line no-control-regex
-    const cleaned = val.replace(/[\x00-\x1F\x7F]/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleaned = val
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1F\x7F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
     return cleaned ? cleaned.slice(0, maxLen) : 'Unknown';
   };
   return {
@@ -76,7 +93,9 @@ export function sanitizeHardwareSpecs(raw) {
   };
 }
 
-export async function fetchHardwareSpecs(api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function fetchHardwareSpecs(
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   try {
     if (api?.diagnostics?.getHardwareSpecs) {
       const res = await api.diagnostics.getHardwareSpecs();
@@ -164,7 +183,9 @@ export function sanitizeLogEntry(entry) {
   };
 }
 
-export async function loadFeedbackDraft(api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function loadFeedbackDraft(
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   try {
     if (api?.feedback?.loadDraft) {
       const res = await api.feedback.loadDraft();
@@ -192,7 +213,10 @@ export async function loadFeedbackDraft(api = typeof window !== 'undefined' ? wi
   return null;
 }
 
-export async function saveFeedbackDraft(draft, api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function saveFeedbackDraft(
+  draft,
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   try {
     if (api?.feedback?.saveDraft) {
       const res = await api.feedback.saveDraft(draft);
@@ -213,7 +237,9 @@ export async function saveFeedbackDraft(draft, api = typeof window !== 'undefine
   return false;
 }
 
-export async function clearFeedbackDraft(api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function clearFeedbackDraft(
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   try {
     if (api?.feedback?.clearDraft) {
       await api.feedback.clearDraft();
@@ -230,7 +256,9 @@ export async function clearFeedbackDraft(api = typeof window !== 'undefined' ? w
   }
 }
 
-export async function getLocalReports(api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function getLocalReports(
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   try {
     if (api?.feedback?.getReports) {
       const res = await api.feedback.getReports();
@@ -254,7 +282,10 @@ export async function getLocalReports(api = typeof window !== 'undefined' ? wind
   return [];
 }
 
-export async function saveLocalReport(report, api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function saveLocalReport(
+  report,
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   const validation = validateFeedbackDraft(report);
   if (!validation.valid) {
     return { ok: false, error: Object.values(validation.errors)[0] };
@@ -312,7 +343,10 @@ export async function saveLocalReport(report, api = typeof window !== 'undefined
   return { ok: false, error: 'Local storage unavailable' };
 }
 
-export async function deleteLocalReport(reportId, api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function deleteLocalReport(
+  reportId,
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   const targetId = typeof reportId === 'string' ? reportId.trim() : '';
   if (!targetId) {
     return { ok: false, deleted: false, error: 'Report ID is required' };
@@ -443,14 +477,18 @@ export async function fetchDiagnosticSnapshot(
   return { context, entries };
 }
 
-export async function exportDiagnosticLogs(api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function exportDiagnosticLogs(
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   if (api?.diagnostics?.exportLogs) {
     return await api.diagnostics.exportLogs();
   }
   return { canceled: true, error: 'Log export requires the desktop Electron app.' };
 }
 
-export async function fetchCrashIncidents(api = typeof window !== 'undefined' ? window.jbeamAPI : null) {
+export async function fetchCrashIncidents(
+  api = typeof window !== 'undefined' ? window.jbeamAPI : null
+) {
   try {
     if (api?.diagnostics?.getIncidents) {
       const res = await api.diagnostics.getIncidents();

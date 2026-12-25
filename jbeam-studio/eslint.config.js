@@ -71,7 +71,13 @@ export default [
     }
   },
   {
-    files: ['test/**/*.js', 'scripts/**/*.js', 'scripts/**/*.mjs', 'vite.config.js', 'vitest.config.js'],
+    files: [
+      'test/**/*.js',
+      'scripts/**/*.js',
+      'scripts/**/*.mjs',
+      'vite.config.js',
+      'vitest.config.js'
+    ],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

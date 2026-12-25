@@ -248,7 +248,8 @@ describe('Phase 6.4 Responsive & Adaptive Workspace Polish', () => {
     expect(renderedTabs).toHaveLength(14);
 
     const dropdownBtn = elements.find(
-      (el) => el.type === 'button' && String(el.props?.className || '').includes('tab-bar-action-btn')
+      (el) =>
+        el.type === 'button' && String(el.props?.className || '').includes('tab-bar-action-btn')
     );
     expect(dropdownBtn).toBeDefined();
   });
@@ -257,23 +258,42 @@ describe('Phase 6.4 Responsive & Adaptive Workspace Polish', () => {
     const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.jsx'), 'utf8');
     expect(appSrc).toContain('Math.max(100, Math.min(350, startBottomH + delta))');
 
-    const baseCss = fs.readFileSync(path.join(ROOT, 'src/styles/partials/01-base-layout.css'), 'utf8');
+    const baseCss = fs.readFileSync(
+      path.join(ROOT, 'src/styles/partials/01-base-layout.css'),
+      'utf8'
+    );
     expect(baseCss).toMatch(/\.center-workspace\s*\{[^}]*min-width:\s*0;/s);
-    expect(baseCss).toMatch(/\.left-sidebar\.is-expanded\s*\{[^}]*max-width:\s*min\(900px,\s*46vw\)/s);
+    expect(baseCss).toMatch(
+      /\.left-sidebar\.is-expanded\s*\{[^}]*max-width:\s*min\(900px,\s*46vw\)/s
+    );
 
-    const tabsCss = fs.readFileSync(path.join(ROOT, 'src/styles/partials/02-tabs-inspector.css'), 'utf8');
-    expect(tabsCss).toMatch(/\.status-bar\s*\{[^}]*overflow:\s*hidden;[^}]*white-space:\s*nowrap;/s);
-    expect(tabsCss).toMatch(/\.tab-bar-dropdown-menu\s*\{[^}]*width:\s*min\(250px,\s*calc\(100vw - 24px\)\)/s);
+    const tabsCss = fs.readFileSync(
+      path.join(ROOT, 'src/styles/partials/02-tabs-inspector.css'),
+      'utf8'
+    );
+    expect(tabsCss).toMatch(
+      /\.status-bar\s*\{[^}]*overflow:\s*hidden;[^}]*white-space:\s*nowrap;/s
+    );
+    expect(tabsCss).toMatch(
+      /\.tab-bar-dropdown-menu\s*\{[^}]*width:\s*min\(250px,\s*calc\(100vw - 24px\)\)/s
+    );
 
     const hudCss = fs.readFileSync(
       path.join(ROOT, 'src/styles/partials/05-viewport-hud-powertrain.css'),
       'utf8'
     );
-    expect(hudCss).toMatch(/\.heatmap-legend-hud\s*\{[^}]*width:\s*min\(392px,\s*calc\(100% - 72px\)\)/s);
+    expect(hudCss).toMatch(
+      /\.heatmap-legend-hud\s*\{[^}]*width:\s*min\(392px,\s*calc\(100% - 72px\)\)/s
+    );
     expect(hudCss).toMatch(/\.heatmap-legend-hud\s*\{[^}]*max-height:\s*calc\(100% - 60px\)/s);
 
-    const viewportCss = fs.readFileSync(path.join(ROOT, 'src/styles/partials/03-viewport.css'), 'utf8');
-    expect(viewportCss).toMatch(/\.blender-tool-shelf\s*\{[^}]*max-height:\s*calc\(100% - 56px\);[^}]*overflow-y:\s*auto;/s);
+    const viewportCss = fs.readFileSync(
+      path.join(ROOT, 'src/styles/partials/03-viewport.css'),
+      'utf8'
+    );
+    expect(viewportCss).toMatch(
+      /\.blender-tool-shelf\s*\{[^}]*max-height:\s*calc\(100% - 56px\);[^}]*overflow-y:\s*auto;/s
+    );
 
     const plCss = fs.readFileSync(
       path.join(ROOT, 'src/features/partsLibrary/partsLibrary.css'),

@@ -135,8 +135,6 @@ export function runVirtualBeamsAndOffsetTests() {
     assert.strictEqual(mountSeg.beamType, '|NORMAL');
     assert.strictEqual(mountSeg.isVirtual, false);
 
-    console.log(
-      '✓ Test 3: Cross-part beams render as standard beams with actual beam type.'
-    );
+    console.log('✓ Test 3: Cross-part beams render as standard beams with actual beam type.');
   }
 }

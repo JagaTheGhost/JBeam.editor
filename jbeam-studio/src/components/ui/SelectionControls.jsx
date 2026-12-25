@@ -26,10 +26,21 @@ export function Checkbox({
         aria-label={!label ? ariaLabel : undefined}
         onChange={(e) => onChange?.(e.target.checked, e)}
       />
-      <span className={`ui-checkbox-box ${indeterminate ? 'is-indeterminate' : ''}`} aria-hidden="true">
+      <span
+        className={`ui-checkbox-box ${indeterminate ? 'is-indeterminate' : ''}`}
+        aria-hidden="true"
+      >
         {indeterminate ? (
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-            <line x1="2.5" y1="6" x2="9.5" y2="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <line
+              x1="2.5"
+              y1="6"
+              x2="9.5"
+              y2="6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
           </svg>
         ) : (
           checked && <CheckIcon size={11} />

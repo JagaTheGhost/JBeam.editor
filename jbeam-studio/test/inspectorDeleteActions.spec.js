@@ -96,8 +96,17 @@ describe('Phase 7.2B Discoverable Inspector Delete Actions', () => {
       inspectedBeam: { 'id1:': 'n1', 'id2:': 'n2', beamSpring: 1000 },
       inspectedPartName: 'frame',
       inspectedBeamKey: 'b0',
-      jbeamParts: { frame: { nodes: { n1: {}, n2: {} }, beams: { b0: { 'id1:': 'n1', 'id2:': 'n2' } } } },
-      beamPropsInput: { beamSpring: '1000', beamDamp: '', beamDeform: '', beamStrength: '', beamPrecompression: '', beamType: '|NORMAL' },
+      jbeamParts: {
+        frame: { nodes: { n1: {}, n2: {} }, beams: { b0: { 'id1:': 'n1', 'id2:': 'n2' } } }
+      },
+      beamPropsInput: {
+        beamSpring: '1000',
+        beamDamp: '',
+        beamDeform: '',
+        beamStrength: '',
+        beamPrecompression: '',
+        beamType: '|NORMAL'
+      },
       setBeamPropsInput: vi.fn(),
       onDeleteSelected,
       readOnly: false
@@ -120,9 +129,9 @@ describe('Phase 7.2B Discoverable Inspector Delete Actions', () => {
     const invalidEls = collectElements(
       BeamInspector({ ...baseProps, inspectedBeam: { 'id1:': 'n1' } })
     );
-    expect(invalidEls.some((el) => String(el.props?.['aria-label'] || '').startsWith('Delete beam'))).toBe(
-      false
-    );
+    expect(
+      invalidEls.some((el) => String(el.props?.['aria-label'] || '').startsWith('Delete beam'))
+    ).toBe(false);
   });
 
   it('SurfaceInspector renders Delete Triangle / Delete Quad, invokes onDeleteSelected, and hides in readOnly or empty nodes', async () => {

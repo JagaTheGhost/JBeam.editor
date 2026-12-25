@@ -53,9 +53,15 @@ export function PrivacyPolicyModal({ isOpen, onClose }) {
         <section className="fb-policy-section">
           <h4>3. Information Never Collected or Uploaded</h4>
           <ul>
-            <li>Your <code>.jbeam</code> files, <code>.dae</code> 3D models, or vehicle mods.</li>
-            <li><code>.zip</code> archives or project directories.</li>
-            <li>Raw native crash dumps (<code>.dmp</code> files).</li>
+            <li>
+              Your <code>.jbeam</code> files, <code>.dae</code> 3D models, or vehicle mods.
+            </li>
+            <li>
+              <code>.zip</code> archives or project directories.
+            </li>
+            <li>
+              Raw native crash dumps (<code>.dmp</code> files).
+            </li>
             <li>GitHub credentials, personal tokens, or passwords.</li>
           </ul>
         </section>

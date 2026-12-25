@@ -317,7 +317,10 @@
 /* Seamless #141619 shell with ZERO empty top row */
 .document-workspace-body.is-mechanical-grid {
   background: #141619 !important;
-  grid-template-columns: minmax(min(220px, 100%), 1fr) 6px minmax(min(240px, 100%), var(--mech-right-w, 420px)) !important;
+  grid-template-columns: minmax(min(220px, 100%), 1fr) 6px minmax(
+      min(240px, 100%),
+      var(--mech-right-w, 420px)
+    ) !important;
   grid-template-rows: 1fr 1fr !important;
   gap: 6px 0 !important;
   padding: 0 6px 6px 6px !important;
@@ -405,7 +408,9 @@
   color: #94a3b8 !important;
   font-size: 11.5px !important;
   font-weight: 500 !important;
-  transition: background 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    color 120ms ease !important;
 }
 
 .document-workspace-body.is-mechanical-grid .vp-layer-toggle:hover,
@@ -444,7 +449,9 @@
   background: #141619 !important;
 }
 
-.document-workspace-body.is-mechanical-grid .document-code-pane.mech-pane-split.is-collapsed .mech-code-toolbar {
+.document-workspace-body.is-mechanical-grid
+  .document-code-pane.mech-pane-split.is-collapsed
+  .mech-code-toolbar {
   border-bottom: none !important;
   background: #141619 !important;
 }
@@ -479,7 +486,9 @@
   font-size: 11.5px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
-  transition: color 130ms ease, background 140ms ease !important;
+  transition:
+    color 130ms ease,
+    background 140ms ease !important;
 }
 
 .document-workspace-body.is-mechanical-grid .mechanical-ws-mode-btn:hover {
@@ -568,7 +577,9 @@
   background: rgba(0, 0, 0, 0.22) !important;
   border: 1px solid rgba(255, 255, 255, 0.06) !important;
   border-radius: 8px !important;
-  transition: background 120ms ease, border-color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease !important;
 }
 
 .document-workspace-body.is-mechanical-grid .mech-flow-node:hover,
@@ -621,7 +632,9 @@
 .mechanical-tree-container .tree-item-row {
   border-radius: 8px !important;
   border: 1px solid transparent !important;
-  transition: background 110ms ease, border-color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease !important;
 }
 
 .mechanical-tree-container .tree-item-row:hover {

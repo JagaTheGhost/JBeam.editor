@@ -9,12 +9,7 @@ const { redactSensitiveString, sanitizeValue } = require('./logger.cjs');
 const { sanitizeHardwareSpecs } = require('./hardwareSpecs.cjs');
 
 const MAX_REPORTS = 100;
-const VALID_STATUSES = new Set([
-  'saved-locally',
-  'submitting',
-  'submitted',
-  'submission-failed'
-]);
+const VALID_STATUSES = new Set(['saved-locally', 'submitting', 'submitted', 'submission-failed']);
 
 class FeedbackStore {
   constructor(options = {}) {
@@ -114,7 +109,8 @@ class FeedbackStore {
       const existing = this.getReports();
       const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const idempotencyKey =
-        typeof report.idempotencyKey === 'string' && /^[A-Za-z0-9_-]{8,128}$/.test(report.idempotencyKey)
+        typeof report.idempotencyKey === 'string' &&
+        /^[A-Za-z0-9_-]{8,128}$/.test(report.idempotencyKey)
           ? report.idempotencyKey
           : `jbeam_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const status = VALID_STATUSES.has(report.status) ? report.status : 'saved-locally';
@@ -140,13 +136,15 @@ class FeedbackStore {
           ? redactSensitiveString(String(report.actualBehavior).slice(0, 2000))
           : '',
         includeDiagnostics: Boolean(report.includeDiagnostics),
-        diagnostics: report.includeDiagnostics && report.diagnostics
-          ? sanitizeValue(report.diagnostics)
-          : null,
+        diagnostics:
+          report.includeDiagnostics && report.diagnostics
+            ? sanitizeValue(report.diagnostics)
+            : null,
         includeHardwareSpecs: Boolean(report.includeHardwareSpecs),
-        hardwareSpecs: report.includeHardwareSpecs && report.hardwareSpecs
-          ? sanitizeHardwareSpecs(report.hardwareSpecs)
-          : null
+        hardwareSpecs:
+          report.includeHardwareSpecs && report.hardwareSpecs
+            ? sanitizeHardwareSpecs(report.hardwareSpecs)
+            : null
       };
 
       const updated = [entry, ...existing].slice(0, MAX_REPORTS);

@@ -848,9 +848,8 @@ export function SystemsViewport3D({
       forceExplicit: emptyFilter || allowedSet.size > 0
     });
     // Only hide un-instanced origin wheel/tire templates when flexInstanceMeshes actually replaced them
-    const hasFlexWheel = vmm.flexInstanceMeshes.some(
-      (fm) =>
-        /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(fm.name || '')
+    const hasFlexWheel = vmm.flexInstanceMeshes.some((fm) =>
+      /(?:^|[_-])(wheel|tire|rim|tyre|hubcap|spare)(?:[_-]|\d|$)/i.test(fm.name || '')
     );
     for (const mesh of [...vmm.allMeshes, ...vmm.flexInstanceMeshes]) {
       if (
@@ -1499,7 +1498,10 @@ export function SystemsViewport3D({
           toT(selectedItem.frame.Z)
         )
       );
-    } else if ((selectedItem.kind === 'light' || selectedItem.kind === 'bulb') && selectedItem.dir) {
+    } else if (
+      (selectedItem.kind === 'light' || selectedItem.kind === 'bulb') &&
+      selectedItem.dir
+    ) {
       const d = beamngToThree(selectedItem.dir[0], selectedItem.dir[1], selectedItem.dir[2]);
       const dirThree = new THREE.Vector3(d.x, d.y, d.z).normalize();
       if (dirThree.lengthSq() > 0.001) {
@@ -1510,9 +1512,7 @@ export function SystemsViewport3D({
     } else {
       anchor.quaternion.identity();
     }
-    tc.setMode(
-      gizmoMode === 'rotate' ? 'rotate' : gizmoMode === 'scale' ? 'scale' : 'translate'
-    );
+    tc.setMode(gizmoMode === 'rotate' ? 'rotate' : gizmoMode === 'scale' ? 'scale' : 'translate');
     tc.attach(anchor);
     tc.visible = true;
     tc.enabled = true;
@@ -1568,7 +1568,11 @@ export function SystemsViewport3D({
       <div className="mech-viewport-toolbar sys-vp-toolbar">
         <div className="mech-vp-group sys-vp-left" />
 
-        <div className="mech-vp-group sys-vp-layers-group" role="group" aria-label="3D layer visibility">
+        <div
+          className="mech-vp-group sys-vp-layers-group"
+          role="group"
+          aria-label="3D layer visibility"
+        >
           {[
             { id: 'triggers', label: 'Triggers', dot: '#f59e0b' },
             { id: 'lights', label: 'Lights', dot: '#fde047' },
@@ -1948,10 +1952,7 @@ export function SystemsViewport3D({
                   }
                 />
                 {placerTab === 'triggers' && (
-                  <CustomSelect
-                    value={placeAction}
-                    onChange={(val) => setPlaceAction(val)}
-                  >
+                  <CustomSelect value={placeAction} onChange={(val) => setPlaceAction(val)}>
                     {TRIGGER_ACTIONS.map((grp) => (
                       <optgroup key={grp.group} label={grp.group}>
                         {grp.actions.map((act) => (
@@ -1970,7 +1971,15 @@ export function SystemsViewport3D({
                     options={BULB_TYPES.map((b) => ({ value: b.id, label: `${b.use} (${b.id})` }))}
                   />
                 )}
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#9ba5b4' }}>
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: 11,
+                    color: '#9ba5b4'
+                  }}
+                >
                   <input
                     type="checkbox"
                     checked={placerMirror}
@@ -2025,32 +2034,72 @@ export function SystemsViewport3D({
                   size="sm"
                   onClick={async () => {
                     if (toolMode === 'place_040' && onInsertPlacerSections) {
-                      const posArr = Array.isArray(pendingPlacement?.posBng) && pendingPlacement.posBng.length >= 3
-                        ? pendingPlacement.posBng.map((n) => Number(n) || 0)
-                        : [0.7, -0.2, 0.75];
+                      const posArr =
+                        Array.isArray(pendingPlacement?.posBng) &&
+                        pendingPlacement.posBng.length >= 3
+                          ? pendingPlacement.posBng.map((n) => Number(n) || 0)
+                          : [0.7, -0.2, 0.75];
                       const posObj = { x: posArr[0], y: posArr[1], z: posArr[2] };
-                      const idVal = placeId.trim() || (placerTab === 'triggers' ? 'door_FL' : placerTab === 'bulbs' ? 'veh_headlight_low_L_bulb' : 'veh_seat_FL_occupant');
+                      const idVal =
+                        placeId.trim() ||
+                        (placerTab === 'triggers'
+                          ? 'door_FL'
+                          : placerTab === 'bulbs'
+                            ? 'veh_headlight_low_L_bulb'
+                            : 'veh_seat_FL_occupant');
                       const batches = [];
                       if (placerTab === 'triggers') {
-                        const tRows = [triggerRow({ id: idVal, type: placeTriggerShape, pos: posObj, size: { x: 0.14, y: 0.1, z: 0.1 } })];
-                        const lRows = [...triggerLinkRows({ triggerId: idVal, action: placeAction })];
+                        const tRows = [
+                          triggerRow({
+                            id: idVal,
+                            type: placeTriggerShape,
+                            pos: posObj,
+                            size: { x: 0.14, y: 0.1, z: 0.1 }
+                          })
+                        ];
+                        const lRows = [
+                          ...triggerLinkRows({ triggerId: idVal, action: placeAction })
+                        ];
                         if (placerMirror) {
-                          tRows.push(triggerRow({ id: `${idVal}_R`, type: placeTriggerShape, pos: { ...posObj, x: -posObj.x }, size: { x: 0.14, y: 0.1, z: 0.1 } }));
-                          lRows.push(...triggerLinkRows({ triggerId: `${idVal}_R`, action: placeAction }));
+                          tRows.push(
+                            triggerRow({
+                              id: `${idVal}_R`,
+                              type: placeTriggerShape,
+                              pos: { ...posObj, x: -posObj.x },
+                              size: { x: 0.14, y: 0.1, z: 0.1 }
+                            })
+                          );
+                          lRows.push(
+                            ...triggerLinkRows({ triggerId: `${idVal}_R`, action: placeAction })
+                          );
                         }
                         batches.push({ sectionName: 'triggers2', rows: tRows });
                         batches.push({ sectionName: 'triggerEventLinks2', rows: lRows });
                         if (needsActionsEnabled(placeAction)) {
-                          batches.push({ sectionName: 'actionsEnabled', rows: [{ id: placeAction }] });
+                          batches.push({
+                            sectionName: 'actionsEnabled',
+                            rows: [{ id: placeAction }]
+                          });
                         }
                       } else if (placerTab === 'bulbs') {
-                        const rows = [bulbSlotRow({ slotName: idVal, bulbType: placeBulbType, pos: posObj })];
+                        const rows = [
+                          bulbSlotRow({ slotName: idVal, bulbType: placeBulbType, pos: posObj })
+                        ];
                         if (placerMirror) {
-                          rows.push(bulbSlotRow({ slotName: `${idVal}_R`, bulbType: placeBulbType, pos: { ...posObj, x: -posObj.x } }));
+                          rows.push(
+                            bulbSlotRow({
+                              slotName: `${idVal}_R`,
+                              bulbType: placeBulbType,
+                              pos: { ...posObj, x: -posObj.x }
+                            })
+                          );
                         }
                         batches.push({ sectionName: 'slots2', rows });
                       } else {
-                        batches.push({ sectionName: 'slots2', rows: [occupantSlotRow({ slotName: idVal, pos: posObj })] });
+                        batches.push({
+                          sectionName: 'slots2',
+                          rows: [occupantSlotRow({ slotName: idVal, pos: posObj })]
+                        });
                       }
                       onInsertPlacerSections(batches);
                       onClearPendingPlacement?.();

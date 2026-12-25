@@ -129,7 +129,11 @@ export function FeedbackCenterModal({
         setSelectedIncidentIds(new Set([initialIncident.id]));
         setDraftRecovered(false);
       } else if (loaded && (loaded.title || loaded.description)) {
-        setDraft({ ...createEmptyDraft('bug'), ...loaded, includeHardwareSpecs: Boolean(loaded.includeHardwareSpecs) });
+        setDraft({
+          ...createEmptyDraft('bug'),
+          ...loaded,
+          includeHardwareSpecs: Boolean(loaded.includeHardwareSpecs)
+        });
         setDraftRecovered(true);
         if (loaded.includeHardwareSpecs) {
           setIsLoadingHardware(true);
@@ -309,7 +313,14 @@ export function FeedbackCenterModal({
     }
 
     setFailedReport(null);
-    setLastSavedReport(res.report || { ...payload, status: 'submitted', issueNumber: res.issueNumber, issueUrl: res.issueUrl });
+    setLastSavedReport(
+      res.report || {
+        ...payload,
+        status: 'submitted',
+        issueNumber: res.issueNumber,
+        issueUrl: res.issueUrl
+      }
+    );
     setDraft(createEmptyDraft('bug'));
     setDraftRecovered(false);
     setStep('saved');
@@ -419,12 +430,7 @@ export function FeedbackCenterModal({
             Back to Edit
           </Button>
           <div className="fb-footer-right">
-            <Button
-              variant="secondary"
-              size="md"
-              disabled={isSaving}
-              onClick={handleSaveLocally}
-            >
+            <Button variant="secondary" size="md" disabled={isSaving} onClick={handleSaveLocally}>
               Save Locally Only
             </Button>
             <Button
@@ -590,7 +596,8 @@ export function FeedbackCenterModal({
       return {
         title: 'Clear Local Draft?',
         message: 'Are you sure you want to clear your current report draft?',
-        subtext: 'Any unsaved title, description, and reproduction steps in this draft will be permanently removed.',
+        subtext:
+          'Any unsaved title, description, and reproduction steps in this draft will be permanently removed.',
         confirmLabel: 'Clear Draft'
       };
     }
@@ -622,593 +629,599 @@ export function FeedbackCenterModal({
 
   return (
     <>
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Feedback & Diagnostics Center"
-      icon={<WarningIcon size={15} />}
-      size="xl"
-      className="fb-modal"
-      footer={renderFooter()}
-    >
-      <div className="fb-shell">
-        <div className="fb-tabs-wrap">
-          <Tabs
-            tabs={modalTabs}
-            activeTab={activeTab}
-            onChange={setActiveTab}
-            ariaLabel="Feedback and Diagnostics sections"
-          />
-        </div>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="Feedback & Diagnostics Center"
+        icon={<WarningIcon size={15} />}
+        size="xl"
+        className="fb-modal"
+        footer={renderFooter()}
+      >
+        <div className="fb-shell">
+          <div className="fb-tabs-wrap">
+            <Tabs
+              tabs={modalTabs}
+              activeTab={activeTab}
+              onChange={setActiveTab}
+              ariaLabel="Feedback and Diagnostics sections"
+            />
+          </div>
 
-        <div className="fb-tab-viewport">
-          {activeTab === 'report' && step === 'compose' && (
-            <div className="fb-form">
-              <ValidationBanner severity="info">
-                Reports can be submitted to GitHub or saved locally on your device. Nothing is
-                uploaded until you confirm in the Review step.
-              </ValidationBanner>
-
-              {draftRecovered && (
-                <ValidationBanner severity="warning">
-                  Unsent draft recovered from your previous session.
+          <div className="fb-tab-viewport">
+            {activeTab === 'report' && step === 'compose' && (
+              <div className="fb-form">
+                <ValidationBanner severity="info">
+                  Reports can be submitted to GitHub or saved locally on your device. Nothing is
+                  uploaded until you confirm in the Review step.
                 </ValidationBanner>
-              )}
 
-              <div className="fb-top-row">
-                <div className="fb-field">
-                  <label htmlFor="fb-category" className="fb-label">
-                    Report Category
-                  </label>
-                  <CustomSelect
-                    id="fb-category"
-                    value={draft.category}
-                    onChange={(val) => updateDraftField('category', val)}
-                    options={REPORT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
-                    ariaLabel="Report Category"
-                  />
-                  {selectedCategoryObj && (
-                    <span className="fb-hint">{selectedCategoryObj.description}</span>
-                  )}
-                </div>
-
-                <div className="fb-field">
-                  <label htmlFor="fb-title" className="fb-label">
-                    Short Title <span className="fb-required">*</span>
-                  </label>
-                  <Input
-                    id="fb-title"
-                    value={draft.title}
-                    onChange={(e) => updateDraftField('title', e.target.value)}
-                    placeholder="Concise summary of the issue or suggestion"
-                    invalid={Boolean(validationErrors.title)}
-                    errorMessage={validationErrors.title}
-                    maxLength={200}
-                  />
-                </div>
-              </div>
-
-              <div className="fb-field">
-                <label htmlFor="fb-description" className="fb-label">
-                  Detailed Description <span className="fb-required">*</span>
-                </label>
-                <textarea
-                  id="fb-description"
-                  className={`ui-textarea fb-textarea ${validationErrors.description ? 'is-invalid' : ''}`}
-                  rows={3}
-                  value={draft.description}
-                  onChange={(e) => updateDraftField('description', e.target.value)}
-                  placeholder="Describe what happened or what you would like to see improved..."
-                  aria-invalid={Boolean(validationErrors.description) || undefined}
-                  maxLength={8000}
-                />
-                {validationErrors.description && (
-                  <div className="ui-field-error" role="alert">
-                    {validationErrors.description}
-                  </div>
+                {draftRecovered && (
+                  <ValidationBanner severity="warning">
+                    Unsent draft recovered from your previous session.
+                  </ValidationBanner>
                 )}
-              </div>
 
-            {showTechnicalFields && (
-              <>
+                <div className="fb-top-row">
+                  <div className="fb-field">
+                    <label htmlFor="fb-category" className="fb-label">
+                      Report Category
+                    </label>
+                    <CustomSelect
+                      id="fb-category"
+                      value={draft.category}
+                      onChange={(val) => updateDraftField('category', val)}
+                      options={REPORT_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
+                      ariaLabel="Report Category"
+                    />
+                    {selectedCategoryObj && (
+                      <span className="fb-hint">{selectedCategoryObj.description}</span>
+                    )}
+                  </div>
+
+                  <div className="fb-field">
+                    <label htmlFor="fb-title" className="fb-label">
+                      Short Title <span className="fb-required">*</span>
+                    </label>
+                    <Input
+                      id="fb-title"
+                      value={draft.title}
+                      onChange={(e) => updateDraftField('title', e.target.value)}
+                      placeholder="Concise summary of the issue or suggestion"
+                      invalid={Boolean(validationErrors.title)}
+                      errorMessage={validationErrors.title}
+                      maxLength={200}
+                    />
+                  </div>
+                </div>
+
                 <div className="fb-field">
-                  <label htmlFor="fb-steps" className="fb-label">
-                    Steps to Reproduce <span className="fb-optional">(optional)</span>
+                  <label htmlFor="fb-description" className="fb-label">
+                    Detailed Description <span className="fb-required">*</span>
                   </label>
                   <textarea
-                    id="fb-steps"
-                    className="ui-textarea fb-textarea"
+                    id="fb-description"
+                    className={`ui-textarea fb-textarea ${validationErrors.description ? 'is-invalid' : ''}`}
                     rows={3}
-                    value={draft.stepsToReproduce}
-                    onChange={(e) => updateDraftField('stepsToReproduce', e.target.value)}
-                    placeholder="1. Open vehicle project...&#10;2. Select node..."
-                    maxLength={4000}
+                    value={draft.description}
+                    onChange={(e) => updateDraftField('description', e.target.value)}
+                    placeholder="Describe what happened or what you would like to see improved..."
+                    aria-invalid={Boolean(validationErrors.description) || undefined}
+                    maxLength={8000}
                   />
-                </div>
-
-                <div className="fb-two-col">
-                  <div className="fb-field">
-                    <label htmlFor="fb-expected" className="fb-label">
-                      Expected Behavior <span className="fb-optional">(optional)</span>
-                    </label>
-                    <textarea
-                      id="fb-expected"
-                      className="ui-textarea fb-textarea"
-                      rows={2}
-                      value={draft.expectedBehavior}
-                      onChange={(e) => updateDraftField('expectedBehavior', e.target.value)}
-                      placeholder="What you expected to happen"
-                      maxLength={2000}
-                    />
-                  </div>
-                  <div className="fb-field">
-                    <label htmlFor="fb-actual" className="fb-label">
-                      Actual Behavior <span className="fb-optional">(optional)</span>
-                    </label>
-                    <textarea
-                      id="fb-actual"
-                      className="ui-textarea fb-textarea"
-                      rows={2}
-                      value={draft.actualBehavior}
-                      onChange={(e) => updateDraftField('actualBehavior', e.target.value)}
-                      placeholder="What actually happened"
-                      maxLength={2000}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {incidents.length > 0 && (draft.category === 'crash' || draft.category === 'hang') && (
-              <div className="fb-consent-box">
-                <span className="fb-label">Recent Captured Crash / Hang Events</span>
-                {incidents.slice(0, 4).map((inc) => (
-                  <Checkbox
-                    key={inc.id}
-                    checked={selectedIncidentIds.has(inc.id)}
-                    onChange={(checked) => {
-                      setSelectedIncidentIds((prev) => {
-                        const next = new Set(prev);
-                        if (checked) next.add(inc.id);
-                        else next.delete(inc.id);
-                        return next;
-                      });
-                    }}
-                    label={`${inc.type}: ${inc.summary} (${new Date(inc.timestamp).toLocaleString()})`}
-                  />
-                ))}
-                <p className="fb-hint">
-                  Only sanitized event metadata is attached when diagnostics are enabled. Raw crash
-                  dumps are never uploaded.
-                </p>
-              </div>
-            )}
-
-            <div className="fb-consent-box">
-              <Checkbox
-                id="fb-include-diag"
-                checked={draft.includeDiagnostics}
-                onChange={(checked) => updateDraftField('includeDiagnostics', checked)}
-                label={`Attach sanitized diagnostic logs & environment info (${includedLogCount} entries)`}
-              />
-              <div className="fb-consent-actions">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setActiveTab('diagnostics')}
-                >
-                  Inspect & Filter Diagnostics
-                </Button>
-                {onOpenPrivacyPolicy && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onOpenPrivacyPolicy}
-                  >
-                    Privacy Policy
-                  </Button>
-                )}
-              </div>
-              <p className="fb-hint">
-                Optional. User paths, emails, and tokens are redacted. JBeam, DAE, and vehicle
-                project files are never included.
-              </p>
-            </div>
-
-            <div className="fb-consent-box">
-              <span className="fb-label">Hardware Specifications</span>
-              <Checkbox
-                id="fb-include-hw"
-                checked={Boolean(draft.includeHardwareSpecs)}
-                onChange={handleToggleHardwareSpecs}
-                label="Include Hardware Specifications"
-              />
-              {draft.includeHardwareSpecs && (
-                <div className="fb-hw-preview" aria-live="polite">
-                  {isLoadingHardware ? (
-                    <span className="fb-hint">Detecting hardware specifications...</span>
-                  ) : (
-                    <>
-                      <div className="fb-hw-row">
-                        <span className="fb-hw-key">CPU:</span>
-                        <span className="fb-hw-val">{hardwareSpecs?.cpu || 'Unknown'}</span>
-                      </div>
-                      <div className="fb-hw-row">
-                        <span className="fb-hw-key">GPU:</span>
-                        <span className="fb-hw-val">{hardwareSpecs?.gpu || 'Unknown'}</span>
-                      </div>
-                      <div className="fb-hw-row">
-                        <span className="fb-hw-key">RAM:</span>
-                        <span className="fb-hw-val">{hardwareSpecs?.ram || 'Unknown'}</span>
-                      </div>
-                      <div className="fb-hw-row">
-                        <span className="fb-hw-key">VRAM:</span>
-                        <span className="fb-hw-val">{hardwareSpecs?.vram || 'Unknown'}</span>
-                      </div>
-                    </>
+                  {validationErrors.description && (
+                    <div className="ui-field-error" role="alert">
+                      {validationErrors.description}
+                    </div>
                   )}
                 </div>
-              )}
-              <p className="fb-hint">
-                Optional hardware information helps us investigate compatibility and performance
-                issues. You can review it before submitting.
-              </p>
-            </div>
-          </div>
-        )}
 
-        {activeTab === 'report' && step === 'review' && (
-          <div className="fb-review">
-            <ValidationBanner severity="info">
-              <strong>Final Review &amp; Preflight Disclosure:</strong> Clicking{' '}
-              <strong>Check &amp; Submit to GitHub</strong> first sends your report draft
-              {draft.includeDiagnostics ? ' and the selected redacted diagnostic info' : ''} to the
-              JBeam.editor feedback backend and GitHub issue search to check for duplicates before
-              creating or commenting on a public issue in <code>JagaTheGhost/JBeam.editor</code>.
-              Choose <strong>Save Locally Only</strong> to store this report on your device without
-              any network request.
-            </ValidationBanner>
+                {showTechnicalFields && (
+                  <>
+                    <div className="fb-field">
+                      <label htmlFor="fb-steps" className="fb-label">
+                        Steps to Reproduce <span className="fb-optional">(optional)</span>
+                      </label>
+                      <textarea
+                        id="fb-steps"
+                        className="ui-textarea fb-textarea"
+                        rows={3}
+                        value={draft.stepsToReproduce}
+                        onChange={(e) => updateDraftField('stepsToReproduce', e.target.value)}
+                        placeholder="1. Open vehicle project...&#10;2. Select node..."
+                        maxLength={4000}
+                      />
+                    </div>
 
-            {submitError && <ValidationBanner severity="error">{submitError}</ValidationBanner>}
+                    <div className="fb-two-col">
+                      <div className="fb-field">
+                        <label htmlFor="fb-expected" className="fb-label">
+                          Expected Behavior <span className="fb-optional">(optional)</span>
+                        </label>
+                        <textarea
+                          id="fb-expected"
+                          className="ui-textarea fb-textarea"
+                          rows={2}
+                          value={draft.expectedBehavior}
+                          onChange={(e) => updateDraftField('expectedBehavior', e.target.value)}
+                          placeholder="What you expected to happen"
+                          maxLength={2000}
+                        />
+                      </div>
+                      <div className="fb-field">
+                        <label htmlFor="fb-actual" className="fb-label">
+                          Actual Behavior <span className="fb-optional">(optional)</span>
+                        </label>
+                        <textarea
+                          id="fb-actual"
+                          className="ui-textarea fb-textarea"
+                          rows={2}
+                          value={draft.actualBehavior}
+                          onChange={(e) => updateDraftField('actualBehavior', e.target.value)}
+                          placeholder="What actually happened"
+                          maxLength={2000}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
 
-            <div className="fb-section-card">
-              <div className="fb-review-row">
-                <span className="fb-review-key">Category</span>
-                <span className="fb-review-val">{selectedCategoryObj?.label || draft.category}</span>
-              </div>
-              <div className="fb-review-row">
-                <span className="fb-review-key">Title</span>
-                <span className="fb-review-val">{draft.title}</span>
-              </div>
-              <div className="fb-review-row">
-                <span className="fb-review-key">Description</span>
-                <pre className="fb-review-pre">{draft.description}</pre>
-              </div>
-              {showTechnicalFields && draft.stepsToReproduce && (
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Steps to Reproduce</span>
-                  <pre className="fb-review-pre">{draft.stepsToReproduce}</pre>
+                {incidents.length > 0 &&
+                  (draft.category === 'crash' || draft.category === 'hang') && (
+                    <div className="fb-consent-box">
+                      <span className="fb-label">Recent Captured Crash / Hang Events</span>
+                      {incidents.slice(0, 4).map((inc) => (
+                        <Checkbox
+                          key={inc.id}
+                          checked={selectedIncidentIds.has(inc.id)}
+                          onChange={(checked) => {
+                            setSelectedIncidentIds((prev) => {
+                              const next = new Set(prev);
+                              if (checked) next.add(inc.id);
+                              else next.delete(inc.id);
+                              return next;
+                            });
+                          }}
+                          label={`${inc.type}: ${inc.summary} (${new Date(inc.timestamp).toLocaleString()})`}
+                        />
+                      ))}
+                      <p className="fb-hint">
+                        Only sanitized event metadata is attached when diagnostics are enabled. Raw
+                        crash dumps are never uploaded.
+                      </p>
+                    </div>
+                  )}
+
+                <div className="fb-consent-box">
+                  <Checkbox
+                    id="fb-include-diag"
+                    checked={draft.includeDiagnostics}
+                    onChange={(checked) => updateDraftField('includeDiagnostics', checked)}
+                    label={`Attach sanitized diagnostic logs & environment info (${includedLogCount} entries)`}
+                  />
+                  <div className="fb-consent-actions">
+                    <Button variant="ghost" size="sm" onClick={() => setActiveTab('diagnostics')}>
+                      Inspect & Filter Diagnostics
+                    </Button>
+                    {onOpenPrivacyPolicy && (
+                      <Button variant="ghost" size="sm" onClick={onOpenPrivacyPolicy}>
+                        Privacy Policy
+                      </Button>
+                    )}
+                  </div>
+                  <p className="fb-hint">
+                    Optional. User paths, emails, and tokens are redacted. JBeam, DAE, and vehicle
+                    project files are never included.
+                  </p>
                 </div>
-              )}
-              {showTechnicalFields && draft.expectedBehavior && (
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Expected Behavior</span>
-                  <pre className="fb-review-pre">{draft.expectedBehavior}</pre>
-                </div>
-              )}
-              {showTechnicalFields && draft.actualBehavior && (
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Actual Behavior</span>
-                  <pre className="fb-review-pre">{draft.actualBehavior}</pre>
-                </div>
-              )}
-              <div className="fb-review-row">
-                <span className="fb-review-key">Diagnostics Attached</span>
-                <span className="fb-review-val">
-                  {draft.includeDiagnostics
-                    ? `Yes (${includedLogCount} redacted log entries${includeContext ? ' + environment context' : ''})`
-                    : 'No (report without diagnostics)'}
-                </span>
-              </div>
-              <div className="fb-review-row">
-                <span className="fb-review-key">Hardware Specifications</span>
-                <span className="fb-review-val">
-                  {draft.includeHardwareSpecs && hardwareSpecs
-                    ? `CPU: ${hardwareSpecs.cpu} | GPU: ${hardwareSpecs.gpu} | RAM: ${hardwareSpecs.ram} | VRAM: ${hardwareSpecs.vram}`
-                    : 'No (not included)'}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
 
-        {activeTab === 'report' && step === 'checking' && (
-          <div className="fb-saved-state">
-            <ValidationBanner severity="info">
-              Searching existing GitHub issues and fingerprints for potential duplicates...
-            </ValidationBanner>
-          </div>
-        )}
-
-        {activeTab === 'report' && step === 'duplicates' && (
-          <DuplicateMatchPanel
-            candidates={candidates}
-            selectedIssueNumber={selectedIssueNumber}
-            onSelectIssue={(num) => {
-              setSelectedIssueNumber(num);
-              setIsRegression(false);
-            }}
-            isRegression={isRegression}
-            onToggleRegression={setIsRegression}
-            onOpenIssueUrl={handleOpenIssueUrl}
-          />
-        )}
-
-        {activeTab === 'report' && step === 'preflight-error' && (
-          <div className="fb-saved-state">
-            <ValidationBanner severity="warning">
-              <strong>Duplicate Check Unavailable:</strong> {preflightError} Your report has been
-              saved locally. You can retry duplicate detection or explicitly confirm creating a new
-              GitHub issue.
-            </ValidationBanner>
-          </div>
-        )}
-
-        {activeTab === 'report' && step === 'submitting' && (
-          <div className="fb-saved-state">
-            <ValidationBanner severity="info">
-              Submitting your report to GitHub. Please wait...
-            </ValidationBanner>
-          </div>
-        )}
-
-        {activeTab === 'report' && step === 'error' && (
-          <div className="fb-saved-state">
-            <ValidationBanner severity="error">
-              {submitError || 'Submission failed. Your report is safely preserved locally.'}
-            </ValidationBanner>
-            <p className="fb-hint">
-              Retrying reuses the same idempotency key so an interrupted or timed-out request will
-              not create a duplicate GitHub issue.
-            </p>
-            {failedReport && (
-              <div className="fb-section-card">
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Local Reference ID</span>
-                  <span className="fb-review-val fb-mono">{failedReport.id}</span>
-                </div>
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Status</span>
-                  <span className="fb-review-val">
-                    {REPORT_STATUS_LABELS[failedReport.status] || failedReport.status}
-                  </span>
-                </div>
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Title</span>
-                  <span className="fb-review-val">{failedReport.title}</span>
+                <div className="fb-consent-box">
+                  <span className="fb-label">Hardware Specifications</span>
+                  <Checkbox
+                    id="fb-include-hw"
+                    checked={Boolean(draft.includeHardwareSpecs)}
+                    onChange={handleToggleHardwareSpecs}
+                    label="Include Hardware Specifications"
+                  />
+                  {draft.includeHardwareSpecs && (
+                    <div className="fb-hw-preview" aria-live="polite">
+                      {isLoadingHardware ? (
+                        <span className="fb-hint">Detecting hardware specifications...</span>
+                      ) : (
+                        <>
+                          <div className="fb-hw-row">
+                            <span className="fb-hw-key">CPU:</span>
+                            <span className="fb-hw-val">{hardwareSpecs?.cpu || 'Unknown'}</span>
+                          </div>
+                          <div className="fb-hw-row">
+                            <span className="fb-hw-key">GPU:</span>
+                            <span className="fb-hw-val">{hardwareSpecs?.gpu || 'Unknown'}</span>
+                          </div>
+                          <div className="fb-hw-row">
+                            <span className="fb-hw-key">RAM:</span>
+                            <span className="fb-hw-val">{hardwareSpecs?.ram || 'Unknown'}</span>
+                          </div>
+                          <div className="fb-hw-row">
+                            <span className="fb-hw-key">VRAM:</span>
+                            <span className="fb-hw-val">{hardwareSpecs?.vram || 'Unknown'}</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <p className="fb-hint">
+                    Optional hardware information helps us investigate compatibility and performance
+                    issues. You can review it before submitting.
+                  </p>
                 </div>
               </div>
             )}
-          </div>
-        )}
 
-        {activeTab === 'report' && step === 'saved' && (
-          <div className="fb-saved-state">
-            <ValidationBanner severity="success">
-              {lastSavedReport?.status === 'submitted'
-                ? 'Report submitted to GitHub successfully.'
-                : 'Report saved locally on your device. No data was transmitted to GitHub.'}
-            </ValidationBanner>
-            {lastSavedReport && (
-              <div className="fb-section-card">
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Reference ID</span>
-                  <span className="fb-review-val fb-mono">{lastSavedReport.id}</span>
-                </div>
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Status</span>
-                  <span className="fb-review-val">
-                    {REPORT_STATUS_LABELS[lastSavedReport.status] || lastSavedReport.status}
-                  </span>
-                </div>
-                {lastSavedReport.issueNumber && lastSavedReport.issueUrl && (
+            {activeTab === 'report' && step === 'review' && (
+              <div className="fb-review">
+                <ValidationBanner severity="info">
+                  <strong>Final Review &amp; Preflight Disclosure:</strong> Clicking{' '}
+                  <strong>Check &amp; Submit to GitHub</strong> first sends your report draft
+                  {draft.includeDiagnostics ? ' and the selected redacted diagnostic info' : ''} to
+                  the JBeam.editor feedback backend and GitHub issue search to check for duplicates
+                  before creating or commenting on a public issue in{' '}
+                  <code>JagaTheGhost/JBeam.editor</code>. Choose <strong>Save Locally Only</strong>{' '}
+                  to store this report on your device without any network request.
+                </ValidationBanner>
+
+                {submitError && <ValidationBanner severity="error">{submitError}</ValidationBanner>}
+
+                <div className="fb-section-card">
                   <div className="fb-review-row">
-                    <span className="fb-review-key">GitHub Issue</span>
-                    <div className="fb-review-val">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleOpenIssueUrl(lastSavedReport.issueUrl)}
-                      >
-                        #{lastSavedReport.issueNumber} — Open on GitHub
-                      </Button>
+                    <span className="fb-review-key">Category</span>
+                    <span className="fb-review-val">
+                      {selectedCategoryObj?.label || draft.category}
+                    </span>
+                  </div>
+                  <div className="fb-review-row">
+                    <span className="fb-review-key">Title</span>
+                    <span className="fb-review-val">{draft.title}</span>
+                  </div>
+                  <div className="fb-review-row">
+                    <span className="fb-review-key">Description</span>
+                    <pre className="fb-review-pre">{draft.description}</pre>
+                  </div>
+                  {showTechnicalFields && draft.stepsToReproduce && (
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Steps to Reproduce</span>
+                      <pre className="fb-review-pre">{draft.stepsToReproduce}</pre>
+                    </div>
+                  )}
+                  {showTechnicalFields && draft.expectedBehavior && (
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Expected Behavior</span>
+                      <pre className="fb-review-pre">{draft.expectedBehavior}</pre>
+                    </div>
+                  )}
+                  {showTechnicalFields && draft.actualBehavior && (
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Actual Behavior</span>
+                      <pre className="fb-review-pre">{draft.actualBehavior}</pre>
+                    </div>
+                  )}
+                  <div className="fb-review-row">
+                    <span className="fb-review-key">Diagnostics Attached</span>
+                    <span className="fb-review-val">
+                      {draft.includeDiagnostics
+                        ? `Yes (${includedLogCount} redacted log entries${includeContext ? ' + environment context' : ''})`
+                        : 'No (report without diagnostics)'}
+                    </span>
+                  </div>
+                  <div className="fb-review-row">
+                    <span className="fb-review-key">Hardware Specifications</span>
+                    <span className="fb-review-val">
+                      {draft.includeHardwareSpecs && hardwareSpecs
+                        ? `CPU: ${hardwareSpecs.cpu} | GPU: ${hardwareSpecs.gpu} | RAM: ${hardwareSpecs.ram} | VRAM: ${hardwareSpecs.vram}`
+                        : 'No (not included)'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'report' && step === 'checking' && (
+              <div className="fb-saved-state">
+                <ValidationBanner severity="info">
+                  Searching existing GitHub issues and fingerprints for potential duplicates...
+                </ValidationBanner>
+              </div>
+            )}
+
+            {activeTab === 'report' && step === 'duplicates' && (
+              <DuplicateMatchPanel
+                candidates={candidates}
+                selectedIssueNumber={selectedIssueNumber}
+                onSelectIssue={(num) => {
+                  setSelectedIssueNumber(num);
+                  setIsRegression(false);
+                }}
+                isRegression={isRegression}
+                onToggleRegression={setIsRegression}
+                onOpenIssueUrl={handleOpenIssueUrl}
+              />
+            )}
+
+            {activeTab === 'report' && step === 'preflight-error' && (
+              <div className="fb-saved-state">
+                <ValidationBanner severity="warning">
+                  <strong>Duplicate Check Unavailable:</strong> {preflightError} Your report has
+                  been saved locally. You can retry duplicate detection or explicitly confirm
+                  creating a new GitHub issue.
+                </ValidationBanner>
+              </div>
+            )}
+
+            {activeTab === 'report' && step === 'submitting' && (
+              <div className="fb-saved-state">
+                <ValidationBanner severity="info">
+                  Submitting your report to GitHub. Please wait...
+                </ValidationBanner>
+              </div>
+            )}
+
+            {activeTab === 'report' && step === 'error' && (
+              <div className="fb-saved-state">
+                <ValidationBanner severity="error">
+                  {submitError || 'Submission failed. Your report is safely preserved locally.'}
+                </ValidationBanner>
+                <p className="fb-hint">
+                  Retrying reuses the same idempotency key so an interrupted or timed-out request
+                  will not create a duplicate GitHub issue.
+                </p>
+                {failedReport && (
+                  <div className="fb-section-card">
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Local Reference ID</span>
+                      <span className="fb-review-val fb-mono">{failedReport.id}</span>
+                    </div>
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Status</span>
+                      <span className="fb-review-val">
+                        {REPORT_STATUS_LABELS[failedReport.status] || failedReport.status}
+                      </span>
+                    </div>
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Title</span>
+                      <span className="fb-review-val">{failedReport.title}</span>
                     </div>
                   </div>
                 )}
-                <div className="fb-review-row">
-                  <span className="fb-review-key">Title</span>
-                  <span className="fb-review-val">{lastSavedReport.title}</span>
-                </div>
+              </div>
+            )}
+
+            {activeTab === 'report' && step === 'saved' && (
+              <div className="fb-saved-state">
+                <ValidationBanner severity="success">
+                  {lastSavedReport?.status === 'submitted'
+                    ? 'Report submitted to GitHub successfully.'
+                    : 'Report saved locally on your device. No data was transmitted to GitHub.'}
+                </ValidationBanner>
+                {lastSavedReport && (
+                  <div className="fb-section-card">
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Reference ID</span>
+                      <span className="fb-review-val fb-mono">{lastSavedReport.id}</span>
+                    </div>
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Status</span>
+                      <span className="fb-review-val">
+                        {REPORT_STATUS_LABELS[lastSavedReport.status] || lastSavedReport.status}
+                      </span>
+                    </div>
+                    {lastSavedReport.issueNumber && lastSavedReport.issueUrl && (
+                      <div className="fb-review-row">
+                        <span className="fb-review-key">GitHub Issue</span>
+                        <div className="fb-review-val">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleOpenIssueUrl(lastSavedReport.issueUrl)}
+                          >
+                            #{lastSavedReport.issueNumber} — Open on GitHub
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    <div className="fb-review-row">
+                      <span className="fb-review-key">Title</span>
+                      <span className="fb-review-val">{lastSavedReport.title}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'diagnostics' && (
+              <DiagnosticPreview
+                context={diagContext}
+                entries={diagEntries}
+                severityFilter={severityFilter}
+                onChangeSeverityFilter={setSeverityFilter}
+                excludedIndices={excludedIndices}
+                onToggleExcludeEntry={handleToggleExcludeEntry}
+                onSetExcludedIndices={setExcludedIndices}
+                includeContext={includeContext}
+                onToggleIncludeContext={setIncludeContext}
+                onExportLogs={handleExportLogs}
+                exportStatus={exportStatus}
+                onRefresh={refreshDiagnostics}
+              />
+            )}
+
+            {activeTab === 'history' && (
+              <div className="fb-history">
+                {historyError && (
+                  <ValidationBanner severity="error">{historyError}</ValidationBanner>
+                )}
+                {reports.length === 0 ? (
+                  <EmptyState
+                    title="No locally saved reports yet"
+                    description="Reports you save from the New Report tab will appear here."
+                  />
+                ) : (
+                  <>
+                    <div className="fb-history-toolbar">
+                      <div className="fb-history-summary">
+                        <span className="fb-history-count">
+                          {reports.length} saved {reports.length === 1 ? 'report' : 'reports'}
+                        </span>
+                        <span className="fb-history-subnote">Stored locally on this device</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="fb-history-clear-btn"
+                        disabled={isSaving || isMutatingHistory}
+                        onClick={() => setConfirmAction({ type: 'clear-all-reports' })}
+                      >
+                        <TrashIcon size={13} />
+                        <span>Clear All...</span>
+                      </Button>
+                    </div>
+                    <div className="fb-history-list">
+                      {reports.map((rep) => {
+                        const isExpanded = expandedReportId === rep.id;
+                        const catLabel =
+                          REPORT_CATEGORIES.find((c) => c.value === rep.category)?.label ||
+                          rep.category;
+                        return (
+                          <div
+                            key={rep.id}
+                            className={`fb-history-card ${isExpanded ? 'is-expanded' : ''}`}
+                          >
+                            <div className="fb-history-header-row">
+                              <button
+                                type="button"
+                                className="fb-history-header"
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedReportId(isExpanded ? null : rep.id)}
+                              >
+                                <div className="fb-history-main">
+                                  <span className="fb-history-chevron" aria-hidden="true">
+                                    {isExpanded ? (
+                                      <ChevronDownIcon size={13} />
+                                    ) : (
+                                      <ChevronRightIcon size={13} />
+                                    )}
+                                  </span>
+                                  <span className="fb-history-cat">{catLabel}</span>
+                                  <span className="fb-history-title">{rep.title}</span>
+                                </div>
+                                <div className="fb-history-meta">
+                                  <span
+                                    className={`fb-status-pill fb-status--${rep.status || 'saved-locally'}`}
+                                  >
+                                    {REPORT_STATUS_LABELS[rep.status] || 'Saved locally'}
+                                  </span>
+                                  {rep.issueNumber && (
+                                    <span className="fb-history-issue">#{rep.issueNumber}</span>
+                                  )}
+                                  <span className="fb-history-date">
+                                    {rep.createdAt ? new Date(rep.createdAt).toLocaleString() : ''}
+                                  </span>
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                className="fb-history-delete-icon-btn"
+                                title="Delete local report"
+                                aria-label={`Delete report ${rep.title || rep.id}`}
+                                disabled={isSaving || isMutatingHistory}
+                                onClick={() =>
+                                  setConfirmAction({ type: 'delete-report', report: rep })
+                                }
+                              >
+                                <TrashIcon size={14} />
+                              </button>
+                            </div>
+                            {isExpanded && (
+                              <div className="fb-history-body">
+                                <p className="fb-history-desc">
+                                  {rep.description || 'No description provided.'}
+                                </p>
+                                {rep.lastError && (
+                                  <ValidationBanner severity="error">
+                                    {rep.lastError}
+                                  </ValidationBanner>
+                                )}
+                                <div className="fb-history-foot">
+                                  <div className="fb-history-foot-meta">
+                                    <span className="fb-history-meta-chip">ID: {rep.id}</span>
+                                    <span className="fb-history-meta-chip">
+                                      Diagnostics:{' '}
+                                      {rep.includeDiagnostics
+                                        ? `Included (${rep.diagnostics?.entries?.length || 0} logs)`
+                                        : 'Excluded'}
+                                    </span>
+                                  </div>
+                                  <div className="fb-history-actions">
+                                    {rep.issueUrl && (
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => handleOpenIssueUrl(rep.issueUrl)}
+                                      >
+                                        View Issue #{rep.issueNumber}
+                                      </Button>
+                                    )}
+                                    {rep.status !== 'submitted' && (
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={isSaving || isMutatingHistory}
+                                        onClick={() => {
+                                          setActiveTab('report');
+                                          handleSubmitToGitHub(rep);
+                                        }}
+                                      >
+                                        {rep.status === 'submission-failed'
+                                          ? 'Retry Submission'
+                                          : 'Submit to GitHub'}
+                                      </Button>
+                                    )}
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="fb-history-delete-btn"
+                                      disabled={isSaving || isMutatingHistory}
+                                      onClick={() =>
+                                        setConfirmAction({ type: 'delete-report', report: rep })
+                                      }
+                                    >
+                                      <TrashIcon size={13} />
+                                      <span>Delete</span>
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
-        )}
-
-        {activeTab === 'diagnostics' && (
-          <DiagnosticPreview
-            context={diagContext}
-            entries={diagEntries}
-            severityFilter={severityFilter}
-            onChangeSeverityFilter={setSeverityFilter}
-            excludedIndices={excludedIndices}
-            onToggleExcludeEntry={handleToggleExcludeEntry}
-            onSetExcludedIndices={setExcludedIndices}
-            includeContext={includeContext}
-            onToggleIncludeContext={setIncludeContext}
-            onExportLogs={handleExportLogs}
-            exportStatus={exportStatus}
-            onRefresh={refreshDiagnostics}
-          />
-        )}
-
-        {activeTab === 'history' && (
-          <div className="fb-history">
-            {historyError && <ValidationBanner severity="error">{historyError}</ValidationBanner>}
-            {reports.length === 0 ? (
-              <EmptyState
-                title="No locally saved reports yet"
-                description="Reports you save from the New Report tab will appear here."
-              />
-            ) : (
-              <>
-                <div className="fb-history-toolbar">
-                  <div className="fb-history-summary">
-                    <span className="fb-history-count">
-                      {reports.length} saved {reports.length === 1 ? 'report' : 'reports'}
-                    </span>
-                    <span className="fb-history-subnote">Stored locally on this device</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="fb-history-clear-btn"
-                    disabled={isSaving || isMutatingHistory}
-                    onClick={() => setConfirmAction({ type: 'clear-all-reports' })}
-                  >
-                    <TrashIcon size={13} />
-                    <span>Clear All...</span>
-                  </Button>
-                </div>
-                <div className="fb-history-list">
-                  {reports.map((rep) => {
-                    const isExpanded = expandedReportId === rep.id;
-                    const catLabel =
-                      REPORT_CATEGORIES.find((c) => c.value === rep.category)?.label || rep.category;
-                    return (
-                      <div
-                        key={rep.id}
-                        className={`fb-history-card ${isExpanded ? 'is-expanded' : ''}`}
-                      >
-                        <div className="fb-history-header-row">
-                          <button
-                            type="button"
-                            className="fb-history-header"
-                            aria-expanded={isExpanded}
-                            onClick={() => setExpandedReportId(isExpanded ? null : rep.id)}
-                          >
-                            <div className="fb-history-main">
-                              <span className="fb-history-chevron" aria-hidden="true">
-                                {isExpanded ? (
-                                  <ChevronDownIcon size={13} />
-                                ) : (
-                                  <ChevronRightIcon size={13} />
-                                )}
-                              </span>
-                              <span className="fb-history-cat">{catLabel}</span>
-                              <span className="fb-history-title">{rep.title}</span>
-                            </div>
-                            <div className="fb-history-meta">
-                              <span className={`fb-status-pill fb-status--${rep.status || 'saved-locally'}`}>
-                                {REPORT_STATUS_LABELS[rep.status] || 'Saved locally'}
-                              </span>
-                              {rep.issueNumber && (
-                                <span className="fb-history-issue">#{rep.issueNumber}</span>
-                              )}
-                              <span className="fb-history-date">
-                                {rep.createdAt ? new Date(rep.createdAt).toLocaleString() : ''}
-                              </span>
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            className="fb-history-delete-icon-btn"
-                            title="Delete local report"
-                            aria-label={`Delete report ${rep.title || rep.id}`}
-                            disabled={isSaving || isMutatingHistory}
-                            onClick={() => setConfirmAction({ type: 'delete-report', report: rep })}
-                          >
-                            <TrashIcon size={14} />
-                          </button>
-                        </div>
-                        {isExpanded && (
-                          <div className="fb-history-body">
-                            <p className="fb-history-desc">
-                              {rep.description || 'No description provided.'}
-                            </p>
-                            {rep.lastError && (
-                              <ValidationBanner severity="error">{rep.lastError}</ValidationBanner>
-                            )}
-                            <div className="fb-history-foot">
-                              <div className="fb-history-foot-meta">
-                                <span className="fb-history-meta-chip">ID: {rep.id}</span>
-                                <span className="fb-history-meta-chip">
-                                  Diagnostics:{' '}
-                                  {rep.includeDiagnostics
-                                    ? `Included (${rep.diagnostics?.entries?.length || 0} logs)`
-                                    : 'Excluded'}
-                                </span>
-                              </div>
-                              <div className="fb-history-actions">
-                                {rep.issueUrl && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleOpenIssueUrl(rep.issueUrl)}
-                                  >
-                                    View Issue #{rep.issueNumber}
-                                  </Button>
-                                )}
-                                {rep.status !== 'submitted' && (
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={isSaving || isMutatingHistory}
-                                    onClick={() => {
-                                      setActiveTab('report');
-                                      handleSubmitToGitHub(rep);
-                                    }}
-                                  >
-                                    {rep.status === 'submission-failed'
-                                      ? 'Retry Submission'
-                                      : 'Submit to GitHub'}
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="fb-history-delete-btn"
-                                  disabled={isSaving || isMutatingHistory}
-                                  onClick={() => setConfirmAction({ type: 'delete-report', report: rep })}
-                                >
-                                  <TrashIcon size={13} />
-                                  <span>Delete</span>
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-        )}
         </div>
-      </div>
-    </Modal>
-    <ConfirmDialog
-      isOpen={Boolean(confirmDialogConfig)}
-      onCancel={() => setConfirmAction(null)}
-      onConfirm={handleConfirmAction}
-      title={confirmDialogConfig?.title || ''}
-      message={confirmDialogConfig?.message || ''}
-      subtext={confirmDialogConfig?.subtext || null}
-      confirmLabel={confirmDialogConfig?.confirmLabel || 'Confirm'}
-      cancelLabel="Cancel"
-      confirmVariant="destructive"
-    />
+      </Modal>
+      <ConfirmDialog
+        isOpen={Boolean(confirmDialogConfig)}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={handleConfirmAction}
+        title={confirmDialogConfig?.title || ''}
+        message={confirmDialogConfig?.message || ''}
+        subtext={confirmDialogConfig?.subtext || null}
+        confirmLabel={confirmDialogConfig?.confirmLabel || 'Confirm'}
+        cancelLabel="Cancel"
+        confirmVariant="destructive"
+      />
     </>
   );
 }

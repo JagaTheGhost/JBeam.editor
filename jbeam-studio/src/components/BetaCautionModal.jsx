@@ -44,11 +44,7 @@ export function BetaCautionModal({ isOpen, version = 'v0.5', onAcknowledge }) {
             onChange={(checked) => setDontShowAgain(checked)}
             label="Don't show again until next update"
           />
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => onAcknowledge(dontShowAgain)}
-          >
+          <Button variant="primary" size="lg" onClick={() => onAcknowledge(dontShowAgain)}>
             I Understand, Continue
           </Button>
         </>

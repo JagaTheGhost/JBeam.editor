@@ -119,7 +119,12 @@ describe('Phase 7.2C GlowMaps & Mirrors Editing Workflow', () => {
       materialKey: 'etk800_lights',
       partName: 'etk800_headlight_L',
       __meta: {
-        range: [delIdx, delLines[delIdx].indexOf('{'), delIdx, delLines[delIdx].lastIndexOf('}') + 1]
+        range: [
+          delIdx,
+          delLines[delIdx].indexOf('{'),
+          delIdx,
+          delLines[delIdx].lastIndexOf('}') + 1
+        ]
       }
     };
     const deleted = deleteSystemItemInText(updated.updatedText, delItem);

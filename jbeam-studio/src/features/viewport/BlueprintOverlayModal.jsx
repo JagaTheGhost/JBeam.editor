@@ -136,231 +136,231 @@ export function BlueprintOverlayModal({
         }))}
       />
 
-        <div className="blueprint-modal-body">
-          {/* Left Column: Image Preview & 2-Point Calibration Canvas */}
-          <div className="blueprint-preview-pane">
-            {currentCfg.imageUrl ? (
-              <div
-                className={`blueprint-canvas-wrapper ${calibrating ? 'calibrating' : ''}`}
-                onClick={handlePreviewClick}
-              >
-                <img
-                  ref={imagePreviewRef}
-                  src={currentCfg.imageUrl}
-                  alt={`${selectedPlane} blueprint`}
-                  className="blueprint-preview-img"
-                  style={{
-                    opacity: currentCfg.opacity ?? 0.65,
-                    transform: `scaleX(${currentCfg.flipX ? -1 : 1}) scaleY(${currentCfg.flipY ? -1 : 1})`
-                  }}
+      <div className="blueprint-modal-body">
+        {/* Left Column: Image Preview & 2-Point Calibration Canvas */}
+        <div className="blueprint-preview-pane">
+          {currentCfg.imageUrl ? (
+            <div
+              className={`blueprint-canvas-wrapper ${calibrating ? 'calibrating' : ''}`}
+              onClick={handlePreviewClick}
+            >
+              <img
+                ref={imagePreviewRef}
+                src={currentCfg.imageUrl}
+                alt={`${selectedPlane} blueprint`}
+                className="blueprint-preview-img"
+                style={{
+                  opacity: currentCfg.opacity ?? 0.65,
+                  transform: `scaleX(${currentCfg.flipX ? -1 : 1}) scaleY(${currentCfg.flipY ? -1 : 1})`
+                }}
+              />
+              {/* Calibration markers */}
+              {calibPoints.map((pt, idx) => (
+                <div
+                  key={idx}
+                  className="blueprint-calib-marker"
+                  style={{ left: `${pt.u * 100}%`, top: `${pt.v * 100}%` }}
+                >
+                  <span className="calib-pin" />
+                  <span className="calib-label">{idx === 0 ? 'Point 1' : 'Point 2'}</span>
+                </div>
+              ))}
+              {calibrating && (
+                <div className="blueprint-calib-hint">
+                  {calibPoints.length === 0
+                    ? 'Click Point 1 (e.g. Front Axle Hub)'
+                    : 'Click Point 2 (e.g. Rear Axle Hub)'}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="blueprint-empty-placeholder">
+              <LayersIcon size={36} className="bp-empty-icon" />
+              <p className="bp-empty-text">
+                No reference image loaded for {selectedPlane.toUpperCase()} view.
+              </p>
+              <label className="blueprint-file-upload-btn">
+                Choose Reference Image...
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleImageFileLoad}
                 />
-                {/* Calibration markers */}
-                {calibPoints.map((pt, idx) => (
-                  <div
-                    key={idx}
-                    className="blueprint-calib-marker"
-                    style={{ left: `${pt.u * 100}%`, top: `${pt.v * 100}%` }}
-                  >
-                    <span className="calib-pin" />
-                    <span className="calib-label">{idx === 0 ? 'Point 1' : 'Point 2'}</span>
-                  </div>
-                ))}
-                {calibrating && (
-                  <div className="blueprint-calib-hint">
-                    {calibPoints.length === 0
-                      ? 'Click Point 1 (e.g. Front Axle Hub)'
-                      : 'Click Point 2 (e.g. Rear Axle Hub)'}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="blueprint-empty-placeholder">
-                <LayersIcon size={36} className="bp-empty-icon" />
-                <p className="bp-empty-text">
-                  No reference image loaded for {selectedPlane.toUpperCase()} view.
-                </p>
-                <label className="blueprint-file-upload-btn">
-                  Choose Reference Image...
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={handleImageFileLoad}
-                  />
-                </label>
-              </div>
+              </label>
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Settings, Scale, Offset, and 2-Point Calibration */}
+        <div className="blueprint-controls-pane">
+          <div className="blueprint-control-row toggle-row bp-control-row-padded">
+            <Checkbox
+              checked={Boolean(currentCfg.enabled)}
+              onChange={(checked) => handleUpdate({ enabled: checked })}
+              label={`Enable ${selectedPlane.toUpperCase()} Blueprint`}
+            />
+
+            {currentCfg.imageUrl && (
+              <label className="blueprint-file-upload-btn small">
+                Replace...
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleImageFileLoad}
+                />
+              </label>
             )}
           </div>
 
-          {/* Right Column: Settings, Scale, Offset, and 2-Point Calibration */}
-          <div className="blueprint-controls-pane">
-            <div className="blueprint-control-row toggle-row bp-control-row-padded">
+          {/* Opacity Slider */}
+          <div className="blueprint-control-group bp-control-row-padded">
+            <div className="control-label-row">
+              <span>Opacity</span>
+              <span className="bp-opacity-value">
+                {Math.round((currentCfg.opacity ?? 0.65) * 100)}%
+              </span>
+            </div>
+            <RangeSlider
+              min={0.1}
+              max={1.0}
+              step={0.05}
+              value={currentCfg.opacity ?? 0.65}
+              showValue={false}
+              ariaLabel="Blueprint Opacity"
+              onChange={(val) => handleUpdate({ opacity: val })}
+            />
+          </div>
+
+          {/* 2-Point Real-World Wheelbase Calibration */}
+          <div className="blueprint-section-card">
+            <div className="card-header">
+              <b>2-Point Scale Calibration</b>
+              <span className="sub">Real-world Metric Tracing</span>
+            </div>
+            <div className="control-label-row bp-label-row-spaced">
+              <span>Known Distance:</span>
+              <div className="bp-num-unit-wrap">
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.05"
+                  value={calibDistance}
+                  onChange={(e) => setCalibDistance(parseFloat(e.target.value) || 2.85)}
+                  wrapperClassName="bp-num-input-fixed"
+                  aria-label="Known Distance (m)"
+                />
+                <span className="bp-unit-label">m</span>
+              </div>
+            </div>
+            <Button
+              variant={calibrating ? 'primary' : 'secondary'}
+              size="md"
+              active={calibrating}
+              className="bp-calib-btn"
+              onClick={() => {
+                setCalibrating(!calibrating);
+                setCalibPoints([]);
+              }}
+            >
+              {calibrating ? 'Cancel Calibration' : 'Start 2-Point Calibration'}
+            </Button>
+          </div>
+
+          {/* Fine Tuning: Scale & Offsets */}
+          <div className="blueprint-section-card">
+            <div className="card-header">
+              <b>Dimensions & Alignment</b>
+            </div>
+            <div className="control-label-row bp-label-row-spaced">
+              <span>Plane Width / Span:</span>
+              <div className="bp-num-unit-wrap">
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.1"
+                  value={Number(currentCfg.scale || 5.0).toFixed(2)}
+                  onChange={(e) =>
+                    handleUpdate({ scale: Math.max(0.1, parseFloat(e.target.value) || 5.0) })
+                  }
+                  wrapperClassName="bp-num-input-fixed"
+                  aria-label="Plane Width / Span (m)"
+                />
+                <span className="bp-unit-label">m</span>
+              </div>
+            </div>
+
+            {/* Offset Sliders */}
+            <div className="offset-inputs-grid bp-offset-grid-spaced">
+              <div className="offset-field">
+                <span>Offset X (m)</span>
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.05"
+                  value={Number(currentCfg.offset?.x || 0).toFixed(2)}
+                  onChange={(e) =>
+                    handleUpdate({
+                      offset: { ...currentCfg.offset, x: parseFloat(e.target.value) || 0 }
+                    })
+                  }
+                  aria-label="Offset X (m)"
+                />
+              </div>
+              <div className="offset-field">
+                <span>Offset Y (m)</span>
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.05"
+                  value={Number(currentCfg.offset?.y || 0).toFixed(2)}
+                  onChange={(e) =>
+                    handleUpdate({
+                      offset: { ...currentCfg.offset, y: parseFloat(e.target.value) || 0 }
+                    })
+                  }
+                  aria-label="Offset Y (m)"
+                />
+              </div>
+              <div className="offset-field">
+                <span>Offset Z (m)</span>
+                <Input
+                  type="number"
+                  size="sm"
+                  mono
+                  step="0.05"
+                  value={Number(currentCfg.offset?.z || 0).toFixed(2)}
+                  onChange={(e) =>
+                    handleUpdate({
+                      offset: { ...currentCfg.offset, z: parseFloat(e.target.value) || 0 }
+                    })
+                  }
+                  aria-label="Offset Z (m)"
+                />
+              </div>
+            </div>
+
+            {/* Flip Toggles */}
+            <div className="bp-flip-row">
               <Checkbox
-                checked={Boolean(currentCfg.enabled)}
-                onChange={(checked) => handleUpdate({ enabled: checked })}
-                label={`Enable ${selectedPlane.toUpperCase()} Blueprint`}
+                checked={Boolean(currentCfg.flipX)}
+                onChange={(checked) => handleUpdate({ flipX: checked })}
+                label="Flip Horizontal"
               />
-
-              {currentCfg.imageUrl && (
-                <label className="blueprint-file-upload-btn small">
-                  Replace...
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    onChange={handleImageFileLoad}
-                  />
-                </label>
-              )}
-            </div>
-
-            {/* Opacity Slider */}
-            <div className="blueprint-control-group bp-control-row-padded">
-              <div className="control-label-row">
-                <span>Opacity</span>
-                <span className="bp-opacity-value">
-                  {Math.round((currentCfg.opacity ?? 0.65) * 100)}%
-                </span>
-              </div>
-              <RangeSlider
-                min={0.1}
-                max={1.0}
-                step={0.05}
-                value={currentCfg.opacity ?? 0.65}
-                showValue={false}
-                ariaLabel="Blueprint Opacity"
-                onChange={(val) => handleUpdate({ opacity: val })}
+              <Checkbox
+                checked={Boolean(currentCfg.flipY)}
+                onChange={(checked) => handleUpdate({ flipY: checked })}
+                label="Flip Vertical"
               />
-            </div>
-
-            {/* 2-Point Real-World Wheelbase Calibration */}
-            <div className="blueprint-section-card">
-              <div className="card-header">
-                <b>2-Point Scale Calibration</b>
-                <span className="sub">Real-world Metric Tracing</span>
-              </div>
-              <div className="control-label-row bp-label-row-spaced">
-                <span>Known Distance:</span>
-                <div className="bp-num-unit-wrap">
-                  <Input
-                    type="number"
-                    size="sm"
-                    mono
-                    step="0.05"
-                    value={calibDistance}
-                    onChange={(e) => setCalibDistance(parseFloat(e.target.value) || 2.85)}
-                    wrapperClassName="bp-num-input-fixed"
-                    aria-label="Known Distance (m)"
-                  />
-                  <span className="bp-unit-label">m</span>
-                </div>
-              </div>
-              <Button
-                variant={calibrating ? 'primary' : 'secondary'}
-                size="md"
-                active={calibrating}
-                className="bp-calib-btn"
-                onClick={() => {
-                  setCalibrating(!calibrating);
-                  setCalibPoints([]);
-                }}
-              >
-                {calibrating ? 'Cancel Calibration' : 'Start 2-Point Calibration'}
-              </Button>
-            </div>
-
-            {/* Fine Tuning: Scale & Offsets */}
-            <div className="blueprint-section-card">
-              <div className="card-header">
-                <b>Dimensions & Alignment</b>
-              </div>
-              <div className="control-label-row bp-label-row-spaced">
-                <span>Plane Width / Span:</span>
-                <div className="bp-num-unit-wrap">
-                  <Input
-                    type="number"
-                    size="sm"
-                    mono
-                    step="0.1"
-                    value={Number(currentCfg.scale || 5.0).toFixed(2)}
-                    onChange={(e) =>
-                      handleUpdate({ scale: Math.max(0.1, parseFloat(e.target.value) || 5.0) })
-                    }
-                    wrapperClassName="bp-num-input-fixed"
-                    aria-label="Plane Width / Span (m)"
-                  />
-                  <span className="bp-unit-label">m</span>
-                </div>
-              </div>
-
-              {/* Offset Sliders */}
-              <div className="offset-inputs-grid bp-offset-grid-spaced">
-                <div className="offset-field">
-                  <span>Offset X (m)</span>
-                  <Input
-                    type="number"
-                    size="sm"
-                    mono
-                    step="0.05"
-                    value={Number(currentCfg.offset?.x || 0).toFixed(2)}
-                    onChange={(e) =>
-                      handleUpdate({
-                        offset: { ...currentCfg.offset, x: parseFloat(e.target.value) || 0 }
-                      })
-                    }
-                    aria-label="Offset X (m)"
-                  />
-                </div>
-                <div className="offset-field">
-                  <span>Offset Y (m)</span>
-                  <Input
-                    type="number"
-                    size="sm"
-                    mono
-                    step="0.05"
-                    value={Number(currentCfg.offset?.y || 0).toFixed(2)}
-                    onChange={(e) =>
-                      handleUpdate({
-                        offset: { ...currentCfg.offset, y: parseFloat(e.target.value) || 0 }
-                      })
-                    }
-                    aria-label="Offset Y (m)"
-                  />
-                </div>
-                <div className="offset-field">
-                  <span>Offset Z (m)</span>
-                  <Input
-                    type="number"
-                    size="sm"
-                    mono
-                    step="0.05"
-                    value={Number(currentCfg.offset?.z || 0).toFixed(2)}
-                    onChange={(e) =>
-                      handleUpdate({
-                        offset: { ...currentCfg.offset, z: parseFloat(e.target.value) || 0 }
-                      })
-                    }
-                    aria-label="Offset Z (m)"
-                  />
-                </div>
-              </div>
-
-              {/* Flip Toggles */}
-              <div className="bp-flip-row">
-                <Checkbox
-                  checked={Boolean(currentCfg.flipX)}
-                  onChange={(checked) => handleUpdate({ flipX: checked })}
-                  label="Flip Horizontal"
-                />
-                <Checkbox
-                  checked={Boolean(currentCfg.flipY)}
-                  onChange={(checked) => handleUpdate({ flipY: checked })}
-                  label="Flip Vertical"
-                />
-              </div>
             </div>
           </div>
         </div>
+      </div>
     </Modal>
   );
 }

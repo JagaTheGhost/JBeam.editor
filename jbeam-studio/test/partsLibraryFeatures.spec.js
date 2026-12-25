@@ -81,7 +81,9 @@ describe('Parts Library Filtering & Presets', () => {
       getItem: (k) => mem.get(k) ?? null,
       setItem: (k, v) => mem.set(k, v)
     };
-    const presets = [{ id: 'p1', name: 'Hatch Engines', filters: { bodyStyle: 'Hatchback', category: 'engine' } }];
+    const presets = [
+      { id: 'p1', name: 'Hatch Engines', filters: { bodyStyle: 'Hatchback', category: 'engine' } }
+    ];
     saveCustomFilterPresets(presets, storage);
     expect(loadCustomFilterPresets(storage)).toEqual(presets);
   });
@@ -103,11 +105,51 @@ describe('Parts Library Filtering & Presets', () => {
 
   it('includes common.zip parts belonging to a donor vehicle and hides skin_* meta slots', () => {
     const mixed = [
-      { id: 'bastion::bastion_body', vehicleId: 'bastion', partKey: 'bastion_body', slotType: 'bastion_body', category: 'body', jbeamEntry: 'vehicles/bastion/bastion_body.jbeam', stats: { nodes: 100 } },
-      { id: 'common::bastion_engine_v6', vehicleId: 'common', partKey: 'bastion_engine_v6', slotType: 'bastion_engine', category: 'engine', jbeamEntry: 'vehicles/common/bastion/bastion_engine_v6.jbeam', stats: { nodes: 12 } },
-      { id: 'common::tire_F', vehicleId: 'common', partKey: 'tire_F', slotType: 'tire_F', category: 'wheels', jbeamEntry: 'vehicles/common/tires/tire_F.jbeam', stats: { nodes: 0 } },
-      { id: 'common::taxi_ad', vehicleId: 'common', partKey: 'taxi_ad', slotType: 'skin_taxi_ad', category: 'other', jbeamEntry: 'vehicles/common/adcarrier.jbeam', stats: { nodes: 0 } },
-      { id: 'common::unrelated', vehicleId: 'common', partKey: 'unrelated', slotType: 'etk_engine', category: 'engine', jbeamEntry: 'vehicles/common/etk/etk_engine.jbeam', stats: { nodes: 10 } }
+      {
+        id: 'bastion::bastion_body',
+        vehicleId: 'bastion',
+        partKey: 'bastion_body',
+        slotType: 'bastion_body',
+        category: 'body',
+        jbeamEntry: 'vehicles/bastion/bastion_body.jbeam',
+        stats: { nodes: 100 }
+      },
+      {
+        id: 'common::bastion_engine_v6',
+        vehicleId: 'common',
+        partKey: 'bastion_engine_v6',
+        slotType: 'bastion_engine',
+        category: 'engine',
+        jbeamEntry: 'vehicles/common/bastion/bastion_engine_v6.jbeam',
+        stats: { nodes: 12 }
+      },
+      {
+        id: 'common::tire_F',
+        vehicleId: 'common',
+        partKey: 'tire_F',
+        slotType: 'tire_F',
+        category: 'wheels',
+        jbeamEntry: 'vehicles/common/tires/tire_F.jbeam',
+        stats: { nodes: 0 }
+      },
+      {
+        id: 'common::taxi_ad',
+        vehicleId: 'common',
+        partKey: 'taxi_ad',
+        slotType: 'skin_taxi_ad',
+        category: 'other',
+        jbeamEntry: 'vehicles/common/adcarrier.jbeam',
+        stats: { nodes: 0 }
+      },
+      {
+        id: 'common::unrelated',
+        vehicleId: 'common',
+        partKey: 'unrelated',
+        slotType: 'etk_engine',
+        category: 'engine',
+        jbeamEntry: 'vehicles/common/etk/etk_engine.jbeam',
+        stats: { nodes: 10 }
+      }
     ];
     const allVeh = filterDonorParts(mixed, vehMap, {
       selectedVehicleId: 'bastion',

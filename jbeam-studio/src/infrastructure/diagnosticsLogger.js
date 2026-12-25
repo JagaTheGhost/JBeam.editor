@@ -32,7 +32,14 @@ export function clearLocalDiagnosticBuffer() {
 }
 
 export function logDiagnostic(
-  { level = 'info', subsystem = 'renderer', category = 'runtime', message = '', stack, context } = {},
+  {
+    level = 'info',
+    subsystem = 'renderer',
+    category = 'runtime',
+    message = '',
+    stack,
+    context
+  } = {},
   bridge = typeof window !== 'undefined' ? window.jbeamAPI?.diagnostics : null
 ) {
   const safeMessage = typeof message === 'string' ? message.trim() : String(message || '').trim();
@@ -89,7 +96,9 @@ export function logError(subsystem, errOrMessage, extra = {}) {
     level: 'error',
     subsystem,
     category: extra.category || 'runtime-error',
-    message: isErr ? errOrMessage.message || errOrMessage.name : String(errOrMessage || 'Unknown error'),
+    message: isErr
+      ? errOrMessage.message || errOrMessage.name
+      : String(errOrMessage || 'Unknown error'),
     stack: isErr ? errOrMessage.stack : extra.stack,
     context: extra.context
   });

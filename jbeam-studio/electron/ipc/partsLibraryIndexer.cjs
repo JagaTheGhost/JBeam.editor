@@ -42,7 +42,9 @@ async function getOfficialSjsonDecoderAsync() {
     // Fallback to ESM source in dev if shared module is unavailable
   }
   try {
-    const parserUrl = pathToFileURL(path.join(__dirname, '../../src/features/jbeam/sjsonParser.js')).href;
+    const parserUrl = pathToFileURL(
+      path.join(__dirname, '../../src/features/jbeam/sjsonParser.js')
+    ).href;
     const mod = await import(parserUrl);
     cachedSjsonDecode = mod.decodeWithMeta || mod.default?.decodeWithMeta || null;
   } catch {
@@ -240,17 +242,23 @@ function categorizePart(partKey, partObj, relPath = '') {
   const hasSub = (words) => new RegExp(`(${words})`).test(haystack);
 
   if (
-    hasToken('engine|intake|exhaust|radiator|turbo|supercharger|ecu|intercooler|oilpan|internals|header|muffler|fueltank|n2o|nitrous|alternator|starter|exhmanifold')
+    hasToken(
+      'engine|intake|exhaust|radiator|turbo|supercharger|ecu|intercooler|oilpan|internals|header|muffler|fueltank|n2o|nitrous|alternator|starter|exhmanifold'
+    )
   ) {
     return 'engine';
   }
   if (
-    hasToken('transmission|transfer_case|transfercase|differential|diff|driveshaft|halfshaft|clutch|flywheel|transaxle|gearbox|axle_shaft|drivemodes')
+    hasToken(
+      'transmission|transfer_case|transfercase|differential|diff|driveshaft|halfshaft|clutch|flywheel|transaxle|gearbox|axle_shaft|drivemodes'
+    )
   ) {
     return 'drivetrain';
   }
   if (
-    hasToken('suspension|coilover|strut|shock|spring|swaybar|steering|brake|caliper|rotor|spindle|hub|axle|wishbone|controlarm|subframe|leafspring|tierod|knuckle|panhard|trackbar|wheeldata|abs|dse') ||
+    hasToken(
+      'suspension|coilover|strut|shock|spring|swaybar|steering|brake|caliper|rotor|spindle|hub|axle|wishbone|controlarm|subframe|leafspring|tierod|knuckle|panhard|trackbar|wheeldata|abs|dse'
+    ) ||
     hasSub('brakepad|coilover|swaybar|leafspring|controlarm|subframe|steering_rack')
   ) {
     return 'suspension';
@@ -260,9 +268,7 @@ function categorizePart(partKey, partObj, relPath = '') {
   }
   if (Array.isArray(partObj?.powertrain) && partObj.powertrain.length > 1) {
     const ptText = partObj.powertrain
-      .map((row) =>
-        Array.isArray(row) ? row.filter((v) => typeof v === 'string').join(' ') : ''
-      )
+      .map((row) => (Array.isArray(row) ? row.filter((v) => typeof v === 'string').join(' ') : ''))
       .join(' ')
       .toLowerCase();
     if (/gearbox|differential|transfercase|shaft|clutch|torqueconverter|transaxle/.test(ptText)) {
@@ -276,7 +282,9 @@ function categorizePart(partKey, partObj, relPath = '') {
     return 'wheels';
   }
   if (
-    hasToken('seat|steeringwheel|dash|dashboard|interior|gauges|console|pedal|shifter|carpet|sunvisor') ||
+    hasToken(
+      'seat|steeringwheel|dash|dashboard|interior|gauges|console|pedal|shifter|carpet|sunvisor'
+    ) ||
     hasSub('steeringwheel|dashboard')
   ) {
     return 'interior';
@@ -285,8 +293,12 @@ function categorizePart(partKey, partObj, relPath = '') {
     return 'frame';
   }
   if (
-    hasToken('body|bumper|fender|hood|door|trunk|tailgate|glass|windshield|mirror|spoiler|wing|roof|grille|headlight|taillight|lightbar|bed|cab|quarter|fascia|lip|skirt|diffuser|scoop|mudflap|licenseplate|flare|snorkle|snorkel|trim|badge|emblem|wiper|wipers|antenna|window') ||
-    hasSub('fenderflare|doorflare|doorpanel|doordetent|quarterpanel|rockerpanel|sideskirt|taillight|headlight|foglight|lightbar|windshield|licenseplate|mudflap|bedliner|tonneau|bullbar|bumperbar')
+    hasToken(
+      'body|bumper|fender|hood|door|trunk|tailgate|glass|windshield|mirror|spoiler|wing|roof|grille|headlight|taillight|lightbar|bed|cab|quarter|fascia|lip|skirt|diffuser|scoop|mudflap|licenseplate|flare|snorkle|snorkel|trim|badge|emblem|wiper|wipers|antenna|window'
+    ) ||
+    hasSub(
+      'fenderflare|doorflare|doorpanel|doordetent|quarterpanel|rockerpanel|sideskirt|taillight|headlight|foglight|lightbar|windshield|licenseplate|mudflap|bedliner|tonneau|bullbar|bumperbar'
+    )
   ) {
     return 'body';
   }
@@ -351,7 +363,11 @@ function extractPartTags(partKey, partObj, relPath = '') {
     if (fuel.includes('diesel')) tags.add('diesel');
     else if (fuel.includes('electric') || fuel.includes('battery')) tags.add('electric');
     else tags.add('petrol');
-  } else if (categorizePart(partKey, partObj, relPath) === 'engine' && !tags.has('diesel') && !tags.has('electric')) {
+  } else if (
+    categorizePart(partKey, partObj, relPath) === 'engine' &&
+    !tags.has('diesel') &&
+    !tags.has('electric')
+  ) {
     if (/\bengine\b/.test(hay) && !/\b(mount|bay|cover|radiator|exhaust|intake|ecu)\b/.test(hay)) {
       tags.add('petrol');
     }
@@ -370,7 +386,13 @@ function extractPartsFromJbeamObj(parsed, vehicleId, relPath) {
   for (const [partKey, partVal] of Object.entries(parsed)) {
     if (!partVal || typeof partVal !== 'object' || Array.isArray(partVal)) continue;
     // Skip non-part metadata keys if any
-    if (!partVal.slotType && !partVal.information && !partVal.nodes && !partVal.flexbodies && !partVal.slots) {
+    if (
+      !partVal.slotType &&
+      !partVal.information &&
+      !partVal.nodes &&
+      !partVal.flexbodies &&
+      !partVal.slots
+    ) {
       continue;
     }
 
@@ -390,7 +412,8 @@ function extractPartsFromJbeamObj(parsed, vehicleId, relPath) {
     const nodesCount = Array.isArray(partVal.nodes)
       ? partVal.nodes
           .slice(1)
-          .filter((r) => Array.isArray(r) && typeof r[0] === 'string' && !r[0].startsWith('#')).length
+          .filter((r) => Array.isArray(r) && typeof r[0] === 'string' && !r[0].startsWith('#'))
+          .length
       : 0;
 
     const beamsCount = Array.isArray(partVal.beams)
@@ -408,7 +431,10 @@ function extractPartsFromJbeamObj(parsed, vehicleId, relPath) {
     const infoName = humanizeBeamngLocKey(rawInfoName, humanizeBeamngLocKey(partKey, partKey));
 
     const slotTypes = Array.isArray(partVal.slotType)
-      ? partVal.slotType.filter((s) => typeof s === 'string').map((s) => s.trim()).filter(Boolean)
+      ? partVal.slotType
+          .filter((s) => typeof s === 'string')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : typeof partVal.slotType === 'string' && partVal.slotType.trim()
         ? [partVal.slotType.trim()]
         : [];
@@ -505,7 +531,10 @@ function pickVehiclePreviewEntry(entryMapLower, vehicleId) {
   // Fallback: first png/jpg/webp inside vehicles/<vehicleId>/
   for (const [low, orig] of entryMapLower.entries()) {
     if (
-      (low.endsWith('.png') || low.endsWith('.jpg') || low.endsWith('.jpeg') || low.endsWith('.webp')) &&
+      (low.endsWith('.png') ||
+        low.endsWith('.jpg') ||
+        low.endsWith('.jpeg') ||
+        low.endsWith('.webp')) &&
       !low.includes('/textures/') &&
       !low.includes('_n.') &&
       !low.includes('_s.') &&
@@ -585,7 +614,9 @@ async function indexVehicleZipAsync(zipPath, fallbackVehicleId) {
     const cfgInfo = configInfoFiles.get(cfgKey) || {};
     const pcPartsMap =
       pcObj.data?.parts && typeof pcObj.data.parts === 'object' ? pcObj.data.parts : {};
-    const equippedPartKeys = [...new Set(Object.values(pcPartsMap).filter((v) => typeof v === 'string' && v))];
+    const equippedPartKeys = [
+      ...new Set(Object.values(pcPartsMap).filter((v) => typeof v === 'string' && v))
+    ];
 
     // Find matching config preview image
     const imgCandidates = [
@@ -720,7 +751,12 @@ async function indexSingleVehiclePartsAsync(sourcePath, vehicleId, cacheDir = nu
 async function scanDonorCatalogAsync(beamngFolder, options = {}) {
   const { cacheDir = null, forceRefresh = false } = options;
   if (!beamngFolder || !(await isDir(beamngFolder))) {
-    return { vehicles: [], parts: [], facets: { types: [], bodyStyles: [], categories: [] }, fromCache: false };
+    return {
+      vehicles: [],
+      parts: [],
+      facets: { types: [], bodyStyles: [], categories: [] },
+      fromCache: false
+    };
   }
 
   const commonSource = await resolveCommonSourceAsync(beamngFolder);
@@ -888,7 +924,8 @@ async function readDonorImageAsync(sourcePath, isZip, entryPath) {
     buf.toString('ascii', 0, 4) === 'RIFF' &&
     buf.toString('ascii', 8, 12) === 'WEBP';
   const ext = path.extname(entryPath).toLowerCase();
-  const mime = isPng || ext === '.png' ? 'image/png' : isWebp || ext === '.webp' ? 'image/webp' : 'image/jpeg';
+  const mime =
+    isPng || ext === '.png' ? 'image/png' : isWebp || ext === '.webp' ? 'image/webp' : 'image/jpeg';
   return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
@@ -995,7 +1032,9 @@ function sliceColladaSubmeshes(daeXml, meshNeedles) {
     return (
       wanted.has(idLow) ||
       wanted.has(nameLow) ||
-      [...wanted].some((w) => idLow === w || nameLow === w || idLow.includes(w) || nameLow.includes(w))
+      [...wanted].some(
+        (w) => idLow === w || nameLow === w || idLow.includes(w) || nameLow.includes(w)
+      )
     );
   });
 
@@ -1076,7 +1115,8 @@ function extractChildSlotEntries(partData, configPartsMap = null) {
         seen.add(chosen);
         entries.push({
           slotName,
-          slotType: key === 'slots2' ? (Array.isArray(row[1]) ? row[1][0] : row[1]) || slotName : slotName,
+          slotType:
+            key === 'slots2' ? (Array.isArray(row[1]) ? row[1][0] : row[1]) || slotName : slotName,
           chosenPart: chosen,
           description: typeof desc === 'string' ? desc : slotName
         });
@@ -1151,7 +1191,8 @@ async function loadDonorPartPayloadAsync({
     }
 
     const jbeamSourcesToScan = [];
-    if (sourcePath) jbeamSourcesToScan.push({ src: sourcePath, skipEntry: jbeamEntry.toLowerCase() });
+    if (sourcePath)
+      jbeamSourcesToScan.push({ src: sourcePath, skipEntry: jbeamEntry.toLowerCase() });
     for (const extra of extraSourcePaths || []) {
       if (extra && extra.toLowerCase() !== sourcePath.toLowerCase()) {
         jbeamSourcesToScan.push({ src: extra, skipEntry: null });
@@ -1161,7 +1202,9 @@ async function loadDonorPartPayloadAsync({
       const commonSource = await resolveCommonSourceAsync(beamngFolder);
       if (
         commonSource?.kind === 'zip' &&
-        !jbeamSourcesToScan.some((s) => s.src.toLowerCase() === commonSource.sourcePath.toLowerCase())
+        !jbeamSourcesToScan.some(
+          (s) => s.src.toLowerCase() === commonSource.sourcePath.toLowerCase()
+        )
       ) {
         jbeamSourcesToScan.push({ src: commonSource.sourcePath, skipEntry: null });
       }
@@ -1262,7 +1305,10 @@ async function loadDonorPartPayloadAsync({
       if (remainingNeedles.size === 0) break;
       for (const tok of tokens) {
         const candidateZip = path.join(vDir, `${tok}.zip`);
-        if (candidateZip.toLowerCase() !== sourcePath.toLowerCase() && (await isFile(candidateZip))) {
+        if (
+          candidateZip.toLowerCase() !== sourcePath.toLowerCase() &&
+          (await isFile(candidateZip))
+        ) {
           await searchZipForMeshes(candidateZip, false);
           if (remainingNeedles.size === 0) break;
         }
@@ -1274,7 +1320,11 @@ async function loadDonorPartPayloadAsync({
   const usedMatNames = new Set();
   for (const dae of daeFiles) {
     for (const m of dae.content.matchAll(/\bmaterial="([^"]+)"/g)) {
-      const clean = m[1].trim().toLowerCase().replace(/-material$/i, '').replace(/_material$/i, '');
+      const clean = m[1]
+        .trim()
+        .toLowerCase()
+        .replace(/-material$/i, '')
+        .replace(/_material$/i, '');
       if (clean) usedMatNames.add(clean);
     }
   }

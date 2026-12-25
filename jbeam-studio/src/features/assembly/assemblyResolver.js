@@ -242,9 +242,7 @@ export function getAssembledPartsWithVisibility(treeNode, partVisibility = {}) {
   function traverse(node) {
     if (!node) return;
     const visKey =
-      node.partPath && partVisibility[node.partPath] !== undefined
-        ? node.partPath
-        : node.partName;
+      node.partPath && partVisibility[node.partPath] !== undefined ? node.partPath : node.partName;
     const isVisible = partVisibility[visKey] !== false; // default visible
     result.push({
       partName: node.partName,
@@ -280,9 +278,7 @@ export function getActiveAssembledParts(treeNode, partVisibility = {}) {
   function traverse(node) {
     if (!node) return;
     const visKey =
-      node.partPath && partVisibility[node.partPath] !== undefined
-        ? node.partPath
-        : node.partName;
+      node.partPath && partVisibility[node.partPath] !== undefined ? node.partPath : node.partName;
     const isVisible = partVisibility[visKey] !== false; // default visible
     if (isVisible) {
       result.push({

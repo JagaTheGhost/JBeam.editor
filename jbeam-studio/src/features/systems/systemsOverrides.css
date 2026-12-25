@@ -504,7 +504,10 @@
   padding: 0 9px !important;
   font-size: 11px !important;
   font-weight: 500 !important;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease !important;
 }
 
 .sys-vp-layers-group .vp-layer-toggle:hover {
@@ -523,7 +526,9 @@
   width: 6px !important;
   height: 6px !important;
   opacity: 0.4 !important;
-  transition: opacity 120ms ease, box-shadow 120ms ease !important;
+  transition:
+    opacity 120ms ease,
+    box-shadow 120ms ease !important;
 }
 
 .sys-vp-layers-group .vp-layer-toggle.is-on .vp-layer-dot {
@@ -540,7 +545,9 @@
   height: 26px !important;
   color: #e6ecf4 !important;
   font-size: 11px !important;
-  transition: background 120ms ease, border-color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease !important;
 }
 
 .sys-vp-config-wrap .custom-select-trigger:hover,
@@ -625,7 +632,10 @@
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .sys-vp-view-cycle-btn:hover {
@@ -669,7 +679,10 @@
   background: transparent;
   color: #8b94a3;
   cursor: pointer;
-  transition: background 110ms ease, color 110ms ease, transform 160ms ease;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    transform 160ms ease;
 }
 
 .mech-code-collapse-btn:hover {
@@ -694,7 +707,9 @@
   background: rgba(255, 255, 255, 0.04) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 8px !important;
-  transition: border-color 130ms ease, box-shadow 130ms ease !important;
+  transition:
+    border-color 130ms ease,
+    box-shadow 130ms ease !important;
 }
 
 .mechanical-search-box:focus-within {
@@ -733,7 +748,9 @@
 .mechanical-tree-scroll .mech-tree-row {
   border-radius: 7px !important;
   border: 1px solid transparent !important;
-  transition: background 110ms ease, border-color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease !important;
 }
 
 .mechanical-tree-scroll .tree-item:hover,
@@ -766,7 +783,9 @@
   border-bottom: none !important;
   padding: 8px 10px !important;
   color: #9ba5b4 !important;
-  transition: background 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    color 110ms ease !important;
 }
 
 .sys-card-header-btn:hover {
@@ -793,7 +812,10 @@
   color: #b5becb !important;
   font-size: 11px !important;
   font-weight: 500 !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease !important;
 }
 
 .systems-switch-grid .ws-filter-chip:hover {
@@ -1126,7 +1148,10 @@
   color: #8b94a3 !important;
   font-size: 11.5px !important;
   font-weight: 500 !important;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease !important;
 }
 
 .assembly-ws-studio-tab::after,
@@ -1199,7 +1224,10 @@
   border: 1px solid rgba(255, 255, 255, 0.07) !important;
   color: #aeb8c6 !important;
   box-shadow: none !important;
-  transition: background 110ms ease, border-color 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease !important;
 }
 
 .assembly-ws-studio-body .sys-inspector-card .ui-btn-ghost:hover:not(:disabled),
@@ -1229,7 +1257,11 @@
   font-weight: 500 !important;
   text-align: center !important;
   justify-content: center !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease !important;
 }
 
 .assembly-ws-studio-body .systems-switch-grid .ws-filter-chip:hover {
@@ -1360,7 +1392,9 @@
   border: 2px solid #141619 !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
   cursor: pointer !important;
-  transition: transform 110ms ease, background 110ms ease !important;
+  transition:
+    transform 110ms ease,
+    background 110ms ease !important;
 }
 
 .assembly-ws-studio-body input[type='range']::-webkit-slider-thumb:hover {
@@ -1407,7 +1441,9 @@
   border: none !important;
   background: transparent !important;
   color: #8b94a3 !important;
-  transition: background 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    color 110ms ease !important;
 }
 
 .mechanical-ws-left-pane .mechanical-search-box .search-clear-btn:hover,
@@ -1484,7 +1520,9 @@
   border: 1px solid transparent !important;
   background: transparent !important;
   gap: 8px !important;
-  transition: background 110ms ease, border-color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease !important;
 }
 
 .mechanical-ws-left-pane .mech-tree-row:hover,
@@ -1512,7 +1550,10 @@
   background: rgba(255, 255, 255, 0.05) !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
   color: #dce3ee !important;
-  transition: background 110ms ease, border-color 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease !important;
 }
 
 .mechanical-ws-left-pane .mech-tree-row button:hover,
@@ -1645,7 +1686,10 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
   opacity: 1;
-  transition: background 160ms ease, height 160ms ease, box-shadow 160ms ease;
+  transition:
+    background 160ms ease,
+    height 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .sys-sidebar-collapse-btn:hover .collapsed-grip-pill,

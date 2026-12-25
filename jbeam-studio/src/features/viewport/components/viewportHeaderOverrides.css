@@ -107,7 +107,10 @@
   font-size: 11.5px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease !important;
 }
 
 .blender-viewport-header .view-mode-trigger-btn:hover:not(.is-static) {
@@ -133,7 +136,10 @@
   height: 26px !important;
   color: var(--color-text-secondary, #b5bcc7) !important;
   box-shadow: none !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease !important;
 }
 
 .blender-viewport-header .overlays-dropdown-trigger:hover,
@@ -224,7 +230,10 @@
   font-size: 11px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
-  transition: background 110ms ease, border-color 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease,
+    color 110ms ease !important;
 }
 
 .dae-mesh-menu .dae-pill-action:hover {
@@ -317,7 +326,9 @@
   font-size: 11px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
-  transition: background 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    color 120ms ease !important;
 }
 
 .tab-view-mode-btn:hover {
@@ -360,7 +371,10 @@
   font-size: 11px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
-  transition: color 140ms ease, background 160ms ease, border-color 160ms ease !important;
+  transition:
+    color 140ms ease,
+    background 160ms ease,
+    border-color 160ms ease !important;
 }
 
 .titlebar-workspace-tab:hover {
@@ -443,7 +457,10 @@
   height: 32px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
-  transition: background 160ms ease, height 160ms ease, box-shadow 160ms ease;
+  transition:
+    background 160ms ease,
+    height 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .collapsed-sidebar-strip:hover .collapsed-grip-pill,
@@ -467,7 +484,10 @@
   border: 1px solid transparent !important;
   color: #8b94a3 !important;
   box-shadow: none !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease !important;
 }
 
 .collapsed-tab-btn::before,
@@ -758,7 +778,10 @@
   background: transparent !important;
   color: #8f98a6 !important;
   font-size: 11px !important;
-  transition: background 110ms ease, color 110ms ease, border-color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease !important;
 }
 
 .tab-bar-actions .viewport-dropdown-menu .segmented-btn-group button.active,
@@ -787,7 +810,9 @@
   padding: 6px 8px !important;
   margin: 2px 0 !important;
   border: 1px solid transparent !important;
-  transition: background 110ms ease, border-color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    border-color 110ms ease !important;
 }
 
 .tab-overflow-anchor .tab-dropdown-item:hover {
@@ -898,7 +923,9 @@
   height: 26px !important;
   color: var(--color-text-secondary, #b5bcc7) !important;
   box-shadow: none !important;
-  transition: background 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    color 120ms ease !important;
 }
 
 .tab-bar-actions .overlays-dropdown-trigger:hover,
@@ -995,7 +1022,10 @@
   left: 0;
   border-radius: 8px 8px 0 0;
   background: var(--active-viewport-bg, #1e2127);
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
   pointer-events: none;
   z-index: 1;
 }
@@ -1012,12 +1042,20 @@
 
 .tab-sliding-indicator::before {
   left: -8px;
-  background: radial-gradient(circle at 0 0, transparent 8px, var(--active-viewport-bg, #1e2127) 8px);
+  background: radial-gradient(
+    circle at 0 0,
+    transparent 8px,
+    var(--active-viewport-bg, #1e2127) 8px
+  );
 }
 
 .tab-sliding-indicator::after {
   right: -8px;
-  background: radial-gradient(circle at 100% 0, transparent 8px, var(--active-viewport-bg, #1e2127) 8px);
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 8px,
+    var(--active-viewport-bg, #1e2127) 8px
+  );
 }
 
 /* Seamless file tabs merging directly into the 3D viewport / editor canvas */
@@ -1160,7 +1198,10 @@
   font-weight: 500 !important;
   letter-spacing: 0.01em !important;
   gap: 6px !important;
-  transition: background 140ms ease, color 140ms ease, border-color 140ms ease !important;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease !important;
 }
 
 .sidebar-tab-btn:hover {
@@ -1196,7 +1237,9 @@
   align-items: center !important;
   justify-content: center !important;
   flex-shrink: 0 !important;
-  transition: background 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    color 120ms ease !important;
 }
 
 .sidebar-collapse-btn:hover,
@@ -1234,7 +1277,9 @@
   color: #8b94a3 !important;
   background: transparent !important;
   border: 1px solid transparent !important;
-  transition: background 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    color 110ms ease !important;
 }
 
 .explorer-actions button:hover,
@@ -1285,7 +1330,9 @@
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 8px !important;
   padding: 2px 8px !important;
-  transition: border-color 140ms ease, box-shadow 140ms ease !important;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease !important;
 }
 
 .explorer-search-wrap:focus-within {
@@ -1316,7 +1363,9 @@
   border-left: 2px solid transparent !important;
   color: #cbd5e1 !important;
   font-size: 11.5px !important;
-  transition: background 100ms ease, color 100ms ease !important;
+  transition:
+    background 100ms ease,
+    color 100ms ease !important;
 }
 
 .explorer-sticky-row {
@@ -1443,7 +1492,9 @@
   border-radius: 7px !important;
   color: #e2e8f0 !important;
   font-size: 11.5px !important;
-  transition: border-color 130ms ease, background 130ms ease !important;
+  transition:
+    border-color 130ms ease,
+    background 130ms ease !important;
 }
 
 .inspector-panel .custom-select-trigger:hover {
@@ -1461,7 +1512,10 @@
   border-radius: 7px !important;
   font-size: 11px !important;
   font-weight: 500 !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease !important;
 }
 
 .inspector-panel .ui-btn-secondary {
@@ -1511,7 +1565,9 @@
   border-left: 2px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 7px !important;
   padding: 7px 9px !important;
-  transition: background 120ms ease, border-color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease !important;
 }
 
 .inspector-panel .flexbody-item:hover {
@@ -1576,7 +1632,9 @@
   font-size: 9.5px !important;
   font-family: var(--font-mono, monospace) !important;
   padding: 1px 6px !important;
-  transition: background 110ms ease, color 110ms ease !important;
+  transition:
+    background 110ms ease,
+    color 110ms ease !important;
 }
 
 .inspector-panel .jump-link:hover {
@@ -1686,7 +1744,10 @@
   background: #20242b !important;
   border: 1px solid rgba(255, 255, 255, 0.09) !important;
   color: #dce3ee !important;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease !important;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease !important;
 }
 
 .dae-mesh-panel .ui-btn:hover:not(:disabled),
@@ -2001,7 +2062,10 @@
   font-size: 12px !important;
   font-weight: 500 !important;
   box-shadow: none !important;
-  transition: background 140ms ease, border-color 140ms ease, color 140ms ease !important;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease !important;
 }
 
 .empty-workspace-actions .ui-btn-primary {
@@ -2083,7 +2147,9 @@
   font-size: 11.5px !important;
   padding: 5px 9px !important;
   outline: none !important;
-  transition: border-color 130ms ease, box-shadow 130ms ease !important;
+  transition:
+    border-color 130ms ease,
+    box-shadow 130ms ease !important;
 }
 
 .bng-custom-select-search-input:focus {
@@ -2105,7 +2171,10 @@
   color: #cbd5e1 !important;
   background: transparent !important;
   border: 1px solid transparent !important;
-  transition: background 100ms ease, color 100ms ease, border-color 100ms ease !important;
+  transition:
+    background 100ms ease,
+    color 100ms ease,
+    border-color 100ms ease !important;
 }
 
 .bng-custom-select-option:hover,

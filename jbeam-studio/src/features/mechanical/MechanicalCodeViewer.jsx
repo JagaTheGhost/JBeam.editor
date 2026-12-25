@@ -278,38 +278,40 @@ export function MechanicalCodeViewer({
       </div>
 
       {/* Independent Monaco Editor */}
-      {!collapsed && <div className="mech-code-editor-host">
-        {!effectiveFilePath ? (
-          <EmptyState
-            icon={<CodeIcon size={24} />}
-            title="No mechanical .jbeam file selected."
-            description="Click any device, source badge, or select a file above."
-          />
-        ) : isLoadingFile && !activeText ? (
-          <div className="assembly-loading">
-            <Spinner size="sm" label={`Loading ${effectiveFilePath.split(/[\\/]/).pop()}...`} />
-          </div>
-        ) : (
-          <Editor
-            height="100%"
-            path={`mech://${effectiveFilePath}`}
-            language={JBEAM_LANGUAGE_ID}
-            theme="jbeam-dark"
-            value={activeText}
-            beforeMount={onBeforeMount}
-            onMount={(editor) => {
-              editorRef.current = editor;
-            }}
-            onChange={(val) => {
-              if (val === undefined || !effectiveFilePath) return;
-              const norm = effectiveFilePath.replace(/\\/g, '/').toLowerCase();
-              setDiskTextCache((prev) => ({ ...prev, [norm]: val }));
-              onChangeFileText?.(effectiveFilePath, val);
-            }}
-            options={editorOptions}
-          />
-        )}
-      </div>}
+      {!collapsed && (
+        <div className="mech-code-editor-host">
+          {!effectiveFilePath ? (
+            <EmptyState
+              icon={<CodeIcon size={24} />}
+              title="No mechanical .jbeam file selected."
+              description="Click any device, source badge, or select a file above."
+            />
+          ) : isLoadingFile && !activeText ? (
+            <div className="assembly-loading">
+              <Spinner size="sm" label={`Loading ${effectiveFilePath.split(/[\\/]/).pop()}...`} />
+            </div>
+          ) : (
+            <Editor
+              height="100%"
+              path={`mech://${effectiveFilePath}`}
+              language={JBEAM_LANGUAGE_ID}
+              theme="jbeam-dark"
+              value={activeText}
+              beforeMount={onBeforeMount}
+              onMount={(editor) => {
+                editorRef.current = editor;
+              }}
+              onChange={(val) => {
+                if (val === undefined || !effectiveFilePath) return;
+                const norm = effectiveFilePath.replace(/\\/g, '/').toLowerCase();
+                setDiskTextCache((prev) => ({ ...prev, [norm]: val }));
+                onChangeFileText?.(effectiveFilePath, val);
+              }}
+              options={editorOptions}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

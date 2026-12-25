@@ -9,7 +9,12 @@ import {
   insertRowsIntoSectionLossless,
   deleteRowFromSectionLossless
 } from '../jbeam/astUpdater.js';
-import { triggerRow, triggerLinkRows, bulbSlotRow, needsActionsEnabled } from '../jbeam/systemPlacers.js';
+import {
+  triggerRow,
+  triggerLinkRows,
+  bulbSlotRow,
+  needsActionsEnabled
+} from '../jbeam/systemPlacers.js';
 
 function fmtN(n, dec = 4) {
   const num = Number(n);
@@ -219,7 +224,10 @@ export function insertGlowMapLossless(sourceText, partName, glowDef) {
   const entryStr = `${JSON.stringify(materialKey)}: ${JSON.stringify(entryObj)}`;
 
   // Check if glowMap section already exists in this part
-  const partRe = new RegExp(`(["']${partName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']\\s*:\\s*\\{)`, 'i');
+  const partRe = new RegExp(
+    `(["']${partName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']\\s*:\\s*\\{)`,
+    'i'
+  );
   const partMatch = partRe.exec(sourceText);
   if (!partMatch) {
     return { updatedText: sourceText, error: `Part "${partName}" not found in source` };

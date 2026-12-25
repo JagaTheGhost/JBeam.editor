@@ -87,7 +87,9 @@ export class OnDemandMeshIndex {
     }
     for (const pr of ir.props || []) {
       const hasGlobalPos = Boolean(
-        pr?.baseTranslationGlobal || pr?.baseTranslationGlobalElastic || pr?.baseTranslationGlobalRigid
+        pr?.baseTranslationGlobal ||
+        pr?.baseTranslationGlobalElastic ||
+        pr?.baseTranslationGlobalRigid
       );
       add(pr?.mesh, hasGlobalPos);
     }

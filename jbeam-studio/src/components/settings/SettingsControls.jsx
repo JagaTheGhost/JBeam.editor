@@ -75,11 +75,7 @@ export const CATEGORY_KEYS = {
     'largeHitTargets'
   ],
   sim: ['simHost', 'simPort', 'autoReloadSimOnSave', 'simPollIntervalMs'],
-  privacy: [
-    'defaultAttachDiagnostics',
-    'diagnosticLogRetentionFiles',
-    'crashDumpRetentionCount'
-  ]
+  privacy: ['defaultAttachDiagnostics', 'diagnosticLogRetentionFiles', 'crashDumpRetentionCount']
 };
 
 export function ToggleSwitch({ checked, onChange, ariaLabel }) {

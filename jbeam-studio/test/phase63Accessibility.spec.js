@@ -123,11 +123,7 @@ describe('Phase 6.3 Accessibility Completeness', () => {
 
     expect(elements.some((el) => el.props?.role === 'tree')).toBe(true);
     expect(
-      elements.some(
-        (el) =>
-          el.type === 'input' &&
-          el.props?.['aria-label'] === 'Search structure'
-      )
+      elements.some((el) => el.type === 'input' && el.props?.['aria-label'] === 'Search structure')
     ).toBe(true);
 
     const groupItem = elements.find(
@@ -199,7 +195,7 @@ describe('Phase 6.3 Accessibility Completeness', () => {
       'utf8'
     );
     expect(problemsSrc).toContain('aria-label="Filter game log"');
-    expect(problemsSrc).toContain('aria-pressed={selectedLevels.includes(\'error\')}');
+    expect(problemsSrc).toContain("aria-pressed={selectedLevels.includes('error')}");
     expect(problemsSrc).toContain('aria-pressed={vehicleOnly}');
   });
 
@@ -229,10 +225,7 @@ describe('Phase 6.3 Accessibility Completeness', () => {
     expect(explorerSrc).toContain("e.key === 'Delete'");
     expect(explorerSrc).toContain('<ContextMenu');
 
-    const toolbarSrc = fs.readFileSync(
-      path.join(ROOT, 'src/components/Toolbar.jsx'),
-      'utf8'
-    );
+    const toolbarSrc = fs.readFileSync(path.join(ROOT, 'src/components/Toolbar.jsx'), 'utf8');
     expect(toolbarSrc).toContain('role="menubar"');
     expect(toolbarSrc).toContain('aria-haspopup="menu"');
     expect(toolbarSrc).toContain('triggerRefs.current[closingMenu]?.focus()');

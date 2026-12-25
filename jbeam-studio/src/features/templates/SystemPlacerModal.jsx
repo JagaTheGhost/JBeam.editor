@@ -336,460 +336,441 @@ export function SystemPlacerModal({
         ]}
       />
 
-        {tab === 'triggers' && (
-          <div className="sysplacer-stack">
-            <div className="sysplacer-grid-2">
-              <div>
-                <label className="sysplacer-label">Trigger ID</label>
-                <Input
-                  size="sm"
-                  value={trigId}
-                  onChange={(e) => setTrigId(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Shape</label>
-                <CustomSelect
-                  style={{ width: '100%' }}
-                  value={trigType}
-                  onChange={(val) => setTrigType(val)}
-                >
-                  <option value="box">Box</option>
-                  <option value="sphere">Sphere</option>
-                </CustomSelect>
-              </div>
-            </div>
-
+      {tab === 'triggers' && (
+        <div className="sysplacer-stack">
+          <div className="sysplacer-grid-2">
             <div>
-              <label className="sysplacer-label">Action (triggerEventLinks2 + actionsEnabled)</label>
+              <label className="sysplacer-label">Trigger ID</label>
+              <Input size="sm" value={trigId} onChange={(e) => setTrigId(e.target.value)} />
+            </div>
+            <div>
+              <label className="sysplacer-label">Shape</label>
               <CustomSelect
                 style={{ width: '100%' }}
-                value={trigAction}
-                onChange={(val) => setTrigAction(val)}
+                value={trigType}
+                onChange={(val) => setTrigType(val)}
               >
-                {TRIGGER_ACTIONS.map((grp) => (
-                  <optgroup key={grp.group} label={grp.group}>
-                    {grp.actions.map((act) => (
-                      <option key={act.id} value={act.id}>
-                        {act.label} ({act.id})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                <option value="box">Box</option>
+                <option value="sphere">Sphere</option>
               </CustomSelect>
             </div>
-
-            <div className="sysplacer-grid-3">
-              <div>
-                <label className="sysplacer-label">idRef:</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={trigRef}
-                  onChange={(e) => setTrigRef(e.target.value)}
-                  list="placer-nodes-list"
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">idX:</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={trigX}
-                  onChange={(e) => setTrigX(e.target.value)}
-                  list="placer-nodes-list"
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">idY:</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={trigY}
-                  onChange={(e) => setTrigY(e.target.value)}
-                  list="placer-nodes-list"
-                />
-              </div>
-            </div>
-
-            <div className="sysplacer-grid-3">
-              <div>
-                <label className="sysplacer-label">Global Pos X</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={trigPos.x}
-                  onChange={(e) => setTrigPos({ ...trigPos, x: +e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Global Pos Y</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={trigPos.y}
-                  onChange={(e) => setTrigPos({ ...trigPos, y: +e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Global Pos Z</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={trigPos.z}
-                  onChange={(e) => setTrigPos({ ...trigPos, z: +e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="sysplacer-grid-3">
-              <div>
-                <label className="sysplacer-label">{trigType === 'sphere' ? 'Radius' : 'Size X'}</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={trigSize.x}
-                  onChange={(e) => setTrigSize({ ...trigSize, x: +e.target.value })}
-                />
-              </div>
-              {trigType === 'box' && (
-                <>
-                  <div>
-                    <label className="sysplacer-label">Size Y</label>
-                    <Input
-                      type="number"
-                      size="sm"
-                      mono
-                      step={0.01}
-                      value={trigSize.y}
-                      onChange={(e) => setTrigSize({ ...trigSize, y: +e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="sysplacer-label">Size Z</label>
-                    <Input
-                      type="number"
-                      size="sm"
-                      mono
-                      step={0.01}
-                      value={trigSize.z}
-                      onChange={(e) => setTrigSize({ ...trigSize, z: +e.target.value })}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-
-            <div className="sysplacer-inline-end">
-              <div className="sysplacer-inline-grow">
-                <label className="sysplacer-label">Highlight Mesh (optional)</label>
-                <Input
-                  size="sm"
-                  value={trigMesh}
-                  onChange={(e) => setTrigMesh(e.target.value)}
-                  placeholder="e.g. doorhandle_FL"
-                />
-              </div>
-              <div className="sysplacer-inline-check-offset">
-                <Checkbox
-                  checked={trigMirror}
-                  onChange={(checked) => setTrigMirror(checked)}
-                  label="Add X-mirror twin"
-                />
-              </div>
-            </div>
-
-            <Button
-              variant="primary"
-              size="md"
-              className="sysplacer-submit-btn"
-              onClick={handleInsertTrigger}
-            >
-              Insert Trigger2 + Links into {activePartName}
-            </Button>
           </div>
-        )}
 
-        {tab === 'bulbs' && (
-          <div className="sysplacer-stack">
-            <div className="sysplacer-grid-2">
-              <div>
-                <label className="sysplacer-label">Light Role</label>
-                <CustomSelect
-                  style={{ width: '100%' }}
-                  value={bulbRoleId}
-                  onChange={(val) => applyBulbRole(val)}
-                >
-                  {LIGHT_ROLES.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label}
+          <div>
+            <label className="sysplacer-label">Action (triggerEventLinks2 + actionsEnabled)</label>
+            <CustomSelect
+              style={{ width: '100%' }}
+              value={trigAction}
+              onChange={(val) => setTrigAction(val)}
+            >
+              {TRIGGER_ACTIONS.map((grp) => (
+                <optgroup key={grp.group} label={grp.group}>
+                  {grp.actions.map((act) => (
+                    <option key={act.id} value={act.id}>
+                      {act.label} ({act.id})
                     </option>
                   ))}
-                </CustomSelect>
-              </div>
-              <div>
-                <label className="sysplacer-label">Common Bulb Part</label>
-                <CustomSelect
-                  style={{ width: '100%' }}
-                  value={bulbId}
-                  onChange={(val) => setBulbId(val)}
-                >
-                  {BULB_TYPES.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.id} ({b.use})
-                    </option>
-                  ))}
-                </CustomSelect>
-              </div>
-            </div>
+                </optgroup>
+              ))}
+            </CustomSelect>
+          </div>
 
-            <div className="sysplacer-grid-2">
-              <div>
-                <label className="sysplacer-label">Slot Name</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={bulbSlotName}
-                  onChange={(e) => setBulbSlotName(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Electrics Input</label>
-                <CustomSelect
-                  style={{ width: '100%' }}
-                  value={bulbElectric}
-                  onChange={(val) => setBulbElectric(val)}
-                >
-                  {COMMON_ELECTRICS.map((el) => (
-                    <option key={el} value={el}>
-                      {el}
-                    </option>
-                  ))}
-                </CustomSelect>
-              </div>
-            </div>
-
-            <div className="sysplacer-grid-2">
-              <div>
-                <label className="sysplacer-label">Description</label>
-                <Input
-                  size="sm"
-                  value={bulbDesc}
-                  onChange={(e) => setBulbDesc(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Deform Group</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={bulbDeformGroup}
-                  onChange={(e) => setBulbDeformGroup(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="sysplacer-grid-3">
-              <div>
-                <label className="sysplacer-label">$posX</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={bulbPos.x}
-                  onChange={(e) => setBulbPos({ ...bulbPos, x: +e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">$posY</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={bulbPos.y}
-                  onChange={(e) => setBulbPos({ ...bulbPos, y: +e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">$posZ</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.01}
-                  value={bulbPos.z}
-                  onChange={(e) => setBulbPos({ ...bulbPos, z: +e.target.value })}
-                />
-              </div>
-            </div>
-
+          <div className="sysplacer-grid-3">
             <div>
-              <label className="sysplacer-label">Aim Preset ($rotX / $rotZ)</label>
+              <label className="sysplacer-label">idRef:</label>
+              <Input
+                size="sm"
+                mono
+                value={trigRef}
+                onChange={(e) => setTrigRef(e.target.value)}
+                list="placer-nodes-list"
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">idX:</label>
+              <Input
+                size="sm"
+                mono
+                value={trigX}
+                onChange={(e) => setTrigX(e.target.value)}
+                list="placer-nodes-list"
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">idY:</label>
+              <Input
+                size="sm"
+                mono
+                value={trigY}
+                onChange={(e) => setTrigY(e.target.value)}
+                list="placer-nodes-list"
+              />
+            </div>
+          </div>
+
+          <div className="sysplacer-grid-3">
+            <div>
+              <label className="sysplacer-label">Global Pos X</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={trigPos.x}
+                onChange={(e) => setTrigPos({ ...trigPos, x: +e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">Global Pos Y</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={trigPos.y}
+                onChange={(e) => setTrigPos({ ...trigPos, y: +e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">Global Pos Z</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={trigPos.z}
+                onChange={(e) => setTrigPos({ ...trigPos, z: +e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="sysplacer-grid-3">
+            <div>
+              <label className="sysplacer-label">
+                {trigType === 'sphere' ? 'Radius' : 'Size X'}
+              </label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={trigSize.x}
+                onChange={(e) => setTrigSize({ ...trigSize, x: +e.target.value })}
+              />
+            </div>
+            {trigType === 'box' && (
+              <>
+                <div>
+                  <label className="sysplacer-label">Size Y</label>
+                  <Input
+                    type="number"
+                    size="sm"
+                    mono
+                    step={0.01}
+                    value={trigSize.y}
+                    onChange={(e) => setTrigSize({ ...trigSize, y: +e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="sysplacer-label">Size Z</label>
+                  <Input
+                    type="number"
+                    size="sm"
+                    mono
+                    step={0.01}
+                    value={trigSize.z}
+                    onChange={(e) => setTrigSize({ ...trigSize, z: +e.target.value })}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="sysplacer-inline-end">
+            <div className="sysplacer-inline-grow">
+              <label className="sysplacer-label">Highlight Mesh (optional)</label>
+              <Input
+                size="sm"
+                value={trigMesh}
+                onChange={(e) => setTrigMesh(e.target.value)}
+                placeholder="e.g. doorhandle_FL"
+              />
+            </div>
+            <div className="sysplacer-inline-check-offset">
+              <Checkbox
+                checked={trigMirror}
+                onChange={(checked) => setTrigMirror(checked)}
+                label="Add X-mirror twin"
+              />
+            </div>
+          </div>
+
+          <Button
+            variant="primary"
+            size="md"
+            className="sysplacer-submit-btn"
+            onClick={handleInsertTrigger}
+          >
+            Insert Trigger2 + Links into {activePartName}
+          </Button>
+        </div>
+      )}
+
+      {tab === 'bulbs' && (
+        <div className="sysplacer-stack">
+          <div className="sysplacer-grid-2">
+            <div>
+              <label className="sysplacer-label">Light Role</label>
               <CustomSelect
                 style={{ width: '100%' }}
-                value=""
-                placeholder="Apply Aim Preset..."
-                onChange={(val) => {
-                  const found = BULB_ROT_PRESETS[Number(val)];
-                  if (found) setBulbRot({ ...found.rot });
-                }}
+                value={bulbRoleId}
+                onChange={(val) => applyBulbRole(val)}
               >
-                {BULB_ROT_PRESETS.map((p, idx) => (
-                  <option key={p.label} value={idx}>
-                    {p.label} (X:{p.rot.x}°, Z:{p.rot.z}°)
+                {LIGHT_ROLES.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
                   </option>
                 ))}
               </CustomSelect>
             </div>
-
-            <div className="sysplacer-check-row">
-              <Checkbox
-                checked={bulbShadow}
-                onChange={(checked) => setBulbShadow(checked)}
-                label="Cast shadows ($shadowEnable)"
-              />
-              <Checkbox
-                checked={bulbBothSides}
-                onChange={(checked) => setBulbBothSides(checked)}
-                label="Add both sides (L & R)"
-              />
+            <div>
+              <label className="sysplacer-label">Common Bulb Part</label>
+              <CustomSelect
+                style={{ width: '100%' }}
+                value={bulbId}
+                onChange={(val) => setBulbId(val)}
+              >
+                {BULB_TYPES.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.id} ({b.use})
+                  </option>
+                ))}
+              </CustomSelect>
             </div>
-
-            <Button
-              variant="primary"
-              size="md"
-              className="sysplacer-submit-btn"
-              onClick={handleInsertBulb}
-            >
-              Insert Modular Bulb Slot(s) into slots2
-            </Button>
           </div>
-        )}
 
-        {tab === 'occupants' && (
-          <div className="sysplacer-stack">
-            <div className="sysplacer-grid-3">
-              <div>
-                <label className="sysplacer-label">Slot Name</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={occSlot}
-                  onChange={(e) => setOccSlot(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">$seatID</label>
-                <Input
-                  size="sm"
-                  mono
-                  value={occSeatId}
-                  onChange={(e) => setOccSeatId(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Recline (deg)</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={1}
-                  value={occRecline}
-                  onChange={(e) => setOccRecline(+e.target.value)}
-                />
-              </div>
+          <div className="sysplacer-grid-2">
+            <div>
+              <label className="sysplacer-label">Slot Name</label>
+              <Input
+                size="sm"
+                mono
+                value={bulbSlotName}
+                onChange={(e) => setBulbSlotName(e.target.value)}
+              />
             </div>
-
-            <div className="sysplacer-grid-3">
-              <div>
-                <label className="sysplacer-label">Description</label>
-                <Input
-                  size="sm"
-                  value={occDesc}
-                  onChange={(e) => setOccDesc(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Highlight Mesh (optional)</label>
-                <Input
-                  size="sm"
-                  value={occMesh}
-                  onChange={(e) => setOccMesh(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="sysplacer-label">Drag Coef</label>
-                <Input
-                  type="number"
-                  size="sm"
-                  mono
-                  step={0.1}
-                  value={occDrag}
-                  onChange={(e) => setOccDrag(+e.target.value)}
-                />
-              </div>
+            <div>
+              <label className="sysplacer-label">Electrics Input</label>
+              <CustomSelect
+                style={{ width: '100%' }}
+                value={bulbElectric}
+                onChange={(val) => setBulbElectric(val)}
+              >
+                {COMMON_ELECTRICS.map((el) => (
+                  <option key={el} value={el}>
+                    {el}
+                  </option>
+                ))}
+              </CustomSelect>
             </div>
+          </div>
 
-            <div className="sysplacer-grid-3">
-              {['FL', 'FR', 'RL', 'RR', 'TL', 'TR'].map((corner) => (
-                <div key={corner}>
-                  <label className="sysplacer-label">Attach {corner}</label>
-                  <Input
-                    size="sm"
-                    mono
-                    value={occAttach[corner]}
-                    onChange={(e) => setOccAttach({ ...occAttach, [corner]: e.target.value })}
-                    list="placer-nodes-list"
-                  />
-                </div>
+          <div className="sysplacer-grid-2">
+            <div>
+              <label className="sysplacer-label">Description</label>
+              <Input size="sm" value={bulbDesc} onChange={(e) => setBulbDesc(e.target.value)} />
+            </div>
+            <div>
+              <label className="sysplacer-label">Deform Group</label>
+              <Input
+                size="sm"
+                mono
+                value={bulbDeformGroup}
+                onChange={(e) => setBulbDeformGroup(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="sysplacer-grid-3">
+            <div>
+              <label className="sysplacer-label">$posX</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={bulbPos.x}
+                onChange={(e) => setBulbPos({ ...bulbPos, x: +e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">$posY</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={bulbPos.y}
+                onChange={(e) => setBulbPos({ ...bulbPos, y: +e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">$posZ</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.01}
+                value={bulbPos.z}
+                onChange={(e) => setBulbPos({ ...bulbPos, z: +e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="sysplacer-label">Aim Preset ($rotX / $rotZ)</label>
+            <CustomSelect
+              style={{ width: '100%' }}
+              value=""
+              placeholder="Apply Aim Preset..."
+              onChange={(val) => {
+                const found = BULB_ROT_PRESETS[Number(val)];
+                if (found) setBulbRot({ ...found.rot });
+              }}
+            >
+              {BULB_ROT_PRESETS.map((p, idx) => (
+                <option key={p.label} value={idx}>
+                  {p.label} (X:{p.rot.x}°, Z:{p.rot.z}°)
+                </option>
               ))}
-            </div>
+            </CustomSelect>
+          </div>
 
-            <div className="sysplacer-inline-end">
-              <div className="sysplacer-inline-grow">
-                <label className="sysplacer-label">Rigidifier Node Name</label>
+          <div className="sysplacer-check-row">
+            <Checkbox
+              checked={bulbShadow}
+              onChange={(checked) => setBulbShadow(checked)}
+              label="Cast shadows ($shadowEnable)"
+            />
+            <Checkbox
+              checked={bulbBothSides}
+              onChange={(checked) => setBulbBothSides(checked)}
+              label="Add both sides (L & R)"
+            />
+          </div>
+
+          <Button
+            variant="primary"
+            size="md"
+            className="sysplacer-submit-btn"
+            onClick={handleInsertBulb}
+          >
+            Insert Modular Bulb Slot(s) into slots2
+          </Button>
+        </div>
+      )}
+
+      {tab === 'occupants' && (
+        <div className="sysplacer-stack">
+          <div className="sysplacer-grid-3">
+            <div>
+              <label className="sysplacer-label">Slot Name</label>
+              <Input size="sm" mono value={occSlot} onChange={(e) => setOccSlot(e.target.value)} />
+            </div>
+            <div>
+              <label className="sysplacer-label">$seatID</label>
+              <Input
+                size="sm"
+                mono
+                value={occSeatId}
+                onChange={(e) => setOccSeatId(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="sysplacer-label">Recline (deg)</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={1}
+                value={occRecline}
+                onChange={(e) => setOccRecline(+e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="sysplacer-grid-3">
+            <div>
+              <label className="sysplacer-label">Description</label>
+              <Input size="sm" value={occDesc} onChange={(e) => setOccDesc(e.target.value)} />
+            </div>
+            <div>
+              <label className="sysplacer-label">Highlight Mesh (optional)</label>
+              <Input size="sm" value={occMesh} onChange={(e) => setOccMesh(e.target.value)} />
+            </div>
+            <div>
+              <label className="sysplacer-label">Drag Coef</label>
+              <Input
+                type="number"
+                size="sm"
+                mono
+                step={0.1}
+                value={occDrag}
+                onChange={(e) => setOccDrag(+e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="sysplacer-grid-3">
+            {['FL', 'FR', 'RL', 'RR', 'TL', 'TR'].map((corner) => (
+              <div key={corner}>
+                <label className="sysplacer-label">Attach {corner}</label>
                 <Input
                   size="sm"
                   mono
-                  value={occRigidifier}
-                  onChange={(e) => setOccRigidifier(e.target.value)}
+                  value={occAttach[corner]}
+                  onChange={(e) => setOccAttach({ ...occAttach, [corner]: e.target.value })}
+                  list="placer-nodes-list"
                 />
               </div>
-              <div className="sysplacer-inline-check-offset">
-                <Checkbox
-                  checked={occAddRig}
-                  onChange={(checked) => setOccAddRig(checked)}
-                  label="Generate rigidifier node & 4 beams"
-                />
-              </div>
-            </div>
-
-            <Button
-              variant="primary"
-              size="md"
-              className="sysplacer-submit-btn"
-              onClick={handleInsertOccupant}
-            >
-              Insert Occupant Slot into slots2
-            </Button>
+            ))}
           </div>
-        )}
 
-        <datalist id="placer-nodes-list">
-          {nodeNames.map((n) => (
-            <option key={n} value={n} />
-          ))}
-        </datalist>
+          <div className="sysplacer-inline-end">
+            <div className="sysplacer-inline-grow">
+              <label className="sysplacer-label">Rigidifier Node Name</label>
+              <Input
+                size="sm"
+                mono
+                value={occRigidifier}
+                onChange={(e) => setOccRigidifier(e.target.value)}
+              />
+            </div>
+            <div className="sysplacer-inline-check-offset">
+              <Checkbox
+                checked={occAddRig}
+                onChange={(checked) => setOccAddRig(checked)}
+                label="Generate rigidifier node & 4 beams"
+              />
+            </div>
+          </div>
+
+          <Button
+            variant="primary"
+            size="md"
+            className="sysplacer-submit-btn"
+            onClick={handleInsertOccupant}
+          >
+            Insert Occupant Slot into slots2
+          </Button>
+        </div>
+      )}
+
+      <datalist id="placer-nodes-list">
+        {nodeNames.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
     </Modal>
   );
 }

@@ -158,14 +158,10 @@ export function runSuspensionPhysicsTests() {
       'Rail color should be Royal Cobalt (distinct from |HYDRO cyan)'
     );
 
-    const carriageRing = snGroup.children.find(
-      (c) => c.userData?.type === 'slidenode' && c.isLine
-    );
+    const carriageRing = snGroup.children.find((c) => c.userData?.type === 'slidenode' && c.isLine);
     assert.ok(carriageRing, 'Group must include 2D slidenode ring/diamond marker');
     assert.ok(carriageRing.userData.rail, 'SlideNode userData should link its parent rail');
-    const sn2dShapes = snGroup.children.filter(
-      (c) => c.userData?.type === 'slidenode' && c.isLine
-    );
+    const sn2dShapes = snGroup.children.filter((c) => c.userData?.type === 'slidenode' && c.isLine);
     assert.ok(
       sn2dShapes.length >= 2,
       'SlideNode should include crisp 2D ring and diamond marker shapes'

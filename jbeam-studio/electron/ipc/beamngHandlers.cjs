@@ -788,9 +788,19 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
         return { found: false, icons: {} };
       }
 
-      const tokens = Array.isArray(payload?.names) && payload.names.length > 0
-        ? payload.names.map((n) => String(n).toLowerCase())
-        : ['engine', 'turbo', 'transmission', 'transfercase', 'differential', 'wheel', 'shaft', 'clutch'];
+      const tokens =
+        Array.isArray(payload?.names) && payload.names.length > 0
+          ? payload.names.map((n) => String(n).toLowerCase())
+          : [
+              'engine',
+              'turbo',
+              'transmission',
+              'transfercase',
+              'differential',
+              'wheel',
+              'shaft',
+              'clutch'
+            ];
 
       const icons = {};
       const candidateZips = [
@@ -816,7 +826,9 @@ function registerBeamngHandlers({ ipcMain, dialog, getMainWindow }) {
               normEntry.includes('/torque') ||
               normEntry.includes('/editor/')
             ) {
-              const base = path.posix.basename(normEntry, path.posix.extname(normEntry)).toLowerCase();
+              const base = path.posix
+                .basename(normEntry, path.posix.extname(normEntry))
+                .toLowerCase();
               if (base === tok || base.includes(tok)) {
                 matches.push(normEntry);
               }

@@ -11,16 +11,34 @@ import {
 
 describe('Core Keyboard Shortcut Integrity (UX-04 Batch 1)', () => {
   it('matches Ctrl/Cmd+Alt+1..5 workspace switching and rejects Shift', () => {
-    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit1', key: '1' })).toBe('jbeam');
-    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit2', key: '2' })).toBe('assembly');
-    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit3', key: '3' })).toBe('mechanical');
-    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit4', key: '4' })).toBe('systems');
-    expect(matchWorkspaceShortcut({ metaKey: true, altKey: true, code: 'Digit5', key: '5' })).toBe('parts_library');
+    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit1', key: '1' })).toBe(
+      'jbeam'
+    );
+    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit2', key: '2' })).toBe(
+      'assembly'
+    );
+    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit3', key: '3' })).toBe(
+      'mechanical'
+    );
+    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: true, code: 'Digit4', key: '4' })).toBe(
+      'systems'
+    );
+    expect(matchWorkspaceShortcut({ metaKey: true, altKey: true, code: 'Digit5', key: '5' })).toBe(
+      'parts_library'
+    );
 
     expect(
-      matchWorkspaceShortcut({ ctrlKey: true, altKey: true, shiftKey: true, code: 'Digit5', key: '5' })
+      matchWorkspaceShortcut({
+        ctrlKey: true,
+        altKey: true,
+        shiftKey: true,
+        code: 'Digit5',
+        key: '5'
+      })
     ).toBeNull();
-    expect(matchWorkspaceShortcut({ ctrlKey: true, altKey: false, code: 'Digit5', key: '5' })).toBeNull();
+    expect(
+      matchWorkspaceShortcut({ ctrlKey: true, altKey: false, code: 'Digit5', key: '5' })
+    ).toBeNull();
   });
 
   it('matches Ctrl/Cmd+W, Ctrl/Cmd+R, Ctrl/Cmd+S/N/O/B/J/`/\\ case-insensitively and blocks Shift/Alt leaks', () => {

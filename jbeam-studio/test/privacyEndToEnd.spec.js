@@ -292,29 +292,36 @@ describe('Phase L5: End-to-End Privacy & Feedback Pipeline Verification', () => 
     expect(fs.existsSync(h.crashMonitor._getSessionFile())).toBe(true);
 
     // 12 & 13. Redaction of Windows, UNC, escaped paths, usernames, and sensitive env/tokens
-    const logRec = h.logger.error('viewport', 'Failed loading C:\\Users\\AliceModder\\Mods\\car.jbeam', {
-      context: {
-        uncPath: '\\\\fileserver\\share\\private\\mesh.dae',
-        escapedPath: 'D:\\\\Work\\\\Secret\\\\part.jbeam',
-        apiKey: 'super-secret-value',
-        token: 'ghp_1234567890abcdef1234',
-        note: 'Bearer my-secret-jwt-token for AliceModder'
+    const logRec = h.logger.error(
+      'viewport',
+      'Failed loading C:\\Users\\AliceModder\\Mods\\car.jbeam',
+      {
+        context: {
+          uncPath: '\\\\fileserver\\share\\private\\mesh.dae',
+          escapedPath: 'D:\\\\Work\\\\Secret\\\\part.jbeam',
+          apiKey: 'super-secret-value',
+          token: 'ghp_1234567890abcdef1234',
+          note: 'Bearer my-secret-jwt-token for AliceModder'
+        }
       }
-    });
+    );
     expect(logRec.message).toContain('C:\\Users\\<USER>');
     expect(logRec.message).not.toContain('AliceModder');
     expect(logRec.context.uncPath).toContain('\\\\<UNC_HOST>\\<SHARE>\\<PATH>\\mesh.dae');
     expect(logRec.context.apiKey).toBe('<REDACTED>');
     expect(logRec.context.token).toBe('<REDACTED>');
     expect(logRec.context.note).toContain('Bearer <REDACTED_TOKEN>');
-    expect(redactSensitiveString('E:\\SecretMods\\v1\\body.jbeam')).toContain('E:\\<PATH>\\body.jbeam');
+    expect(redactSensitiveString('E:\\SecretMods\\v1\\body.jbeam')).toContain(
+      'E:\\<PATH>\\body.jbeam'
+    );
 
     // 14. Desktop payload and GitHub issue never contain GitHub App private keys or installation tokens
     const res = await submitFeedbackReport(
       {
         category: 'bug',
         title: 'Redacted path & secret check',
-        description: 'Error at C:\\Users\\AliceModder\\car.jbeam with token ghp_1234567890abcdef1234',
+        description:
+          'Error at C:\\Users\\AliceModder\\car.jbeam with token ghp_1234567890abcdef1234',
         includeDiagnostics: true,
         diagnostics: {
           context: { appVersion: '0.6.0', platform: 'win32' },

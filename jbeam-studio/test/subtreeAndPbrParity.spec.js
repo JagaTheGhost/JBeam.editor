@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { tailorSubtreeJbeam, bundleDonorMaterialsAndTextures } from '../src/features/partsLibrary/partImporter.js';
+import {
+  tailorSubtreeJbeam,
+  bundleDonorMaterialsAndTextures
+} from '../src/features/partsLibrary/partImporter.js';
 import { collectSubtreePartNames } from '../src/features/assembly/assemblyTreeUtils.js';
 import { pbrOf } from '../src/features/viewport/materialsParser.js';
 import { buildDonorSlotTree } from '../src/features/partsLibrary/donorSlotTreeUtils.js';
@@ -66,7 +69,12 @@ describe('Subtree Import & PBR Palette Parity', () => {
         existing_mat: { name: 'existing_mat', Stages: [{ baseColorMap: 'old.dds' }] },
         donor_engine_mat: {
           name: 'donor_engine_mat',
-          Stages: [{ baseColorMap: 'vehicles/pickup/engine_c.dds', colorPaletteMap: 'vehicles/pickup/engine_p.dds' }]
+          Stages: [
+            {
+              baseColorMap: 'vehicles/pickup/engine_c.dds',
+              colorPaletteMap: 'vehicles/pickup/engine_p.dds'
+            }
+          ]
         }
       },
       textures: {
@@ -137,8 +145,20 @@ describe('Subtree Import & PBR Palette Parity', () => {
         slotType: 'main',
         slotTypes: ['main'],
         slotDefs: [
-          { slotName: 'bastion_engine', allowTypes: ['bastion_engine'], denyTypes: [], defaultPart: 'bastion_engine_v6', description: 'Engine' },
-          { slotName: 'bastion_body', allowTypes: ['bastion_body'], denyTypes: [], defaultPart: 'bastion_body', description: 'Body' }
+          {
+            slotName: 'bastion_engine',
+            allowTypes: ['bastion_engine'],
+            denyTypes: [],
+            defaultPart: 'bastion_engine_v6',
+            description: 'Engine'
+          },
+          {
+            slotName: 'bastion_body',
+            allowTypes: ['bastion_body'],
+            denyTypes: [],
+            defaultPart: 'bastion_body',
+            description: 'Body'
+          }
         ]
       },
       {
@@ -149,7 +169,13 @@ describe('Subtree Import & PBR Palette Parity', () => {
         slotType: 'bastion_engine',
         slotTypes: ['bastion_engine'],
         slotDefs: [
-          { slotName: 'bastion_transmission', allowTypes: ['bastion_transmission'], denyTypes: [], defaultPart: 'bastion_transmission_8A', description: 'Transmission' }
+          {
+            slotName: 'bastion_transmission',
+            allowTypes: ['bastion_transmission'],
+            denyTypes: [],
+            defaultPart: 'bastion_transmission_8A',
+            description: 'Transmission'
+          }
         ]
       },
       {

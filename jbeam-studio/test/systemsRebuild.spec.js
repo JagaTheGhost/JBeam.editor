@@ -133,9 +133,9 @@ describe('Rebuilt Systems Workspace', () => {
     const res = validateJBeamDocument(src, 'veh_test.jbeam');
     const msgs = res.problems.map((p) => p.message);
     expect(msgs.some((m) => m.includes('unlinked_trig'))).toBe(true);
-    expect(msgs.some((m) => m.includes('customMissingAction') && m.includes('actionsEnabled'))).toBe(
-      true
-    );
+    expect(
+      msgs.some((m) => m.includes('customMissingAction') && m.includes('actionsEnabled'))
+    ).toBe(true);
     expect(msgs.some((m) => m.includes('broken_glow') && m.includes('simpleFunction'))).toBe(true);
   });
 
@@ -188,7 +188,9 @@ describe('Rebuilt Systems Workspace', () => {
     expect(ov.triggers[0].id).toBe('hoodr');
     expect(ov.triggers[0].highlightMeshes).toEqual(['lock_a_R', 'lock_b_R']);
     expect(ov.electricsCatalog.lightChannels.some((c) => c.id === 'beacon_mode_2')).toBe(true);
-    expect(ov.electricsCatalog.propChannels.some((c) => c.id === 'custom_boost' && c.max === 2.5)).toBe(true);
+    expect(
+      ov.electricsCatalog.propChannels.some((c) => c.id === 'custom_boost' && c.max === 2.5)
+    ).toBe(true);
   });
 
   it('prioritizes folder-matching primary core root part over common and auxiliary main parts', () => {
@@ -199,11 +201,13 @@ describe('Rebuilt Systems Workspace', () => {
       },
       {
         path: 'vehicles/starlander/starlander_trailer.jbeam',
-        content: '{"starlander_trailer":{"slotType":"main","slots":[["type","default","description"]]}}'
+        content:
+          '{"starlander_trailer":{"slotType":"main","slots":[["type","default","description"]]}}'
       },
       {
         path: 'vehicles/starlander/starlander.jbeam',
-        content: '{"starlander":{"slotType":"main","slots":[["type","default","description"],["body","starlander_body","Body"]]}}'
+        content:
+          '{"starlander":{"slotType":"main","slots":[["type","default","description"],["body","starlander_body","Body"]]}}'
       }
     ];
     const index = buildWorkspaceIndex(files, 'D:/mods/vehicles/starlander');
@@ -215,13 +219,75 @@ describe('Rebuilt Systems Workspace', () => {
       veh_lightbar: {
         __slotOptions: { nodeMove: { x: 0, y: 0.5, z: 1.0 } },
         triggers2: [
-          ['id', 'idRef:', 'idX:', 'idY:', 'type', 'size', 'baseRotation', 'rotation', 'translation', 'baseTranslation'],
-          ['missing_trig', 'no_n1', 'no_n2', 'no_n3', 'box', { x: 0.1, y: 0.1, z: 0.1 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]
+          [
+            'id',
+            'idRef:',
+            'idX:',
+            'idY:',
+            'type',
+            'size',
+            'baseRotation',
+            'rotation',
+            'translation',
+            'baseTranslation'
+          ],
+          [
+            'missing_trig',
+            'no_n1',
+            'no_n2',
+            'no_n3',
+            'box',
+            { x: 0.1, y: 0.1, z: 0.1 },
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 }
+          ]
         ],
         props: [
-          ['func', 'mesh', 'idRef:', 'idX:', 'idY:', 'baseRotation', 'rotation', 'translation', 'min', 'max', 'offset', 'multiplier'],
-          ['lowbeam', 'SPOTLIGHT', 'no_n1', 'no_n2', 'no_n3', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0, 1, 0, 1],
-          ['highbeam', 'SPOTLIGHT', 'no_n1', 'no_n2', 'no_n3', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 0, 1, 0, 1, { baseTranslationGlobal: { x: 0.2, y: -0.3, z: 0.5 } }]
+          [
+            'func',
+            'mesh',
+            'idRef:',
+            'idX:',
+            'idY:',
+            'baseRotation',
+            'rotation',
+            'translation',
+            'min',
+            'max',
+            'offset',
+            'multiplier'
+          ],
+          [
+            'lowbeam',
+            'SPOTLIGHT',
+            'no_n1',
+            'no_n2',
+            'no_n3',
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            0,
+            1,
+            0,
+            1
+          ],
+          [
+            'highbeam',
+            'SPOTLIGHT',
+            'no_n1',
+            'no_n2',
+            'no_n3',
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            { x: 0, y: 0, z: 0 },
+            0,
+            1,
+            0,
+            1,
+            { baseTranslationGlobal: { x: 0.2, y: -0.3, z: 0.5 } }
+          ]
         ]
       }
     };

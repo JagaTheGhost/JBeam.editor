@@ -1,12 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PartsLibraryWorkspace } from './PartsLibraryWorkspace.jsx';
 import { decodeWithMeta } from '../jbeam/sjsonParser.js';
-import {
-  MinimizeIcon,
-  MaximizeIcon,
-  RestoreIcon,
-  CloseIcon
-} from '../../components/Icons.jsx';
+import { MinimizeIcon, MaximizeIcon, RestoreIcon, CloseIcon } from '../../components/Icons.jsx';
 
 export function PartsLibraryWindow() {
   const [isMaximized, setIsMaximized] = useState(false);

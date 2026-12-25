@@ -96,7 +96,9 @@ export function DiagnosticPreview({
       lines.push('');
     }
     for (const e of selected) {
-      lines.push(`[${e.ts || ''}] [${String(e.level || 'info').toUpperCase()}] [${e.subsystem || 'app'}/${e.category || 'general'}] ${e.message || ''}`);
+      lines.push(
+        `[${e.ts || ''}] [${String(e.level || 'info').toUpperCase()}] [${e.subsystem || 'app'}/${e.category || 'general'}] ${e.message || ''}`
+      );
       if (e.stack) lines.push(e.stack);
     }
     try {

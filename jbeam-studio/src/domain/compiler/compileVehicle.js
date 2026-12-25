@@ -14,15 +14,8 @@
 
 import { decodeWithMeta } from '../../features/jbeam/sjsonParser.js';
 import { evaluateJBeamValue } from '../../features/jbeam/expressionParser.js';
-import {
-  extractPartVariables,
-  resolveSlotVariables
-} from '../../features/jbeam/variables.js';
-import {
-  getNodeXform,
-  applyNodeXform,
-  flexbodyXform
-} from '../../features/jbeam/nodeTransform.js';
+import { extractPartVariables, resolveSlotVariables } from '../../features/jbeam/variables.js';
+import { getNodeXform, applyNodeXform, flexbodyXform } from '../../features/jbeam/nodeTransform.js';
 import { loadInteractionCatalog } from '../../features/jbeam/interactionLoader.js';
 import {
   buildWorkspaceIndex,
@@ -231,9 +224,7 @@ function computePeakEngineStats(mergedDicts, powertrainDevices) {
 
   const candidates = powertrainDevices.filter(
     (d) =>
-      d.type === 'combustionEngine' ||
-      d.type === 'combustionEngineMF' ||
-      d.type === 'electricMotor'
+      d.type === 'combustionEngine' || d.type === 'combustionEngineMF' || d.type === 'electricMotor'
   );
   if (candidates.length === 0 && mergedDicts.mainEngine) {
     candidates.push({ name: 'mainEngine', type: 'combustionEngine' });
@@ -247,8 +238,8 @@ function computePeakEngineStats(mergedDicts, powertrainDevices) {
     let maxHp = -Infinity;
     for (const row of torqueRows) {
       const arr = Array.isArray(row) ? row : null;
-      const rpm = Number(arr ? arr[0] : row?.rpm ?? row?.[0]);
-      const tq = Number(arr ? arr[1] : row?.torque ?? row?.[1]);
+      const rpm = Number(arr ? arr[0] : (row?.rpm ?? row?.[0]));
+      const tq = Number(arr ? arr[1] : (row?.torque ?? row?.[1]));
       if (!Number.isFinite(rpm) || !Number.isFinite(tq)) continue;
       if (tq > maxT) maxT = tq;
       const hp = ((tq * rpm) / 9549) * 1.34102;
@@ -595,7 +586,11 @@ export function compileVehicle({
         let val = def?.default;
         if (configVars[norm] !== undefined) val = configVars[norm];
         else if (configVars[norm.slice(1)] !== undefined) val = configVars[norm.slice(1)];
-        if (typeof val === 'number' && typeof def?.min === 'number' && typeof def?.max === 'number') {
+        if (
+          typeof val === 'number' &&
+          typeof def?.min === 'number' &&
+          typeof def?.max === 'number'
+        ) {
           val = Math.min(Math.max(val, Math.min(def.min, def.max)), Math.max(def.min, def.max));
         }
         nextScope[norm] = val;
@@ -647,7 +642,8 @@ export function compileVehicle({
       activePartsByPath[ap.partPath].slotOptions = ap.slotOptions;
       activePartsByPath[ap.partPath].activeVars = ap.scope;
       if (ap.rawPart?.slots !== undefined) activePartsByPath[ap.partPath].slots = ap.rawPart.slots;
-      if (ap.rawPart?.slots2 !== undefined) activePartsByPath[ap.partPath].slots2 = ap.rawPart.slots2;
+      if (ap.rawPart?.slots2 !== undefined)
+        activePartsByPath[ap.partPath].slots2 = ap.rawPart.slots2;
       if (ap.rawPart?.information !== undefined) {
         activePartsByPath[ap.partPath].information = ap.rawPart.information;
       }
@@ -684,7 +680,13 @@ export function compileVehicle({
   const tableFor = (name) => {
     let tb = tables.get(name);
     if (!tb) {
-      tb = { header: null, headerPart: null, rows: [], local: Object.assign({}, options), origin: {} };
+      tb = {
+        header: null,
+        headerPart: null,
+        rows: [],
+        local: Object.assign({}, options),
+        origin: {}
+      };
       tables.set(name, tb);
     }
     return tb;
@@ -910,7 +912,11 @@ export function compileVehicle({
     const cid2 = nodesById[id2] ?? null;
     const cid3 = nodesById[id3] ?? null;
     if (cid1 === null || cid2 === null || cid3 === null) {
-      const missing = [cid1 === null ? id1 : null, cid2 === null ? id2 : null, cid3 === null ? id3 : null]
+      const missing = [
+        cid1 === null ? id1 : null,
+        cid2 === null ? id2 : null,
+        cid3 === null ? id3 : null
+      ]
         .filter(Boolean)
         .join(', ');
       diagnostics.push({
@@ -925,7 +931,15 @@ export function compileVehicle({
         message: `Degenerate triangle [${id1}, ${id2}, ${id3}] in ${r.partPath}`
       });
     }
-    triangles.push({ ...t, cid1, cid2, cid3, partOrigin: r.partOrigin, partPath: r.partPath, filePath: r.filePath });
+    triangles.push({
+      ...t,
+      cid1,
+      cid2,
+      cid3,
+      partOrigin: r.partOrigin,
+      partPath: r.partPath,
+      filePath: r.filePath
+    });
   }
 
   const quads = [];
@@ -947,7 +961,16 @@ export function compileVehicle({
         message: `Quad in ${r.partPath} references missing node(s)`
       });
     }
-    quads.push({ ...q, cid1, cid2, cid3, cid4, partOrigin: r.partOrigin, partPath: r.partPath, filePath: r.filePath });
+    quads.push({
+      ...q,
+      cid1,
+      cid2,
+      cid3,
+      cid4,
+      partOrigin: r.partOrigin,
+      partPath: r.partPath,
+      filePath: r.filePath
+    });
   }
 
   const torsionbars = getRows('torsionbars').map((r) => ({

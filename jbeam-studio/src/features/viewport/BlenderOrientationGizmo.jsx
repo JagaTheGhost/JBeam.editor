@@ -414,13 +414,7 @@ export function BlenderOrientationGizmo({
           </defs>
 
           {/* Guidance Disc - Neutral Charcoal Matte */}
-          <circle
-            cx={center}
-            cy={center}
-            r="43"
-            fill="transparent"
-            stroke="none"
-          />
+          <circle cx={center} cy={center} r="43" fill="transparent" stroke="none" />
           <circle
             cx={center}
             cy={center}

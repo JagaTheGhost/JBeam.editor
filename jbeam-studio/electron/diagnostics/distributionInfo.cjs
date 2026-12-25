@@ -5,7 +5,11 @@
  */
 const os = require('os');
 
-function detectDistributionChannel({ app, execPath = process.execPath, windowsStore = process.windowsStore } = {}) {
+function detectDistributionChannel({
+  app,
+  execPath = process.execPath,
+  windowsStore = process.windowsStore
+} = {}) {
   try {
     if (windowsStore) {
       return 'microsoft-store';

@@ -109,14 +109,17 @@ describe('Phase 7.2A Gearbox gearRatios Array Editor', () => {
     let els = collectElements(tree);
 
     const ratioInputs = els.filter(
-      (el) => el.type === 'input' && String(el.props?.['aria-label'] || '').startsWith('Gear ratio ')
+      (el) =>
+        el.type === 'input' && String(el.props?.['aria-label'] || '').startsWith('Gear ratio ')
     );
     expect(ratioInputs.map((i) => i.props.value)).toEqual(['-3.2', '0', '3.6', '2.1']);
 
     // Edit ratio at index 2
     ratioInputs[2].props.onChange({ target: { value: '3.85' } });
     // Add a ratio
-    const addBtn = els.find((el) => typeof el.props?.onClick === 'function' && getText(el).includes('+ Add Ratio'));
+    const addBtn = els.find(
+      (el) => typeof el.props?.onClick === 'function' && getText(el).includes('+ Add Ratio')
+    );
     expect(addBtn).toBeDefined();
     addBtn.props.onClick();
 
@@ -132,7 +135,9 @@ describe('Phase 7.2A Gearbox gearRatios Array Editor', () => {
     els = collectElements(tree);
 
     const applyBtn = els.find(
-      (el) => el.props?.className === 'inspector-action-btn primary' && getText(el).includes('Apply Ratios')
+      (el) =>
+        el.props?.className === 'inspector-action-btn primary' &&
+        getText(el).includes('Apply Ratios')
     );
     expect(applyBtn).toBeDefined();
     await applyBtn.props.onClick();
@@ -163,7 +168,9 @@ describe('Phase 7.2A Gearbox gearRatios Array Editor', () => {
     let tree = MechanicalInspector(props);
     let els = collectElements(tree);
     const applyBtn = els.find(
-      (el) => el.props?.className === 'inspector-action-btn primary' && getText(el).includes('Apply Ratios')
+      (el) =>
+        el.props?.className === 'inspector-action-btn primary' &&
+        getText(el).includes('Apply Ratios')
     );
     await applyBtn.props.onClick();
     expect(onUpdateGearboxRatios).not.toHaveBeenCalled();
@@ -172,7 +179,12 @@ describe('Phase 7.2A Gearbox gearRatios Array Editor', () => {
     resetHooks();
     const missingTree = MechanicalInspector({
       selectedCategory: 'device',
-      selectedItem: { name: 'gearbox', type: 'manualGearbox', partName: 'test_trans', deviceProps: {} },
+      selectedItem: {
+        name: 'gearbox',
+        type: 'manualGearbox',
+        partName: 'test_trans',
+        deviceProps: {}
+      },
       onUpdateGearboxRatios
     });
     const missingEls = collectElements(missingTree);

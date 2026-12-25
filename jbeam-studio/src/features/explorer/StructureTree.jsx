@@ -49,7 +49,7 @@ function getNodeTypeMeta(nodeId, node) {
     node?.nodeType === 'wheelHub' ||
     grpLower.includes('wheel_hub') ||
     grpLower.includes('wheelhub') ||
-    (idLower.startsWith('fh') || idLower.startsWith('rh')) && grpLower.includes('hub')
+    ((idLower.startsWith('fh') || idLower.startsWith('rh')) && grpLower.includes('hub'))
   ) {
     return { label: 'Wheel Hub', color: '#eab308' };
   }

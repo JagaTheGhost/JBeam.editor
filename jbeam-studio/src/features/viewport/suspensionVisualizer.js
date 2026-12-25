@@ -429,7 +429,14 @@ export function buildSlideNodesGroup(rails, slideNodes, nodesDict, options = {})
 
       // 2D tolerance ring if tolerance > 0 (replaces heavy 3D wireframe sphere)
       if (sn.tolerance && sn.tolerance > 0.001) {
-        const tolRing = create2DRing(pos, tangent, sn.tolerance, collarColor, isSelected ? 0.65 : 0.35, 24);
+        const tolRing = create2DRing(
+          pos,
+          tangent,
+          sn.tolerance,
+          collarColor,
+          isSelected ? 0.65 : 0.35,
+          24
+        );
         group.add(tolRing);
       }
     }

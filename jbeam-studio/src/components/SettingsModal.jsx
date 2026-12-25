@@ -116,11 +116,7 @@ export function SettingsModal({
       >
         Reset All to Defaults
       </Button>
-      <Button
-        variant={variant === 'tab' ? 'secondary' : 'primary'}
-        size="md"
-        onClick={onClose}
-      >
+      <Button variant={variant === 'tab' ? 'secondary' : 'primary'} size="md" onClick={onClose}>
         {variant === 'tab' ? 'Close Tab' : 'Done'}
       </Button>
     </>

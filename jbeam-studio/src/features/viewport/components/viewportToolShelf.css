@@ -77,7 +77,10 @@
   border: 1px solid transparent;
   color: #9ba3b0;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition:
+    background 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
 }
 
 .vts-btn:hover:not(:disabled) {
@@ -139,7 +142,9 @@
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 110ms ease, transform 110ms ease;
+  transition:
+    opacity 110ms ease,
+    transform 110ms ease;
   z-index: 60;
 }
 

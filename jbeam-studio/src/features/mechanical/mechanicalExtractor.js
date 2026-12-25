@@ -170,7 +170,7 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
 
     const hasHydros = Boolean(
       (part.hydros && getRowsList(part.hydros).length > 0) ||
-        (part.torsionHydros && getRowsList(part.torsionHydros).length > 0)
+      (part.torsionHydros && getRowsList(part.torsionHydros).length > 0)
     );
     const hasTorsion = Boolean(part.torsionbars && getRowsList(part.torsionbars).length > 0);
     const hasRails = Boolean(part.rails && Object.keys(part.rails).some((k) => k !== '__meta'));
@@ -194,8 +194,8 @@ export function extractMechanicalOverview(jbeamParts, activePartName = null) {
       );
     const collectSuspArms = Boolean(
       !isNonSuspShellPart &&
-        ((SUSP_PART_RE.test(partLabel) && !BRAKE_WHEEL_RE.test(partLabel)) ||
-          ((hasHydros || hasTorsion || hasSlideNodes) && partNodesCount < 140))
+      ((SUSP_PART_RE.test(partLabel) && !BRAKE_WHEEL_RE.test(partLabel)) ||
+        ((hasHydros || hasTorsion || hasSlideNodes) && partNodesCount < 140))
     );
 
     // 2. Extract Hydros & TorsionHydros (nodeBeam.lua & hydros.lua) - carry forward localOptions like tableSchema.lua

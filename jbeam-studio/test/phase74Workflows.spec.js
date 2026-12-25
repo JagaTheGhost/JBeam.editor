@@ -106,7 +106,9 @@ describe('Phase 7.4 Systems Creation & Multi-Node Deletion', () => {
     tree = SystemsLeftPane(baseProps);
     els = collectElements(tree);
     await els
-      .find((el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create GlowMap'))
+      .find(
+        (el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create GlowMap')
+      )
       .props.onClick();
     expect(onInsertGlowMap).not.toHaveBeenCalled();
 
@@ -118,7 +120,9 @@ describe('Phase 7.4 Systems Creation & Multi-Node Deletion', () => {
     tree = SystemsLeftPane(baseProps);
     els = collectElements(tree);
     await els
-      .find((el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create GlowMap'))
+      .find(
+        (el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create GlowMap')
+      )
       .props.onClick();
     expect(onInsertGlowMap).toHaveBeenCalledWith('etk800_headlight_L', {
       materialKey: 'etk800_lights',
@@ -161,7 +165,9 @@ describe('Phase 7.4 Systems Creation & Multi-Node Deletion', () => {
     els = collectElements(tree);
 
     await els
-      .find((el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create Mirror'))
+      .find(
+        (el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create Mirror')
+      )
       .props.onClick();
     expect(onInsertMirror).not.toHaveBeenCalled();
 
@@ -172,7 +178,9 @@ describe('Phase 7.4 Systems Creation & Multi-Node Deletion', () => {
     tree = SystemsLeftPane(baseProps);
     els = collectElements(tree);
     await els
-      .find((el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create Mirror'))
+      .find(
+        (el) => typeof el.props?.onClick === 'function' && getText(el).includes('Create Mirror')
+      )
       .props.onClick();
     expect(onInsertMirror).toHaveBeenCalledWith('etk800_mirror_L', {
       mesh: 'etk800_mirror_L_glass',

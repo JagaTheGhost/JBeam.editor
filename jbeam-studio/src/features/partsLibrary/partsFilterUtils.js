@@ -127,10 +127,13 @@ export const DEFAULT_FILTER_STATE = {
  */
 export function filterDonorVehicles(vehicles, filters = {}) {
   if (!Array.isArray(vehicles)) return [];
-  const search = String(filters.search || '').trim().toLowerCase();
+  const search = String(filters.search || '')
+    .trim()
+    .toLowerCase();
   const typeList = Array.isArray(filters.vehicleTypes) ? filters.vehicleTypes.filter(Boolean) : [];
   const bodyList = Array.isArray(filters.bodyStyles) ? filters.bodyStyles.filter(Boolean) : [];
-  const typeFilter = filters.vehicleType && filters.vehicleType !== 'all' ? filters.vehicleType : null;
+  const typeFilter =
+    filters.vehicleType && filters.vehicleType !== 'all' ? filters.vehicleType : null;
   const bodyFilter = filters.bodyStyle && filters.bodyStyle !== 'all' ? filters.bodyStyle : null;
   const propExplicitlySelected = typeFilter === 'Prop' || typeList.includes('Prop');
   const hideProps = Boolean(filters.hideProps) && !propExplicitlySelected && !search;
@@ -148,7 +151,8 @@ export function filterDonorVehicles(vehicles, filters = {}) {
       return false;
     }
     if (search) {
-      const hay = `${v.name || ''} ${v.brand || ''} ${v.id || ''} ${v.bodyStyle || ''} ${v.type || ''}`.toLowerCase();
+      const hay =
+        `${v.name || ''} ${v.brand || ''} ${v.id || ''} ${v.bodyStyle || ''} ${v.type || ''}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
@@ -197,7 +201,9 @@ export function filterDonorParts(parts, vehiclesById, options = {}) {
   const typeList = Array.isArray(vehicleTypes) ? vehicleTypes.filter(Boolean) : [];
   const bodyList = Array.isArray(bodyStyles) ? bodyStyles.filter(Boolean) : [];
 
-  const q = String(search || '').trim().toLowerCase();
+  const q = String(search || '')
+    .trim()
+    .toLowerCase();
   const equippedSet = Array.isArray(equippedPartKeys) ? new Set(equippedPartKeys) : null;
   const vehConfigSet =
     vehicleConfigPartKeys instanceof Set
@@ -227,11 +233,19 @@ export function filterDonorParts(parts, vehiclesById, options = {}) {
         selectedVehicleId !== 'common' &&
         ((equippedSet && equippedSet.has(p.partKey)) ||
           (!equippedSet &&
-            ((commonSubfolder && String(p.jbeamEntry || '').toLowerCase().includes(commonSubfolder)) ||
+            ((commonSubfolder &&
+              String(p.jbeamEntry || '')
+                .toLowerCase()
+                .includes(commonSubfolder)) ||
               (vehConfigSet && vehConfigSet.has(p.partKey)))));
       if (!isCommonMatch) return false;
     }
-    if (!selectedVehicleId && donorVehicleId && donorVehicleId !== 'all' && p.vehicleId !== donorVehicleId) {
+    if (
+      !selectedVehicleId &&
+      donorVehicleId &&
+      donorVehicleId !== 'all' &&
+      p.vehicleId !== donorVehicleId
+    ) {
       return false;
     }
     if (equippedSet && !equippedSet.has(p.partKey)) return false;
@@ -262,16 +276,15 @@ export function filterDonorParts(parts, vehiclesById, options = {}) {
     }
 
     if (q) {
-      const hay = `${p.name || ''} ${p.partKey || ''} ${p.slotType || ''} ${p.vehicleId || ''} ${p.flexbodyMeshes?.join(' ') || ''}`.toLowerCase();
+      const hay =
+        `${p.name || ''} ${p.partKey || ''} ${p.slotType || ''} ${p.vehicleId || ''} ${p.flexbodyMeshes?.join(' ') || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 }
 
-const CATEGORY_ORDER_INDEX = new Map(
-  PART_CATEGORIES.map((c, idx) => [c.id, idx])
-);
+const CATEGORY_ORDER_INDEX = new Map(PART_CATEGORIES.map((c, idx) => [c.id, idx]));
 
 function getCategoryRank(category) {
   const rank = CATEGORY_ORDER_INDEX.get(category || 'other');
@@ -283,7 +296,12 @@ function getCategoryRank(category) {
  * When groupByCategory is true, orders the full list by PART_CATEGORIES first
  * so pagination keeps each category contiguous across pages.
  */
-export function sortDonorParts(parts, sortBy = 'name', vehiclesById = null, groupByCategory = false) {
+export function sortDonorParts(
+  parts,
+  sortBy = 'name',
+  vehiclesById = null,
+  groupByCategory = false
+) {
   const list = Array.isArray(parts) ? [...parts] : [];
   const compareBySort = (a, b) => {
     if (sortBy === 'nodes') {
@@ -348,8 +366,7 @@ export function paginateItems(items, page = 1, pageSize = 24) {
  */
 export function loadCustomFilterPresets(storageOverride = null) {
   try {
-    const store =
-      storageOverride || (typeof window !== 'undefined' ? window.localStorage : null);
+    const store = storageOverride || (typeof window !== 'undefined' ? window.localStorage : null);
     if (!store) return [];
     const raw = store.getItem(CUSTOM_FILTERS_STORAGE_KEY);
     if (!raw) return [];
@@ -362,8 +379,7 @@ export function loadCustomFilterPresets(storageOverride = null) {
 
 export function saveCustomFilterPresets(presets, storageOverride = null) {
   try {
-    const store =
-      storageOverride || (typeof window !== 'undefined' ? window.localStorage : null);
+    const store = storageOverride || (typeof window !== 'undefined' ? window.localStorage : null);
     if (!store) return false;
     store.setItem(CUSTOM_FILTERS_STORAGE_KEY, JSON.stringify(presets || []));
     return true;

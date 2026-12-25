@@ -225,7 +225,11 @@ class CrashAndHangMonitor {
     const prevSession = this._readJsonSafe(sessionFile);
     const prevTs = prevSession?.updatedAt ? Date.parse(prevSession.updatedAt) : 0;
 
-    if (dumpFiles.length > 0 && dumpFiles[0].mtimeMs > prevTs - 60000 && prevSession?.cleanShutdown === false) {
+    if (
+      dumpFiles.length > 0 &&
+      dumpFiles[0].mtimeMs > prevTs - 60000 &&
+      prevSession?.cleanShutdown === false
+    ) {
       const incident = this.recordIncident({
         type: 'native-crash',
         severity: 'fatal',
@@ -258,7 +262,8 @@ class CrashAndHangMonitor {
       summary: String(incidentInput.summary || 'Application incident detected').slice(0, 300),
       reason: incidentInput.reason ? String(incidentInput.reason).slice(0, 64) : undefined,
       exitCode: typeof incidentInput.exitCode === 'number' ? incidentInput.exitCode : undefined,
-      durationMs: typeof incidentInput.durationMs === 'number' ? incidentInput.durationMs : undefined,
+      durationMs:
+        typeof incidentInput.durationMs === 'number' ? incidentInput.durationMs : undefined,
       repeated: Boolean(incidentInput.repeated),
       appVersion: incidentInput.appVersion || this.appVersion,
       distributionChannel: incidentInput.distributionChannel || this.distributionChannel,
@@ -299,7 +304,10 @@ class CrashAndHangMonitor {
   }
 
   dismissRecoveryIncident(incidentId) {
-    if (this._pendingRecoveryIncident && (!incidentId || this._pendingRecoveryIncident.id === incidentId)) {
+    if (
+      this._pendingRecoveryIncident &&
+      (!incidentId || this._pendingRecoveryIncident.id === incidentId)
+    ) {
       this._pendingRecoveryIncident = null;
     }
     const file = this._getIncidentsFile();

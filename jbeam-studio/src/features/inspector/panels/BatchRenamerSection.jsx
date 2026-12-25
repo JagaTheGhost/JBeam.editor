@@ -58,7 +58,9 @@ export function BatchRenamerSection({
             min={1}
             value={batchRenameIndex}
             disabled={readOnly}
-            onChange={(val) => !readOnly && onUpdateBatchRenameIndex && onUpdateBatchRenameIndex(val)}
+            onChange={(val) =>
+              !readOnly && onUpdateBatchRenameIndex && onUpdateBatchRenameIndex(val)
+            }
             width={64}
             title="Next sequential index number"
           />

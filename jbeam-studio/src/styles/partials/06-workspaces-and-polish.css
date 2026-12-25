@@ -3255,7 +3255,10 @@ input[type='range'].cad-range {
 /* Unified Mechanical Workspace Grid (Center Workbench + Right Companion Dock) */
 .document-workspace-body.is-mechanical-grid {
   display: grid;
-  grid-template-columns: minmax(min(220px, 100%), 1fr) 4px minmax(min(220px, 100%), var(--mech-right-w, 420px));
+  grid-template-columns: minmax(min(220px, 100%), 1fr) 4px minmax(
+      min(220px, 100%),
+      var(--mech-right-w, 420px)
+    );
   grid-template-rows: 34px 1fr 1fr;
   width: 100%;
   height: 100%;
