@@ -383,287 +383,312 @@
       </header>
 
       <div class="app-shell">
-      <nav class="sidebar" aria-label="Documentation Sections">
-        <div class="brand">
-          <img src="assets/logo.png" alt="JBeam.editor logo" />
-          <div>
-            <span class="brand-title">JBeam.editor</span>
-            <span class="brand-version">v0.6</span>
+        <nav class="sidebar" aria-label="Documentation Sections">
+          <div class="brand">
+            <img src="assets/logo.png" alt="JBeam.editor logo" />
+            <div>
+              <span class="brand-title">JBeam.editor</span>
+              <span class="brand-version">v0.6</span>
+            </div>
           </div>
-        </div>
 
-        <div class="nav-group-label">Manual</div>
-        <a class="nav-link" href="#welcome">Welcome &amp; Quick Start</a>
-        <a class="nav-link" href="#workspaces">Workspace Overview</a>
-        <a class="nav-link" href="#workflows">Core Workflows</a>
-        <a class="nav-link" href="#viewport">Viewport Reference</a>
-        <a class="nav-link" href="#shortcuts">Keyboard Shortcuts</a>
-        <a class="nav-link" href="#troubleshooting">Help &amp; Troubleshooting</a>
-      </nav>
+          <div class="nav-group-label">Manual</div>
+          <a class="nav-link" href="#welcome">Welcome &amp; Quick Start</a>
+          <a class="nav-link" href="#workspaces">Workspace Overview</a>
+          <a class="nav-link" href="#workflows">Core Workflows</a>
+          <a class="nav-link" href="#viewport">Viewport Reference</a>
+          <a class="nav-link" href="#shortcuts">Keyboard Shortcuts</a>
+          <a class="nav-link" href="#troubleshooting">Help &amp; Troubleshooting</a>
+        </nav>
 
-      <main class="content">
-        <div class="content-inner">
-          <header>
-            <h1>JBeam.editor Reference Manual</h1>
-            <p>
-              Quick-start guide and desktop reference for <strong>JBeam.editor v0.6</strong> — a
-              local-first 3D and source-code IDE for BeamNG.drive <code>.jbeam</code> vehicle
-              modding.
-            </p>
-          </header>
+        <main class="content">
+          <div class="content-inner">
+            <header>
+              <h1>JBeam.editor Reference Manual</h1>
+              <p>
+                Quick-start guide and desktop reference for
+                <strong>JBeam.editor v0.6</strong> — a local-first 3D and source-code IDE for
+                BeamNG.drive <code>.jbeam</code> vehicle modding.
+              </p>
+            </header>
 
-          <section id="welcome">
-            <h2>1. Welcome &amp; Quick Start</h2>
-            <p>
-              <strong>JBeam.editor</strong> pairs a Monaco <code>.jbeam</code> SJSON editor with a
-              real-time Three.js 3D physics viewport. Visual edits use lossless AST patching so your
-              <code>//</code> and <code>/* ... */</code> comments, spacing, and table headers stay
-              intact.
-            </p>
-            <div class="callout">
-              <strong>Not a 3D mesh modeler:</strong> Use Blender or Maya to author visual
-              <code>.dae</code> geometry, and use JBeam.editor to build and tune
-              <code>.jbeam</code> physics structures, <code>slots</code>/<code>slots2</code>,
-              powertrains, systems, and <code>flexbodies</code> bindings.
-            </div>
-            <h3>Prerequisites &amp; Opening a Project</h3>
-            <ol>
-              <li>
-                Keep your mod in an unpacked BeamNG folder such as
-                <code>&lt;userfolder&gt;/mods/unpacked/&lt;mod&gt;/vehicles/&lt;id&gt;/</code>.
-              </li>
-              <li>
-                Click <strong>File → Open Folder...</strong> (<code>Ctrl+Shift+O</code>) to index
-                all <code>.jbeam</code>, <code>.pc</code>, <code>.dae</code>, and
-                <code>info.json</code> files, or use <strong>File → New Vehicle Project...</strong>
-                (<code>Ctrl+Shift+N</code>) to scaffold a starter vehicle.
-              </li>
-              <li>
-                Optional: Open <strong>Settings</strong> (<code>Ctrl+,</code>) →
-                <strong>General &amp; BeamNG</strong> to link your <code>BeamNG.drive</code>
-                installation folder for official <code>common</code> parts and Parts Library donor
-                browsing.
-              </li>
-            </ol>
-          </section>
+            <section id="welcome">
+              <h2>1. Welcome &amp; Quick Start</h2>
+              <p>
+                <strong>JBeam.editor</strong> pairs a Monaco <code>.jbeam</code> SJSON editor with a
+                real-time Three.js 3D physics viewport. Visual edits use lossless AST patching so
+                your <code>//</code> and <code>/* ... */</code> comments, spacing, and table headers
+                stay intact.
+              </p>
+              <div class="callout">
+                <strong>Not a 3D mesh modeler:</strong> Use Blender or Maya to author visual
+                <code>.dae</code> geometry, and use JBeam.editor to build and tune
+                <code>.jbeam</code> physics structures, <code>slots</code>/<code>slots2</code>,
+                powertrains, systems, and <code>flexbodies</code> bindings.
+              </div>
+              <h3>Prerequisites &amp; Opening a Project</h3>
+              <ol>
+                <li>
+                  Keep your mod in an unpacked BeamNG folder such as
+                  <code>&lt;userfolder&gt;/mods/unpacked/&lt;mod&gt;/vehicles/&lt;id&gt;/</code>.
+                </li>
+                <li>
+                  Click
+                  <strong>File → Open Folder...</strong>
+                  (<code>Ctrl+Shift+O</code>) to index all <code>.jbeam</code>, <code>.pc</code>,
+                  <code>.dae</code>, and <code>info.json</code> files, or use
+                  <strong>File → New Vehicle Project...</strong>
+                  (<code>Ctrl+Shift+N</code>) to scaffold a starter vehicle.
+                </li>
+                <li>
+                  Optional: Open <strong>Settings</strong> (<code>Ctrl+,</code>) →
+                  <strong>General &amp; BeamNG</strong> to link your
+                  <code>BeamNG.drive</code> installation folder for official
+                  <code>common</code> parts and Parts Library donor browsing.
+                </li>
+              </ol>
+            </section>
 
-          <section id="workspaces">
-            <h2>2. Workspace Overview</h2>
-            <div class="grid-cards">
-              <div class="card">
-                <div class="card-title">JBeam (<code>Ctrl+Alt+1</code>)</div>
-                <p>
-                  Side-by-side Monaco SJSON editor and 3D physics viewport with Left Tool Shelf,
-                  <code>Files</code> / <code>Meshes</code> sidebar, <code>Inspector</code> /
-                  <code>Structure</code>, and <code>Problems</code>.
-                </p>
-              </div>
-              <div class="card">
-                <div class="card-title">Assembly (<code>Ctrl+Alt+2</code>)</div>
-                <p>
-                  Full-vehicle <code>.pc</code> configurator, <code>slots</code>/<code>slots2</code>
-                  tree, <code>$variables</code> tuning sliders, paints, and side-by-side config diff.
-                </p>
-              </div>
-              <div class="card">
-                <div class="card-title">Mechanical (<code>Ctrl+Alt+3</code>)</div>
-                <p>
-                  Powertrain device graph, interactive dyno torque/HP curve editor, sawtooth
-                  gearing, and suspension kinematics + 2-node hydro/mount placement.
-                </p>
-              </div>
-              <div class="card">
-                <div class="card-title">Systems (<code>Ctrl+Alt+4</code>)</div>
-                <p>
-                  Author and test <code>triggers</code>, <code>spotLights</code>,
-                  <code>glowMap</code> switchboard, animated <code>props</code>,
-                  <code>camerasInternal</code>, and door/hood <code>openables</code>.
-                </p>
-              </div>
-              <div class="card">
-                <div class="card-title">
-                  Parts Library (<code>Tools → Parts Library...</code> / <code>Ctrl+Alt+5</code>)
+            <section id="workspaces">
+              <h2>2. Workspace Overview</h2>
+              <div class="grid-cards">
+                <div class="card">
+                  <div class="card-title">JBeam (<code>Ctrl+Alt+1</code>)</div>
+                  <p>
+                    Side-by-side Monaco SJSON editor and 3D physics viewport with Left Tool Shelf,
+                    <code>Files</code> / <code>Meshes</code> sidebar, <code>Inspector</code> /
+                    <code>Structure</code>, and <code>Problems</code>.
+                  </p>
                 </div>
-                <p>
-                  Browse donor vehicles and parts from your BeamNG installation, preview in 3D, and
-                  tailor/import single parts or slot subtrees into your active mod.
-                </p>
+                <div class="card">
+                  <div class="card-title">Assembly (<code>Ctrl+Alt+2</code>)</div>
+                  <p>
+                    Full-vehicle <code>.pc</code> configurator, <code>slots</code>/<code
+                      >slots2</code
+                    >
+                    tree, <code>$variables</code> tuning sliders, paints, and side-by-side config
+                    diff.
+                  </p>
+                </div>
+                <div class="card">
+                  <div class="card-title">Mechanical (<code>Ctrl+Alt+3</code>)</div>
+                  <p>
+                    Powertrain device graph, interactive dyno torque/HP curve editor, sawtooth
+                    gearing, and suspension kinematics + 2-node hydro/mount placement.
+                  </p>
+                </div>
+                <div class="card">
+                  <div class="card-title">Systems (<code>Ctrl+Alt+4</code>)</div>
+                  <p>
+                    Author and test <code>triggers</code>, <code>spotLights</code>,
+                    <code>glowMap</code> switchboard, animated <code>props</code>,
+                    <code>camerasInternal</code>, and door/hood <code>openables</code>.
+                  </p>
+                </div>
+                <div class="card">
+                  <div class="card-title">
+                    Parts Library (<code>Tools → Parts Library...</code> / <code>Ctrl+Alt+5</code>)
+                  </div>
+                  <p>
+                    Browse donor vehicles and parts from your BeamNG installation, preview in 3D,
+                    and tailor/import single parts or slot subtrees into your active mod.
+                  </p>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section id="workflows">
-            <h2>3. Core Workflows</h2>
-            <h3>Editing Nodes &amp; Beams</h3>
-            <ol>
-              <li>
-                Select a <code>.jbeam</code> file from the <strong>Files</strong> panel
-                (<code>Ctrl+B</code>).
-              </li>
-              <li>
-                Use <strong>Select &amp; Move</strong> (<code>W</code> or <code>V</code>) to click a
-                node or drag its XYZ gizmo; press <code>Shift+Click</code> or <code>B</code> for
-                multi-node cluster moves.
-              </li>
-              <li>
-                Use <code>N</code> (Add Node), <code>C</code> (Add Beam), <code>E</code> (Extrude),
-                or <code>F</code> (Quick Connect) to build new structure.
-              </li>
-            </ol>
+            <section id="workflows">
+              <h2>3. Core Workflows</h2>
+              <h3>Editing Nodes &amp; Beams</h3>
+              <ol>
+                <li>
+                  Select a <code>.jbeam</code> file from the <strong>Files</strong> panel
+                  (<code>Ctrl+B</code>).
+                </li>
+                <li>
+                  Use <strong>Select &amp; Move</strong> (<code>W</code> or <code>V</code>) to click
+                  a node or drag its XYZ gizmo; press <code>Shift+Click</code> or <code>B</code> for
+                  multi-node cluster moves.
+                </li>
+                <li>
+                  Use <code>N</code> (Add Node), <code>C</code> (Add Beam),
+                  <code>E</code> (Extrude), or <code>F</code> (Quick Connect) to build new
+                  structure.
+                </li>
+              </ol>
 
-            <h3>Collision Triangles &amp; Face Orientation</h3>
-            <ol>
-              <li>
-                Enable <strong>Face Orientation</strong> in the viewport <strong>View</strong> menu.
-                Outward faces render blue; inward faces render red.
-              </li>
-              <li>
-                Click any inward-facing triangle/quad and click <strong>Flip Normal</strong> in the
-                <strong>Inspector</strong> (with optional <code>X-Mirror</code> symmetry).
-              </li>
-              <li>
-                To remove stray distant collision geometry, press <code>.</code> or
-                <code>Home</code> to frame the structure, isolate hull elements in
-                <strong>View Modes → Type</strong>, and press <code>Delete</code>.
-              </li>
-            </ol>
+              <h3>Collision Triangles &amp; Face Orientation</h3>
+              <ol>
+                <li>
+                  Enable <strong>Face Orientation</strong> in the viewport
+                  <strong>View</strong> menu. Outward faces render blue; inward faces render red.
+                </li>
+                <li>
+                  Click any inward-facing triangle/quad and click
+                  <strong>Flip Normal</strong> in the <strong>Inspector</strong> (with optional
+                  <code>X-Mirror</code> symmetry).
+                </li>
+                <li>
+                  To remove stray distant collision geometry, press
+                  <code>.</code> or <code>Home</code> to frame the structure, isolate hull elements
+                  in <strong>View Modes → Type</strong>, and press <code>Delete</code>.
+                </li>
+              </ol>
 
-            <h3>Inspecting DAE Models, Diagnostics &amp; Testing</h3>
-            <ul>
-              <li>
-                <strong>DAE Submeshes:</strong> Open the <strong>Meshes</strong> tab to toggle
-                submeshes, switch Wireframe/Flat/Shaded, snap nodes to vertices (<code>G</code>), or
-                generate starter JBeam.
-              </li>
-              <li>
-                <strong>Diagnostics:</strong> Press <code>Ctrl+`</code> to check
-                <strong>Problems</strong> (syntax, missing node refs, wheel checks) and
-                <strong>BeamNG Game Log</strong>.
-              </li>
-              <li>
-                <strong>Save &amp; Test:</strong> Press <code>Ctrl+S</code> to save and
-                <code>Ctrl+R</code> (with SimConnection active) to reload your vehicle in
-                BeamNG.drive.
-              </li>
-            </ul>
-          </section>
+              <h3>Inspecting DAE Models, Diagnostics &amp; Testing</h3>
+              <ul>
+                <li>
+                  <strong>DAE Submeshes:</strong> Open the <strong>Meshes</strong> tab to toggle
+                  submeshes, switch Wireframe/Flat/Shaded, snap nodes to vertices (<code>G</code>),
+                  or generate starter JBeam.
+                </li>
+                <li>
+                  <strong>Diagnostics:</strong> Press <code>Ctrl+`</code> to check
+                  <strong>Problems</strong> (syntax, missing node refs, wheel checks) and
+                  <strong>BeamNG Game Log</strong>.
+                </li>
+                <li>
+                  <strong>Save &amp; Test:</strong> Press <code>Ctrl+S</code> to save and
+                  <code>Ctrl+R</code> (with SimConnection active) to reload your vehicle in
+                  BeamNG.drive.
+                </li>
+              </ul>
+            </section>
 
-          <section id="viewport">
-            <h2>4. Viewport Reference</h2>
-            <ul>
-              <li>
-                <strong>Camera:</strong> Middle-drag to Orbit, <code>Shift</code>+Middle-drag (or
-                Right-drag) to Pan, Scroll to Zoom, <code>.</code> or <code>Home</code> to Fit to
-                Structure, and click axis spheres on the top-right orientation gizmo to snap views.
-              </li>
-              <li>
-                <strong>View Modes HUD:</strong> Switch between <code>Parts</code> (3-level family &amp;
-                flexbody isolation), <code>Type</code>, <code>Crash</code>
-                (<code>breakGroup</code>/<code>deformGroup</code>), <code>Heat</code>, and
-                <code>Variables</code>.
-              </li>
-              <li>
-                <strong>Detached Viewport:</strong> Pop the 3D viewport onto a second monitor via
-                <strong>Detach Viewport</strong>.
-              </li>
-            </ul>
+            <section id="viewport">
+              <h2>4. Viewport Reference</h2>
+              <ul>
+                <li>
+                  <strong>Camera:</strong> Middle-drag to Orbit, <code>Shift</code>+Middle-drag (or
+                  Right-drag) to Pan, Scroll to Zoom, <code>.</code> or <code>Home</code> to Fit to
+                  Structure, and click axis spheres on the top-right orientation gizmo to snap
+                  views.
+                </li>
+                <li>
+                  <strong>View Modes HUD:</strong> Switch between <code>Parts</code> (3-level family
+                  &amp; flexbody isolation), <code>Type</code>,
+                  <code>Crash</code>
+                  (<code>breakGroup</code>/<code>deformGroup</code>),
+                  <code>Heat</code>, and <code>Variables</code>.
+                </li>
+                <li>
+                  <strong>Detached Viewport:</strong> Pop the 3D viewport onto a second monitor via
+                  <strong>Detach Viewport</strong>.
+                </li>
+              </ul>
 
-            <h3 id="shortcuts">Verified Keyboard Shortcuts</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>Shortcut</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><code>Ctrl+S</code> / <code>Ctrl+O</code> / <code>Ctrl+Shift+O</code></td>
-                  <td>Save / Open File / Open Vehicle Folder</td>
-                </tr>
-                <tr>
-                  <td><code>Ctrl+Z</code> / <code>Ctrl+Y</code></td>
-                  <td>Multi-file Undo / Redo</td>
-                </tr>
-                <tr>
-                  <td><code>Ctrl+Alt+1..5</code></td>
-                  <td>Switch Workspace (JBeam, Assembly, Mechanical, Systems, Parts Library)</td>
-                </tr>
-                <tr>
-                  <td><code>Ctrl+B</code> / <code>Ctrl+J</code> / <code>Ctrl+`</code></td>
-                  <td>Toggle Left Sidebar / Right Sidebar / Problems Panel</td>
-                </tr>
-                <tr>
-                  <td><code>F2</code></td>
-                  <td>Cascading Node Rename in Monaco</td>
-                </tr>
-                <tr>
-                  <td><code>W</code> or <code>V</code> / <code>B</code></td>
-                  <td>Select &amp; Move / Box Select</td>
-                </tr>
-                <tr>
-                  <td><code>N</code> / <code>C</code> / <code>T</code> / <code>Q</code> / <code>R</code></td>
-                  <td>Add Node / Add Beam / Add Tri / Add Quad / Batch Renamer</td>
-                </tr>
-                <tr>
-                  <td><code>E</code> / <code>F</code> / <code>G</code></td>
-                  <td>Extrude / Quick Connect / Cycle Grid Snap or Toggle DAE Snap</td>
-                </tr>
-                <tr>
-                  <td><code>Alt+F</code></td>
-                  <td><em>(Experimental)</em> Connected Topology Focus (X-Ray)</td>
-                </tr>
-                <tr>
-                  <td><code>.</code> or <code>Home</code> / <code>Delete</code> / <code>Esc</code></td>
-                  <td>Fit to Structure / Delete Selected / Cancel Tool</td>
-                </tr>
-                <tr>
-                  <td><code>Ctrl+R</code></td>
-                  <td>Reload active vehicle in BeamNG.drive (SimConnection)</td>
-                </tr>
-              </tbody>
-            </table>
-          </section>
+              <h3 id="shortcuts">Verified Keyboard Shortcuts</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Shortcut</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <code>Ctrl+S</code> / <code>Ctrl+O</code> /
+                      <code>Ctrl+Shift+O</code>
+                    </td>
+                    <td>Save / Open File / Open Vehicle Folder</td>
+                  </tr>
+                  <tr>
+                    <td><code>Ctrl+Z</code> / <code>Ctrl+Y</code></td>
+                    <td>Multi-file Undo / Redo</td>
+                  </tr>
+                  <tr>
+                    <td><code>Ctrl+Alt+1..5</code></td>
+                    <td>Switch Workspace (JBeam, Assembly, Mechanical, Systems, Parts Library)</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>Ctrl+B</code> / <code>Ctrl+J</code> /
+                      <code>Ctrl+`</code>
+                    </td>
+                    <td>Toggle Left Sidebar / Right Sidebar / Problems Panel</td>
+                  </tr>
+                  <tr>
+                    <td><code>F2</code></td>
+                    <td>Cascading Node Rename in Monaco</td>
+                  </tr>
+                  <tr>
+                    <td><code>W</code> or <code>V</code> / <code>B</code></td>
+                    <td>Select &amp; Move / Box Select</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>N</code> / <code>C</code> / <code>T</code> / <code>Q</code> /
+                      <code>R</code>
+                    </td>
+                    <td>Add Node / Add Beam / Add Tri / Add Quad / Batch Renamer</td>
+                  </tr>
+                  <tr>
+                    <td><code>E</code> / <code>F</code> / <code>G</code></td>
+                    <td>Extrude / Quick Connect / Cycle Grid Snap or Toggle DAE Snap</td>
+                  </tr>
+                  <tr>
+                    <td><code>Alt+F</code></td>
+                    <td><em>(Experimental)</em> Connected Topology Focus (X-Ray)</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>.</code> or <code>Home</code> / <code>Delete</code> / <code>Esc</code>
+                    </td>
+                    <td>Fit to Structure / Delete Selected / Cancel Tool</td>
+                  </tr>
+                  <tr>
+                    <td><code>Ctrl+R</code></td>
+                    <td>Reload active vehicle in BeamNG.drive (SimConnection)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
 
-          <section id="troubleshooting">
-            <h2>5. Help &amp; Troubleshooting</h2>
-            <ul>
-              <li>
-                <strong>Missing vehicle parts or configs:</strong> Use
-                <strong>File → Open Folder...</strong> (<code>Ctrl+Shift+O</code>) on your
-                <code>vehicles/&lt;id&gt;/</code> folder instead of opening a single file.
-              </li>
-              <li>
-                <strong>Missing <code>common</code> wheels/tires:</strong> Link your
-                <code>BeamNG.drive</code> install folder in <strong>Settings → General &amp;
-                BeamNG</strong>.
-              </li>
-              <li>
-                <strong>DAE or texture issues:</strong> Ensure <code>materials.json</code> and
-                <code>.dds</code> textures reside in your vehicle folder or linked
-                <code>common</code> archive.
-              </li>
-              <li>
-                <strong>WebGL / viewport sluggishness:</strong> Lower
-                <strong>Render Quality Preset</strong> or <strong>Pixel Ratio Cap</strong> in
-                <strong>Settings → 3D Viewport &amp; Shapes</strong>.
-              </li>
-              <li>
-                <strong>Report a bug or crash:</strong> Open
-                <strong>Help → Feedback &amp; Diagnostics Center...</strong> to save locally or
-                submit a duplicate-checked GitHub issue with optional redacted logs.
-              </li>
-            </ul>
-            <p>
-              For full step-by-step guides, visit the
-              <a href="https://github.com/JagaTheGhost/JBeam.editor/wiki" target="_blank" rel="noreferrer"
-                >JBeam.editor GitHub Wiki</a
-              >.
-            </p>
-          </section>
-        </div>
-      </main>
-    </div>
+            <section id="troubleshooting">
+              <h2>5. Help &amp; Troubleshooting</h2>
+              <ul>
+                <li>
+                  <strong>Missing vehicle parts or configs:</strong> Use
+                  <strong>File → Open Folder...</strong>
+                  (<code>Ctrl+Shift+O</code>) on your
+                  <code>vehicles/&lt;id&gt;/</code> folder instead of opening a single file.
+                </li>
+                <li>
+                  <strong>Missing <code>common</code> wheels/tires:</strong>
+                  Link your <code>BeamNG.drive</code> install folder in
+                  <strong>Settings → General &amp; BeamNG</strong>.
+                </li>
+                <li>
+                  <strong>DAE or texture issues:</strong> Ensure <code>materials.json</code> and
+                  <code>.dds</code> textures reside in your vehicle folder or linked
+                  <code>common</code> archive.
+                </li>
+                <li>
+                  <strong>WebGL / viewport sluggishness:</strong> Lower
+                  <strong>Render Quality Preset</strong> or <strong>Pixel Ratio Cap</strong> in
+                  <strong>Settings → 3D Viewport &amp; Shapes</strong>.
+                </li>
+                <li>
+                  <strong>Report a bug or crash:</strong> Open
+                  <strong>Help → Feedback &amp; Diagnostics Center...</strong>
+                  to save locally or submit a duplicate-checked GitHub issue with optional redacted
+                  logs.
+                </li>
+              </ul>
+              <p>
+                For full step-by-step guides, visit the
+                <a
+                  href="https://github.com/JagaTheGhost/JBeam.editor/wiki"
+                  target="_blank"
+                  rel="noreferrer"
+                  >JBeam.editor GitHub Wiki</a
+                >.
+              </p>
+            </section>
+          </div>
+        </main>
+      </div>
     </div>
 
     <script>
@@ -691,7 +716,10 @@
             : '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><rect x="1.5" y="1.5" width="7" height="7" stroke="currentColor" stroke-width="1.2"/></svg>';
         };
 
-        api.isWindowMaximized?.().then((v) => setMaxIcon(Boolean(v))).catch(() => {});
+        api
+          .isWindowMaximized?.()
+          .then((v) => setMaxIcon(Boolean(v)))
+          .catch(() => {});
         api.onWindowMaximizedChange?.((v) => setMaxIcon(Boolean(v)));
 
         document.addEventListener('click', (e) => {
